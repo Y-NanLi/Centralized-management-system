@@ -6,6 +6,7 @@ const state = {
   companies: [],
   customers: [],
   products: [],
+  stamps: [],
   onUnauthorized: null,
   onLogout: null,
   onRerender: null,
@@ -29,6 +30,18 @@ const roleLabel = (r) => ({ admin: '管理员', sales: '业务员', warehouse: '
 
 function fileUrl(id) {
   return `/api/files/${id}/raw${state.token ? '?token=' + encodeURIComponent(state.token) : ''}`;
+}
+
+async function fileDataUrl(id) {
+  const res = await fetch(fileUrl(id));
+  if (!res.ok) throw new Error('章图读取失败');
+  const blob = await res.blob();
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result || ''));
+    r.onerror = () => reject(new Error('章图读取失败'));
+    r.readAsDataURL(blob);
+  });
 }
 
 async function api(path, opts = {}) {
@@ -136,4 +149,4 @@ function dt(iso, fallback = '—') {
   return d.toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-');
 }
 
-export { state, app, esc, fmt, qtyFmt, today, typeLabel, statusLabel, roleLabel, fileUrl, api, toast, modal, confirmBox, cnyUpper, parseHash, rerender, dt };
+export { state, app, esc, fmt, qtyFmt, today, typeLabel, statusLabel, roleLabel, fileUrl, fileDataUrl, api, toast, modal, confirmBox, cnyUpper, parseHash, rerender, dt };

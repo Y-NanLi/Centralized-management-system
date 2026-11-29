@@ -1,5 +1,5 @@
 /* 单据新建 / 编辑：左表单 + 右实时 A4 预览 */
-import { state, api, esc, fmt, today, typeLabel, toast, modal, cnyUpper, seq } from './core.js';
+import { state, api, esc, fmt, today, typeLabel, toast, modal, cnyUpper, seq, fileDataUrl } from './core.js';
 import { view } from './shell.js';
 import { sheetHtml } from './print.js';
 import { openTemplateEditor } from './template-editor.js';
@@ -95,6 +95,30 @@ function openEditor(ed) {
   if (!p.self) p.self = { name: company.name, addr: company.addr, rep: company.rep, phone: company.phone, fax: company.fax };
   if (!p.self.name) p.self.name = company.name;
   if (!p.stamp) p.stamp = { on: isContract, size: isContract ? 40 : 42, dx: 0, dy: 0, rot: 0 };
+  const sharedStamps = state.stamps || [];
+  let selectedStamp = sharedStamps.find((s) => String(s.id) === String(p.stamp.stamp_id)
+    || (p.stamp.file_id && String(s.file_id) === String(p.stamp.file_id)));
+  const hasOwnStamp = !!(p.stamp.data && !p.stamp.stamp_id && !p.stamp.file_id);
+  const legacyUnselected = !selectedStamp && !hasOwnStamp && !!ed.id;
+  if (!selectedStamp && !hasOwnStamp && sharedStamps.length && !ed.id) {
+    selectedStamp = sharedStamps.find((s) => String(s.file_id) === String(company.stamp_file_id)) || sharedStamps[0];
+    p.stamp.stamp_id = selectedStamp.id;
+    p.stamp.file_id = selectedStamp.file_id;
+    p.stamp.name = selectedStamp.name;
+  }
+  if (selectedStamp && !p.stamp.data) {
+    fileDataUrl(selectedStamp.file_id).then((src) => {
+      p.stamp.data = src;
+      renderPreview();
+    }).catch(() => { /* 文件读不到时打印会退回 file_id 直链 */ });
+  }
+  const stampOptionHtml = sharedStamps.map((s) =>
+    `<option value="${s.id}" ${selectedStamp && Number(selectedStamp.id) === Number(s.id) ? 'selected' : ''}>${esc(s.name)}（${esc(s.owner_name || s.owner_username || '共享')}）</option>`).join('');
+  const stampPicker = sharedStamps.length
+    ? `<div class="field" style="margin:8px 0 0"><label>选择共享电子章</label>
+        <select class="input" id="stampSel">${(hasOwnStamp || legacyUnselected) ? '<option value="" selected>单据原有章（保留）</option>' : ''}${stampOptionHtml}</select>
+        <div class="tiny" style="margin-top:4px">全系统共用；上传人和管理员可在 <a href="#/stamps">电子章</a> 页修改或删除</div></div>`
+    : `<div class="tiny" style="margin-top:6px">还没有共享电子章，请先到 <a href="#/stamps">电子章</a> 页上传</div>`;
   if (p.showLogo === undefined) p.showLogo = !isContract;
   if (isDelivery) {
     ['maker', 'agent', 'dept', 'warehouse', 'shipper', 'summary'].forEach((k) => { if (p[k] == null) p[k] = ''; });
@@ -138,7 +162,8 @@ function openEditor(ed) {
 
   const layoutControls = [
     `<label class="check-line"><input type="checkbox" id="showLogo" ${p.showLogo !== false ? 'checked' : ''}> 页面显示公司 Logo</label>`,
-    `<label class="check-line"><input type="checkbox" id="stampOn" ${p.stamp.on !== false ? 'checked' : ''}> 显示电子章（公司章）</label>`,
+    `<label class="check-line"><input type="checkbox" id="stampOn" ${p.stamp.on !== false ? 'checked' : ''}> 显示电子章（共享章库选择）</label>`,
+    stampPicker,
     `<label class="check-line"><input type="checkbox" id="showSign" ${p.showSign !== false ? 'checked' : ''}> 显示签章栏</label>`,
   ].join('');
 
@@ -480,7 +505,33 @@ function openEditor(ed) {
 
   // 版式 / 印章
   if (v.querySelector('#showLogo')) v.querySelector('#showLogo').onchange = (e) => { p.showLogo = e.target.checked; renderPreview(); };
-  if (v.querySelector('#stampOn')) v.querySelector('#stampOn').onchange = (e) => { p.stamp.on = e.target.checked; renderPreview(); };
+  if (v.querySelector('#stampOn')) v.querySelector('#stampOn').onchange = (e) => {
+    p.stamp.on = e.target.checked;
+    if (p.stamp.on && sharedStamps.length && !p.stamp.stamp_id) {
+      const first = sharedStamps[0];
+      p.stamp.stamp_id = first.id; p.stamp.file_id = first.file_id; p.stamp.name = first.name;
+      if (v.querySelector('#stampSel')) v.querySelector('#stampSel').value = String(first.id);
+      fileDataUrl(first.file_id).then((src) => { p.stamp.data = src; renderPreview(); }).catch(() => {});
+    }
+    renderPreview();
+  };
+  if (v.querySelector('#stampSel')) v.querySelector('#stampSel').onchange = async (e) => {
+    const stamp = sharedStamps.find((s) => Number(s.id) === Number(e.target.value));
+    if (!stamp) return;
+    p.stamp.stamp_id = stamp.id;
+    p.stamp.file_id = stamp.file_id;
+    p.stamp.name = stamp.name;
+    p.stamp.on = true;
+    p.stamp.data = '';
+    if (v.querySelector('#stampOn')) v.querySelector('#stampOn').checked = true;
+    renderPreview();
+    try {
+      p.stamp.data = await fileDataUrl(stamp.file_id);
+      const legacyOpt = e.target.querySelector('option[value=""]');
+      if (legacyOpt) legacyOpt.remove();
+      renderPreview();
+    } catch (err) { toast(err.message, true); }
+  };
   if (v.querySelector('#showSign')) v.querySelector('#showSign').onchange = (e) => { p.showSign = e.target.checked; renderPreview(); };
 
   // 任何输入都刷新预览

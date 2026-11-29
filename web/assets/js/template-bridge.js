@@ -58,6 +58,114 @@
     return companiesPromise;
   }
 
+  let stampsPromise = null;
+  async function sharedStamps() {
+    if (!stampsPromise) {
+      const token = localStorage.getItem('token');
+      stampsPromise = fetch('/api/stamps', {
+        credentials: 'same-origin',
+        headers: token ? { Authorization: 'Bearer ' + token } : {},
+      })
+        .then((r) => r.json())
+        .then((j) => (j && j.ok ? (j.data || []) : []))
+        .catch(() => []);
+    }
+    return stampsPromise;
+  }
+
+  async function stampDataUrl(fileId) {
+    const token = localStorage.getItem('token');
+    const res = await fetch('/api/files/' + fileId + '/raw' + (token ? '?token=' + encodeURIComponent(token) : ''), { credentials: 'same-origin' });
+    if (!res.ok) throw new Error('章图读取失败 ' + res.status);
+    const blob = await res.blob();
+    return await new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result || ''));
+      r.onerror = () => reject(new Error('章图读取失败'));
+      r.readAsDataURL(blob);
+    });
+  }
+
+  function applyTemplateStamp(src, stamp, turnOn) {
+    if (typeof window.__centralApplyStamp !== 'function') return false;
+    window.__centralApplyStamp(src, stamp.id, stamp.file_id, stamp.name, turnOn);
+    return true;
+  }
+
+  async function installStampPicker() {
+    if (TYPE === 'delivery') return;
+    const marker = document.querySelector('#btnStampUp');
+    const card = marker && marker.closest && marker.closest('.card');
+    if (!card) return;
+
+    const list = await sharedStamps();
+    const stateNow = readDraft();
+    const sst = (stateNow && stateNow.stamp) || {};
+    let selected = list.find((s) => Number(s.id) === Number(sst.stamp_id)
+      || (sst.file_id && Number(s.file_id) === Number(sst.file_id)));
+    const hasOwnStamp = !!(sst.data && !sst.stamp_id && !sst.file_id);
+    const isNewDoc = !Number(meta.docId);
+    const legacyUnselected = !selected && !hasOwnStamp && !isNewDoc;
+    if (!selected && !hasOwnStamp && list.length && isNewDoc) {
+      const co = await resolveCompany(stateNow);
+      selected = list.find((s) => co && Number(s.file_id) === Number(co.stamp_file_id)) || list[0];
+    }
+
+    const row = document.createElement('div');
+    row.className = 'rowline';
+    row.style.marginTop = '0';
+    const optionHtml = [
+      (hasOwnStamp || legacyUnselected) ? '<option value="" selected>单据原有章（保留）</option>' : '',
+      ...list.map((s) => `<option value="${s.id}" ${selected && Number(selected.id) === Number(s.id) ? 'selected' : ''}>${String(s.name || '电子章').replace(/[&<>"']/g, '')}${s.owner_name ? ' · ' + String(s.owner_name).replace(/[&<>"']/g, '') : ''}</option>`),
+    ].join('');
+    row.innerHTML = `<span class="lbl" style="text-align:left;margin:0">共享电子章</span>
+      <select class="field" id="centralStampPick" style="max-width:320px">${optionHtml || '<option value="">暂无共享电子章</option>'}</select>
+      <span class="tiny" id="centralStampHint">全系统共用；上传人和管理员可修改 / 删除</span>`;
+    const uploadRow = marker.closest('.rowline');
+    card.insertBefore(row, uploadRow || null);
+    if (uploadRow) uploadRow.style.display = 'none';
+    card.querySelectorAll('.pnote').forEach((p) => { p.style.display = 'none'; });
+
+    const pick = row.querySelector('#centralStampPick');
+    const hint = row.querySelector('#centralStampHint');
+    if (meta.locked) pick.disabled = true;
+    if (!list.length) {
+      hint.textContent = '还没有共享电子章，请先在左侧「电子章」页上传';
+      return;
+    }
+
+    const pickStamp = async (stamp, turnOn) => {
+      try {
+        const src = await stampDataUrl(stamp.file_id);
+        if (!applyTemplateStamp(src, stamp, turnOn)) {
+          hint.textContent = '模板尚未准备好，请关闭后重新打开';
+          return false;
+        }
+        return true;
+      } catch (e) {
+        hint.textContent = e.message || '章图读取失败';
+        return false;
+      }
+    };
+
+    if (selected && !sst.data) {
+      await pickStamp(selected, !!sst.on);
+    }
+
+    pick.addEventListener('change', async () => {
+      const stamp = list.find((s) => Number(s.id) === Number(pick.value));
+      if (!stamp) return;
+      pick.disabled = true;
+      const ok = await pickStamp(stamp, true);
+      pick.disabled = false;
+      if (ok) {
+        const legacyOpt = pick.querySelector('option[value=""]');
+        if (legacyOpt) legacyOpt.remove();
+        hint.textContent = '已选择：' + stamp.name;
+      }
+    });
+  }
+
   async function resolveCompany(state) {
     const list = await companies();
     if (TYPE === 'delivery') {
@@ -343,6 +451,7 @@
     arrangeTopbar();
     applyLockedUi();
     ready();
+    setTimeout(() => { installStampPicker().catch(() => { /* 章库不可用时保持模板原行为 */ }); }, 60);
     setTimeout(() => {
       try {
         const s = currentState();

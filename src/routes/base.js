@@ -41,7 +41,7 @@ export function register(router) {
   router.post('/api/companies/:id/:kind', async (ctx) => {
     const id = Number(ctx.params.id);
     const kind = ctx.params.kind;
-    if (!['logo', 'stamp'].includes(kind)) throw bad('只能上传 logo 或 stamp');
+    if (kind !== 'logo') throw bad('电子章请到电子章库上传，公司主体只维护 Logo');
     const c = get('SELECT * FROM companies WHERE id=?', id);
     if (!c) throw notFound('公司主体不存在');
     const form = await ctx.form();

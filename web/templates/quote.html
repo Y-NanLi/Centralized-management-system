@@ -476,7 +476,7 @@ table.edit .mvBtn:hover{color:var(--accent)}
           <div class="card-title">电子章<span class="sub">默认压在条款区，打印与导出 Word 都带</span></div>
           <div class="rowline" style="margin-top:0">
             <label class="check"><input type="checkbox" data-k="stamp.on">加盖电子合同章</label>
-            <span class="tiny">按当前公司主体取章：捷信通 / 悦智乐 / 安驰；「只要文字」没有章</span>
+            <span class="tiny">从全系统共享电子章库选择；没有合适的章可在「电子章」页上传</span>
           </div>
           <div class="rowline">
             <button class="btn" id="btnStampUp" type="button">上传我的章</button>
@@ -676,7 +676,11 @@ function stampUpSave() {
     return false;
   }
 }
-function stampSrcFor(co) { return (STAMPUP[co] || STAMPS[co] || ''); }
+function stampSrcFor(co) {
+  const own = st && st.stamp && st.stamp.data;
+  if (own && String(own).indexOf('data:image') === 0) return own;
+  return (STAMPUP[co] || STAMPS[co] || '');
+}
 /* 把任意图片处理成「去白底 + 裁成正方形 + 长边≤1024px」的透明 PNG */
 function stampProcessImage(im, done) {
   const W = im.naturalWidth || im.width, H = im.naturalHeight || im.height;
@@ -839,6 +843,18 @@ function loadState() {
 }
 
 let st = loadState();
+/* 集中管理系统桥接：选择共享电子章后，把章图快照写入当前单据 */
+window.__centralApplyStamp = function (src, id, fileId, name, turnOn) {
+  st.stamp = st.stamp || { on: false, size: 42, dx: 0, dy: 0, rot: 0 };
+  st.stamp.data = src || '';
+  st.stamp.stamp_id = id || '';
+  st.stamp.file_id = fileId || '';
+  st.stamp.name = name || '';
+  if (turnOn) st.stamp.on = true;
+  syncForm();
+  render();
+  autoSave();
+};
 let zoom = 0;          // 0 = 自动适应
 let saveTimer = null;
 
@@ -1001,7 +1017,7 @@ function render() {
   const co = COMPANIES[st.company] || COMPANIES.none;
   const logo = co.logo || '';
   const stampSrc = (st.stamp && st.stamp.on) ? stampSrcFor(st.company) : '';
-  const stampImg = stampSrc ? '<img class="stampImg" src="' + stampSrc + '" alt="">' : '';
+  const stampImg = stampSrc ? '<img class="stampImg" src="' + esc(stampSrc) + '" alt="">' : '';
   const termBody = termLinesHtml() + (st.remark ? '<div class="remark">备注：' + esc(st.remark) + '</div>' : '');
   const hasTerms = termBody.trim() !== '';
   $('#doc').dataset.co = st.company;

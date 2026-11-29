@@ -6,6 +6,7 @@ async function loadBase() {
   state.companies = await api('/companies');
   state.customers = state.user && state.user.role === 'warehouse' ? [] : await api('/customers');
   state.products = await api('/products');
+  state.stamps = state.user && state.user.role !== 'guest' ? await api('/stamps') : [];
   state.owners = state.user && state.user.role === 'admin' ? await api('/owners') : [];
 }
 
@@ -17,6 +18,7 @@ const NAV = [
   { key: 'warehouse', label: '仓库打单', icon: '▣', href: '#/warehouse', warehouse: true },
   { key: 'customers', label: '客户档案', icon: '◎', href: '#/customers' },
   { key: 'products', label: '货品库', icon: '▦', href: '#/products' },
+  { key: 'stamps', label: '电子章', icon: '◉', href: '#/stamps' },
   { key: 'files', label: '文件库', icon: '▧', href: '#/files' },
   { key: 'recycle', label: '回收站', icon: '♻', href: '#/recycle' },
   { key: 'users', label: '用户管理', icon: '◍', href: '#/users', admin: true },
@@ -32,6 +34,7 @@ function renderShell() {
     if (isWh) return n.key === 'warehouse';
     return (!n.admin || state.user.role === 'admin')
       && (!n.warehouse || ['admin', 'warehouse'].includes(state.user.role))
+      && (state.user.role !== 'guest' || n.key !== 'stamps')
       && (!hideSettings || n.key !== 'settings');
   }).map((n) => `
     <a class="nav-item" data-nav="${n.key}" href="${n.href}"><span class="ic">${n.icon}</span>${n.label}</a>`).join('');

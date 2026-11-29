@@ -43,7 +43,8 @@ export function assertOwner(user, row, field = 'owner_id') {
   return row;
 }
 
-/** 公司 Logo / 电子章属于全公司共用资源，不受个人文件库隔离影响。 */
+/** 公司 Logo / 电子章库属于全公司共用资源，不受个人文件库隔离影响。 */
 export function isCompanyAsset(fileId) {
-  return !!get('SELECT id FROM companies WHERE logo_file_id=? OR stamp_file_id=? LIMIT 1', fileId);
+  return !!get('SELECT id FROM companies WHERE logo_file_id=? OR stamp_file_id=? LIMIT 1', fileId, fileId)
+    || !!get('SELECT id FROM stamps WHERE file_id=? AND deleted_at IS NULL LIMIT 1', fileId);
 }

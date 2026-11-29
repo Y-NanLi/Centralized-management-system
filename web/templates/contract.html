@@ -420,7 +420,7 @@ table.edit tbody tr.sel td.amt{background:#dbe8fb}
           <div class="card-title">电子章<span class="sub">默认压在「供货方（盖章）」处，打印与导出 Word 都带</span></div>
           <div class="rowline" style="margin-top:0">
             <label class="check"><input type="checkbox" data-k="stamp.on">加盖电子合同章</label>
-            <span class="tiny">捷信通章已内嵌；悦智乐 / 安驰需自己上传</span>
+            <span class="tiny">从全系统共享电子章库选择；没有合适的章可在「电子章」页上传</span>
           </div>
           <div class="rowline">
             <button class="btn" id="btnStampUp" type="button">上传我的章</button>
@@ -605,6 +605,19 @@ function setPath(obj, path, val) {
 }
 
 let st = defState();
+/* 集中管理系统桥接：选择共享电子章后，把章图快照写入当前单据 */
+window.__centralApplyStamp = function (src, id, fileId, name, turnOn) {
+  st.stamp = st.stamp || { on: false, size: 40, dx: 0, dy: 0, rot: 0 };
+  st.stamp.data = src || '';
+  st.stamp.stamp_id = id || '';
+  st.stamp.file_id = fileId || '';
+  st.stamp.name = name || '';
+  if (turnOn) st.stamp.on = true;
+  if (typeof window.syncForm === 'function') window.syncForm();
+  else if (typeof syncForm === 'function') syncForm();
+  if (typeof render === 'function') render();
+  if (typeof autoSave === 'function') autoSave();
+};
 
 function normalizeState(raw) {
   const d = defState();
@@ -747,6 +760,8 @@ function signHtml() {
 }
 
 function stampSrcFor() {
+  const own = st && st.stamp && st.stamp.data;
+  if (own && String(own).indexOf('data:image') === 0) return own;
   const co = st.company || 'jxt';
   let up = '';
   try { up = localStorage.getItem(KEY_STAMP + '-' + co) || ''; } catch (e) { }
@@ -763,7 +778,7 @@ function stampHtml() {
   const dy = num(st.stamp.dy) || 0;
   const rot = Math.max(-60, Math.min(60, num(st.stamp.rot) || 0));
   const top = -3 - dy;
-  return '<img class="stampImg" src="' + src + '" alt="" style="width:' + size + 'mm;height:' + size + 'mm;' +
+  return '<img class="stampImg" src="' + esc(src) + '" alt="" style="width:' + size + 'mm;height:' + size + 'mm;' +
     'left:' + dx + 'mm;top:' + top + 'mm;transform:rotate(' + rot + 'deg)">';
 }
 

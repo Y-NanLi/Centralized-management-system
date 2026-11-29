@@ -7,6 +7,7 @@ import { pageDocNew, pageDocEdit } from './js/editor.js';
 import { pagePrint } from './js/print.js';
 import { pageCustomers, pageCustomer } from './js/pages/customers.js';
 import { pageProducts } from './js/pages/products.js';
+import { pageStamps } from './js/pages/stamps.js';
 import { pageFiles } from './js/pages/files.js';
 import { pageWarehouse } from './js/pages/warehouse.js';
 import { pageRecycle } from './js/pages/recycle.js';
@@ -23,6 +24,7 @@ const routes = {
   '/customers': pageCustomers,
   '/customer': pageCustomer,
   '/products': pageProducts,
+  '/stamps': pageStamps,
   '/files': pageFiles,
   '/warehouse': pageWarehouse,
   '/recycle': pageRecycle,
@@ -125,6 +127,10 @@ async function route() {
     return;
   }
   if (state.user.role === 'sales' && SALES_BLOCKED.has(r.path)) {
+    location.hash = '#/dashboard';
+    return;
+  }
+  if (state.user.role === 'guest' && r.path === '/stamps') {
     location.hash = '#/dashboard';
     return;
   }

@@ -23,7 +23,7 @@ async function pageFiles(q, my) {
   }).join('');
   const ownerOpts = state.user.role === 'admin' ? `<select class="input" id="selFileOwner" style="width:150px"><option value="">全部成员</option>${state.owners.map((o) => `<option value="${o.id}" ${String(o.id) === owner ? 'selected' : ''}>${esc(o.display_name)}${o.role === 'guest' ? '（游客）' : ''}</option>`).join('')}</select>` : '';
   const catHref = (k) => '#/files?' + new URLSearchParams({ ...(k ? { cat: k } : {}), ...(owner ? { owner } : {}) }).toString();
-  const v = view(`<div class="page-head"><div><h2>${owner ? '成员文件库' : '文件库'}</h2><div class="desc">合同扫描件、发票、送货回单等；${owner ? '管理员查看指定成员的文件' : '每个账号只看自己的文件，公司 Logo 与电子章共用'}</div></div>
+  const v = view(`<div class="page-head"><div><h2>${owner ? '成员文件库' : '文件库'}</h2><div class="desc">合同扫描件、发票、送货回单等；${owner ? '管理员查看指定成员的文件' : '每个账号只看自己的文件，公司 Logo 共用；电子章请到「电子章」页管理'}</div></div>
       ${owner ? '<div class="tiny">正在查看成员文件，上传请切回“全部成员”</div>' : '<div class="actions"><button class="btn primary" id="btnUpload">+ 上传文件</button></div>'}</div>
     <div class="card"><div class="toolbar">
       ${cats.map(([k, l]) => `<a class="btn sm ${k === cat ? 'primary' : ''}" href="${catHref(k)}">${l}</a>`).join('')}

@@ -512,3 +512,20 @@ table.tb tr.chain-member:hover td{background:#f7fbff}
 .tpl-spin{width:18px;height:18px;border:2px solid #d0d5dd;border-top-color:#2563eb;border-radius:50%;animation:tplSpin .8s linear infinite}
 @keyframes tplSpin{to{transform:rotate(360deg)}}
 
+/* 电子章库 */
+.stamp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.stamp-card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;min-width:0}
+.stamp-thumb{height:150px;border:1px solid #e8edf5;border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden;
+  background-color:#fafbfd;background-image:linear-gradient(45deg,#f0f3f8 25%,transparent 25%,transparent 75%,#f0f3f8 75%),
+  linear-gradient(45deg,#f0f3f8 25%,transparent 25%,transparent 75%,#f0f3f8 75%);
+  background-size:14px 14px;background-position:0 0,7px 7px}
+.stamp-thumb img{max-width:94%;max-height:94%;object-fit:contain}
+.stamp-meta{margin-top:10px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.stamp-meta b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stamp-meta span{font-size:11.5px;color:var(--muted)}
+.stamp-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+@media (max-width:600px){
+  .stamp-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .stamp-card{padding:9px}
+  .stamp-thumb{height:125px}
+}

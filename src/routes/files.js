@@ -9,6 +9,9 @@ function sendFile(ctx, attachment) {
   const row = fileById(Number(ctx.params.id));
   if (!row) throw notFound('文件不存在');
   if (row.deleted_at) throw notFound('文件已删除');
+  if (ctx.user.role === 'guest' && get('SELECT id FROM stamps WHERE file_id=? AND deleted_at IS NULL LIMIT 1', row.id)) {
+    throw notFound('文件不存在');
+  }
   if (!isAdmin(ctx.user) && !isCompanyAsset(row.id)) assertOwner(ctx.user, row);
   const full = absFile(row);
   if (!fs.existsSync(full)) throw notFound('文件已丢失');
@@ -57,6 +60,9 @@ export function register(router) {
     if (!row) throw notFound('文件不存在');
     if (row.deleted_at) throw notFound('文件已删除');
     if (!isAdmin(ctx.user) && !isCompanyAsset(id)) assertOwner(ctx.user, row);
+    if (get('SELECT id FROM stamps WHERE file_id=? AND deleted_at IS NULL LIMIT 1', id)) {
+      throw bad('该电子章在共享章库中使用，请到电子章页修改或删除');
+    }
     const used = get('SELECT document_id FROM document_files WHERE file_id=? LIMIT 1', id)
       || get('SELECT customer_id FROM customer_files WHERE file_id=? LIMIT 1', id)
       || get('SELECT id FROM companies WHERE logo_file_id=? OR stamp_file_id=? LIMIT 1', id, id);

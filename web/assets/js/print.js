@@ -29,7 +29,9 @@ const dateText = (v) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || ''));
   return m ? m[1] + '/' + m[2] + '/' + m[3] : (v || '');
 };
-const stampSrc = (p, co) => (p.stamp && p.stamp.data) || (co && co.stamp_file_id ? fileUrl(co.stamp_file_id) : '');
+const stampSrc = (p, co) => (p.stamp && p.stamp.data)
+  || (p.stamp && p.stamp.file_id ? fileUrl(p.stamp.file_id) : '')
+  || (co && co.stamp_file_id ? fileUrl(co.stamp_file_id) : '');
 const logoUrl = (co) => (co && co.logo_file_id ? fileUrl(co.logo_file_id) : '');
 
 /* ---------------- 报价单（模板：报价单生成器） ---------------- */
@@ -73,7 +75,7 @@ function quoteSheet(d, co) {
 
   const stampOn = p.stamp && p.stamp.on;
   const sSrc = stampSrc(p, co);
-  const sImg = stampOn && sSrc ? `<img class="stampImg" src="${sSrc}" alt="">` : '';
+  const sImg = stampOn && sSrc ? `<img class="stampImg" src="${esc(sSrc)}" alt="">` : '';
   const logo = p.showLogo !== false && logoUrl(co);
 
   return `<div class="a4 quote-doc" data-co="${esc(co.code)}" style="--kt:${pct(p.meta && p.meta.fsTitle)};--ki:${pct(p.meta && p.meta.fsInfo)};--km:${pct(p.meta && p.meta.fsItem)};--stSize:${Math.min(80, Math.max(20, n(p.stamp && p.stamp.size) || 42))}mm;--stDX:${n(p.stamp && p.stamp.dx)}mm;--stDY:${n(p.stamp && p.stamp.dy)}mm;--stRot:${Math.max(-60, Math.min(60, n(p.stamp && p.stamp.rot)))}deg">
@@ -151,7 +153,7 @@ function contractSheet(d, co) {
         <tr><td>电　　话：${esc(self.phone || co.phone || '')}</td><td>电　　话：${esc(cust.phone || '')}</td></tr>
         <tr><td>签订日期：${esc(signDate)}</td><td>签订日期：${esc(signDate)}</td></tr>
       </table>
-      ${stampOn && sSrc ? `<img class="stampImg" src="${sSrc}" alt="" style="width:${size}mm;height:${size}mm;left:${n(st.dx)}mm;top:${-3 - n(st.dy)}mm;transform:rotate(${Math.max(-60, Math.min(60, n(st.rot)))}deg)">` : ''}
+      ${stampOn && sSrc ? `<img class="stampImg" src="${esc(sSrc)}" alt="" style="width:${size}mm;height:${size}mm;left:${n(st.dx)}mm;top:${-3 - n(st.dy)}mm;transform:rotate(${Math.max(-60, Math.min(60, n(st.rot)))}deg)">` : ''}
     </div>` : ''}
   </div>`;
 }

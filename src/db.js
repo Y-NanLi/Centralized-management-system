@@ -108,6 +108,20 @@ CREATE TABLE IF NOT EXISTS files (
 );
 CREATE INDEX IF NOT EXISTS idx_files_owner ON files(owner_id);
 
+CREATE TABLE IF NOT EXISTS stamps (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  file_id INTEGER NOT NULL,
+  owner_id INTEGER,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT,
+  deleted_by INTEGER,
+  UNIQUE(file_id)
+);
+CREATE INDEX IF NOT EXISTS idx_stamps_owner ON stamps(owner_id);
+CREATE INDEX IF NOT EXISTS idx_stamps_deleted ON stamps(deleted_at);
+
 CREATE TABLE IF NOT EXISTS document_files (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   document_id INTEGER NOT NULL,
@@ -187,6 +201,13 @@ if (fallbackOwner) {
   db.prepare('UPDATE products SET owner_id=? WHERE owner_id IS NULL').run(fallbackOwner.id);
   db.prepare('UPDATE documents SET owner_id=? WHERE owner_id IS NULL').run(fallbackOwner.id);
   db.prepare('UPDATE files SET owner_id=? WHERE owner_id IS NULL').run(fallbackOwner.id);
+}
+
+/* ---------- v1.16 电子章库：把原公司主体的单枚章迁入全系统共享章库 ---------- */
+if (fallbackOwner) {
+  db.prepare(`INSERT OR IGNORE INTO stamps (name,file_id,owner_id,created_at,updated_at)
+    SELECT COALESCE(NULLIF(short_name,''), name) || '电子章', stamp_file_id, ?, ?, ?
+    FROM companies WHERE stamp_file_id IS NOT NULL`).run(fallbackOwner.id, nowISO(), nowISO());
 }
 db.exec('DROP INDEX IF EXISTS idx_customers_name');
 db.exec('DROP INDEX IF EXISTS idx_products_name_spec');
