@@ -12,7 +12,12 @@ async function pageDocs(q, my) {
   const to = q.get('to') || '';
   const customerId = q.get('customer_id') || '';
   const quick = q.get('quick') || '';
-  const owner = state.user.role === 'admin' ? (q.get('owner') || '') : '';
+  // 管理员默认只看自己的单据；?owner=all 或选择“全部成员”才看全量，?owner=<id> 看指定成员
+  const ownerQ = state.user.role === 'admin' ? (q.get('owner') || '') : '';
+  const allMode = ownerQ === 'all';
+  const owner = state.user.role === 'admin' ? (allMode ? '' : (ownerQ || String(state.user.id))) : '';
+  const ownerParam = state.user.role === 'admin' ? (allMode ? 'all' : owner) : '';
+  const viewingOther = !!owner && owner !== String(state.user.id);
   const page = Number(q.get('page') || 1);
   const params = new URLSearchParams();
   if (type) params.set('type', type);
@@ -22,7 +27,7 @@ async function pageDocs(q, my) {
   if (to) params.set('to', to);
   if (customerId) params.set('customer_id', customerId);
   if (quick) params.set('quick', quick);
-  if (owner) params.set('owner', owner);
+  if (ownerParam) params.set('owner', ownerParam);
   params.set('page', page);
   const data = await api('/documents?' + params.toString());
   if (my !== seq) return;
@@ -32,8 +37,12 @@ async function pageDocs(q, my) {
     : Object.values(state.meta.statuses).flat().filter((s, i, arr) => arr.findIndex((x) => x.key === s.key) === i)
       .map((s) => `<option value="${s.key}" ${s.key === status ? 'selected' : ''}>${s.label}</option>`).join('');
 
-  const ownerOpts = state.user.role === 'admin' ? `<option value="">全部成员</option>` + state.owners.map((o) =>
-    `<option value="${o.id}" ${String(o.id) === owner ? 'selected' : ''}>${esc(o.display_name)}${o.role === 'guest' ? '（游客）' : ''}</option>`).join('') : '';
+  const ownerOpts = state.user.role === 'admin'
+    ? `<option value="" ${!allMode && String(owner) === String(state.user.id) ? 'selected' : ''}>我的单据</option>
+       <option value="all" ${allMode ? 'selected' : ''}>全部成员</option>` + state.owners
+      .filter((o) => String(o.id) !== String(state.user.id))
+      .map((o) => `<option value="${o.id}" ${String(o.id) === owner ? 'selected' : ''}>${esc(o.display_name)}${o.role === 'guest' ? '（游客）' : ''}</option>`).join('')
+    : '';
   const customerOpts = `<option value="">全部客户</option>` + state.customers.map((c) =>
     `<option value="${c.id}" ${String(c.id) === customerId ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
   const quickOpts = [
@@ -103,14 +112,26 @@ async function pageDocs(q, my) {
 
   const pages = Math.max(1, data.pages || Math.ceil(data.total / data.page_size));
   const commonFilters = {
-    ...(owner ? { owner } : {}), ...(kw ? { q: kw } : {}), ...(status ? { status } : {}),
+    ...(ownerParam ? { owner: ownerParam } : {}), ...(kw ? { q: kw } : {}), ...(status ? { status } : {}),
     ...(from ? { from } : {}), ...(to ? { to } : {}), ...(customerId ? { customer_id: customerId } : {}),
   };
   const tabHref = (t) => '#/docs?' + new URLSearchParams({ ...commonFilters, ...(t ? { type: t } : {}) }).toString();
-  const title = owner ? `${(state.owners.find((o) => String(o.id) === owner) || {}).display_name || '成员'}的单据` : '单据中心';
+  const selfId = String(state.user.id);
+  const isAdmin = state.user.role === 'admin';
+  const title = !isAdmin || allMode
+    ? '单据中心'
+    : viewingOther
+      ? `${(state.owners.find((o) => String(o.id) === owner) || {}).display_name || '成员'}的单据`
+      : '我的单据';
+  const switchHref = '#/docs?' + new URLSearchParams({
+    ...commonFilters, owner: allMode ? selfId : 'all', ...(type ? { type } : {}),
+  }).toString();
   const v = view(`
-    <div class="page-head"><div><h2>${esc(title)}</h2><div class="desc">共 ${data.total} 张 · 编号全系统共用，遇到已占用号自动跳过 · 单击查看，双击编辑</div></div>
-      ${owner ? '<div class="tiny">正在查看成员单据，新建请切回“全部成员”</div>' : `<div class="actions"><button class="btn" data-new="quote">+ 报价单</button><button class="btn" data-new="contract">+ 合同</button><button class="btn primary" data-new="delivery">+ 送货单</button></div>`}</div>
+    <div class="page-head"><div><h2>${esc(title)}</h2><div class="desc">共 ${data.total} 张 · 编号全系统共用，遇到已占用号自动跳过 · 单击查看，双击编辑${isAdmin && allMode ? ' · 当前显示所有成员的单据' : ''}${viewingOther ? ' · 正在查看成员单据，新建请先切回“我的单据”' : ''}</div></div>
+      <div class="actions">
+        ${isAdmin ? `<a class="btn ghost" href="${switchHref}">${allMode ? '只看我的单据' : '显示所有成员单据'}</a>` : ''}
+        ${viewingOther ? '' : '<button class="btn" data-new="quote">+ 报价单</button><button class="btn" data-new="contract">+ 合同</button><button class="btn primary" data-new="delivery">+ 送货单</button>'}
+      </div></div>
     <div class="card">
       <div class="toolbar">
         <div style="display:flex;gap:4px;background:#f3f6fb;border-radius:9px;padding:3px">
@@ -134,8 +155,8 @@ async function pageDocs(q, my) {
         ${data.page < pages ? `<a class="btn sm" href="${hashWith(q, { page: data.page + 1 })}">下一页</a>` : ''}
       </div>
       <table class="tb"><thead><tr><th>类型</th><th>编号</th><th>客户</th><th>关联</th><th class="right">金额</th><th>状态</th><th>日期</th><th>制单人</th></tr></thead>
-      <tbody>${rows || `<tr><td colspan="8"><div class="empty"><b>暂无单据</b>${owner ? '该成员还没有单据' : '点右上角新建，或从旧系统导入备份'}</div></td></tr>`}</tbody></table>
-    </div>`, 'docs', '单据中心 / ' + (type ? typeLabel(type) : (owner ? '成员筛选' : '全部')));
+      <tbody>${rows || `<tr><td colspan="8"><div class="empty"><b>暂无单据</b>${viewingOther ? '该成员还没有单据' : allMode ? '所有成员都还没有单据' : '点右上角新建，或从旧系统导入备份'}</div></td></tr>`}</tbody></table>
+    </div>`, 'docs', '单据中心 / ' + (type ? typeLabel(type) : (viewingOther ? '成员筛选' : (allMode ? '全部成员' : (isAdmin ? '我的单据' : '全部')))));
 
   v.querySelectorAll('[data-new]').forEach((b) => b.onclick = () => { location.hash = `#/doc/new?type=${b.dataset.new}`; });
   v.querySelectorAll('tr[data-id]').forEach((tr) => {
@@ -163,7 +184,9 @@ async function pageDocs(q, my) {
     if (fd.get('from')) np.set('from', fd.get('from'));
     if (fd.get('to')) np.set('to', fd.get('to'));
     if (fd.get('customer_id')) np.set('customer_id', fd.get('customer_id'));
-    if (fd.get('owner')) np.set('owner', fd.get('owner'));
+    const ow = fd.get('owner');
+    if (ow === 'all') np.set('owner', 'all');
+    else if (ow && ow !== selfId) np.set('owner', ow);
     location.hash = '#/docs' + (np.toString() ? '?' + np.toString() : '');
   };
 }
