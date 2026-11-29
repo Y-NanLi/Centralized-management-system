@@ -1,6 +1,6 @@
 # 集中管理系统（报价 / 合同 / 送货单）
 
-> 当前版本：**v1.16.0**（2026-11-29）
+> 当前版本：**v1.16.1**（2026-11-29）
 
 把原来三个「单文件 HTML + 浏览器 localStorage」工具的数据，统一收拢到一台服务器上：
 **一套客户档案、一套货品库、一条报价 → 合同 → 送货单的业务链、一个文件库、一套账号权限**。
@@ -222,10 +222,11 @@ Compress-Archive -Path .\data -DestinationPath "D:\backup\jizhong-$(Get-Date -Fo
 | 仓库打单 / 接收 / 完成 | 只读查看 | ✗ | ✓ 接收、编辑、打印、完成 | ✗ |
 | 回收站按成员筛选 | ✓ | ✗ | ✗ | ✗ |
 | 导入旧数据 | ✓（归本人） | ✗ | ✗ | ✗ |
-| 修改公司主体 / Logo / 电子章 | ✓ | ✗ | ✗ | ✗ |
+| 修改公司主体 / Logo | ✓ | ✗ | ✗ | ✗ |
+| 电子章上传 / 管理 | ✓（全部章） | ✓（本人上传的章） | ✗ | ✗ |
 | 用户管理 / 查看成员列表 | ✓ | ✗ | ✗ | ✗ |
 
-普通账号之间的客户、货品、单据、文件互不可见；公司 Logo / 电子章属于公司共用资源，所有登录账号都可读取。管理员是唯一拥有跨成员数据、导入导出和系统设置权限的角色，可通过 `?owner=<用户id>` 查看指定成员，不带该参数时看全部成员。
+普通账号之间的客户、货品、单据、文件互不可见；公司 Logo 与共享电子章库对所有登录账号可读，电子章只有上传人和管理员能重命名、换图、删除。管理员是唯一拥有跨成员数据、导入导出和系统设置权限的角色，可通过 `?owner=<用户id>` 查看指定成员，不带该参数时看全部成员。
 
 ---
 
@@ -243,7 +244,11 @@ Compress-Archive -Path .\data -DestinationPath "D:\backup\jizhong-$(Get-Date -Fo
 | GET | `/api/owners` | 管理员成员列表（含已有数据的游客），用于工作台/单据筛选 |
 | GET | `/api/companies` | 公司主体 |
 | PUT | `/api/companies/:id` | 修改主体（仅管理员） |
-| POST | `/api/companies/:id/logo\|stamp` | 上传 Logo / 电子章 |
+| POST | `/api/companies/:id/logo` | 上传公司 Logo（仅管理员） |
+| GET/POST | `/api/stamps` | 共享电子章列表 / 多文件上传（admin、sales、warehouse） |
+| PUT | `/api/stamps/:id` | 重命名电子章（上传人或管理员） |
+| POST | `/api/stamps/:id/image` | 更换章图（上传人或管理员） |
+| DELETE | `/api/stamps/:id` | 软删除电子章（上传人或管理员） |
 | GET/POST/PUT/DELETE | `/api/customers` | 客户档案；按 `created_by` 隔离，管理员可加 `?owner=` |
 | GET/POST/PUT/DELETE | `/api/products` | 货品库；全系统共享，仅创建人可修改/删除，管理员可按 `owner` 筛选查看 |
 | GET | `/api/documents` | 单据列表（`type/status/q/from/to/customer_id/quick/page/page_size`；管理员可加 `owner`）；按业务链整组分页，返回 `pages` |
@@ -261,7 +266,7 @@ Compress-Archive -Path .\data -DestinationPath "D:\backup\jizhong-$(Get-Date -Fo
 | GET | `/api/documents/:id/chain` | 关联链路 |
 | POST | `/api/documents/:id/files` | 上传附件（multipart），文件归属单据 owner |
 | POST | `/api/files` | 上传到本人文件库 |
-| GET | `/api/files/:id/raw\|download` | 查看 / 下载；公司 Logo/电子章全公司可读 |
+| GET | `/api/files/:id/raw\|download` | 查看 / 下载；公司 Logo 与共享电子章文件对所有登录账号可读 |
 | GET | `/api/dashboard` | 工作台统计；普通用户只统计本人，管理员可加 `?owner=` |
 | GET | `/api/export/backup` | 导出结构化数据 JSON（仅管理员；可带 `owner` 导出指定成员，不带导出全部） |
 | POST | `/api/import/legacy` | 导入旧工具备份 JSON，数据归当前账号 |
@@ -277,7 +282,7 @@ Compress-Archive -Path .\data -DestinationPath "D:\backup\jizhong-$(Get-Date -Fo
 - 明细表列宽拖拽、三块字号微调（版式目前是固定的一套）
 - 直接导出可编辑 `.docx`（现在走浏览器打印 / 另存 PDF）
 - 送货单默认使用 **214.7×139.8mm 三联纸**（针式打印机），也可在模板里切 A4；明细默认 7 列：序号、存货编号、存货名称、规格型号、单位、数量、项目编号
-- 电子章的上传去白底处理（现在是上传原图直接用，建议上传已去底的 PNG）
+- 电子章支持 PNG / JPEG / WebP / GIF / BMP；上传页会自动去白底、裁透明边并统一输出透明 PNG，不支持 SVG
 
 这些都在 `docs/系统设计.md` 的「后续演进」里列了优先级。
 
@@ -291,7 +296,7 @@ Compress-Archive -Path .\data -DestinationPath "D:\backup\jizhong-$(Get-Date -Fo
 
 **打印出来有空白第二页**：送货单默认三联纸：打印面板纸张选「三联纸 214.7×139.8mm」（系统里可能显示为 21.47×13.98cm）、缩放 100%、边距「无」、关闭页眉页脚；报价单和合同选 A4。
 
-**同事看不到我上传的章**：章存在服务器（公司主体里），所有人共用；旧工具是存在各自浏览器里的，这点已经改了。
+**同事看不到我上传的章**：电子章保存在服务器的共享章库里，所有账号都能看到并选用；但只有上传人和管理员能重命名、换图或删除。
 
 ---
 
@@ -299,6 +304,7 @@ Compress-Archive -Path .\data -DestinationPath "D:\backup\jizhong-$(Get-Date -Fo
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| v1.16.1 | 2026-11-29 | 仓库打单列表改为单击查看、双击编辑；待接收单双击时自动接收并进入编辑；处理中单据的“完成”按钮移到“打印”之后 |
 | v1.16.0 | 2026-11-29 | 电子章改为全系统共享章库：支持一次上传多张、报价/合同盖章时自行选择，章图随单据保存快照；只有上传人和管理员可重命名、换图、删除；旧公司主体单枚章自动迁移到共享章库 |
 | v1.15.1 | 2026-11-29 | 修复 Windows 双击启动：批处理改为 ASCII + CRLF，避免中文被拆成命令；启动脚本优先使用系统 Node.js 22，检测不到时自动下载官方便携版到 `runtime/node`，无需安装 Node；重复双击会提示已在运行并打开浏览器 |
 | v1.15.0 | 2026-11-29 | 移除“主管”身份，只保留管理员、业务员、仓库和游客；管理员是唯一拥有跨成员数据、系统设置、导入旧数据和导出备份的角色；历史主管账号如存在，启动时按最小权限转为业务员 |

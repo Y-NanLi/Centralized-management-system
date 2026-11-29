@@ -27,12 +27,12 @@ async function pageWarehouse(q, my) {
          ${printBtn}
          <a class="btn sm" href="#/doc?id=${d.id}">查看</a>`
         : w === 'received'
-          ? `<button class="btn sm primary" data-done="${d.id}">完成</button>
-           <a class="btn sm" href="#/doc/edit?id=${d.id}">编辑</a>
-           ${printBtn}`
+          ? `<a class="btn sm" href="#/doc/edit?id=${d.id}">编辑</a>
+           ${printBtn}
+           <button class="btn sm primary" data-done="${d.id}">完成</button>`
           : `<a class="btn sm" href="#/doc?id=${d.id}">查看</a>
            ${printBtn}`;
-    return `<tr data-id="${d.id}">
+    return `<tr class="clickable" data-id="${d.id}" data-w="${w}" title="${isWh ? '单击查看详情，双击进入编辑' : '单击查看详情'}">
       <td class="mono">${esc(d.doc_no)}</td>
       <td><b>${esc(d.customer_name || d.title || '—')}</b></td>
       <td class="tiny">${esc(d.owner_name || d.owner_username || '—')}</td>
@@ -47,7 +47,7 @@ async function pageWarehouse(q, my) {
   const pages = Math.max(1, Math.ceil(data.total / data.page_size));
   const tabHref = (s) => '#/warehouse?' + new URLSearchParams({ ...(s ? { status: s } : {}), ...(kw ? { q: kw } : {}) }).toString();
   const v = view(`
-    <div class="page-head"><div><h2>仓库打单</h2><div class="desc">${isWh ? '业务员提交送货单后，在这里接收、编辑、打印并完成；也可以不接收，直接手动新建送货单' : '管理员只读查看仓库队列；接收、编辑、打印和完成由仓库账号操作'}</div></div>
+    <div class="page-head"><div><h2>仓库打单</h2><div class="desc">${isWh ? '业务员提交送货单后，在这里接收、编辑、打印并完成；列表单击查看、双击编辑；也可以不接收，直接手动新建送货单' : '管理员只读查看仓库队列；单击可查看；接收、编辑、打印和完成由仓库账号操作'}</div></div>
       ${isWh ? '<button class="btn primary" id="btnNewWh" type="button">＋ 新建送货单</button>' : ''}
     </div>
     <div class="stat-grid" style="grid-template-columns:repeat(3,1fr)">
@@ -82,12 +82,15 @@ async function pageWarehouse(q, my) {
     location.hash = '#/warehouse?' + np.toString();
   };
   if (v.querySelector('#btnNewWh')) v.querySelector('#btnNewWh').onclick = () => { location.hash = '#/doc/new?type=delivery'; };
+
+  const receiveAndEdit = async (id) => {
+    await api(`/documents/${id}/warehouse`, { method: 'POST', body: { action: 'receive' } });
+    toast('已接收，进入编辑');
+    location.hash = '#/doc/edit?id=' + id;
+  };
+
   v.querySelectorAll('[data-receive]').forEach((b) => b.onclick = async () => {
-    try {
-      await api(`/documents/${b.dataset.receive}/warehouse`, { method: 'POST', body: { action: 'receive' } });
-      toast('已接收，进入编辑');
-      location.hash = '#/doc/edit?id=' + b.dataset.receive;
-    } catch (e) { toast(e.message, true); rerender(); }
+    try { await receiveAndEdit(b.dataset.receive); } catch (e) { toast(e.message, true); rerender(); }
   });
   v.querySelectorAll('[data-done]').forEach((b) => b.onclick = async () => {
     try { await api(`/documents/${b.dataset.done}/warehouse`, { method: 'POST', body: { action: 'done' } }); toast('已完成'); rerender(); } catch (e) { toast(e.message, true); }
@@ -102,6 +105,30 @@ async function pageWarehouse(q, my) {
       }
       location.hash = `#/doc/edit?id=${id}&print=1`;
     } catch (e) { toast(e.message, true); rerender(); }
+  });
+
+  v.querySelectorAll('tr[data-id]').forEach((tr) => {
+    let timer = 0;
+    tr.onclick = (e) => {
+      if (e.target.closest && e.target.closest('a, button, input, select, textarea')) return;
+      if (e.detail > 1) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => { location.hash = `#/doc?id=${tr.dataset.id}`; }, 300);
+    };
+    if (!isWh) return;
+    tr.ondblclick = async (e) => {
+      if (e.target.closest && e.target.closest('a, button, input, select, textarea')) return;
+      e.preventDefault();
+      clearTimeout(timer);
+      const id = tr.dataset.id;
+      try {
+        if (tr.dataset.w === 'pending') await receiveAndEdit(id);
+        else location.hash = `#/doc/edit?id=${id}`;
+      } catch (err) {
+        toast(err.message, true);
+        rerender();
+      }
+    };
   });
 }
 
