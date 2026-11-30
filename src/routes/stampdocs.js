@@ -59,7 +59,7 @@ function assertPdf(file) {
   if (head !== '%PDF-') throw bad('这个文件不是 PDF（内容不对）');
 }
 
-function sendFile(ctx, fileId, name) {
+function sendFile(ctx, fileId, name, inline) {
   const row = fileById(Number(fileId));
   if (!row || row.deleted_at) throw notFound('文件已丢失');
   const full = absFile(row);
@@ -67,7 +67,7 @@ function sendFile(ctx, fileId, name) {
   ctx.res.writeHead(200, {
     'Content-Type': row.mime || 'application/pdf',
     'Content-Length': row.size,
-    'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(name || row.name)}`,
+    'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(name || row.name)}`,
     'Cache-Control': 'private, max-age=60',
   });
   fs.createReadStream(full).pipe(ctx.res);
@@ -147,6 +147,14 @@ export function register(router) {
     audit(ctx.user.id, mode === 'seam' ? 'stampdoc.seam' : 'stampdoc.stamp', 'stampdoc',
       `${doc.title} / ${stamp.name}`, ctx.req.socket.remoteAddress);
     return docRow(doc.id);
+  }, { roles: ROLES });
+
+  /* 原文件在线预览（给盖章弹窗里的 pdf.js 用，inline 不触发下载） */
+  router.get('/api/stampdocs/:id/file', (ctx) => {
+    const doc = docRow(ctx.params.id);
+    if (!doc) throw notFound('文件不存在');
+    if (!canUse(doc, ctx.user)) throw forbidden('没有权限查看这个文件');
+    return sendFile(ctx, doc.file_id, doc.file_name || `${doc.title}.pdf`, true);
   }, { roles: ROLES });
 
   /* 下载已盖章结果；未盖章时下载原文件 */

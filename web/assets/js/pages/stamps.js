@@ -256,69 +256,315 @@ async function pageStamps(q, my) {
   });
 }
 
+/* 盖章弹窗：左边用 pdf.js 实时渲染合同页面，章可以鼠标拖动摆位置；右边是参数 */
+const PT_PER_MM = 2.834645;
+const PDFJS_ASSETS = {
+  cMapUrl: '/vendor/pdfjs/cmaps/',
+  cMapPacked: true,
+  standardFontDataUrl: '/vendor/pdfjs/standard_fonts/',
+  wasmUrl: '/vendor/pdfjs/wasm/',
+  iccUrl: '/vendor/pdfjs/iccs/',
+};
+let pdfjsMod = null;
+const pdfCache = { id: 0, doc: null, task: null };
+
+async function getPdfjs() {
+  if (!pdfjsMod) {
+    pdfjsMod = await import('../../../vendor/pdfjs/pdf.min.mjs');
+    pdfjsMod.GlobalWorkerOptions.workerSrc = new URL('../../../vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
+  }
+  return pdfjsMod;
+}
+
+/* 同一份合同的 PDF 只解析一次，换弹窗时再把旧的销毁 */
+async function getPdfDoc(id) {
+  if (pdfCache.id === id && pdfCache.doc) return pdfCache.doc;
+  if (pdfCache.id === id && pdfCache.task) return pdfCache.task;
+  const lib = await getPdfjs();
+  if (pdfCache.doc) { try { await pdfCache.doc.destroy(); } catch { /* 忽略 */ } }
+  pdfCache.id = id; pdfCache.doc = null;
+  const url = `/api/stampdocs/${id}/file${state.token ? '?token=' + encodeURIComponent(state.token) : ''}`;
+  pdfCache.task = lib.getDocument({ url, ...PDFJS_ASSETS }).promise.then((d) => {
+    if (pdfCache.id === id) pdfCache.doc = d;
+    return d;
+  });
+  return pdfCache.task;
+}
+
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+
 /* 盖章弹窗：single 单章 / seam 骑缝章 */
 function stampForm(doc, mode, stamps) {
   if (!stamps.length) { toast('先在上面上传一枚电子章', true); return; }
   const isSeam = mode === 'seam';
-  const opts = stamps.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
-  const pageOpts = Array.from({ length: doc.pages || 1 }, (_, i) => `<option value="${i + 1}" ${i + 1 === doc.pages ? 'selected' : ''}>第 ${i + 1} 页</option>`).join('');
-  const body = isSeam
-    ? `<div class="grid2">
+  const total = Math.max(1, Number(doc.pages) || 1);
+  const st = {
+    page: isSeam ? 1 : total,
+    x: 0.68, y: isSeam ? 0.5 : 0.18,
+    widthMm: 40, rotate: 0, side: 'right',
+    from: 1, to: total,
+    scale: 1, W: 0, H: 0, aspect: 1,
+  };
+
+  const opts = stamps.map((s) => `<option value="${s.id}" data-file="${s.file_id}">${esc(s.name)}</option>`).join('');
+  const pageOpts = (sel) => Array.from({ length: total }, (_, i) => `<option value="${i + 1}" ${i + 1 === sel ? 'selected' : ''}>第 ${i + 1} 页</option>`).join('');
+
+  const sideFields = isSeam
+    ? `<div class="field"><label>贴哪一侧</label><select class="input" id="sfSide"><option value="right">右侧边缘（常用）</option><option value="left">左侧边缘</option></select></div>
+       <div class="field"><label>页数范围</label><select class="input" id="sfRange"><option value="all">全部 ${total} 页</option><option value="custom">指定页码</option></select></div>
+       <div class="field" id="sfRangeBox" style="display:none"><label>从第几页到第几页</label>
+         <div style="display:flex;gap:6px;align-items:center"><input class="input" id="sfFrom" type="number" min="1" max="${total}" value="1" style="width:70px"> 到
+         <input class="input" id="sfTo" type="number" min="1" max="${total}" value="${total}" style="width:70px"></div></div>`
+    : `<div class="field"><label>盖在第几页</label><select class="input" id="sfPage">${pageOpts(st.page)}</select></div>
+       <div class="field"><label>角度</label><select class="input" id="sfRotate"><option value="0">正着盖</option><option value="15">顺时针 15°</option><option value="-15">逆时针 15°</option></select></div>`;
+
+  const body = `<div class="sf-wrap">
+      <div class="sf-left">
+        <div class="sf-stage" id="sfStage">
+          <div class="sf-canvas-box" id="sfBox">
+            <canvas id="sfCanvas"></canvas>
+            <div class="sf-sheet" id="sfSheet">
+              <div class="sf-stamp${isSeam ? ' seam' : ''}" id="sfStampBox"><img id="sfStampImg" alt=""></div>
+            </div>
+          </div>
+        </div>
+        <div class="sf-nav">
+          <button class="btn sm" id="sfPrev" type="button">‹ 上一页</button>
+          <span class="tiny" id="sfPageNow"></span>
+          <button class="btn sm" id="sfNext" type="button">下一页 ›</button>
+          <span class="spacer"></span>
+          <button class="btn sm" id="sfReset" type="button">复位</button>
+        </div>
+        <div class="sf-tip" id="sfTip">${isSeam ? '在预览里上下拖动可以调垂直位置；同一条边每页贴一条，叠起来是完整的圆。' : '在预览里按住章拖动调整位置，也可以直接点页面上想盖的地方。'}</div>
+      </div>
+      <div class="sf-side">
         <div class="field"><label>用哪枚章 *</label><select class="input" id="sfStamp">${opts}</select></div>
-        <div class="field"><label>贴哪一侧</label><select class="input" id="sfSide"><option value="right">右侧边缘（常用）</option><option value="left">左侧边缘</option></select></div>
-        <div class="field"><label>章直径（mm）</label><input class="input" id="sfWidth" type="number" min="10" max="120" step="1" value="40"></div>
-        <div class="field"><label>垂直位置</label><select class="input" id="sfY"><option value="0.5">居中</option><option value="0.72">偏上</option><option value="0.28">偏下</option></select></div>
-        <div class="field"><label>页数范围</label><select class="input" id="sfRange"><option value="all">全部 ${doc.pages} 页</option><option value="custom">指定页码</option></select></div>
-        <div class="field" id="sfRangeBox" style="display:none"><label>从第几页到第几页</label>
-          <div style="display:flex;gap:8px;align-items:center"><input class="input" id="sfFrom" type="number" min="1" max="${doc.pages}" value="1" style="width:80px"> 到
-          <input class="input" id="sfTo" type="number" min="1" max="${doc.pages}" value="${doc.pages}" style="width:80px"></div></div>
-        <div class="field" style="grid-column:1/-1"><div class="tiny" style="color:#6b7688">骑缝章会按页数把章竖着切成等分，每页贴一条，几页叠在一起就是完整的圆。至少 2 页才有意义。</div></div>
-      </div>`
-    : `<div class="grid2">
-        <div class="field"><label>用哪枚章 *</label><select class="input" id="sfStamp">${opts}</select></div>
-        <div class="field"><label>盖在第几页</label><select class="input" id="sfPage">${pageOpts}</select></div>
-        <div class="field"><label>位置</label><select class="input" id="sfPos">
-          <option value="0.68,0.18">右下（签字处，常用）</option>
-          <option value="0.32,0.18">左下</option>
-          <option value="0.5,0.5">正中</option>
-          <option value="0.7,0.75">右上</option>
-          <option value="0.3,0.78">左上</option>
-          <option value="0.68,0.45">右中</option>
-        </select></div>
-        <div class="field"><label>章直径（mm）</label><input class="input" id="sfWidth" type="number" min="10" max="120" step="1" value="40"></div>
-        <div class="field"><label>角度</label><select class="input" id="sfRotate"><option value="0">正着盖</option><option value="15">顺时针 15°</option><option value="-15">逆时针 15°</option></select></div>
-        <div class="field" style="grid-column:1/-1"><div class="tiny" style="color:#6b7688">章图会叠在 PDF 上，原文件保留；盖完可以下载，也可以再盖一次（每次生成新的文件）。</div></div>
-      </div>`;
+        ${sideFields}
+        <div class="field"><label>章直径 <span id="sfWidthVal" class="tiny">40 mm</span></label>
+          <input type="range" id="sfWidth" min="10" max="120" step="1" value="40" style="width:100%"></div>
+        <div class="tiny" id="sfPosText"></div>
+        <div class="tiny" style="color:#6b7688">${isSeam
+          ? '章会按覆盖页数竖切成等分，每页只贴自己那一条。至少 2 页才有意义。'
+          : '章图叠在 PDF 上，原文件保留；盖完可以下载，也能再盖一次（每次生成新文件）。'}</div>
+      </div>
+    </div>`;
+
   const m = modal({
     title: (isSeam ? '盖骑缝章 · ' : '盖章 · ') + doc.title,
     body,
     footer: '<button class="btn" data-close>取消</button><button class="btn primary" id="sfGo">开始盖章</button>',
+    wide: true,
   });
-  if (isSeam) {
-    const range = m.root.querySelector('#sfRange');
-    range.onchange = () => { m.root.querySelector('#sfRangeBox').style.display = range.value === 'custom' ? '' : 'none'; };
+
+  const $ = (s) => m.root.querySelector(s);
+  const canvas = $('#sfCanvas');
+  const ctx = canvas.getContext('2d');
+  const box = $('#sfBox');
+  const sheet = $('#sfSheet');
+  const stampBox = $('#sfStampBox');
+  const img = $('#sfStampImg');
+
+  const stampAt = (v) => stamps.find((s) => String(s.id) === String(v)) || stamps[0];
+
+  function place() {
+    if (!st.W) return;
+    const wPx = st.widthMm * PT_PER_MM * st.scale;
+    const hPx = wPx * (st.aspect || 1);
+    if (isSeam) {
+      const n = Math.max(1, st.to - st.from + 1);
+      const slice = Math.max(2, wPx / n);
+      const idx = Math.min(n - 1, Math.max(0, st.page - st.from));
+      stampBox.style.width = slice + 'px';
+      stampBox.style.height = hPx + 'px';
+      img.style.width = wPx + 'px';
+      img.style.height = hPx + 'px';
+      img.style.left = (-idx * slice) + 'px';
+      img.style.top = '0px';
+      stampBox.style.left = (st.side === 'right' ? st.W - slice : 0) + 'px';
+      stampBox.style.top = ((1 - st.y) * st.H - hPx / 2) + 'px';
+    } else {
+      stampBox.style.width = wPx + 'px';
+      stampBox.style.height = hPx + 'px';
+      img.style.width = '100%';
+      img.style.height = '100%';
+      img.style.left = '0px';
+      img.style.top = '0px';
+      stampBox.style.left = (st.x * st.W - wPx / 2) + 'px';
+      stampBox.style.top = ((1 - st.y) * st.H - hPx / 2) + 'px';
+    }
+    stampBox.style.transform = `rotate(${-st.rotate}deg)`;
+    $('#sfWidthVal').textContent = st.widthMm + ' mm';
+    $('#sfPosText').textContent = isSeam
+      ? `贴边垂直位置 ${Math.round(st.y * 100)}%`
+      : `水平 ${Math.round(st.x * 100)}% · 垂直 ${Math.round(st.y * 100)}%（从页底算）`;
+    $('#sfPageNow').textContent = `第 ${st.page} / ${total} 页`;
   }
+
+  let renderSeq = 0;
+  let busy = false;
+  let again = false;
+  async function render() {
+    if (busy) { again = true; return; }
+    busy = true;
+    const mine = ++renderSeq;
+    try {
+      const pd = await getPdfDoc(doc.id);
+      if (mine !== renderSeq) return;
+      if (pd.numPages && pd.numPages !== total) { /* 以服务器记录的页数为准，渲染时按实际 clamp */ }
+      const pageNo = Math.min(Math.max(1, st.page), pd.numPages || st.page);
+      const page = await pd.getPage(pageNo);
+      const base = page.getViewport({ scale: 1 });
+      const stageW = $('#sfStage').clientWidth || 520;
+      const maxW = Math.min(560, Math.max(220, stageW - 22));
+      const scale = Math.min(maxW / base.width, 2);
+      const vp = page.getViewport({ scale });
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(vp.width * dpr);
+      canvas.height = Math.round(vp.height * dpr);
+      canvas.style.width = vp.width + 'px';
+      canvas.style.height = vp.height + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, vp.width, vp.height);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      st.scale = scale;
+      st.W = vp.width;
+      st.H = vp.height;
+      box.style.width = vp.width + 'px';
+      box.style.height = vp.height + 'px';
+      place();
+    } catch (e) {
+      $('#sfTip').textContent = '预览没加载出来：' + (e && e.message ? e.message : e);
+    } finally {
+      busy = false;
+      if (again) { again = false; render(); }
+    }
+  }
+
+  /* 把章中心挪到 (cx, cy)（预览坐标，原点左上）；单章时不让章跑出纸面 */
+  function setCenter(cx, cy) {
+    if (isSeam) { st.y = clamp01(1 - cy / st.H); return; }
+    const w = parseFloat(stampBox.style.width) || 0;
+    const h = parseFloat(stampBox.style.height) || 0;
+    const nx = w >= st.W ? st.W / 2 : Math.min(st.W - w / 2, Math.max(w / 2, cx));
+    const ny = h >= st.H ? st.H / 2 : Math.min(st.H - h / 2, Math.max(h / 2, cy));
+    st.x = clamp01(nx / st.W);
+    st.y = clamp01(1 - ny / st.H);
+  }
+
+  /* 拖动章 */
+  let drag = null;
+  stampBox.addEventListener('pointerdown', (e) => {
+    if (!st.W) return;
+    e.preventDefault();
+    stampBox.setPointerCapture(e.pointerId);
+    drag = { px: e.clientX, py: e.clientY, left: parseFloat(stampBox.style.left) || 0, top: parseFloat(stampBox.style.top) || 0 };
+    stampBox.classList.add('dragging');
+  });
+  stampBox.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const w = parseFloat(stampBox.style.width) || 1;
+    const h = parseFloat(stampBox.style.height) || 1;
+    setCenter(drag.left + (e.clientX - drag.px) + w / 2, drag.top + (e.clientY - drag.py) + h / 2);
+    place();
+  });
+  const endDrag = () => { drag = null; stampBox.classList.remove('dragging'); };
+  stampBox.addEventListener('pointerup', endDrag);
+  stampBox.addEventListener('pointercancel', endDrag);
+  stampBox.addEventListener('click', (e) => e.stopPropagation());
+
+  /* 点页面任意位置把章挪过去 */
+  sheet.addEventListener('click', (e) => {
+    if (!st.W) return;
+    const r = box.getBoundingClientRect();
+    setCenter(e.clientX - r.left, e.clientY - r.top);
+    place();
+  });
+
+  $('#sfWidth').oninput = (e) => { st.widthMm = Number(e.target.value) || 40; place(); };
+  if (!isSeam) {
+    $('#sfPage').onchange = (e) => { st.page = Number(e.target.value) || 1; render(); };
+    $('#sfRotate').onchange = (e) => { st.rotate = Number(e.target.value) || 0; place(); };
+  } else {
+    $('#sfSide').onchange = (e) => { st.side = e.target.value === 'left' ? 'left' : 'right'; place(); };
+    const range = $('#sfRange');
+    range.onchange = () => {
+      $('#sfRangeBox').style.display = range.value === 'custom' ? '' : 'none';
+      applyRange();
+    };
+    $('#sfFrom').onchange = applyRange;
+    $('#sfTo').onchange = applyRange;
+    function applyRange() {
+      if (range.value === 'all') { st.from = 1; st.to = total; }
+      else {
+        st.from = Math.min(total, Math.max(1, Number($('#sfFrom').value) || 1));
+        st.to = Math.min(total, Math.max(st.from, Number($('#sfTo').value) || total));
+        $('#sfFrom').value = st.from;
+        $('#sfTo').value = st.to;
+      }
+      st.page = Math.min(st.to, Math.max(st.from, st.page));
+      place();
+      render();
+    }
+  }
+
+  $('#sfPrev').onclick = () => {
+    const lo = isSeam ? st.from : 1;
+    if (st.page <= lo) return;
+    st.page -= 1; render();
+  };
+  $('#sfNext').onclick = () => {
+    const hi = isSeam ? st.to : total;
+    if (st.page >= hi) return;
+    st.page += 1; render();
+  };
+  $('#sfReset').onclick = () => {
+    if (isSeam) st.y = 0.5;
+    else { st.x = 0.68; st.y = 0.18; }
+    place();
+  };
+
+  /* 换章：重新取图，并按章的宽高比重算预览高度 */
+  function setStamp(id) {
+    const s = stampAt(id);
+    if (!s) return;
+    img.onload = () => {
+      st.aspect = img.naturalHeight && img.naturalWidth ? img.naturalHeight / img.naturalWidth : 1;
+      place();
+    };
+    img.src = fileUrl(s.file_id);
+  }
+  $('#sfStamp').onchange = (e) => setStamp(e.target.value);
+
+  setStamp(stamps[0].id);
+  render();
+
   m.root.querySelector('#sfGo').onclick = async () => {
     const btn = m.root.querySelector('#sfGo');
-    const body2 = { stamp_id: Number(m.root.querySelector('#sfStamp').value), mode, width_mm: Number(m.root.querySelector('#sfWidth').value) || 40 };
+    const stamp = stampAt($('#sfStamp').value);
+    const body2 = { stamp_id: Number(stamp.id), mode, width_mm: st.widthMm };
     if (isSeam) {
-      body2.side = m.root.querySelector('#sfSide').value;
-      body2.y = Number(m.root.querySelector('#sfY').value);
-      if (m.root.querySelector('#sfRange').value === 'all') { body2.from = 1; body2.to = doc.pages; }
-      else {
-        body2.from = Number(m.root.querySelector('#sfFrom').value) || 1;
-        body2.to = Number(m.root.querySelector('#sfTo').value) || doc.pages;
-      }
+      body2.side = st.side;
+      body2.y = Number(st.y.toFixed(4));
+      body2.from = st.from;
+      body2.to = st.to;
     } else {
-      body2.page = Number(m.root.querySelector('#sfPage').value) || doc.pages;
-      const [x, y] = m.root.querySelector('#sfPos').value.split(',').map(Number);
-      body2.x = x; body2.y = y; body2.rotate = Number(m.root.querySelector('#sfRotate').value) || 0;
+      body2.page = st.page;
+      body2.x = Number(st.x.toFixed(4));
+      body2.y = Number(st.y.toFixed(4));
+      body2.rotate = st.rotate;
     }
-    btn.disabled = true; btn.textContent = '正在盖章…';
+    btn.disabled = true;
+    btn.textContent = '正在盖章…';
     try {
       await api(`/stampdocs/${doc.id}/stamp`, { method: 'POST', body: body2 });
-      m.close(); toast('已盖章，点「下载」取文件'); rerender();
-    } catch (e) { btn.disabled = false; btn.textContent = '开始盖章'; toast(e.message, true); }
+      m.close();
+      toast('已盖章，点「下载」取文件');
+      rerender();
+    } catch (e) {
+      btn.disabled = false;
+      btn.textContent = '开始盖章';
+      toast(e.message, true);
+    }
   };
 }
 
