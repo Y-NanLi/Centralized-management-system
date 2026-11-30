@@ -1,5 +1,5 @@
 /* 单据新建 / 编辑：左表单 + 右实时 A4 预览 */
-import { state, api, esc, fmt, today, typeLabel, toast, modal, cnyUpper, seq, fileDataUrl } from './core.js';
+import { state, api, esc, fmt, today, typeLabel, toast, modal, cnyUpper, seq, fileDataUrl, docFileName, withDocFileTitle } from './core.js';
 import { view } from './shell.js';
 import { sheetHtml } from './print.js';
 import { openTemplateEditor } from './template-editor.js';
@@ -560,7 +560,7 @@ function openEditor(ed) {
   };
   v.querySelector('#btnSave').onclick = () => save(false);
   v.querySelector('#btnSavePrint').onclick = () => save(true);
-  v.querySelector('#btnPrintNow').onclick = () => window.print();
+  v.querySelector('#btnPrintNow').onclick = () => withDocFileTitle(docFileName(type, (p.cust && p.cust.name) || p.customer || '', ed.doc_no), () => window.print());
   v.querySelector('#btnNew').onclick = () => { location.hash = '#/doc/new?type=' + type; };
   if (v.querySelector('#btnDetail')) v.querySelector('#btnDetail').onclick = () => { location.hash = '#/doc?id=' + ed.id; };
   v.querySelector('#btnCancel').onclick = () => history.length > 1 ? history.back() : (location.hash = '#/docs');

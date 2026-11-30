@@ -28,6 +28,22 @@ const statusLabel = (t, s) => {
 };
 const roleLabel = (r) => ({ admin: '管理员', sales: '业务员', warehouse: '仓库', guest: '游客' }[r] || r);
 
+/* 打印 / 另存 PDF 的默认文件名：客户名 + 类型 + 单号，如「新安电器合同JXT-20261130001」 */
+const docFileShort = { quote: '报价单', contract: '合同', delivery: '送货单' };
+function docFileName(type, customer, no) {
+  const raw = String(customer || '').trim() + (docFileShort[type] || '') + String(no || '').trim();
+  const safe = raw.replace(/[\\/:*?"<>|]/g, '').trim().slice(0, 100);
+  return safe || (docFileShort[type] || '单据');
+}
+/* 临时把页面标题换成单据文件名，打印面板的「另存为 PDF」就会默认用这个名字 */
+function withDocFileTitle(name, fn) {
+  const old = document.title;
+  const restore = () => { setTimeout(() => { document.title = old; }, 800); };
+  document.title = name || old;
+  window.addEventListener('afterprint', restore, { once: true });
+  try { fn(); } finally { setTimeout(restore, 8000); }
+}
+
 function fileUrl(id) {
   return `/api/files/${id}/raw${state.token ? '?token=' + encodeURIComponent(state.token) : ''}`;
 }
@@ -149,4 +165,4 @@ function dt(iso, fallback = '—') {
   return d.toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-');
 }
 
-export { state, app, esc, fmt, qtyFmt, today, typeLabel, statusLabel, roleLabel, fileUrl, fileDataUrl, api, toast, modal, confirmBox, cnyUpper, parseHash, rerender, dt };
+export { state, app, esc, fmt, qtyFmt, today, typeLabel, statusLabel, roleLabel, fileUrl, fileDataUrl, api, toast, modal, confirmBox, cnyUpper, parseHash, rerender, dt, docFileName, withDocFileTitle };

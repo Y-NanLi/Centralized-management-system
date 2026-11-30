@@ -1,5 +1,5 @@
 /* 打印视图：报价单 / 销售合同 / 送货单三套模板 */
-import { state, api, esc, fmt, qtyFmt, typeLabel, fileUrl, cnyUpper, seq } from './core.js';
+import { state, api, esc, fmt, qtyFmt, typeLabel, fileUrl, cnyUpper, seq, docFileName, withDocFileTitle } from './core.js';
 import { view } from './shell.js';
 
 /* ---------------- 打印 ---------------- */
@@ -9,12 +9,14 @@ async function pagePrint(q, my) {
   if (my !== seq) return;
   const co = state.companies.find((c) => c.id === d.company_id) || state.companies[0];
   const html = sheetHtml(d, co);
+  const custName = (d.payload && d.payload.cust && d.payload.cust.name) || d.customer_name || '';
+  const fname = docFileName(d.type, custName, d.doc_no);
   const v = view(`<div class="print-wrap">
       <div class="print-bar no-print"><button class="btn primary" id="btnDoPrint">打印 / 另存为 PDF</button>
         <button class="btn" id="btnBack">返回</button><div class="spacer"></div>
-        <span class="tiny">纸张 A4 · 纵向 · 缩放 100% · 页边距「无」· 关闭页眉页脚</span></div>
+        <span class="tiny">纸张 A4 · 纵向 · 缩放 100% · 页边距「无」· 关闭页眉页脚 · 默认文件名 <b>${esc(fname)}</b></span></div>
       ${html}</div>`, 'docs', typeLabel(d.type) + ' / 打印');
-  v.querySelector('#btnDoPrint').onclick = () => window.print();
+  v.querySelector('#btnDoPrint').onclick = () => withDocFileTitle(fname, () => window.print());
   v.querySelector('#btnBack').onclick = () => { location.hash = '#/doc?id=' + d.id; };
 }
 
