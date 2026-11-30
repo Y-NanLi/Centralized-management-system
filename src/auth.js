@@ -3,6 +3,7 @@ import { SECRET, TOKEN_TTL } from './config.js';
 import { all, get, run, tx } from './db.js';
 import { hashPassword } from './password.js';
 import { nowISO, unauthorized, forbidden } from './util.js';
+import { guestLabel } from './guest.js';
 
 const b64u = (buf) => Buffer.from(buf).toString('base64url');
 
@@ -49,9 +50,14 @@ export function getOrCreateGuest(req, res) {
   const username = 'guest:' + id;
   let existing = get("SELECT id,username,name,role,phone,active FROM users WHERE username=?", username);
   if (!existing) {
+    /* 名称里带短码，管理员在成员列表/单据制单人里能区分不同游客；短码重复时加长 */
+    let name = guestLabel(username);
+    if (get("SELECT id FROM users WHERE role='guest' AND name=? AND username<>?", name, username)) {
+      name = guestLabel(username, 6);
+    }
     try {
       run('INSERT INTO users (username,name,password,role,phone,active,created_at,updated_at) VALUES (?,?,?,?,?,1,?,?)',
-        username, '游客', hashPassword(crypto.randomUUID()), 'guest', '', nowISO(), nowISO());
+        username, name, hashPassword(crypto.randomUUID()), 'guest', '', nowISO(), nowISO());
     } catch { /* 并发下重查 */ }
     existing = get("SELECT id,username,name,role,phone,active FROM users WHERE username=?", username);
   }

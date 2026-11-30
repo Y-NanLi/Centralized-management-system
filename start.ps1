@@ -82,20 +82,20 @@ if (-not $node) {
 Write-Host ''
 $alreadyRunning = $false
 try {
-  $r = Invoke-WebRequest -Uri 'http://127.0.0.1:8099/api/public/bootstrap' -TimeoutSec 2 -UseBasicParsing
+  $r = Invoke-WebRequest -Uri 'http://127.0.0.1:9000/api/public/bootstrap' -TimeoutSec 2 -UseBasicParsing
   if ($r.StatusCode -eq 200) { $alreadyRunning = $true }
 } catch { }
 if ($alreadyRunning) {
-  Write-Host '  集中管理系统已经在运行：http://localhost:8099' -ForegroundColor Green
-  try { Start-Process 'http://localhost:8099' | Out-Null } catch { }
+  Write-Host '  集中管理系统已经在运行：http://localhost:9000' -ForegroundColor Green
+  try { Start-Process 'http://localhost:9000' | Out-Null } catch { }
   Read-Host '按回车关闭窗口'
   exit 0
 }
 
-Write-Host '  集中管理系统启动中… 打开 http://localhost:8099'
+Write-Host '  集中管理系统启动中… 打开 http://localhost:9000'
 Write-Host '  关闭本窗口即停止服务'
 Write-Host ''
-try { Start-Process 'http://localhost:8099' | Out-Null } catch { }
+try { Start-Process 'http://localhost:9000' | Out-Null } catch { }
 & $node 'server.js'
 
 Write-Host ''

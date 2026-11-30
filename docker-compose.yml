@@ -5,7 +5,7 @@ services:
     container_name: jizhong-management
     restart: unless-stopped
     ports:
-      - "8099:8099"
+      - "9000:9000"
     environment:
       TZ: Asia/Shanghai
       # 生产环境建议改成固定密钥，否则每次重建容器会随机生成（只影响登录态，不影响数据）

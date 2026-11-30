@@ -24,7 +24,7 @@ export function register(router) {
        OR EXISTS (SELECT 1 FROM products p WHERE p.owner_id=u.id)
        OR EXISTS (SELECT 1 FROM files f WHERE f.owner_id=u.id AND f.deleted_at IS NULL)
     ORDER BY CASE WHEN u.role='guest' THEN 1 ELSE 0 END, u.id
-  `).map((u) => ({ ...u, display_name: u.role === 'guest' ? '游客 #' + u.id : (u.name || u.username) })), { roles: ['admin'] });
+  `).map((u) => ({ ...u, display_name: u.role === 'guest' ? (u.name || `游客 #${u.id}`) : (u.name || u.username) })), { roles: ['admin'] });
 
   router.post('/api/users', (ctx) => {
     const username = normalizeUsername(ctx.body.username);

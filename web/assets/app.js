@@ -110,7 +110,7 @@ async function startGuest() {
     renderShell();
     history.replaceState(null, '', '#/dashboard');
     route();
-    toast('临时游客模式：数据只保存在本浏览器对应的游客身份，建议注册账号长期保存');
+    toast(`临时游客模式：你的游客 ID 是「${r.user.name}」，数据只保存在本浏览器对应的游客身份，建议注册账号长期保存`);
   } catch (err) {
     app.innerHTML = `<div class="login-wrap"><div class="login-card">
       <div class="login-brand"><div class="login-logo">AC</div><div><h1>CRM系统</h1></div></div>

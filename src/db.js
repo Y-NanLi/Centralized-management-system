@@ -3,6 +3,7 @@ import path from 'node:path';
 import { DATA_DIR } from './config.js';
 import { hashPassword } from './password.js';
 import { nowISO } from './util.js';
+import { guestLabel } from './guest.js';
 
 export const db = new DatabaseSync(path.join(DATA_DIR, 'app.db'));
 
@@ -240,6 +241,20 @@ db.exec('CREATE INDEX IF NOT EXISTS idx_documents_no ON documents(doc_no)');
 
 /* ---------- v1.15 移除主管角色：历史 manager 账号按最小权限降为业务员 ---------- */
 db.exec("UPDATE users SET role='sales' WHERE role='manager'");
+
+/* ---------- v1.18 游客带短 ID：老游客按用户名补出「游客 XXXX」，方便管理员区分 ---------- */
+{
+  const taken = new Set();
+  const guests = db.prepare("SELECT id,username,name FROM users WHERE role='guest' ORDER BY id").all();
+  for (const g of guests) {
+    let label = guestLabel(g.username);
+    for (let len = 6; taken.has(label) && len <= 12; len += 2) label = guestLabel(g.username, len);
+    taken.add(label);
+    if (label !== g.name) {
+      db.prepare('UPDATE users SET name=?, updated_at=? WHERE id=?').run(label, nowISO(), g.id);
+    }
+  }
+}
 
 export function all(sql, ...params) {
   return db.prepare(sql).all(...params).map((r) => ({ ...r }));

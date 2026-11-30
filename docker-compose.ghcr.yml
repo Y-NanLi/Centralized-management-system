@@ -12,7 +12,7 @@ services:
     container_name: jizhong-management
     restart: unless-stopped
     ports:
-      - "8099:8099"
+      - "9000:9000"
     environment:
       TZ: Asia/Shanghai
     volumes:
@@ -21,7 +21,7 @@ services:
       # 只允许 Watchtower 更新这个容器，不影响 NAS 上的其他容器
       com.centurylinklabs.watchtower.enable: "true"
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8099/api/public/bootstrap >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9000/api/public/bootstrap >/dev/null || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3

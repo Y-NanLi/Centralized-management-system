@@ -55,7 +55,7 @@ export function register(router) {
 
     const ownerRow = owner ? get('SELECT id,name,username,role FROM users WHERE id=?', owner) : null;
     const ownerName = owner
-      ? (ownerRow && (ownerRow.role === 'guest' ? `游客 #${owner}` : (ownerRow.name || ownerRow.username))) || `成员 #${owner}`
+      ? (ownerRow && (ownerRow.role === 'guest' ? (ownerRow.name || `游客 #${owner}`) : (ownerRow.name || ownerRow.username))) || `成员 #${owner}`
       : '';
 
     return {
