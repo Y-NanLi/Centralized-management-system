@@ -336,7 +336,7 @@ export function register(router) {
       const doc = createDocument({
         type: 'contract', company_id: src.company_id, customer_id: src.customer_id,
         doc_date: p.date, status: 'draft', payload: p, parent_id: src.id, root_id: src.root_id || src.id,
-        title: `${p.cust.name}合同${p.no || ''}`, remark: p.remark, owner_id: src.owner_id,
+        title: `${p.cust.name} 销售合同`, remark: p.remark, owner_id: src.owner_id,
         doc_no: p.no, allow_duplicate_no: !existing,
       }, ctx.user);
       audit(ctx.user.id, 'doc.convert', `${src.doc_no} → ${doc.doc_no}`, existing ? '另存销售合同' : '报价单转合同', ctx.req.socket.remoteAddress);
@@ -385,7 +385,7 @@ export function register(router) {
       const doc = createDocument({
         type: 'delivery', company_id: src.company_id, customer_id: src.customer_id,
         doc_date: p.date, status: 'draft', payload: p, parent_id: src.id, root_id: src.root_id || src.id,
-        title: `${name}送货单${p.no || ''}`, owner_id: src.owner_id,
+        title: `${name} 送货单`, owner_id: src.owner_id,
         doc_no: p.no, allow_duplicate_no: !hasAny,
       }, ctx.user);
       audit(ctx.user.id, 'doc.convert', `${src.doc_no} → ${doc.doc_no}`, hasAny ? '另存送货单' : '转送货单', ctx.req.socket.remoteAddress);

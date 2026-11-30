@@ -2510,11 +2510,11 @@ function cloneDoc(){
   toast('已复制为新单据 '+no);
 }
 
-/* 单名：用户自己起的名字；没起就用「客户+送货单+单据编号」 */
+/* 单名：用户自己起的名字；没起就用「客户 + 单据编号」 */
 function autoTitle(d){
   const c = String((d && d.customer) || '').trim();
   const n = String((d && d.no) || '').trim();
-  if(c && n) return c + '送货单' + n;
+  if(c && n) return c + ' ' + n;
   return c || n || '未命名单据';
 }
 
@@ -2528,7 +2528,7 @@ function saveDoc(){
   const suggest = String((old && old.data && old.data.name) || '').trim();
   openModal('保存这张单据', `
     <div class="helpText" style="line-height:1.7">给这张单起个名字，以后在「记录库」里一眼就能找到。<br>
-      不起名字也行，会自动用「客户+送货单+单据编号」：<b style="color:#1f6feb">${esc(auto)}</b></div>
+      不起名字也行，会自动用「客户 + 单据编号」：<b style="color:#1f6feb">${esc(auto)}</b></div>
     <input class="field" id="saveName" maxlength="60" style="width:100%;font-size:14px;margin:10px 0 2px"
            placeholder="不填就用：${esc(auto)}" value="${esc(suggest)}">
     <div class="helpText" style="margin-top:10px;color:#6b7280;line-height:1.75">
@@ -2650,7 +2650,7 @@ function printFileName(){
 /* 结构和纸面一模一样：标题 / 三行单据信息 / 表头 / 明细 / 合计 / 签字栏。
    列、列名、顺序、宽度全部跟随「列设置」，隐藏的列不导出；数量是真数字，
    合计用 SUM 公式，导出后还能接着筛选、求和。
-   文件名和另存 PDF 一致：「客户名+送货单+单据编号.xlsx」。 */
+   文件名仍是「客户 单据编号.xlsx」（Excel 命名规则不变）。 */
 function xlsxCell(ref, s, val, numeric){
   if(val===undefined || val===null || String(val)==='') return '<c r="'+ref+'" s="'+s+'"/>';
   if(numeric) return '<c r="'+ref+'" s="'+s+'"><v>'+val+'</v></c>';
@@ -2845,11 +2845,18 @@ function xlsxParts(data){
 
 function buildXlsxBlob(data){ return makeZip(xlsxParts(data)); }
 
+/* Excel 文件名保持原规则：客户 + 单据编号 */
+function xlsxFileName(){
+  const raw = (String(model.customer||'').trim() + ' ' + String(model.no||'').trim()).trim();
+  const safe = raw.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim().slice(0,100);
+  return safe || '送货单';
+}
+
 function exportExcel(){
   ensureNo();
   const data = collect();
   renderPrint();
-  const name = printFileName();
+  const name = xlsxFileName();
   const blob = buildXlsxBlob(data);
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

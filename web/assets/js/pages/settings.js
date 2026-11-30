@@ -54,7 +54,8 @@ async function pageSettings(q, my) {
       v1.20.0 管理员可以修改、删除任何成员创建的货品，普通账号仍只能改自己的。<br>
       v1.21.0 管理员可把游客名下的单据、客户、货品、文件一键转移给指定账号，同名客户与同款货品自动合并。<br>
       v1.21.1 游客列表每行都有“转移数据”，没数据的游客也能一键清理身份。<br>
-      v1.22.0 单据命名改为「客户名+类型+单号」，如“新安电器报价单JXT-20261130001”“新安电器合同JXT-20261130001”，PDF/Word/Excel 默认文件名同步。</div>
+      v1.22.0 报价单/合同另存 PDF、导出 Word 的默认文件名改为「客户名+类型+单号」，如“新安电器报价单JXT-20261130001”“新安电器合同JXT-20261130001”。<br>
+      v1.22.1 明确范围：只改导出 PDF/Word 的文件名；单据编号、单据名称、记录名和 Excel 导出名都不变。</div>
     </div>
 
     <div class="card" style="margin-top:14px"><h3>数据备份</h3>
@@ -63,7 +64,7 @@ async function pageSettings(q, my) {
     </div>
 
     <div class="card" style="margin-top:14px"><h3>关于</h3>
-      <div class="tiny" style="line-height:2">CRM系统 v1.22.0 · Node.js 22 + SQLite · 数据目录 data/（app.db 与 files/）<br>
+      <div class="tiny" style="line-height:2">CRM系统 v1.22.1 · Node.js 22 + SQLite · 数据目录 data/（app.db 与 files/）<br>
       建议每天备份 data 目录；部署到 NAS 用 Docker 挂载 /app/data 即可。</div>
     </div>`, 'settings', '系统设置');
 
