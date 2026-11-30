@@ -49,7 +49,8 @@ async function pageSettings(q, my) {
       v1.16.1 仓库打单列表改为单击查看、双击编辑；待接收单双击时自动接收并进入编辑；处理中单据的“完成”按钮移到“打印”之后。<br>
       v1.17.0 单据中心管理员默认只看自己的单据，右上角“显示所有成员单据”一键切到全量；成员下拉改为“我的单据 / 全部成员 / 指定成员”。<br>
       v1.17.1 登录页把“注册新账号”和“临时游客模式”改为登录按钮下方的并排按钮，注册页同一位置改为“返回登录 / 临时游客模式”。<br>
-      v1.18.0 默认端口由 8099 改为 9000；每个游客分配稳定短 ID（如“游客 F84C”），在侧栏、顶部提示、成员下拉和单据制单人里显示。</div>
+      v1.18.0 默认端口由 8099 改为 9000；每个游客分配稳定短 ID（如“游客 F84C”），在侧栏、顶部提示、成员下拉和单据制单人里显示。<br>
+      v1.19.0 用户管理新增“临时游客”总览：列出全部游客 ID、状态、单据/客户/货品/文件数量和最近活动，可进入有数据游客的工作台。</div>
     </div>
 
     <div class="card" style="margin-top:14px"><h3>数据备份</h3>
@@ -58,7 +59,7 @@ async function pageSettings(q, my) {
     </div>
 
     <div class="card" style="margin-top:14px"><h3>关于</h3>
-      <div class="tiny" style="line-height:2">CRM系统 v1.18.0 · Node.js 22 + SQLite · 数据目录 data/（app.db 与 files/）<br>
+      <div class="tiny" style="line-height:2">CRM系统 v1.19.0 · Node.js 22 + SQLite · 数据目录 data/（app.db 与 files/）<br>
       建议每天备份 data 目录；部署到 NAS 用 Docker 挂载 /app/data 即可。</div>
     </div>`, 'settings', '系统设置');
 

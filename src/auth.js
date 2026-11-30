@@ -35,8 +35,16 @@ export function setGuestCookie(res, id, clear = false) {
 
 export function guestUser(id) {
   if (!UUID_RE.test(String(id || ''))) return null;
-  const u = get("SELECT id,username,name,role,phone,active FROM users WHERE username=? AND role='guest'", 'guest:' + id);
+  const u = get("SELECT id,username,name,role,phone,active,last_seen_at FROM users WHERE username=? AND role='guest'", 'guest:' + id);
   return u && u.active ? u : null;
+}
+
+/** 游客每次访问最多每 5 分钟落一次 last_seen_at，用来给管理员看「最近活动」 */
+export function touchGuest(u) {
+  if (!u || u.role !== 'guest') return;
+  const prev = u.last_seen_at ? Date.parse(u.last_seen_at) : 0;
+  if (Date.now() - prev < 5 * 60 * 1000) return;
+  try { run('UPDATE users SET last_seen_at=? WHERE id=?', nowISO(), u.id); } catch { /* 只用于展示，失败无影响 */ }
 }
 
 /** 无 token 时按持久化 cookie 分配/复用游客身份（服务端有独立用户行，数据落在库里） */
@@ -56,8 +64,8 @@ export function getOrCreateGuest(req, res) {
       name = guestLabel(username, 6);
     }
     try {
-      run('INSERT INTO users (username,name,password,role,phone,active,created_at,updated_at) VALUES (?,?,?,?,?,1,?,?)',
-        username, name, hashPassword(crypto.randomUUID()), 'guest', '', nowISO(), nowISO());
+      run('INSERT INTO users (username,name,password,role,phone,active,created_at,updated_at,last_seen_at) VALUES (?,?,?,?,?,1,?,?,?)',
+        username, name, hashPassword(crypto.randomUUID()), 'guest', '', nowISO(), nowISO(), nowISO());
     } catch { /* 并发下重查 */ }
     existing = get("SELECT id,username,name,role,phone,active FROM users WHERE username=?", username);
   }
@@ -144,7 +152,7 @@ export function currentUser(req, res, url) {
   const gid = guestCookieId(req);
   if (gid) {
     const u = guestUser(gid);
-    if (u) return u;
+    if (u) { touchGuest(u); return u; }
   }
   return null;
 }

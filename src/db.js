@@ -242,6 +242,11 @@ db.exec('CREATE INDEX IF NOT EXISTS idx_documents_no ON documents(doc_no)');
 /* ---------- v1.15 移除主管角色：历史 manager 账号按最小权限降为业务员 ---------- */
 db.exec("UPDATE users SET role='sales' WHERE role='manager'");
 
+/* ---------- v1.19 游客最近活动时间 ---------- */
+if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'last_seen_at')) {
+  db.exec('ALTER TABLE users ADD COLUMN last_seen_at TEXT');
+}
+
 /* ---------- v1.18 游客带短 ID：老游客按用户名补出「游客 XXXX」，方便管理员区分 ---------- */
 {
   const taken = new Set();

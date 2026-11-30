@@ -5,7 +5,7 @@ import { view } from '../shell.js';
 /* ---------------- 用户 ---------------- */
 async function pageUsers(q, my) {
   if (state.user.role !== 'admin') { location.hash = '#/dashboard'; return; }
-  const list = await api('/users');
+  const [list, guests] = await Promise.all([api('/users'), api('/guests')]);
   if (my !== seq) return;
   const rows = list.map((u) => `<tr>
       <td><b>${esc(u.name)}</b><div class="tiny">${esc(u.username)}</div></td>
@@ -15,10 +15,30 @@ async function pageUsers(q, my) {
       <td class="nowrap"><a href="#" data-edit="${u.id}">编辑</a>
         <a href="#/dashboard?owner=${u.id}">查看工作台</a>
         ${u.active ? `<a href="#" data-del="${u.id}" style="color:#c0392b">停用</a>` : ''}</td></tr>`).join('');
+
+  const guestRows = guests.map((g) => {
+    const total = g.doc_count + g.customer_count + g.product_count + g.file_count;
+    return `<tr>
+      <td><b>${esc(g.display_name)}</b><div class="tiny mono">#${g.id}</div></td>
+      <td class="tiny">${g.active ? '<span class="badge accepted">活跃</span>' : '<span class="badge closed">停用</span>'}</td>
+      <td class="right">${g.doc_count}</td>
+      <td class="right">${g.customer_count}</td>
+      <td class="right">${g.product_count}</td>
+      <td class="right">${g.file_count}</td>
+      <td class="tiny nowrap">${esc((g.last_active || g.created_at || '').slice(0, 16).replace('T', ' '))}</td>
+      <td class="nowrap">${total ? `<a href="#/dashboard?owner=${g.id}">查看工作台</a>` : '<span class="tiny">暂无数据</span>'}</td>
+    </tr>`;
+  }).join('');
+
   const v = view(`<div class="page-head"><div><h2>用户管理</h2><div class="desc">用户名支持中文，登录免密码；每个人只看自己的工作台，管理员可查看任意成员</div></div>
       <div class="actions"><button class="btn primary" id="btnAddUser">+ 新增用户</button></div></div>
     <div class="card"><table class="tb"><thead><tr><th>姓名 / 用户名</th><th>角色</th><th>电话</th><th>状态</th><th>创建</th><th></th></tr></thead>
-      <tbody>${rows}</tbody></table></div>`, 'users', '用户管理');
+      <tbody>${rows}</tbody></table></div>
+    <div class="card" style="margin-top:14px">
+      <div class="card-sub" style="padding:14px 16px 0"><b>临时游客（${guests.length}）</b><div class="tiny" style="margin-top:4px">免登录身份不进账号列表；这里按最近活动排序，可看到每个游客的 ID 和数据量。游客注册或登录后，数据会自动并入账号。</div></div>
+      <table class="tb"><thead><tr><th>游客 ID</th><th>状态</th><th class="right">单据</th><th class="right">客户</th><th class="right">货品</th><th class="right">文件</th><th>最近活动</th><th></th></tr></thead>
+        <tbody>${guestRows || `<tr><td colspan="8"><div class="empty">还没有游客使用过系统</div></td></tr>`}</tbody></table>
+    </div>`, 'users', '用户管理');
   v.querySelector('#btnAddUser').onclick = () => userForm();
   v.querySelectorAll('[data-edit]').forEach((a) => a.onclick = (e) => { e.preventDefault(); userForm(list.find((x) => String(x.id) === a.dataset.edit)); });
   v.querySelectorAll('[data-del]').forEach((a) => a.onclick = async (e) => {

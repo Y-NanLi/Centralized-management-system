@@ -26,6 +26,26 @@ export function register(router) {
     ORDER BY CASE WHEN u.role='guest' THEN 1 ELSE 0 END, u.id
   `).map((u) => ({ ...u, display_name: u.role === 'guest' ? (u.name || `游客 #${u.id}`) : (u.name || u.username) })), { roles: ['admin'] });
 
+  /* 临时游客总览：免登录身份不进用户列表，但管理员需要能看到有哪些游客、各自有多少数据 */
+  router.get('/api/guests', () => all(`
+    SELECT u.id,u.name,u.username,u.active,u.created_at,u.last_seen_at,
+      (SELECT COUNT(*) FROM documents d WHERE d.owner_id=u.id AND d.deleted_at IS NULL) AS doc_count,
+      (SELECT COUNT(*) FROM customers c WHERE c.created_by=u.id) AS customer_count,
+      (SELECT COUNT(*) FROM products p WHERE p.owner_id=u.id) AS product_count,
+      (SELECT COUNT(*) FROM files f WHERE f.owner_id=u.id AND f.deleted_at IS NULL) AS file_count,
+      COALESCE(
+        u.last_seen_at,
+        (SELECT MAX(d.updated_at) FROM documents d WHERE d.owner_id=u.id),
+        (SELECT MAX(f.created_at) FROM files f WHERE f.owner_id=u.id),
+        (SELECT MAX(c.updated_at) FROM customers c WHERE c.created_by=u.id),
+        (SELECT MAX(p.updated_at) FROM products p WHERE p.owner_id=u.id),
+        u.created_at
+      ) AS last_active
+    FROM users u
+    WHERE u.role='guest'
+    ORDER BY last_active DESC, u.id DESC
+  `).map((u) => ({ ...u, display_name: u.name || `游客 #${u.id}` })), { roles: ['admin'] });
+
   router.post('/api/users', (ctx) => {
     const username = normalizeUsername(ctx.body.username);
     const name = str(ctx.body.name, 40) || username;
