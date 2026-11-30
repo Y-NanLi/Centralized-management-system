@@ -6,7 +6,10 @@ ENV NODE_ENV=production \
     DATA_DIR=/app/data \
     TZ=Asia/Shanghai
 
-COPY package.json server.js ./
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev && npm cache clean --force
+
+COPY server.js ./
 COPY src ./src
 COPY web ./web
 

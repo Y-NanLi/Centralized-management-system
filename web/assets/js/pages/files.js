@@ -10,7 +10,7 @@ async function pageFiles(q, my) {
   const list = await api('/files?' + new URLSearchParams({ ...(cat ? { category: cat } : {}), ...(kw ? { q: kw } : {}), ...(owner ? { owner } : {}) }).toString());
   if (my !== seq) return;
   const showOwner = state.user.role === 'admin' && !owner;
-  const cats = [['', '全部'], ['attachment', '单据附件'], ['contract', '合同扫描件'], ['invoice', '发票'], ['receipt', '送货回单'], ['stamp', '电子章'], ['logo', 'Logo'], ['other', '其他']];
+  const cats = [['', '全部'], ['attachment', '单据附件'], ['contract', '合同扫描件'], ['stamped', '已盖章文件'], ['invoice', '发票'], ['receipt', '送货回单'], ['stamp', '电子章'], ['logo', 'Logo'], ['other', '其他']];
   const cards = list.map((f) => {
     const isImg = /^image\//.test(f.mime || '');
     return `<div class="file-card">

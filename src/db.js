@@ -123,6 +123,28 @@ CREATE TABLE IF NOT EXISTS stamps (
 CREATE INDEX IF NOT EXISTS idx_stamps_owner ON stamps(owner_id);
 CREATE INDEX IF NOT EXISTS idx_stamps_deleted ON stamps(deleted_at);
 
+/* 合同盖章：上传合同 PDF → 选章盖单章或骑缝章 → 生成新的已盖章 PDF */
+CREATE TABLE IF NOT EXISTS stamp_docs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  file_id INTEGER NOT NULL,
+  pages INTEGER DEFAULT 0,
+  stamp_id INTEGER,
+  mode TEXT,
+  result_file_id INTEGER,
+  result_name TEXT,
+  page_from INTEGER,
+  page_to INTEGER,
+  stamped_at TEXT,
+  owner_id INTEGER,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT,
+  deleted_by INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_stamp_docs_owner ON stamp_docs(owner_id);
+CREATE INDEX IF NOT EXISTS idx_stamp_docs_deleted ON stamp_docs(deleted_at);
+
 CREATE TABLE IF NOT EXISTS document_files (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   document_id INTEGER NOT NULL,
