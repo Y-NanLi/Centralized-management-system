@@ -26,7 +26,9 @@ async function pageUsers(q, my) {
       <td class="right">${g.product_count}</td>
       <td class="right">${g.file_count}</td>
       <td class="tiny nowrap">${esc((g.last_active || g.created_at || '').slice(0, 16).replace('T', ' '))}</td>
-      <td class="nowrap">${total ? `<a href="#/dashboard?owner=${g.id}">查看工作台</a>` : '<span class="tiny">暂无数据</span>'}</td>
+      <td class="nowrap">${total
+        ? `<a href="#/dashboard?owner=${g.id}">查看工作台</a> <a href="#" data-move="${g.id}" style="margin-left:8px">转移数据</a>`
+        : '<span class="tiny">暂无数据</span>'}</td>
     </tr>`;
   }).join('');
 
@@ -40,12 +42,45 @@ async function pageUsers(q, my) {
         <tbody>${guestRows || `<tr><td colspan="8"><div class="empty">还没有游客使用过系统</div></td></tr>`}</tbody></table>
     </div>`, 'users', '用户管理');
   v.querySelector('#btnAddUser').onclick = () => userForm();
+  v.querySelectorAll('[data-move]').forEach((a) => a.onclick = (e) => {
+    e.preventDefault();
+    transferForm(guests.find((g) => String(g.id) === a.dataset.move), list);
+  });
   v.querySelectorAll('[data-edit]').forEach((a) => a.onclick = (e) => { e.preventDefault(); userForm(list.find((x) => String(x.id) === a.dataset.edit)); });
   v.querySelectorAll('[data-del]').forEach((a) => a.onclick = async (e) => {
     e.preventDefault();
     if (!await confirmBox('停用该账号？停用后不能登录，数据保留。')) return;
     try { await api('/users/' + a.dataset.del, { method: 'DELETE' }); toast('已停用'); rerender(); } catch (err) { toast(err.message, true); }
   });
+}
+
+function transferForm(g, users) {
+  const options = users.filter((u) => u.active).map((u) => `<option value="${u.id}">${esc(u.name)}（${esc(u.username)}）· ${esc(roleLabel(u.role))}</option>`).join('');
+  const m = modal({
+    title: '转移游客数据',
+    body: `<div class="tiny" style="line-height:1.8;margin-bottom:10px">
+        把 <b>${esc(g.display_name)}</b>（#${g.id}）名下的
+        单据 ${g.doc_count} 张、客户 ${g.customer_count} 个、货品 ${g.product_count} 条、文件 ${g.file_count} 个，全部转移给下面这个账号。
+        <br>同名客户和同款货品会自动合并；转移完成后这个游客身份被删除，游客本人下次访问就是一个全新的空游客。</div>
+      ${options
+        ? `<div class="field"><label>接收数据的账号 *</label><select class="input" id="tfUser">${options}</select></div>`
+        : '<div class="empty">还没有可接收数据的账号</div>'}`,
+    footer: `<button class="btn" data-close>取消</button>${options ? '<button class="btn primary" id="tfSave">确认转移</button>' : ''}`,
+  });
+  if (!options) return;
+  m.root.querySelector('#tfSave').onclick = async () => {
+    const userId = Number(m.root.querySelector('#tfUser').value);
+    const target = users.find((u) => Number(u.id) === userId);
+    if (!await confirmBox(`确认把「${g.display_name}」的全部数据转移给「${target.name}」？转移后游客身份会被删除。`)) return;
+    try {
+      const r = await api(`/guests/${g.id}/transfer`, { method: 'POST', body: { user_id: userId } });
+      const mm = r.merged || {};
+      state.owners = await api('/owners');
+      m.close();
+      toast(`已转移：单据 ${mm.documents || 0}、客户 ${mm.customers || 0}、货品 ${mm.products || 0}、文件 ${mm.files || 0}`);
+      rerender();
+    } catch (e) { toast(e.message, true); }
+  };
 }
 
 function userForm(u) {

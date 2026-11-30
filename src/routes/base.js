@@ -196,11 +196,13 @@ export function register(router) {
     return get('SELECT * FROM products WHERE id=?', id);
   });
 
+  const canEditProduct = (p, user) => user.role === 'admin' || Number(p.owner_id) === Number(user.id);
+
   router.put('/api/products/:id', (ctx) => {
     const id = Number(ctx.params.id);
     const p = get('SELECT * FROM products WHERE id=?', id);
     if (!p) throw notFound('货品不存在');
-    if (Number(p.owner_id) !== Number(ctx.user.id)) throw forbidden('只能修改自己创建的货品');
+    if (!canEditProduct(p, ctx.user)) throw forbidden('只能修改自己创建的货品');
     const name = str(ctx.body.name, 120) || p.name;
     const spec = str(ctx.body.spec, 120);
     const dup = get('SELECT id FROM products WHERE name=? AND spec=? AND id<>?', name, spec, id);
@@ -214,7 +216,7 @@ export function register(router) {
     const id = Number(ctx.params.id);
     const p = get('SELECT * FROM products WHERE id=?', id);
     if (!p) throw notFound('货品不存在');
-    if (Number(p.owner_id) !== Number(ctx.user.id)) throw forbidden('只能删除自己创建的货品');
+    if (!canEditProduct(p, ctx.user)) throw forbidden('只能删除自己创建的货品');
     run('DELETE FROM products WHERE id=?', id);
     return { ok: true };
   });

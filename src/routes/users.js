@@ -1,5 +1,5 @@
 import { all, get, run } from '../db.js';
-import { audit } from '../auth.js';
+import { audit, mergeGuestData } from '../auth.js';
 import { bad, notFound, forbidden, str } from '../util.js';
 import { normalizeUsername } from '../username.js';
 
@@ -45,6 +45,20 @@ export function register(router) {
     WHERE u.role='guest'
     ORDER BY last_active DESC, u.id DESC
   `).map((u) => ({ ...u, display_name: u.name || `游客 #${u.id}` })), { roles: ['admin'] });
+
+  /* 管理员把某个游客名下的单据/客户/货品/文件整体转移到指定账号（同名客户、同款货品自动合并） */
+  router.post('/api/guests/:id/transfer', (ctx) => {
+    const guestId = Number(ctx.params.id);
+    const guest = get("SELECT id,name,username FROM users WHERE id=? AND role='guest'", guestId);
+    if (!guest) throw notFound('游客不存在');
+    const targetId = Number(ctx.body.user_id);
+    const target = get("SELECT id,username,name,role,active FROM users WHERE id=? AND role<>'guest'", targetId);
+    if (!target) throw bad('请选择要接收数据的账号');
+    if (!target.active) throw bad('该账号已停用，不能接收数据');
+    const merged = mergeGuestData(guest.id, target.id);
+    audit(ctx.user.id, 'guest.transfer', 'user', `${guest.id}->${target.id}`, ctx.req.socket.remoteAddress);
+    return { ok: true, guest: guest.name || `游客 #${guest.id}`, target: target.name || target.username, merged };
+  }, { roles: ['admin'] });
 
   router.post('/api/users', (ctx) => {
     const username = normalizeUsername(ctx.body.username);

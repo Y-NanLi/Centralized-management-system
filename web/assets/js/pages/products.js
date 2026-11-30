@@ -14,11 +14,12 @@ async function pageProducts(q, my) {
   const cols = '<colgroup><col style="width:24%"><col style="width:16%"><col style="width:8%"><col style="width:12%"><col style="width:18%"><col style="width:10%"><col style="width:12%"></colgroup>';
   const rows = list.map((p) => {
     const mine = Number(p.owner_id) === Number(state.user.id);
+    const canEdit = mine || state.user.role === 'admin';
     return `<tr>
       <td><b>${esc(p.name)}</b></td><td class="mono">${esc(p.spec || '—')}</td><td>${esc(p.unit || '—')}</td>
       <td class="right">￥${fmt(p.price)}</td><td class="tiny">${esc(p.note || '')}</td>
       <td class="tiny">${esc(p.owner_name || p.owner_username || '—')}</td>
-      <td class="tiny nowrap right">${mine
+      <td class="tiny nowrap right">${canEdit
         ? `<a href="#" data-edit="${p.id}">编辑</a> <a href="#" data-del="${p.id}" style="color:#c0392b;margin-left:8px">删除</a>`
         : '<span class="muted">只读</span>'}</td>
     </tr>`;
@@ -26,7 +27,9 @@ async function pageProducts(q, my) {
   const ownerOpts = state.user.role === 'admin' ? `<select class="input" name="owner" style="width:150px"><option value="">全部成员</option>${state.owners.map((o) => `<option value="${o.id}" ${String(o.id) === owner ? 'selected' : ''}>${esc(o.display_name)}${o.role === 'guest' ? '（游客）' : ''}</option>`).join('')}</select>` : '';
   const desc = owner
     ? '管理员查看指定成员创建的货品'
-    : '全系统共享；只能修改或删除自己创建的货品，开单时输规格即可带出品名与单价';
+    : (state.user.role === 'admin'
+      ? '全系统共享；管理员可修改或删除任何人的货品，开单时输规格即可带出品名与单价'
+      : '全系统共享；只能修改或删除自己创建的货品，开单时输规格即可带出品名与单价');
   const v = view(`<div class="page-head"><div><h2>${owner ? '成员货品库' : '货品库'}</h2><div class="desc">共 ${list.length} 条 · ${desc}</div></div>
       ${owner ? '<div class="tiny">正在查看成员货品，新增货品请切回“全部成员”</div>' : '<div class="actions"><button class="btn primary" id="btnAddProd">+ 新增货品</button></div>'}</div>
     <div class="card"><div class="toolbar"><form id="fProd" style="display:flex;gap:8px"><div class="search"><input class="input" name="q" value="${esc(kw)}" placeholder="品名 / 规格"></div>${ownerOpts}<button class="btn">搜索</button></form></div>
