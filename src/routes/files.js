@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { all, get } from '../db.js';
+import { all, get, run } from '../db.js';
 import { bad, notFound, str } from '../util.js';
 import { saveUpload, absFile, fileById } from '../service.js';
 import { assertOwner, isAdmin, isCompanyAsset, requestedOwner } from '../scope.js';
@@ -43,7 +43,7 @@ export function register(router) {
     if (owner) { where.push('files.owner_id=?'); params.push(owner); }
     if (q) { where.push('files.name LIKE ?'); params.push(`%${q}%`); }
     if (category) { where.push('files.category=?'); params.push(category); }
-    return all(`SELECT files.id,files.name,files.mime,files.size,files.category,files.created_at,
+    return all(`SELECT files.id,files.name,files.mime,files.size,files.category,files.created_at,files.owner_id,
         u.name AS owner_name, u.username AS owner_username,
         (SELECT COUNT(*) FROM document_files df WHERE df.file_id=files.id) AS doc_count
       FROM files LEFT JOIN users u ON u.id=files.owner_id
@@ -67,7 +67,13 @@ export function register(router) {
       || get('SELECT customer_id FROM customer_files WHERE file_id=? LIMIT 1', id)
       || get('SELECT id FROM companies WHERE logo_file_id=? OR stamp_file_id=? LIMIT 1', id, id);
     if (used) throw bad('该文件已被单据、客户档案或公司主体引用，不能删除');
+    /* 只被「合同盖章」列表引用的，连带把那些记录移出列表，避免列表里挂着已删文件 */
+    const stampDocs = all('SELECT id FROM stamp_docs WHERE deleted_at IS NULL AND (file_id=? OR result_file_id=?)', id, id);
+    if (stampDocs.length) {
+      run('UPDATE stamp_docs SET deleted_at=?, deleted_by=?, updated_at=? WHERE deleted_at IS NULL AND (file_id=? OR result_file_id=?)',
+        new Date().toISOString(), ctx.user.id, new Date().toISOString(), id, id);
+    }
     softDeleteFile(id, ctx.user.id);
-    return { ok: true, recycled: true };
+    return { ok: true, recycled: true, stampdocs: stampDocs.length };
   });
 }
