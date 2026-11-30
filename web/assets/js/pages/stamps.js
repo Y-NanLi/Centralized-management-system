@@ -80,6 +80,187 @@ async function prepareStamp(file) {
   return new File([blob], `${base}.png`, { type: 'image/png' });
 }
 
+/* 章图裁剪：拖四个角改范围、框内拖动整体移动，确认后替换这张章图（旧图留在文件库） */
+function cropForm(st) {
+  const m = modal({
+    title: '裁剪章图 · ' + st.name,
+    body: `<div class="crop-stage" id="cropStage">
+        <img id="cropImg" alt="">
+        <div class="crop-box" id="cropBox">
+          <i class="ch nw"></i><i class="ch ne"></i><i class="ch sw"></i><i class="ch se"></i>
+        </div>
+      </div>
+      <div class="crop-tools">
+        <label class="tiny" style="display:flex;align-items:center;gap:5px"><input type="checkbox" id="cropSquare" checked> 锁定正方形</label>
+        <button class="btn sm" id="cropAuto" type="button">自动裁到章边</button>
+        <span class="spacer"></span>
+        <span class="tiny" id="cropSize"></span>
+      </div>
+      <div class="tiny" style="color:#6b7688;margin-top:6px">拖四个角改范围，框内按住可整体移动。保存后替换这张章图，旧图还在文件库里，历史单据不受影响。</div>`,
+    footer: '<button class="btn" data-close>取消</button><button class="btn primary" id="cropOk">应用裁剪</button>',
+    wide: true,
+  });
+
+  const $ = (s) => m.root.querySelector(s);
+  const stage = $('#cropStage');
+  const img = $('#cropImg');
+  const boxEl = $('#cropBox');
+  let nat = { w: 0, h: 0 };
+  let disp = { w: 0, h: 0, scale: 1 };
+  let box = { x: 0, y: 0, w: 0, h: 0 };
+  const MIN = 24;
+
+  const paint = () => {
+    boxEl.style.left = box.x + 'px';
+    boxEl.style.top = box.y + 'px';
+    boxEl.style.width = box.w + 'px';
+    boxEl.style.height = box.h + 'px';
+    const s = disp.scale;
+    $('#cropSize').textContent = `${Math.round(box.w * s)} × ${Math.round(box.h * s)} 像素`;
+  };
+
+  const clampBox = () => {
+    box.w = Math.min(disp.w, Math.max(MIN, box.w));
+    box.h = Math.min(disp.h, Math.max(MIN, box.h));
+    box.x = Math.min(disp.w - box.w, Math.max(0, box.x));
+    box.y = Math.min(disp.h - box.h, Math.max(0, box.y));
+  };
+
+  img.onload = () => {
+    nat = { w: img.naturalWidth, h: img.naturalHeight };
+    const maxW = Math.min(560, Math.max(240, window.innerWidth - 260));
+    const maxH = Math.max(260, window.innerHeight * 0.5);
+    const scale = Math.min(maxW / nat.w, maxH / nat.h, 1);
+    disp = { w: Math.round(nat.w * scale), h: Math.round(nat.h * scale), scale };
+    img.style.width = disp.w + 'px';
+    img.style.height = disp.h + 'px';
+    stage.style.width = disp.w + 'px';
+    stage.style.height = disp.h + 'px';
+    box = { x: 0, y: 0, w: disp.w, h: disp.h };
+    paint();
+  };
+  img.src = fileUrl(st.file_id);
+
+  /* 拖动：整体移动 or 拉角 */
+  let act = null;
+  const onDown = (e, kind) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const r = stage.getBoundingClientRect();
+    act = { kind, px: e.clientX, py: e.clientY, box: { ...box }, r };
+    boxEl.setPointerCapture?.(e.pointerId);
+    boxEl.classList.add('dragging');
+  };
+  boxEl.addEventListener('pointerdown', (e) => {
+    if (e.target.classList.contains('ch')) return;
+    onDown(e, 'move');
+  });
+  boxEl.querySelectorAll('.ch').forEach((h) => {
+    h.addEventListener('pointerdown', (e) => onDown(e, h.classList.contains('nw') ? 'nw' : h.classList.contains('ne') ? 'ne' : h.classList.contains('sw') ? 'sw' : 'se'));
+  });
+  boxEl.addEventListener('pointermove', (e) => {
+    if (!act) return;
+    const dx = e.clientX - act.px;
+    const dy = e.clientY - act.py;
+    const b = act.box;
+    if (act.kind === 'move') {
+      box.x = b.x + dx;
+      box.y = b.y + dy;
+      clampBox(); paint();
+      return;
+    }
+    const square = $('#cropSquare').checked;
+    let x1 = b.x, y1 = b.y, x2 = b.x + b.w, y2 = b.y + b.h;
+    const left = act.kind === 'nw' || act.kind === 'sw';
+    const top = act.kind === 'nw' || act.kind === 'ne';
+    if (left) x1 = Math.min(b.x + b.w - MIN, Math.max(0, b.x + dx)); else x2 = Math.max(b.x + MIN, Math.min(disp.w, b.x + b.w + dx));
+    if (top) y1 = Math.min(b.y + b.h - MIN, Math.max(0, b.y + dy)); else y2 = Math.max(b.y + MIN, Math.min(disp.h, b.y + b.h + dy));
+    let w = x2 - x1;
+    let h = y2 - y1;
+    if (square) {
+      /* 以拖动的角为锚点，另一边固定，边长取两边能容纳的最大值，保证不出界也不会变成长方形 */
+      const limitX = left ? x2 : disp.w - x1;
+      const limitY = top ? y2 : disp.h - y1;
+      let side = Math.min(Math.max(w, h), limitX, limitY);
+      side = Math.max(side, MIN);
+      w = side; h = side;
+      if (left) x1 = x2 - w; else x2 = x1 + w;
+      if (top) y1 = y2 - h; else y2 = y1 + h;
+    }
+    box = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+    clampBox(); paint();
+  });
+  const onUp = () => { act = null; boxEl.classList.remove('dragging'); };
+  boxEl.addEventListener('pointerup', onUp);
+  boxEl.addEventListener('pointercancel', onUp);
+
+  /* 自动裁到有内容的边界（去掉多余空白） */
+  $('#cropAuto').onclick = () => {
+    try {
+      const cap = 900;
+      const sc = Math.min(1, cap / Math.max(nat.w, nat.h));
+      const w = Math.max(1, Math.round(nat.w * sc));
+      const h = Math.max(1, Math.round(nat.h * sc));
+      const cv = document.createElement('canvas');
+      cv.width = w; cv.height = h;
+      const cx = cv.getContext('2d');
+      cx.drawImage(img, 0, 0, w, h);
+      const px = cx.getImageData(0, 0, w, h).data;
+      let minX = w, minY = h, maxX = -1, maxY = -1;
+      for (let y = 0; y < h; y += 1) {
+        for (let x = 0; x < w; x += 1) {
+          const i = (y * w + x) * 4;
+          if (px[i + 3] > 12) {
+            if (x < minX) minX = x;
+            if (y < minY) minY = y;
+            if (x > maxX) maxX = x;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      if (maxX < 0) { toast('图里没找到有内容的区域', true); return; }
+      const padX = (maxX - minX + 1) * 0.03;
+      const padY = (maxY - minY + 1) * 0.03;
+      box = {
+        x: (minX - padX) * (disp.w / w),
+        y: (minY - padY) * (disp.h / h),
+        w: (maxX - minX + 1 + padX * 2) * (disp.w / w),
+        h: (maxY - minY + 1 + padY * 2) * (disp.h / h),
+      };
+      clampBox(); paint();
+    } catch (e) { toast(e.message, true); }
+  };
+
+  $('#cropOk').onclick = async () => {
+    const btn = $('#cropOk');
+    btn.disabled = true;
+    btn.textContent = '处理中…';
+    try {
+      const s = disp.scale;
+      const sx = Math.round(box.x * s);
+      const sy = Math.round(box.y * s);
+      const sw = Math.max(1, Math.round(box.w * s));
+      const sh = Math.max(1, Math.round(box.h * s));
+      const out = document.createElement('canvas');
+      out.width = sw; out.height = sh;
+      const octx = out.getContext('2d');
+      octx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+      const blob = await new Promise((res) => out.toBlob(res, 'image/png'));
+      if (!blob) throw new Error('裁剪失败，换张图试试');
+      const fd = new FormData();
+      fd.append('file', new File([blob], `${st.name}.png`, { type: 'image/png' }));
+      await api(`/stamps/${st.id}/image`, { method: 'POST', body: fd });
+      m.close();
+      toast('已裁剪并替换章图');
+      rerender();
+    } catch (e) {
+      btn.disabled = false;
+      btn.textContent = '应用裁剪';
+      toast(e.message, true);
+    }
+  };
+}
+
 async function uploadStamps(files) {
   const prepared = [];
   const errors = [];
@@ -105,6 +286,7 @@ async function pageStamps(q, my) {
         <span>上传人：${esc(s.owner_name || s.owner_username || '—')} · ${esc(String(s.created_at || '').slice(0, 10))}</span></div>
       ${canManage(s) ? `<div class="stamp-acts">
         <button class="btn sm" data-rename="${s.id}">重命名</button>
+        <button class="btn sm" data-crop="${s.id}">裁剪</button>
         <button class="btn sm" data-image="${s.id}">换图</button>
         <button class="btn sm danger" data-del="${s.id}">删除</button>
       </div>` : '<div class="tiny" style="margin-top:8px">仅上传人和管理员可修改 / 删除</div>'}
@@ -197,8 +379,12 @@ async function pageStamps(q, my) {
     pick.click();
   });
 
-  v.querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => {
-    if (!await confirmBox('从共享章库删除这枚电子章？历史单据里已经盖好的章不受影响。', '删除')) return;
+  v.querySelectorAll('[data-crop]').forEach((b) => b.onclick = () => {
+    const s = list.find((x) => String(x.id) === String(b.dataset.crop));
+    if (s) cropForm(s);
+  });
+
+  v.querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => {    if (!await confirmBox('从共享章库删除这枚电子章？历史单据里已经盖好的章不受影响。', '删除')) return;
     try {
       await api('/stamps/' + b.dataset.del, { method: 'DELETE' });
       state.stamps = await api('/stamps');

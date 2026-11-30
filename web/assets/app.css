@@ -527,6 +527,25 @@ table.tb tr.chain-member:hover td{background:#f7fbff}
 .stamp-meta span{font-size:11.5px;color:var(--muted)}
 .stamp-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
 
+/* 章图裁剪 */
+.crop-stage{position:relative;margin:4px auto 0;background:#eef1f6;border:1px solid #e2e7ef;border-radius:10px;overflow:hidden;
+  background-color:#fafbfd;background-image:linear-gradient(45deg,#f0f3f8 25%,transparent 25%,transparent 75%,#f0f3f8 75%),
+  linear-gradient(45deg,#f0f3f8 25%,transparent 25%,transparent 75%,#f0f3f8 75%);background-size:14px 14px;background-position:0 0,7px 7px}
+.crop-stage img{display:block;width:100%;height:100%;object-fit:contain;user-select:none;-webkit-user-drag:none}
+.crop-box{position:absolute;box-shadow:0 0 0 9999px rgba(20,30,46,.45);border:1px solid #1f6feb;cursor:move;
+  background-image:linear-gradient(rgba(31,111,235,.5),rgba(31,111,235,.5)),linear-gradient(rgba(31,111,235,.5),rgba(31,111,235,.5)),
+  linear-gradient(rgba(31,111,235,.5),rgba(31,111,235,.5)),linear-gradient(rgba(31,111,235,.5),rgba(31,111,235,.5));
+  background-repeat:no-repeat;background-size:1px 100%,1px 100%,100% 1px,100% 1px;
+  background-position:33.33% 0,66.66% 0,0 33.33%,0 66.66%}
+.crop-box .ch{position:absolute;width:14px;height:14px;background:#fff;border:2px solid #1f6feb;border-radius:3px;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.crop-box .ch.nw{left:-1px;top:-1px;cursor:nwse-resize}
+.crop-box .ch.ne{right:-1px;top:-1px;cursor:nesw-resize}
+.crop-box .ch.sw{left:-1px;bottom:-1px;cursor:nesw-resize}
+.crop-box .ch.se{right:-1px;bottom:-1px;cursor:nwse-resize}
+.crop-box.dragging{cursor:grabbing}
+.crop-tools{display:flex;align-items:center;gap:10px;margin-top:10px}
+.crop-tools .spacer{flex:1}
+
 /* 盖章预览（弹窗里拖章调位置） */
 .sf-wrap{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:16px;align-items:start}
 .sf-left{min-width:0}
