@@ -279,11 +279,13 @@ async function pageStamps(q, my) {
   const [list, docs] = await Promise.all([api('/stamps'), api('/stampdocs')]);
   if (my !== seq) return;
   state.stamps = list;
+  /* 上传人只有管理员需要看，普通账号只看自己的合同，没必要占一列 */
+  const seeOwner = state.user.role === 'admin';
 
   const cards = list.map((s) => `<div class="stamp-card">
       <div class="stamp-thumb"><img src="${fileUrl(s.file_id)}" alt="${esc(s.name)}" loading="lazy"></div>
       <div class="stamp-meta"><b title="${esc(s.name)}">${esc(s.name)}</b>
-        <span>上传人：${esc(s.owner_name || s.owner_username || '—')} · ${esc(String(s.created_at || '').slice(0, 10))}</span></div>
+        <span>${seeOwner ? `上传人：${esc(s.owner_name || s.owner_username || '—')} · ` : ''}${esc(String(s.created_at || '').slice(0, 10))}</span></div>
       ${canManage(s) ? `<div class="stamp-acts">
         <button class="btn sm" data-rename="${s.id}">重命名</button>
         <button class="btn sm" data-crop="${s.id}">裁剪</button>
@@ -297,7 +299,7 @@ async function pageStamps(q, my) {
     return `<tr>
       <td><b>${esc(d.title)}</b><div class="tiny">${esc(d.file_name)} · ${sizeText(d.file_size)}</div></td>
       <td class="tiny">${d.pages || '—'} 页</td>
-      <td class="tiny">${esc(d.owner_name || d.owner_username || '—')}</td>
+      ${seeOwner ? `<td class="tiny">${esc(d.owner_name || d.owner_username || '—')}</td>` : ''}
       <td class="tiny">${done
         ? `<span class="badge accepted">已盖章</span><div class="tiny" style="margin-top:4px">${esc(d.stamp_name || '')} · ${esc((d.mode === 'seam' ? '骑缝章' : '单章'))} · ${esc(String(d.stamped_at || '').slice(0, 16).replace('T', ' '))}</div>`
         : '<span class="badge closed">待盖章</span>'}</td>
@@ -321,8 +323,8 @@ async function pageStamps(q, my) {
       <div class="card-sub" style="padding:14px 16px 0"><b>合同盖章（${docs.length}）</b>
         <div class="tiny" style="margin-top:4px">上传客户发来的合同 PDF → 选章 → 盖单章或骑缝章；文件保存在上传人自己的文件库里，可重命名、可下载。只支持 PDF，Word 请先另存为 PDF。</div></div>
       <div class="toolbar" style="padding:10px 16px"><button class="btn primary" id="btnUploadPdf">+ 上传待盖章 PDF</button></div>
-      <table class="tb"><thead><tr><th>文件</th><th>页数</th><th>上传人</th><th>状态</th><th>操作</th></tr></thead>
-        <tbody>${docRows || `<tr><td colspan="5"><div class="empty"><b>还没有上传合同</b>点上面「上传待盖章 PDF」，上传后就能盖单章或骑缝章</div></td></tr>`}</tbody></table>
+      <table class="tb"><thead><tr><th>文件</th><th>页数</th>${seeOwner ? '<th>上传人</th>' : ''}<th>状态</th><th>操作</th></tr></thead>
+        <tbody>${docRows || `<tr><td colspan="${seeOwner ? 5 : 4}"><div class="empty"><b>还没有上传合同</b>点上面「上传待盖章 PDF」，上传后就能盖单章或骑缝章</div></td></tr>`}</tbody></table>
     </div>`, 'stamps', '电子章库');
 
   const input = document.createElement('input');
