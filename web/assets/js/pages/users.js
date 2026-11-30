@@ -26,9 +26,7 @@ async function pageUsers(q, my) {
       <td class="right">${g.product_count}</td>
       <td class="right">${g.file_count}</td>
       <td class="tiny nowrap">${esc((g.last_active || g.created_at || '').slice(0, 16).replace('T', ' '))}</td>
-      <td class="nowrap">${total
-        ? `<a href="#/dashboard?owner=${g.id}">查看工作台</a> <a href="#" data-move="${g.id}" style="margin-left:8px">转移数据</a>`
-        : '<span class="tiny">暂无数据</span>'}</td>
+      <td class="nowrap">${total ? `<a href="#/dashboard?owner=${g.id}">查看工作台</a> ` : ''}<a href="#" data-move="${g.id}">转移数据</a></td>
     </tr>`;
   }).join('');
 
@@ -61,7 +59,9 @@ function transferForm(g, users) {
     body: `<div class="tiny" style="line-height:1.8;margin-bottom:10px">
         把 <b>${esc(g.display_name)}</b>（#${g.id}）名下的
         单据 ${g.doc_count} 张、客户 ${g.customer_count} 个、货品 ${g.product_count} 条、文件 ${g.file_count} 个，全部转移给下面这个账号。
-        <br>同名客户和同款货品会自动合并；转移完成后这个游客身份被删除，游客本人下次访问就是一个全新的空游客。</div>
+        <br>${g.doc_count + g.customer_count + g.product_count + g.file_count === 0
+          ? '这个游客名下没有数据，确认后只删除这个游客身份。'
+          : '同名客户和同款货品会自动合并；转移完成后这个游客身份被删除，游客本人下次访问就是一个全新的空游客。'}</div>
       ${options
         ? `<div class="field"><label>接收数据的账号 *</label><select class="input" id="tfUser">${options}</select></div>`
         : '<div class="empty">还没有可接收数据的账号</div>'}`,
