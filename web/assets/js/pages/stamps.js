@@ -110,13 +110,16 @@ function cropForm(st) {
   let box = { x: 0, y: 0, w: 0, h: 0 };
   const MIN = 24;
 
+  /* 显示像素 → 原图像素：大图在弹窗里是缩小显示的，必须按 原图/显示 的比例放大回去 */
+  const kx = () => (disp.w > 0 ? nat.w / disp.w : 1);
+  const ky = () => (disp.h > 0 ? nat.h / disp.h : 1);
+
   const paint = () => {
     boxEl.style.left = box.x + 'px';
     boxEl.style.top = box.y + 'px';
     boxEl.style.width = box.w + 'px';
     boxEl.style.height = box.h + 'px';
-    const s = disp.scale;
-    $('#cropSize').textContent = `${Math.round(box.w * s)} × ${Math.round(box.h * s)} 像素`;
+    $('#cropSize').textContent = `${Math.round(box.w * kx())} × ${Math.round(box.h * ky())} 像素`;
   };
 
   const clampBox = () => {
@@ -130,12 +133,15 @@ function cropForm(st) {
     nat = { w: img.naturalWidth, h: img.naturalHeight };
     const maxW = Math.min(560, Math.max(240, window.innerWidth - 260));
     const maxH = Math.max(260, window.innerHeight * 0.5);
-    const scale = Math.min(maxW / nat.w, maxH / nat.h, 1);
-    disp = { w: Math.round(nat.w * scale), h: Math.round(nat.h * scale), scale };
-    img.style.width = disp.w + 'px';
-    img.style.height = disp.h + 'px';
+    const fit = Math.min(maxW / nat.w, maxH / nat.h, 1);
+    disp = { w: Math.round(nat.w * fit), h: Math.round(nat.h * fit) };
     stage.style.width = disp.w + 'px';
     stage.style.height = disp.h + 'px';
+    /* 以 stage 的内容区为准（扣掉 1px 边框），否则预览被裁掉 2px，裁剪框和原图对不齐 */
+    disp.w = stage.clientWidth || disp.w;
+    disp.h = stage.clientHeight || disp.h;
+    img.style.width = disp.w + 'px';
+    img.style.height = disp.h + 'px';
     box = { x: 0, y: 0, w: disp.w, h: disp.h };
     paint();
   };
@@ -236,11 +242,10 @@ function cropForm(st) {
     btn.disabled = true;
     btn.textContent = '处理中…';
     try {
-      const s = disp.scale;
-      const sx = Math.round(box.x * s);
-      const sy = Math.round(box.y * s);
-      const sw = Math.max(1, Math.round(box.w * s));
-      const sh = Math.max(1, Math.round(box.h * s));
+      const sx = Math.max(0, Math.min(nat.w - 1, Math.round(box.x * kx())));
+      const sy = Math.max(0, Math.min(nat.h - 1, Math.round(box.y * ky())));
+      const sw = Math.max(1, Math.min(nat.w - sx, Math.round(box.w * kx())));
+      const sh = Math.max(1, Math.min(nat.h - sy, Math.round(box.h * ky())));
       const out = document.createElement('canvas');
       out.width = sw; out.height = sh;
       const octx = out.getContext('2d');
