@@ -5,6 +5,8 @@ import { get, run, tx } from './db.js';
 import { nowISO, num, money, sumItems, str, randomName, extOf, sha256, HttpError } from './util.js';
 
 export const TYPE_LABEL = { quote: '报价单', contract: '销售合同', delivery: '送货单' };
+/* 单据命名用的短名：客户名+短名+单号，如「新安电器报价单JXT-20261130001」 */
+export const TYPE_SHORT = { quote: '报价单', contract: '合同', delivery: '送货单' };
 export const TYPE_CODE = { quote: 'BJ', contract: 'HT' };
 
 export const STATUSES = {
@@ -218,7 +220,7 @@ export function createDocument(input, user) {
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       no, type, str(input.status, 20) || 'draft', company.id, customerId || null, ownerId,
       str(input.doc_date, 20) || new Date().toISOString().slice(0, 10), amount, num(input.tax_rate),
-      str(input.title, 120) || `${customerName(customerId)} ${TYPE_LABEL[type]}`.trim(),
+      str(input.title, 120) || `${customerName(customerId)}${TYPE_SHORT[type]}${no}`.trim(),
       str(input.remark, 500), JSON.stringify(payload), num(input.parent_id) || null, num(input.root_id) || null,
       nowISO(), nowISO()).lastId;
     if (!get('SELECT root_id FROM documents WHERE id=?', id).root_id) {

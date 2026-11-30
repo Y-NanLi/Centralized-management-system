@@ -392,7 +392,7 @@ table.items td.rowSel input[type=checkbox]:focus{background:transparent}
           </div>
           <div class="pnote">
             针式打印机：纸张 = <b>三联纸 214.7×139.8mm</b>（打印机表单里叫「21.47×13.98」），缩放 = <b>100%</b>（不要选「适合纸张」），边距 = <b>无</b>，取消勾选「页眉和页脚」。<br>
-            存电子档：点顶栏 <b>导出 Excel</b> 得到 .xlsx（列设置与纸面一致，合计是真公式）；要 PDF 就把打印机改选 <b>Microsoft Print to PDF</b>，文件名自动是「客户 + 单据编号」。
+            存电子档：点顶栏 <b>导出 Excel</b> 得到 .xlsx（列设置与纸面一致，合计是真公式）；要 PDF 就把打印机改选 <b>Microsoft Print to PDF</b>，文件名自动是「客户+送货单+单据编号」。
           </div>
         </div>
       </div><!-- /panelPrint -->
@@ -2510,11 +2510,11 @@ function cloneDoc(){
   toast('已复制为新单据 '+no);
 }
 
-/* 单名：用户自己起的名字；没起就用「客户 + 单据编号」 */
+/* 单名：用户自己起的名字；没起就用「客户+送货单+单据编号」 */
 function autoTitle(d){
   const c = String((d && d.customer) || '').trim();
   const n = String((d && d.no) || '').trim();
-  if(c && n) return c + ' ' + n;
+  if(c && n) return c + '送货单' + n;
   return c || n || '未命名单据';
 }
 
@@ -2528,7 +2528,7 @@ function saveDoc(){
   const suggest = String((old && old.data && old.data.name) || '').trim();
   openModal('保存这张单据', `
     <div class="helpText" style="line-height:1.7">给这张单起个名字，以后在「记录库」里一眼就能找到。<br>
-      不起名字也行，会自动用「客户 + 单据编号」：<b style="color:#1f6feb">${esc(auto)}</b></div>
+      不起名字也行，会自动用「客户+送货单+单据编号」：<b style="color:#1f6feb">${esc(auto)}</b></div>
     <input class="field" id="saveName" maxlength="60" style="width:100%;font-size:14px;margin:10px 0 2px"
            placeholder="不填就用：${esc(auto)}" value="${esc(suggest)}">
     <div class="helpText" style="margin-top:10px;color:#6b7280;line-height:1.75">
@@ -2640,9 +2640,9 @@ function doPrint(){
   showPrintCheck();
 }
 
-/* 另存 PDF 时的默认文件名：客户 + 单据编号（去掉文件名里不允许的字符） */
+/* 另存 PDF / 导出 Excel 的默认文件名：客户名 + 送货单 + 单据编号，如「新安电器送货单JXT-20261130001」 */
 function printFileName(){
-  const raw = (String(model.customer||'').trim() + ' ' + String(model.no||'').trim()).trim();
+  const raw = (String(model.customer||'').trim() + '送货单' + String(model.no||'').trim()).trim();
   const safe = raw.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim().slice(0,100);
   return safe || '送货单';
 }
@@ -2650,7 +2650,7 @@ function printFileName(){
 /* 结构和纸面一模一样：标题 / 三行单据信息 / 表头 / 明细 / 合计 / 签字栏。
    列、列名、顺序、宽度全部跟随「列设置」，隐藏的列不导出；数量是真数字，
    合计用 SUM 公式，导出后还能接着筛选、求和。
-   文件名和另存 PDF 一致：「客户 单据编号.xlsx」。 */
+   文件名和另存 PDF 一致：「客户名+送货单+单据编号.xlsx」。 */
 function xlsxCell(ref, s, val, numeric){
   if(val===undefined || val===null || String(val)==='') return '<c r="'+ref+'" s="'+s+'"/>';
   if(numeric) return '<c r="'+ref+'" s="'+s+'"><v>'+val+'</v></c>';
@@ -2860,7 +2860,7 @@ function exportExcel(){
   toast('已导出 Excel：' + name + '.xlsx（列设置、隐藏列与纸面一致）');
 }
 
-/* 真正调起浏览器打印：把「客户 编号」临时当作页面标题，
+/* 真正调起浏览器打印：把「客户+送货单+编号」临时当作页面标题，
    打印面板里的默认文件名就是这个标题；打完立刻恢复原标题（顶栏/版本号不受影响） */
 function doPrintNow(){
   ensureNo(); renderPrint();

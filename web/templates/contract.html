@@ -1522,10 +1522,11 @@ function printPadding() {
   const ofs = Math.min(8, Math.max(-8, num(st.meta.ofs) || 0));
   return { top: 12.7 + ofs, bot: 12.7 - ofs };
 }
+/* 另存 PDF / 导出 Word 的默认文件名：客户名 + 合同 + 单据编号，如「新安电器合同JXT-20261130001」 */
 function printFileName() {
-  const raw = ((String(st.cust.name || '').trim()) + ' ' + String(st.no || '').trim()) || '销售合同';
+  const raw = ((String(st.cust.name || '').trim() + '合同' + String(st.no || '').trim()) || '合同').trim();
   const safe = raw.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100);
-  return safe || '销售合同';
+  return safe || '合同';
 }
 function buildPrintRoot() {
   const src = $('#doc');
