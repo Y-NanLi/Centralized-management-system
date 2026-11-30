@@ -268,10 +268,29 @@ const PDFJS_ASSETS = {
 let pdfjsMod = null;
 const pdfCache = { id: 0, doc: null, task: null };
 
+/* pdf.js 用动态 import 加载；有的浏览器/安全软件会拦 .mjs，所以同名 .js 也备一份轮着试 */
+const PDFJS_VER = '6.5.438';
+const PDFJS_MODULE_URLS = [
+  `../../../vendor/pdfjs/pdf.min.mjs?v=${PDFJS_VER}`,
+  `../../../vendor/pdfjs/pdf.min.js?v=${PDFJS_VER}`,
+];
+const PDFJS_WORKER_URLS = [
+  `../../../vendor/pdfjs/pdf.worker.min.mjs?v=${PDFJS_VER}`,
+  `../../../vendor/pdfjs/pdf.worker.min.js?v=${PDFJS_VER}`,
+];
+
 async function getPdfjs() {
   if (!pdfjsMod) {
-    pdfjsMod = await import('../../../vendor/pdfjs/pdf.min.mjs');
-    pdfjsMod.GlobalWorkerOptions.workerSrc = new URL('../../../vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
+    let err;
+    for (const rel of PDFJS_MODULE_URLS) {
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        pdfjsMod = await import(rel);
+        break;
+      } catch (e) { err = e; }
+    }
+    if (!pdfjsMod) throw new Error(err && err.message ? err.message : '预览组件加载失败');
+    pdfjsMod.GlobalWorkerOptions.workerSrc = new URL(PDFJS_WORKER_URLS[0], import.meta.url).href;
   }
   return pdfjsMod;
 }
@@ -433,7 +452,19 @@ function stampForm(doc, mode, stamps) {
       box.style.height = vp.height + 'px';
       place();
     } catch (e) {
-      $('#sfTip').textContent = '预览没加载出来：' + (e && e.message ? e.message : e);
+      const tip = $('#sfTip');
+      tip.innerHTML = `预览没加载出来：${esc(e && e.message ? e.message : String(e))} <button class="btn sm" id="sfRetry" type="button">重试</button>`;
+      const rb = tip.querySelector('#sfRetry');
+      if (rb) rb.onclick = () => {
+        tip.textContent = isSeam
+          ? '在预览里上下拖动可以调垂直位置；同一条边每页贴一条，叠起来是完整的圆。'
+          : '在预览里按住章拖动调整位置，也可以直接点页面上想盖的地方。';
+        pdfjsMod = null;
+        pdfCache.id = 0;
+        pdfCache.doc = null;
+        pdfCache.task = null;
+        render();
+      };
     } finally {
       busy = false;
       if (again) { again = false; render(); }
