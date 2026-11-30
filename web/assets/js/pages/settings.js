@@ -47,7 +47,8 @@ async function pageSettings(q, my) {
       v1.15.1 修复 Windows 双击启动：批处理改为 ASCII + CRLF，避免中文被拆成命令；启动脚本优先使用系统 Node.js 22，检测不到时自动下载官方便携版到 runtime/node，无需安装 Node；重复双击会提示已在运行并打开浏览器。<br>
       v1.16.0 电子章改为全系统共享章库：支持一次上传多张、报价/合同盖章时自行选择，章图随单据保存快照；只有上传人和管理员可重命名、换图、删除；旧公司主体单枚章自动迁移到共享章库。<br>
       v1.16.1 仓库打单列表改为单击查看、双击编辑；待接收单双击时自动接收并进入编辑；处理中单据的“完成”按钮移到“打印”之后。<br>
-      v1.17.0 单据中心管理员默认只看自己的单据，右上角“显示所有成员单据”一键切到全量；成员下拉改为“我的单据 / 全部成员 / 指定成员”。</div>
+      v1.17.0 单据中心管理员默认只看自己的单据，右上角“显示所有成员单据”一键切到全量；成员下拉改为“我的单据 / 全部成员 / 指定成员”。<br>
+      v1.17.1 登录页把“注册新账号”和“临时游客模式”改为登录按钮下方的并排按钮，注册页同一位置改为“返回登录 / 临时游客模式”。</div>
     </div>
 
     <div class="card" style="margin-top:14px"><h3>数据备份</h3>
@@ -56,7 +57,7 @@ async function pageSettings(q, my) {
     </div>
 
     <div class="card" style="margin-top:14px"><h3>关于</h3>
-      <div class="tiny" style="line-height:2">CRM系统 v1.17.0 · Node.js 22 + SQLite · 数据目录 data/（app.db 与 files/）<br>
+      <div class="tiny" style="line-height:2">CRM系统 v1.17.1 · Node.js 22 + SQLite · 数据目录 data/（app.db 与 files/）<br>
       建议每天备份 data 目录；部署到 NAS 用 Docker 挂载 /app/data 即可。</div>
     </div>`, 'settings', '系统设置');
 

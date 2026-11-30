@@ -58,12 +58,14 @@ function renderLogin(msg, mode = 'login') {
       ${reg ? `<div class="field"><label>显示名称</label><input class="input" name="name" placeholder="留空则与用户名相同"></div>
       <div class="field"><label>电话（可选）</label><input class="input" name="phone" placeholder="联系电话"></div>` : ''}
       <button class="btn primary" style="width:100%;justify-content:center;padding:10px" type="submit">${reg ? '注 册 并 登 录' : '登 录'}</button>
+      <div class="login-alt">
+        ${reg
+          ? '<button class="btn" type="button" id="toLogin">返回登录</button>'
+          : '<button class="btn" type="button" id="toRegister">注册新账号</button>'}
+        <button class="btn" type="button" id="toGuest">临时游客模式</button>
+      </div>
       <div class="login-note">登录不需要密码，凭用户名识别身份。用户名支持中文、字母、数字、下划线、点或短横。<br>
       每个人只能看到自己的工作台和单据；注册后默认为业务员，没有系统设置和用户管理；仓库账号只进入仓库打单。</div>
-      <div class="login-switch">
-        ${reg ? '已有用户名？<a href="#/login" id="toLogin">直接登录</a>' : '还没有用户名？<a href="#/login?mode=register" id="toRegister">注册一个</a>'}
-      </div>
-      <div style="text-align:center;margin-top:10px"><a href="#/" id="toGuest" style="font-size:12.5px;color:#6b7688">先不登录，用临时游客模式</a></div>
     </form></div>`;
   const form = document.getElementById('loginForm');
   form.onsubmit = async (e) => {
