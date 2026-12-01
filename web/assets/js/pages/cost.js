@@ -283,7 +283,8 @@ async function pageCostEdit(q, my) {
   /* 数量留空时按 1 计，填价就能看出金额 */
   const qtyOf = (it) => num(it.qty) || 1;
 
-  const sum = () => data.items.reduce((a, it) => ({
+  /* 合计只算已经确认过的金额；参考价（灰字）不进合计，免得没确认的钱被算进去 */
+  const sum = () => data.items.reduce((a, it) => (isRef(it) ? a : {
     net: a.net + qtyOf(it) * num(it.net),
     gross: a.gross + qtyOf(it) * num(it.gross),
   }), { net: 0, gross: 0 });
@@ -295,8 +296,13 @@ async function pageCostEdit(q, my) {
     data.items.forEach((it, i) => {
       const cell = tbody.querySelector(`[data-line="${i}"]`);
       if (!cell) return;
-      const s = staleInfo(it);
-      cell.innerHTML = `${r1(qtyOf(it) * num(it.gross))}${s ? `<span class="stale ${s.cls}">${esc(s.text)}</span>` : ''}`;
+      if (isRef(it)) {
+        /* 参考价还没确认：这一列只给时效提示，不显示金额 */
+        const s = staleInfo(it);
+        cell.innerHTML = `<span class="stale ${s ? s.cls : 'grey'}">${esc(s ? s.text : '参考价待确认')}</span>`;
+      } else {
+        cell.textContent = r1(qtyOf(it) * num(it.gross));
+      }
     });
     data.plans.forEach((p, i) => {
       const a = planBox.querySelector(`[data-pnet="${i}"]`);
@@ -550,6 +556,8 @@ async function pageCostEdit(q, my) {
 
   /* 只保留真正填过的行：有型号或有价格；默认九档里没填的空行不落库 */
   const filledItems = () => data.items.filter((it) => String(it.model || '').trim() || num(it.gross) || num(it.net));
+  /* 金额已确认的行（不是参考价），合计、导出、报价单只用这些 */
+  const confirmedItems = () => filledItems().filter((it) => !isRef(it) && String(it.model || '').trim());
 
   async function save() {
     const body = {
@@ -580,7 +588,11 @@ async function pageCostEdit(q, my) {
   v.querySelector('#btnQuote').onclick = async () => {
     const t = sum();
     const custName = custInput.value.trim();
-    if (!t.gross) { toast('先填明细和单价', true); return; }
+    const pending = data.items.filter((it) => isRef(it) && String(it.model || '').trim()).length;
+    if (!t.gross) {
+      toast(pending ? '明细金额都是参考价，先确认金额再报价' : '先填明细和单价', true);
+      return;
+    }
     if (!custName) { toast('生成报价单前先选客户或填写客户名称', true); return; }
     const opts = [{ pct: 0, label: '不加点', note: '按成本价报价' }]
       .concat(data.plans.map((p) => ({ pct: num(p), label: `加点 ${num(p)}%`, note: '按加点后单价报价' })));
@@ -590,10 +602,11 @@ async function pageCostEdit(q, my) {
         <div class="txt"><b>${esc(o.label)}</b><small>${esc(o.note)} · 未税 ¥${r1(t.net * (1 + o.pct / 100))}</small></div>
         <div class="money">¥${r1(t.gross * (1 + o.pct / 100))}<small>含税合计</small></div>
       </div>`).join('');
+    const pendingTip = pending ? `<p class="tiny" style="margin:8px 0 0;color:#c8890a">另有 ${pending} 行还是参考价、未确认金额，不会进入报价单</p>` : '';
     const m = modal({
       title: '生成报价单',
-      body: `<p class="tiny" style="margin:0 0 12px">客户：<b style="color:#1b2431">${esc(custName)}</b> · 明细 ${filledItems().length} 行 · 生成后是一张草稿报价单，可继续编辑或打印</p>
-        ${cards}`,
+      body: `<p class="tiny" style="margin:0 0 12px">客户：<b style="color:#1b2431">${esc(custName)}</b> · 明细 ${confirmedItems().length} 行 · 生成后是一张草稿报价单，可继续编辑或打印</p>
+        ${cards}${pendingTip}`,
       footer: '<button class="btn" data-close>取消</button><button class="btn primary" id="okQuote">按所选方案生成</button>',
     });
     let current = picked;
@@ -623,7 +636,7 @@ async function pageCostEdit(q, my) {
     try {
       const XLSX = await loadXlsx();
       const t = sum();
-      const items = filledItems().map((it) => ({
+      const items = confirmedItems().map((it) => ({
         part: String(it.part || '').trim(),
         model: String(it.model || '').trim(),
         qty: qtyOf(it),

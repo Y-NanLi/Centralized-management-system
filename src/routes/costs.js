@@ -34,6 +34,8 @@ function cleanPlans(raw) {
 
 function totals(items) {
   return items.reduce((acc, it) => {
+    /* 参考价（未确认的灰字金额）不计入合计，前后端口径一致 */
+    if (it.ref && it.ref.at) return acc;
     /* 数量留空（0）时按 1 件计，和页面口径一致 */
     const qty = it.qty || 1;
     acc.net += qty * it.net;
@@ -127,14 +129,14 @@ export function register(router) {
     const data = shape(row);
     const pct = Math.max(0, num(ctx.body.plan_pct)) / 100;
     const items = data.items
-      .filter((it) => String(it.model || '').trim() || it.gross)
+      .filter((it) => String(it.model || '').trim() && !(it.ref && it.ref.at))
       .map((it) => ({
         name: it.part || it.model,
         spec: it.part ? it.model : '',
         qty: it.qty || 1,
         price: money(it.gross * (1 + pct)),
       }));
-    if (!items.length) throw bad('成本表还没有明细，先填配件和型号');
+    if (!items.length) throw bad('明细金额还是参考价或没填型号，先确认金额再生成报价单');
     if (!data.customer_name) throw bad('成本表还没选客户，生成报价单前先补上客户');
     const payload = defaultPayload('quote', { date: today() });
     payload.cust = { name: data.customer_name, contact: '', phone: '', fax: '', about: '' };
