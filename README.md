@@ -1,6 +1,6 @@
 # 集中管理系统（报价 / 合同 / 送货单）
 
-> 当前版本：**v1.28.2**（2026-12-01）
+> 当前版本：**v1.29.0**（2026-12-01）
 
 把原来三个「单文件 HTML + 浏览器 localStorage」工具的数据，统一收拢到一台服务器上：
 **一套客户档案、一套货品库、一条报价 → 合同 → 送货单的业务链、一个文件库、一套账号权限**。
@@ -129,7 +129,7 @@
 
 ## 三、快速开始（Windows）
 
-1. 推荐直接双击 `启动.bat`：脚本会优先使用本机 Node.js ≥ 22；未检测到时自动下载官方 Windows 便携版到 `runtime/node`（仅首次，约 35MB，不需要管理员权限，不修改系统 PATH）
+1. 推荐直接双击 `后台启动.vbs`：不弹命令窗口，服务在后台运行，日志写到 `data\logs\server-<日期>.log`；想看着控制台日志排错时再双击 `启动.bat`脚本会优先使用本机 Node.js ≥ 22；未检测到时自动下载官方 Windows 便携版到 `runtime/node`（仅首次，约 35MB，不需要管理员权限，不修改系统 PATH）
 2. 也可手动确认 Node.js ≥ 22.13（内置 SQLite 默认开启）后，命令行启动：
    ```powershell
    cd D:\dbwork\集中管理系统
@@ -215,7 +215,8 @@ Compress-Archive -Path .\data -DestinationPath "D:\backup\jizhong-$(Get-Date -Fo
 ├── Dockerfile
 ├── docker-compose.yml      源码本地构建版
 ├── docker-compose.ghcr.yml GHCR 拉取 + Watchtower 自动更新版
-├── 启动.bat              Windows 双击入口（自动找/装 Node 22）
+├── 启动.bat              Windows 双击入口（前台，带控制台窗口，便于看日志）
+├── 后台启动.vbs           Windows 双击入口（后台隐藏窗口，日志写 data\logs）
 ├── start.ps1             启动逻辑：检测 Node、首次下载便携版、启动服务
 ├── docs/系统设计.md        三个旧项目的分析、架构与数据模型说明
 └── docs/部署说明.md        Windows / Docker 部署、更新、迁移与备份
@@ -332,6 +333,7 @@ Compress-Archive -Path .\data -DestinationPath "D:\backup\jizhong-$(Get-Date -Fo
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| v1.29.0 | 2026-12-01 | 新增 `后台启动.vbs`：双击后台隐藏运行，不再需要一直开着命令窗口；`start.ps1` 增加 `-Hidden` 模式，日志写入 `data\logs\server-<日期>.log` |
 | v1.28.2 | 2026-12-01 | 回收站页删掉标题下那句“回收站保留 30 天 / 移出后管理员再保管 30 天”的说明，页面只留标题与列表 |
 | v1.28.1 | 2026-12-01 | 回收站的“永久删除”对非管理员按彻底删除呈现：按钮、确认框、提示都不提管理员保管区，接口对已移出的条目返回“不存在”；管理员侧照旧可见可恢复 |
 | v1.28.0 | 2026-12-01 | 章库区域默认折叠（点标题栏展开，记住状态）；文件库里图片文件可一键「导入到章库」，章库里删掉的章可以从文件库找回；重复导入会提示 |

@@ -1,4 +1,5 @@
-﻿$ErrorActionPreference = 'Stop'
+﻿param([switch]$Hidden)
+$ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 
@@ -74,7 +75,7 @@ if (-not $node) {
     Write-Host '请手动安装 Node.js 22 LTS 后重新双击“启动.bat”：'
     Write-Host 'https://nodejs.org/zh-cn/download'
     Write-Host ''
-    Read-Host '按回车关闭窗口'
+    if (-not $Hidden) { Read-Host '按回车关闭窗口' }
     exit 1
   }
 }
@@ -87,17 +88,30 @@ try {
 } catch { }
 if ($alreadyRunning) {
   Write-Host '  集中管理系统已经在运行：http://localhost:9000' -ForegroundColor Green
-  try { Start-Process 'http://localhost:9000' | Out-Null } catch { }
-  Read-Host '按回车关闭窗口'
+  if (-not $Hidden) { try { Start-Process 'http://localhost:9000' | Out-Null } catch { } }
+  if (-not $Hidden) { Read-Host '按回车关闭窗口' }
   exit 0
 }
 
 Write-Host '  集中管理系统启动中… 打开 http://localhost:9000'
-Write-Host '  关闭本窗口即停止服务'
+if ($Hidden) { Write-Host '  后台运行中（窗口已隐藏，日志见 data\logs）' } else { Write-Host '  关闭本窗口即停止服务' }
 Write-Host ''
-try { Start-Process 'http://localhost:9000' | Out-Null } catch { }
+if (-not $Hidden) { try { Start-Process 'http://localhost:9000' | Out-Null } catch { } }
+
+if ($Hidden) {
+  # 后台模式：不弹窗口，node 独立后台运行，输出写入 data\logs 便于排查
+  $logDir = Join-Path $PSScriptRoot 'data\logs'
+  New-Item -ItemType Directory -Path $logDir -Force | Out-Null
+  $stamp = Get-Date -Format 'yyyyMMdd'
+  $logOut = Join-Path $logDir "server-$stamp.log"
+  $logErr = Join-Path $logDir "server-$stamp.err.log"
+  Write-Host "  日志：$logOut"
+  $proc = Start-Process -FilePath $node -ArgumentList 'server.js' -WorkingDirectory $PSScriptRoot -WindowStyle Hidden -RedirectStandardOutput $logOut -RedirectStandardError $logErr -PassThru
+  Write-Host "  后台进程 PID：$($proc.Id)"
+  exit 0
+}
 & $node 'server.js'
 
 Write-Host ''
 Write-Host "服务已退出（代码 $LASTEXITCODE）。" -ForegroundColor Yellow
-Read-Host '按回车关闭窗口'
+if (-not $Hidden) { Read-Host '按回车关闭窗口' }
