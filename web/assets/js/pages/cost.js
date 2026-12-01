@@ -68,17 +68,18 @@ function scheduleClose(keep) {
 
 function placePop(anchor) {
   const r = anchor.getBoundingClientRect();
+  const h = POP.offsetHeight || 120;
   POP.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 300)) + 'px';
-  POP.style.top = Math.min(r.bottom + 6, window.innerHeight - 120) + 'px';
-  POP.style.width = Math.max(260, Math.min(400, r.width + 80)) + 'px';
+  POP.style.top = Math.min(r.bottom + 6, Math.max(8, window.innerHeight - h - 10)) + 'px';
+  POP.style.width = Math.max(230, Math.min(400, r.width + 80)) + 'px';
 }
 
-function openPop(anchor, items, render, onPick) {
+function openPop(anchor, items, render, onPick, cls) {
   closePop();
   POP_TOKEN += 1;
   POP_ITEMS = items;
   POP = document.createElement('div');
-  POP.className = 'ac-pop';
+  POP.className = 'ac-pop' + (cls ? ' ' + cls : '');
   POP.innerHTML = items.length ? items.map(render).join('') : '<div class="ac-empty">没有匹配项，可直接手填</div>';
   document.body.appendChild(POP);
   placePop(anchor);
@@ -212,7 +213,7 @@ async function pageCostEdit(q, my) {
         <button class="btn" id="btnPickProd" type="button">从货品库添加</button>
         <button class="btn" id="btnAddRow" type="button">+ 添加一行</button>
         <span class="spacer"></span>
-        <span class="tiny">型号栏输入关键字才出现货品联想，选中自动补全配件名与单价</span>
+        <span class="tiny">配件栏点一下可选档位（也可手填）；型号栏输入关键字才出现货品联想，选中自动补全配件名与单价</span>
       </div>
       <table class="items-table cost-items"><thead><tr>
         <th style="width:16%">配件</th><th style="width:30%">型号</th><th style="width:8%">数量</th>
@@ -248,15 +249,8 @@ async function pageCostEdit(q, my) {
   const rate = () => num(taxEl.value) / 100;
 
   /* ---------- 明细行 ---------- */
-  const partOptions = (current) => {
-    const list = PARTS.slice();
-    const val = String(current || '').trim();
-    if (val && !list.includes(val)) list.push(val);
-    return `<option value="">选择配件</option>` + list.map((p) => `<option value="${esc(p)}" ${p === val ? 'selected' : ''}>${esc(p)}</option>`).join('');
-  };
-
   const rowHtml = (it, i) => `<tr data-row="${i}">
-      <td><select data-f="part" data-i="${i}">${partOptions(it.part)}</select></td>
+      <td><input data-f="part" data-i="${i}" value="${esc(it.part || '')}" placeholder="配件" autocomplete="off"></td>
       <td><input data-f="model" data-i="${i}" value="${esc(it.model)}" placeholder="型号 / 规格" autocomplete="off"></td>
       <td><input data-f="qty" data-i="${i}" type="number" min="0" step="1" value="${it.qty == null ? 1 : it.qty}"></td>
       <td><input data-f="net" data-i="${i}" type="number" min="0" step="0.01" value="${it.net || ''}"></td>
@@ -325,6 +319,29 @@ async function pageCostEdit(q, my) {
     return list.sort((a, b) => num(b.price) - num(a.price)).slice(0, 40);
   };
 
+  /* 配件：点开列九个固定档位，也可以直接手填；输入文字时按文字过滤 */
+  const partItems = (kw) => {
+    const key = String(kw || '').trim().toLowerCase();
+    /* 空值或正好等于某个档位时，九档全给（当前档位高亮），输入其他文字才过滤 */
+    if (!key || PARTS.some((p) => p.toLowerCase() === key)) return PARTS.slice();
+    return PARTS.filter((p) => p.toLowerCase().includes(key));
+  };
+
+  function showPartPop(input, rowIndex) {
+    const items = partItems(input.value);
+    const cur = String(input.value || '').trim();
+    openPop(input, items,
+      (it, i) => `<div class="ac-item ac-part${it === cur ? ' on' : ''}" data-idx="${i}">
+          <div class="ac-main"><b>${esc(it)}</b></div></div>`,
+      (i) => {
+        const it = data.items[rowIndex];
+        if (!it) return;
+        it.part = items[i];
+        input.value = items[i];
+      }, 'parts');
+    if (items.length) { POP_ACTIVE = Math.max(0, items.indexOf(cur)); highlightPop(); }
+  }
+
   function showProductPop(input, rowIndex) {
     /* 型号为空时不弹联想，只有开始输入才给候选 */
     if (!String(input.value || '').trim()) { closePop(); return; }
@@ -338,13 +355,17 @@ async function pageCostEdit(q, my) {
   }
 
   tbody.addEventListener('focusout', () => {
-    /* 焦点移到另一行的型号栏时不要关掉新开的下拉 */
-    scheduleClose((ae) => ae.dataset && ae.dataset.f === 'model');
+    /* 焦点移到另一行的型号/配件栏时不要关掉新开的下拉 */
+    scheduleClose((ae) => ae.dataset && (ae.dataset.f === 'model' || ae.dataset.f === 'part'));
+  });
+  tbody.addEventListener('focusin', (e) => {
+    const inp = e.target;
+    if (inp.dataset && inp.dataset.f === 'part') showPartPop(inp, Number(inp.dataset.i));
   });
   tbody.addEventListener('keydown', (e) => {
     if (!POP) return;
     const inp = e.target;
-    if (!inp.dataset || inp.dataset.f !== 'model') return;
+    if (!inp.dataset || (inp.dataset.f !== 'model' && inp.dataset.f !== 'part')) return;
     const count = POP.querySelectorAll('.ac-item').length;
     if (!count) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -381,15 +402,8 @@ async function pageCostEdit(q, my) {
       tbody.querySelector(`[data-f="net"][data-i="${i}"]`).value = n;
     }
     if (f === 'model') showProductPop(inp, i);
+    if (f === 'part') showPartPop(inp, i);
     syncTotals();
-  });
-
-  /* 配件是下拉，change 事件单独接一层，兼容不派发 input 的浏览器 */
-  tbody.addEventListener('change', (e) => {
-    const el = e.target;
-    if (!el.dataset || el.dataset.f !== 'part') return;
-    const i = Number(el.dataset.i);
-    if (data.items[i]) data.items[i].part = el.value;
   });
 
   tbody.addEventListener('click', (e) => {

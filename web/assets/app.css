@@ -632,10 +632,13 @@ table.tb tr.chain-member:hover td{background:#f7fbff}
   .cost-sum{justify-content:stretch}
   .cost-sum .box{flex:1;min-width:0}
   .plan-card{flex-wrap:wrap;gap:8px}
-}.cost-items select{width:100%;border:0;background:transparent;padding:9px 5px;font:inherit;color:var(--ink);
-  outline:none;appearance:none;-webkit-appearance:none;-moz-appearance:none;cursor:pointer}
-.cost-items select:hover{background:#f7faff}
-.cost-items select:focus{background:#fffdf3}.cost-items td:first-child{position:relative}
-.cost-items td:first-child::after{content:"";position:absolute;right:9px;top:50%;width:0;height:0;
-  border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid #9aa7ba;
-  transform:translateY(-50%);pointer-events:none}
+}
+.cost-items input[data-f="part"]{width:100%;border:0;background:transparent;padding:9px 10px;font:inherit;color:var(--ink);outline:none;cursor:pointer}
+.cost-items input[data-f="part"]:hover{background:#f7faff}
+.cost-items input[data-f="part"]:focus{background:#fffdf3}
+.ac-part .ac-main b{font-weight:500}
+.ac-part.on .ac-main b{color:var(--brand);font-weight:600}
+.ac-pop.parts{max-height:none;overflow:visible;padding:5px}
+.ac-pop.parts .ac-item{padding:6px 10px}
+.ac-pop.parts .ac-item b{font-weight:500;font-size:12.5px}
+.ac-pop.parts .ac-item.active b{font-weight:600}
