@@ -6,6 +6,29 @@ const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : 0;
 const r1 = (v) => (Math.round((num(v) + 1e-9) * 10) / 10).toFixed(1);
 const r2 = (v) => Math.round((num(v) + 1e-9) * 100) / 100;
 
+/* 配件固定档位（顺序即“添加一行”时的推荐顺序） */
+const PARTS = ['机箱', '主板', 'CPU', '内存', '固态硬盘', '机械硬盘', '显卡', '电源', '其他'];
+
+/* 从货品品名/规格猜配件档位，猜不到落到“其他” */
+function guessPart(p) {
+  const text = `${p && p.name || ''} ${p && p.spec || ''}`.toLowerCase();
+  if (/机箱/.test(text)) return '机箱';
+  if (/主板/.test(text)) return '主板';
+  if (/(cpu|i3-|i5-|i7-|i9-|锐龙|ryzen|至强|xeon)/.test(text)) return 'CPU';
+  if (/(内存|ddr)/.test(text)) return '内存';
+  if (/(固态|ssd|nvme)/.test(text)) return '固态硬盘';
+  if (/(机械|hdd)/.test(text)) return '机械硬盘';
+  if (/(显卡|gtx|rtx|铭鑫)/.test(text)) return '显卡';
+  if (/电源/.test(text)) return '电源';
+  return '其他';
+}
+
+/* 新增行挑一个还没用过的档位 */
+function nextPart(items) {
+  const used = new Set(items.map((it) => String(it.part || '').trim()));
+  return PARTS.find((p) => !used.has(p)) || '其他';
+}
+
 let XLSX_LOADING = null;
 function loadXlsx() {
   if (window.XLSX) return Promise.resolve(window.XLSX);
@@ -157,7 +180,7 @@ async function pageCostEdit(q, my) {
     customer_name: rec ? rec.customer_name || '' : '',
     name: rec ? rec.name : '',
     tax_rate: rec ? num(rec.tax_rate) : 13,
-    items: rec && rec.items && rec.items.length ? rec.items.map((it) => ({ ...it })) : [{ part: '', model: '', qty: 1, net: 0, gross: 0 }],
+    items: rec && rec.items && rec.items.length ? rec.items.map((it) => ({ ...it })) : [{ part: '机箱', model: '', qty: 1, net: 0, gross: 0 }],
     plans: rec && rec.plans && rec.plans.length ? rec.plans.map((p) => num(p)) : [15],
     quote_no: rec ? rec.quote_no || '' : '',
     quote_id: rec ? rec.quote_id || 0 : 0,
@@ -225,8 +248,15 @@ async function pageCostEdit(q, my) {
   const rate = () => num(taxEl.value) / 100;
 
   /* ---------- 明细行 ---------- */
+  const partOptions = (current) => {
+    const list = PARTS.slice();
+    const val = String(current || '').trim();
+    if (val && !list.includes(val)) list.push(val);
+    return `<option value="">选择配件</option>` + list.map((p) => `<option value="${esc(p)}" ${p === val ? 'selected' : ''}>${esc(p)}</option>`).join('');
+  };
+
   const rowHtml = (it, i) => `<tr data-row="${i}">
-      <td><input data-f="part" data-i="${i}" value="${esc(it.part)}" placeholder="配件"></td>
+      <td><select data-f="part" data-i="${i}">${partOptions(it.part)}</select></td>
       <td><input data-f="model" data-i="${i}" value="${esc(it.model)}" placeholder="型号 / 规格" autocomplete="off"></td>
       <td><input data-f="qty" data-i="${i}" type="number" min="0" step="1" value="${it.qty == null ? 1 : it.qty}"></td>
       <td><input data-f="net" data-i="${i}" type="number" min="0" step="0.01" value="${it.net || ''}"></td>
@@ -278,7 +308,7 @@ async function pageCostEdit(q, my) {
   function applyProduct(i, p) {
     const it = data.items[i];
     if (!it) return;
-    it.part = p.name;
+    it.part = guessPart(p);
     it.model = p.spec || p.name;
     it.qty = num(it.qty) || 1;
     const g = num(p.price);
@@ -354,11 +384,19 @@ async function pageCostEdit(q, my) {
     syncTotals();
   });
 
+  /* 配件是下拉，change 事件单独接一层，兼容不派发 input 的浏览器 */
+  tbody.addEventListener('change', (e) => {
+    const el = e.target;
+    if (!el.dataset || el.dataset.f !== 'part') return;
+    const i = Number(el.dataset.i);
+    if (data.items[i]) data.items[i].part = el.value;
+  });
+
   tbody.addEventListener('click', (e) => {
     const b = e.target.closest('[data-del]');
     if (!b) return;
     data.items.splice(Number(b.dataset.del), 1);
-    if (!data.items.length) data.items.push({ part: '', model: '', qty: 1, net: 0, gross: 0 });
+    if (!data.items.length) data.items.push({ part: '机箱', model: '', qty: 1, net: 0, gross: 0 });
     renderRows();
   });
 
@@ -436,7 +474,7 @@ async function pageCostEdit(q, my) {
   };
 
   v.querySelector('#btnAddRow').onclick = () => {
-    data.items.push({ part: '', model: '', qty: 1, net: 0, gross: 0 });
+    data.items.push({ part: nextPart(data.items), model: '', qty: 1, net: 0, gross: 0 });
     renderRows();
   };
   v.querySelector('#btnAddPlan').onclick = () => {
@@ -463,7 +501,7 @@ async function pageCostEdit(q, my) {
         const p = list[Number(b.dataset.pick)];
         if (!p) return;
         const g = num(p.price);
-        data.items.push({ part: p.name, model: p.spec || p.name, qty: 1, gross: g, net: Number(r1(g / (1 + rate()))) });
+        data.items.push({ part: guessPart(p), model: p.spec || p.name, qty: 1, gross: g, net: Number(r1(g / (1 + rate()))) });
         if (data.items.length === 2 && !data.items[0].part && !data.items[0].model) data.items.shift();
         renderRows();
         toast(`已添加 ${p.name}`);
