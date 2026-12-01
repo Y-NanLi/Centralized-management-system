@@ -53,7 +53,7 @@ async function pageFiles(q, my) {
     input.remove();
   };
   v.querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => {
-    if (!await confirmBox('删除这个文件？文件会移入回收站，30 天内可恢复，到期自动永久删除。', '移入回收站')) return;
+    if (!await confirmBox('删除这个文件？文件会移入回收站，30 天内可恢复。', '移入回收站')) return;
     try {
       const r = await api('/files/' + b.dataset.del, { method: 'DELETE' });
       toast(r && r.stampdocs ? `已移入回收站，同时移出合同盖章 ${r.stampdocs} 条` : '已移入回收站，30 天内可恢复');

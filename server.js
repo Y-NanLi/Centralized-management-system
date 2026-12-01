@@ -27,12 +27,14 @@ server.listen(PORT, HOST, () => {
 
 try {
   const p = purgeRecycleBin();
-  if (p.documents || p.files) console.log(`回收站已自动清理：单据 ${p.documents} 张、文件 ${p.files} 个`);
+  if (p.moved.documents || p.moved.files) console.log(`回收站到期条目已转入管理员保管区：单据 ${p.moved.documents} 张、文件 ${p.moved.files} 个`);
+  if (p.documents || p.files) console.log(`保管区到期已彻底删除：单据 ${p.documents} 张、文件 ${p.files} 个`);
 } catch (e) { console.error('回收站清理失败', e); }
 setInterval(() => {
   try {
     const p = purgeRecycleBin();
-    if (p.documents || p.files) console.log(`回收站已自动清理：单据 ${p.documents} 张、文件 ${p.files} 个`);
+    if (p.moved.documents || p.moved.files) console.log(`回收站到期条目已转入管理员保管区：单据 ${p.moved.documents} 张、文件 ${p.moved.files} 个`);
+    if (p.documents || p.files) console.log(`保管区到期已彻底删除：单据 ${p.documents} 张、文件 ${p.files} 个`);
   } catch (e) { console.error('回收站清理失败', e); }
 }, 6 * 60 * 60 * 1000).unref();
 

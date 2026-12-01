@@ -1,6 +1,6 @@
 # 集中管理系统（报价 / 合同 / 送货单）
 
-> 当前版本：**v1.25.3**（2026-11-30）
+> 当前版本：**v1.26.0**（2026-12-01）
 
 把原来三个「单文件 HTML + 浏览器 localStorage」工具的数据，统一收拢到一台服务器上：
 **一套客户档案、一套货品库、一条报价 → 合同 → 送货单的业务链、一个文件库、一套账号权限**。
@@ -118,7 +118,7 @@
 **回收站（v1.8）**
 - 单据和文件删除改为软删除，先进入回收站，保留 30 天
 - 本人可删除自己的单据、文件，管理员可删除任意成员的数据；管理员可在回收站按成员筛选
-- 回收站内可恢复；也可立即永久删除，不可再恢复
+- 回收站内可恢复；点「移出回收站」后不再直接删数据，而是转进**管理员保管区**，磁盘文件再留 30 天，只有管理员能看和恢复，期满才真正删除（v1.26.0）
 - 每张回收站单据可点“查看”只读核对：客户、联系人、金额、明细、备注、附件、删除人和剩余天数；确认后再恢复或永久删除，降低误删风险
 - 超过 30 天的条目由服务在启动时和每 6 小时自动物理清理；单据附件实体不会随单据删除立即消失，避免误删文件库
 
@@ -279,12 +279,16 @@ Compress-Archive -Path .\data -DestinationPath "D:\backup\jizhong-$(Get-Date -Fo
 | POST/PUT/DELETE | `/api/documents` | 新建 / 修改 / 删除；删除为软删除，进入回收站 |
 | POST | `/api/documents/:id/warehouse` | `{ "action": "send" \| "withdraw" \| "receive" \| "done" }` 仓库流转 |
 | GET | `/api/warehouse/deliveries` | 仓库待接收 / 处理中 / 已完成送货单队列（管理员与仓库角色） |
-| GET | `/api/recycle` | 回收站单据与文件列表，返回剩余保留天数；管理员可加 `?owner=` |
+| GET | `/api/recycle` | 回收站单据与文件列表，返回剩余保留天数；管理员额外返回 `vault_documents` / `vault_files` 保管区；管理员可加 `?owner=` |
 | GET | `/api/recycle/documents/:id` | 只读查看回收站单据的客户、明细、备注、附件和删除信息 |
 | POST | `/api/recycle/documents/:id/restore` | 从回收站恢复单据 |
 | POST | `/api/recycle/files/:id/restore` | 从回收站恢复文件 |
-| DELETE | `/api/recycle/documents/:id` | 立即永久删除回收站单据 |
-| DELETE | `/api/recycle/files/:id` | 立即永久删除回收站文件 |
+| DELETE | `/api/recycle/documents/:id` | 把回收站单据移出并转入管理员保管区（再保留 30 天） |
+| DELETE | `/api/recycle/files/:id` | 把回收站文件移出并转入管理员保管区（再保留 30 天） |
+| POST | `/api/recycle/vault/documents/:id/restore` | 管理员从保管区恢复单据到正常列表 |
+| POST | `/api/recycle/vault/files/:id/restore` | 管理员从保管区恢复文件到文件库 |
+| DELETE | `/api/recycle/vault/documents/:id` | 管理员立即彻底删除保管区单据 |
+| DELETE | `/api/recycle/vault/files/:id` | 管理员立即彻底删除保管区文件与磁盘实体 |
 | POST | `/api/documents/:id/convert` | `{ "to": "contract" \| "delivery" }` 派生下游单据，归属保持原单据 owner |
 | POST | `/api/documents/:id/status` | 状态流转 |
 | GET | `/api/documents/:id/chain` | 关联链路 |
@@ -328,6 +332,7 @@ Compress-Archive -Path .\data -DestinationPath "D:\backup\jizhong-$(Get-Date -Fo
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| v1.26.0 | 2026-12-01 | 回收站改两级保留：点「移出回收站」不再直接删数据，先进管理员保管区再留 30 天，只有管理员能看和恢复，期满才删磁盘文件；回收站满 30 天也自动转入保管区，管理员可立即彻底删除 |
 | v1.25.3 | 2026-11-30 | 修复章图裁剪：大图按比例缩小显示时，裁剪区域换算用反了比例，导致裁出来的位置偏到左上角（小图不受影响） |
 | v1.25.2 | 2026-11-30 | 修复文件库看不到「删除」：列表接口补回 owner_id；删除文件时若被「合同盖章」列表引用，连带移出那些记录并提示条数 |
 | v1.25.1 | 2026-11-30 | 电子章页「上传人」只给管理员看：普通账号的合同表和章卡片都不再显示上传人 |

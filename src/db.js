@@ -253,6 +253,13 @@ ensureColumn('documents', 'deleted_at', 'deleted_at TEXT');
 ensureColumn('documents', 'deleted_by', 'deleted_by INTEGER');
 ensureColumn('files', 'deleted_at', 'deleted_at TEXT');
 ensureColumn('files', 'deleted_by', 'deleted_by INTEGER');
+/* v1.26 回收站两级保留：purged_at 表示已从回收站「永久删除」、正在管理员保管区再留 30 天 */
+ensureColumn('documents', 'purged_at', 'purged_at TEXT');
+ensureColumn('documents', 'purged_by', 'purged_by INTEGER');
+ensureColumn('files', 'purged_at', 'purged_at TEXT');
+ensureColumn('files', 'purged_by', 'purged_by INTEGER');
+db.exec('CREATE INDEX IF NOT EXISTS idx_documents_purged ON documents(purged_at)');
+db.exec('CREATE INDEX IF NOT EXISTS idx_files_purged ON files(purged_at)');
 db.exec('CREATE INDEX IF NOT EXISTS idx_documents_warehouse ON documents(warehouse_status)');
 db.exec('CREATE INDEX IF NOT EXISTS idx_documents_deleted ON documents(deleted_at)');
 db.exec('CREATE INDEX IF NOT EXISTS idx_files_deleted ON files(deleted_at)');

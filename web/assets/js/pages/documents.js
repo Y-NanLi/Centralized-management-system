@@ -451,7 +451,7 @@ async function pageDocDetail(q, my) {
   if (v.querySelector('#btnReceiveWh')) v.querySelector('#btnReceiveWh').onclick = () => whAct('receive', '已接收，可编辑和打印');
   if (v.querySelector('#btnDoneWh')) v.querySelector('#btnDoneWh').onclick = () => whAct('done', '仓库已完成');
   if (v.querySelector('#btnDel')) v.querySelector('#btnDel').onclick = async () => {
-    if (!await confirmBox('确定删除 ' + d.doc_no + '？单据会移入回收站，30 天内可恢复，到期自动永久删除。', '移入回收站')) return;
+    if (!await confirmBox('确定删除 ' + d.doc_no + '？单据会移入回收站，30 天内可恢复。', '移入回收站')) return;
     try { await api('/documents/' + d.id, { method: 'DELETE' }); toast('已移入回收站，30 天内可恢复'); go('#/docs'); } catch (e) { toast(e.message, true); }
   };
   if (v.querySelector('#selStatus')) v.querySelector('#selStatus').onchange = async (e) => {

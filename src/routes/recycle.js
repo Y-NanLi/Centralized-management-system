@@ -1,9 +1,10 @@
-import fs from 'node:fs';
 import { all, get, run } from '../db.js';
-import { notFound } from '../util.js';
+import { forbidden, notFound } from '../util.js';
 import { assertOwner, isAdmin, requestedOwner } from '../scope.js';
-import { absFile } from '../service.js';
-import { daysLeft, purgeRecycleBin, RECYCLE_DAYS } from '../recycle.js';
+import {
+  daysLeft, destroyDocument, destroyFile, purgeDocumentToVault, purgeFileToVault,
+  purgeRecycleBin, RECYCLE_DAYS, restoreFromVault, VAULT_DAYS, vaultDaysLeft,
+} from '../recycle.js';
 
 export function register(router) {
   router.get('/api/recycle', (ctx) => {
@@ -11,22 +12,40 @@ export function register(router) {
     const owner = requestedOwner(ctx.user, ctx.query);
     const ownerSql = owner ? ' AND owner_id=?' : '';
     const ownerParams = owner ? [owner] : [];
-    const docs = all(`SELECT d.id,d.doc_no,d.type,d.status,d.doc_date,d.amount,d.title,d.owner_id,
-        d.warehouse_status,d.deleted_at,d.deleted_by,c.name AS customer_name,
+    const docSelect = `SELECT d.id,d.doc_no,d.type,d.status,d.doc_date,d.amount,d.title,d.owner_id,
+        d.warehouse_status,d.deleted_at,d.deleted_by,d.purged_at,c.name AS customer_name,
         u.name AS owner_name,u.username AS owner_username
       FROM documents d LEFT JOIN customers c ON c.id=d.customer_id LEFT JOIN users u ON u.id=d.owner_id
-      WHERE d.deleted_at IS NOT NULL${ownerSql.replace('owner_id', 'd.owner_id')}
-      ORDER BY d.deleted_at DESC LIMIT 500`, ...ownerParams);
-    const files = all(`SELECT f.id,f.name,f.mime,f.size,f.category,f.owner_id,f.deleted_at,f.deleted_by,
+      WHERE d.deleted_at IS NOT NULL`;
+    const fileSelect = `SELECT f.id,f.name,f.mime,f.size,f.category,f.owner_id,f.deleted_at,f.deleted_by,f.purged_at,
         u.name AS owner_name,u.username AS owner_username
       FROM files f LEFT JOIN users u ON u.id=f.owner_id
-      WHERE f.deleted_at IS NOT NULL${ownerSql.replace('owner_id', 'f.owner_id')}
-      ORDER BY f.deleted_at DESC LIMIT 500`, ...ownerParams);
+      WHERE f.deleted_at IS NOT NULL`;
     const decorate = (row) => ({ ...row, days_left: daysLeft(row.deleted_at) });
+    const decorateVault = (row) => ({ ...row, days_left: vaultDaysLeft(row.purged_at) });
+
+    const docs = all(`${docSelect} AND d.purged_at IS NULL${ownerSql.replace('owner_id', 'd.owner_id')}
+      ORDER BY d.deleted_at DESC LIMIT 500`, ...ownerParams);
+    const files = all(`${fileSelect} AND f.purged_at IS NULL${ownerSql.replace('owner_id', 'f.owner_id')}
+      ORDER BY f.deleted_at DESC LIMIT 500`, ...ownerParams);
+
+    /* 保管区只给管理员看：这里是「已经点过永久删除」的东西，再留 30 天才真删 */
+    let vaultDocs = [];
+    let vaultFiles = [];
+    if (isAdmin(ctx.user)) {
+      vaultDocs = all(`${docSelect} AND d.purged_at IS NOT NULL${ownerSql.replace('owner_id', 'd.owner_id')}
+        ORDER BY d.purged_at DESC LIMIT 500`, ...ownerParams).map(decorateVault);
+      vaultFiles = all(`${fileSelect} AND f.purged_at IS NOT NULL${ownerSql.replace('owner_id', 'f.owner_id')}
+        ORDER BY f.purged_at DESC LIMIT 500`, ...ownerParams).map(decorateVault);
+    }
+
     return {
       retention_days: RECYCLE_DAYS,
+      vault_days: VAULT_DAYS,
       documents: docs.map(decorate),
       files: files.map(decorate),
+      vault_documents: vaultDocs,
+      vault_files: vaultFiles,
       can_filter_owner: isAdmin(ctx.user),
     };
   });
@@ -36,15 +55,18 @@ export function register(router) {
     const id = Number(ctx.params.id);
     const d = get(`SELECT d.*, c.name AS customer_name, co.code AS company_code, co.name AS company_name,
         u.name AS owner_name, u.username AS owner_username,
-        du.name AS deleted_by_name, du.username AS deleted_by_username
+        du.name AS deleted_by_name, du.username AS deleted_by_username,
+        pu.name AS purged_by_name
       FROM documents d
       LEFT JOIN customers c ON c.id=d.customer_id
       LEFT JOIN companies co ON co.id=d.company_id
       LEFT JOIN users u ON u.id=d.owner_id
       LEFT JOIN users du ON du.id=d.deleted_by
+      LEFT JOIN users pu ON pu.id=d.purged_by
       WHERE d.id=? AND d.deleted_at IS NOT NULL`, id);
     if (!d) throw notFound('回收站里没有这张单据');
     assertOwner(ctx.user, d);
+    if (d.purged_at && !isAdmin(ctx.user)) throw notFound('这张单据已转交管理员保管');
     let payload = {};
     try { payload = JSON.parse(d.payload || '{}'); } catch { payload = {}; }
     delete d.payload;
@@ -53,7 +75,11 @@ export function register(router) {
       WHERE df.document_id=? AND f.deleted_at IS NULL ORDER BY df.id DESC`, id);
     const parent = d.parent_id ? get(`SELECT id,doc_no,type,status FROM documents
       WHERE id=? AND deleted_at IS NULL`, d.parent_id) : null;
-    return { ...d, payload, files, parent, days_left: daysLeft(d.deleted_at) };
+    return {
+      ...d, payload, files, parent,
+      days_left: d.purged_at ? vaultDaysLeft(d.purged_at) : daysLeft(d.deleted_at),
+      in_vault: !!d.purged_at,
+    };
   });
 
   router.post('/api/recycle/documents/:id/restore', (ctx) => {
@@ -61,6 +87,7 @@ export function register(router) {
     const d = get('SELECT * FROM documents WHERE id=? AND deleted_at IS NOT NULL', id);
     if (!d) throw notFound('回收站里没有这张单据');
     assertOwner(ctx.user, d);
+    if (d.purged_at) throw forbidden('这张单据已转交管理员保管，只有管理员能恢复');
     run('UPDATE documents SET deleted_at=NULL, deleted_by=NULL, updated_at=? WHERE id=?', new Date().toISOString(), id);
     return { ok: true };
   });
@@ -70,18 +97,19 @@ export function register(router) {
     const f = get('SELECT * FROM files WHERE id=? AND deleted_at IS NOT NULL', id);
     if (!f) throw notFound('回收站里没有这个文件');
     assertOwner(ctx.user, f);
+    if (f.purged_at) throw forbidden('这个文件已转交管理员保管，只有管理员能恢复');
     run('UPDATE files SET deleted_at=NULL, deleted_by=NULL WHERE id=?', id);
     return { ok: true };
   });
 
+  /* 永久删除 = 转入管理员保管区，磁盘文件再留 VAULT_DAYS 天才真正删除 */
   router.del('/api/recycle/documents/:id', (ctx) => {
     const id = Number(ctx.params.id);
     const d = get('SELECT * FROM documents WHERE id=? AND deleted_at IS NOT NULL', id);
     if (!d) throw notFound('回收站里没有这张单据');
     assertOwner(ctx.user, d);
-    run('DELETE FROM document_files WHERE document_id=?', id);
-    run('DELETE FROM documents WHERE id=?', id);
-    return { ok: true };
+    if (!d.purged_at) purgeDocumentToVault(id, ctx.user.id);
+    return { ok: true, vault_days: VAULT_DAYS };
   });
 
   router.del('/api/recycle/files/:id', (ctx) => {
@@ -89,9 +117,37 @@ export function register(router) {
     const f = get('SELECT * FROM files WHERE id=? AND deleted_at IS NOT NULL', id);
     if (!f) throw notFound('回收站里没有这个文件');
     assertOwner(ctx.user, f);
-    try { fs.unlinkSync(absFile(f)); } catch { /* 实体已不存在 */ }
-    run('DELETE FROM document_files WHERE file_id=?', id);
-    run('DELETE FROM files WHERE id=?', id);
+    if (!f.purged_at) purgeFileToVault(id, ctx.user.id);
+    return { ok: true, vault_days: VAULT_DAYS };
+  });
+
+  /* ---------- 管理员保管区 ---------- */
+  router.post('/api/recycle/vault/documents/:id/restore', (ctx) => {
+    if (!isAdmin(ctx.user)) throw forbidden('只有管理员能操作保管区');
+    if (!restoreFromVault('document', Number(ctx.params.id))) throw notFound('保管区里没有这张单据');
+    return { ok: true };
+  });
+
+  router.post('/api/recycle/vault/files/:id/restore', (ctx) => {
+    if (!isAdmin(ctx.user)) throw forbidden('只有管理员能操作保管区');
+    if (!restoreFromVault('file', Number(ctx.params.id))) throw notFound('保管区里没有这个文件');
+    return { ok: true };
+  });
+
+  /* 立即彻底删除：跳过剩余保管期，直接清记录 + 删磁盘文件 */
+  router.del('/api/recycle/vault/documents/:id', (ctx) => {
+    if (!isAdmin(ctx.user)) throw forbidden('只有管理员能操作保管区');
+    const d = get('SELECT * FROM documents WHERE id=? AND purged_at IS NOT NULL', Number(ctx.params.id));
+    if (!d) throw notFound('保管区里没有这张单据');
+    destroyDocument(d.id);
+    return { ok: true };
+  });
+
+  router.del('/api/recycle/vault/files/:id', (ctx) => {
+    if (!isAdmin(ctx.user)) throw forbidden('只有管理员能操作保管区');
+    const f = get('SELECT * FROM files WHERE id=? AND purged_at IS NOT NULL', Number(ctx.params.id));
+    if (!f) throw notFound('保管区里没有这个文件');
+    destroyFile(f);
     return { ok: true };
   });
 }
