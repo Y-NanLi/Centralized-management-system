@@ -59,6 +59,7 @@ async function pageSettings(q, my) {
       v1.22.2 系统内的「打印 / 另存为 PDF」也自动命名：打印页和编辑器直接打印时，PDF 默认文件名是“客户名+类型+单号”。<br>
       v1.23.0 电子章页新增“合同盖章”：上传客户合同 PDF，选章盖单章或骑缝章，生成新的已盖章 PDF，可重命名、下载；文件进上传人自己的文件库。<br>
       v1.23.1 修复业务员看不到盖章入口的问题（接口没返回上传人）。<br>
+      v1.29.2 镜像可同步发布到 Docker Hub（配 DOCKERHUB_USERNAME/DOCKERHUB_TOKEN 即生效），compose 增加 Docker Hub 备选源。<br>
       v1.29.1 版本号改由 VERSION 文件提供，发版不再让 Docker 依赖层失效，升级只拉代码层。<br>
       v1.29.0 新增「后台启动.vbs」，双击即可无窗口后台运行，日志写入 data\logs。<br>
       v1.28.2 回收站页去掉“保管 30 天”说明句，只保留标题与列表。<br>
@@ -80,7 +81,7 @@ async function pageSettings(q, my) {
     </div>
 
     <div class="card" style="margin-top:14px"><h3>关于</h3>
-      <div class="tiny" style="line-height:2">CRM系统 v1.29.1 · Node.js 22 + SQLite · 数据目录 data/（app.db 与 files/）<br>
+      <div class="tiny" style="line-height:2">CRM系统 v1.29.2 · Node.js 22 + SQLite · 数据目录 data/（app.db 与 files/）<br>
       建议每天备份 data 目录；部署到 NAS 用 Docker 挂载 /app/data 即可。</div>
     </div>`, 'settings', '系统设置');
 

@@ -1,6 +1,6 @@
 # 集中管理系统（报价 / 合同 / 送货单）
 
-> 当前版本：**v1.29.1**（2026-12-01）
+> 当前版本：**v1.29.2**（2026-12-01）
 
 把原来三个「单文件 HTML + 浏览器 localStorage」工具的数据，统一收拢到一台服务器上：
 **一套客户档案、一套货品库、一条报价 → 合同 → 送货单的业务链、一个文件库、一套账号权限**。
@@ -333,6 +333,7 @@ Compress-Archive -Path .\data -DestinationPath "D:\backup\jizhong-$(Get-Date -Fo
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| v1.29.2 | 2026-12-01 | Actions 支持同步推送 Docker Hub（需配 `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` 两个 Secret，未配则自动跳过），`docker-compose.ghcr.yml` 增加 Docker Hub 备选源 |
 | v1.29.1 | 2026-12-01 | 版本号改由根目录 `VERSION` 文件提供（`package.json` 的 version 冻结），发版不再改动依赖层；镜像里删掉 npm/npx，`.dockerignore` 排除 docs 与脚本。升级一次只拉 1–3 MB 的代码层 |
 | v1.29.0 | 2026-12-01 | 新增 `后台启动.vbs`：双击后台隐藏运行，不再需要一直开着命令窗口；`start.ps1` 增加 `-Hidden` 模式，日志写入 `data\logs\server-<日期>.log` |
 | v1.28.2 | 2026-12-01 | 回收站页删掉标题下那句“回收站保留 30 天 / 移出后管理员再保管 30 天”的说明，页面只留标题与列表 |
