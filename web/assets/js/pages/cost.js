@@ -644,8 +644,9 @@ async function pageCostEdit(q, my) {
     const t = sum();
     const custName = custInput.value.trim();
     const pending = data.items.filter((it) => isRef(it) && String(it.model || '').trim()).length;
-    if (!t.gross) {
-      toast(pending ? '明细金额都是参考价，先确认金额再报价' : '先填明细和单价', true);
+    const modelCount = data.items.filter((it) => String(it.model || '').trim()).length;
+    if (!modelCount) {
+      toast('先填明细型号和单价', true);
       return;
     }
     if (!custName) { toast('生成报价单前先选客户或填写客户名称', true); return; }
@@ -657,10 +658,10 @@ async function pageCostEdit(q, my) {
         <div class="txt"><b>${esc(o.label)}</b><small>${esc(o.note)} · 未税 ¥${r1(t.net * (1 + o.pct / 100))}</small></div>
         <div class="money">¥${r1(t.gross * (1 + o.pct / 100))}<small>含税合计</small></div>
       </div>`).join('');
-    const pendingTip = pending ? `<p class="tiny" style="margin:8px 0 0;color:#c8890a">另有 ${pending} 行还是参考价、未确认金额，不会进入报价单</p>` : '';
+    const pendingTip = pending ? `<p class="tiny" style="margin:8px 0 0;color:#c8890a">另有 ${pending} 行还是参考价：会一起带进报价单并灰字提示，在报价单里填价确认后才计入金额</p>` : '';
     const m = modal({
       title: '生成报价单',
-      body: `<p class="tiny" style="margin:0 0 12px">客户：<b style="color:#1b2431">${esc(custName)}</b> · 明细 ${confirmedItems().length} 行 · 生成后是一张草稿报价单，可继续编辑或打印</p>
+      body: `<p class="tiny" style="margin:0 0 12px">客户：<b style="color:#1b2431">${esc(custName)}</b> · 明细 ${data.items.filter((it) => String(it.model || '').trim()).length} 行（其中已确认 ${confirmedItems().length} 行）· 生成后是一张草稿报价单，可继续编辑或打印</p>
         ${cards}${pendingTip}`,
       footer: '<button class="btn" data-close>取消</button><button class="btn primary" id="okQuote">按所选方案生成</button>',
     });

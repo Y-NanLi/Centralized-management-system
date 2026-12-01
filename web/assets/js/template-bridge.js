@@ -92,6 +92,44 @@
     return true;
   }
 
+  /* ---------------- 参考价样式（灰字 + 时效提示） ---------------- */
+  function installRefPriceStyle() {
+    if (document.getElementById('centralRefPriceStyle')) return;
+    const css = document.createElement('style');
+    css.id = 'centralRefPriceStyle';
+    css.textContent = `
+      #editItems input.ref{color:#a6b1c2}
+      #editItems input.ref:focus{color:#2b3444}
+      #editItems td.amt .refHint{display:block;font-size:10.5px;line-height:1.35;white-space:normal}
+      #editItems td.amt .refHint.grey{color:#9aa7ba}
+      #editItems td.amt .refHint.amber{color:#c8890a}
+      #editItems td.amt .refHint.red{color:#d94a3d}
+    `;
+    document.head.appendChild(css);
+  }
+
+  /* 生成器里确认了新价：回写货品库参考单价并刷新更新时间 */
+  window.__centralPriceSync = async (pid, price) => {
+    const id = Number(pid) || 0;
+    const val = Number(price) || 0;
+    if (!id || val <= 0) return null;
+    try {
+      const res = await fetch('/api/products/' + id + '/price', {
+        method: 'POST',
+        headers: authHeaders(),
+        credentials: 'same-origin',
+        body: JSON.stringify({ price: val }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || !j.ok) return null;
+      const p = j.data || {};
+      say('货品库已同步：' + (p.name || '货品') + ' 参考单价 ￥' + Number(p.price || val).toFixed(2));
+      return p;
+    } catch {
+      return null;
+    }
+  };
+
   async function installStampPicker() {
     if (TYPE === 'delivery') return;
     const marker = document.querySelector('#btnStampUp');
@@ -191,7 +229,7 @@
     p.showLogo = st.company !== 'none';
     p.no = st.no || '';
     p.remark = st.remark || '';
-    p.items = Array.isArray(st.items) ? st.items : [];
+    p.items = Array.isArray(st.items) ? st.items.map(cleanItem) : [];
     return p;
   }
 
@@ -201,8 +239,16 @@
     p.showLogo = !!st.logoOn;
     p.no = st.no || '';
     p.remark = st.remark || '';
-    p.items = Array.isArray(st.items) ? st.items : [];
+    p.items = Array.isArray(st.items) ? st.items.map(cleanItem) : [];
     return p;
+  }
+
+  /* 编辑时的临时备份不进库 */
+  function cleanItem(it) {
+    if (!it || typeof it !== 'object') return it;
+    const out = { ...it };
+    delete out._bk;
+    return out;
   }
 
   function deliveryPayload(st, company) {
@@ -450,6 +496,7 @@
   setTimeout(() => {
     arrangeTopbar();
     applyLockedUi();
+    installRefPriceStyle();
     ready();
     setTimeout(() => { installStampPicker().catch(() => { /* 章库不可用时保持模板原行为 */ }); }, 60);
     setTimeout(() => {

@@ -55,8 +55,10 @@ function quoteSheet(d, co) {
     list.forEach((it) => {
       seqNo += 1;
       const q = has(it.qty) ? esc(it.qty) : '';
-      const price = has(it.price) ? fmt(it.price) : '';
-      const amt = has(it.qty) && has(it.price) ? fmt(n(it.qty) * n(it.price)) : '';
+      /* 参考价（未确认）不打到单据上，避免把没确认的价报给客户 */
+      const ref = !!(it.ref && it.ref.at);
+      const price = !ref && has(it.price) ? fmt(it.price) : '';
+      const amt = !ref && has(it.qty) && has(it.price) ? fmt(n(it.qty) * n(it.price)) : '';
       rows += `<tr><td>${seqNo}</td><td class="l">${esc(it.name)}</td><td class="l">${esc(it.spec)}</td><td>${q}</td><td class="r">${price}</td><td class="r">${amt}</td></tr>`;
     });
   }
@@ -111,7 +113,7 @@ function contractSheet(d, co) {
   const cust = p.cust || {};
   const self = Object.assign({ name: co.name, addr: co.addr, rep: co.rep, phone: co.phone }, p.self || {});
   const list = (p.items || []).filter((it) => it && (has(it.name) || has(it.spec) || has(it.price)));
-  const total = (p.items || []).reduce((s, it) => s + n(it.qty) * n(it.price), 0);
+  const total = (p.items || []).reduce((s, it) => (it && it.ref && it.ref.at ? s : s + n(it.qty) * n(it.price)), 0);
 
   let rows = '';
   if (!list.length) {
@@ -119,8 +121,10 @@ function contractSheet(d, co) {
   } else {
     list.forEach((it) => {
       const q = has(it.qty) ? esc(it.qty) : '';
-      const pr = has(it.price) ? fmt(it.price) : '';
-      rows += `<tr><td class="l">${esc(it.name)}</td><td class="l">${esc(it.spec)}</td><td>${q}</td><td class="r">${pr}</td><td class="r">${has(it.qty) && has(it.price) ? fmt(n(it.qty) * n(it.price)) : ''}</td></tr>`;
+      /* 参考价（未确认）不打到合同上 */
+      const ref = !!(it.ref && it.ref.at);
+      const pr = !ref && has(it.price) ? fmt(it.price) : '';
+      rows += `<tr><td class="l">${esc(it.name)}</td><td class="l">${esc(it.spec)}</td><td>${q}</td><td class="r">${pr}</td><td class="r">${!ref && has(it.qty) && has(it.price) ? fmt(n(it.qty) * n(it.price)) : ''}</td></tr>`;
     });
   }
 

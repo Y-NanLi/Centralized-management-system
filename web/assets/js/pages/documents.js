@@ -207,12 +207,23 @@ async function pageDocDetail(q, my) {
   if (my !== seq) return;
   const p = d.payload || {};
   const items = p.items || [];
-  const amount = items.reduce((s, it) => s + (Number(it.qty) || 0) * (Number(it.price) || 0), 0);
+  const isRefRow = (it) => !!(it && it.ref && it.ref.at);
+  const refRowTip = (it) => {
+    const days = Math.floor((Date.now() - Date.parse(it.ref.at)) / 86400000);
+    if (!Number.isFinite(days) || days < 3) return { cls: 'grey', text: '参考价待确认' };
+    return { cls: days >= 15 ? 'red' : days >= 7 ? 'amber' : 'grey', text: `此金额${days}日未更新` };
+  };
+  const amount = items.reduce((s, it) => (isRefRow(it) ? s : s + (Number(it.qty) || 0) * (Number(it.price) || 0)), 0);
 
-  const itemRows = items.filter((it) => it.name || it.spec).map((it, i) => `<tr>
+  const itemRows = items.filter((it) => it.name || it.spec).map((it, i) => {
+    const tip = isRefRow(it) ? refRowTip(it) : null;
+    return `<tr>
       <td class="c">${i + 1}</td><td>${esc(it.name)}</td><td>${esc(it.spec)}</td>
-      <td class="c">${esc(it.qty)}</td>${d.type === 'delivery' ? `<td class="c">${esc(it.unit || '')}</td>` : `<td class="right">￥${fmt(it.price)}</td><td class="right">￥${fmt((Number(it.qty) || 0) * (Number(it.price) || 0))}</td>`}
-    </tr>`).join('');
+      <td class="c">${esc(it.qty)}</td>${d.type === 'delivery' ? `<td class="c">${esc(it.unit || '')}</td>` : (tip
+      ? `<td class="right stale ${tip.cls}">${tip.text}</td><td class="right stale ${tip.cls}">—</td>`
+      : `<td class="right">￥${fmt(it.price)}</td><td class="right">￥${fmt((Number(it.qty) || 0) * (Number(it.price) || 0))}</td>`)}
+    </tr>`;
+  }).join('');
 
   const chainNodes = (chainData.nodes || []).map((n) => ({ ...n, on: Number(n.id) === Number(d.id) }));
   if (!chainNodes.length) chainNodes.push({ id: d.id, doc_no: d.doc_no, type: d.type, status: d.status, on: true });

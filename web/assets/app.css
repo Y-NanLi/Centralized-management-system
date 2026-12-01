@@ -647,3 +647,13 @@ table.tb tr.chain-member:hover td{background:#f7fbff}
 .cost-items td.calc .stale.grey{color:#9aa7ba}
 .cost-items td.calc .stale.amber{color:#c8890a}
 .cost-items td.calc .stale.red{color:#d94a3d}
+/* 报价单 / 合同明细里的货品参考价：灰字 + 时效提示 */
+.items-table input.ref{color:#a6b1c2}
+.items-table input.ref:focus{color:var(--ink)}
+.items-table td.amt .stale{display:block;font-size:10.5px;line-height:1.3;white-space:nowrap}
+.items-table td.amt .stale.grey{color:#9aa7ba}
+.items-table td.amt .stale.amber{color:#c8890a}
+.items-table td.amt .stale.red{color:#d94a3d}
+td.stale.grey{color:#9aa7ba}
+td.stale.amber{color:#c8890a}
+td.stale.red{color:#d94a3d}

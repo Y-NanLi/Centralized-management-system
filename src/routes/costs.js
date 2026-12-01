@@ -123,20 +123,25 @@ export function register(router) {
     return { ok: true };
   }, { roles: COST_ROLES });
 
-  /* 用成本表生成报价单：按选定加点把含税单价推高，明细与客户一并带过去 */
+  /* 用成本表生成报价单：按选定加点把含税单价推高，明细与客户一并带过去；
+     还是参考价的行也带过去，报价单里继续灰显提示，手动填价确认后才算正式金额 */
   router.post('/api/costs/:id/quote', (ctx) => {
     const row = assertOwner(ctx.user, one(Number(ctx.params.id)));
     const data = shape(row);
     const pct = Math.max(0, num(ctx.body.plan_pct)) / 100;
     const items = data.items
-      .filter((it) => String(it.model || '').trim() && !(it.ref && it.ref.at))
-      .map((it) => ({
-        name: it.part || it.model,
-        spec: it.part ? it.model : '',
-        qty: it.qty || 1,
-        price: money(it.gross * (1 + pct)),
-      }));
-    if (!items.length) throw bad('明细金额还是参考价或没填型号，先确认金额再生成报价单');
+      .filter((it) => String(it.model || '').trim())
+      .map((it) => {
+        const out = {
+          name: it.part || it.model,
+          spec: it.part ? it.model : '',
+          qty: it.qty || 1,
+          price: money(it.gross * (1 + pct)),
+        };
+        if (it.ref && it.ref.at) out.ref = { pid: num(it.ref.pid) || 0, at: it.ref.at };
+        return out;
+      });
+    if (!items.length) throw bad('明细还没填型号，先填好配件型号再生成报价单');
     if (!data.customer_name) throw bad('成本表还没选客户，生成报价单前先补上客户');
     const payload = defaultPayload('quote', { date: today() });
     payload.cust = { name: data.customer_name, contact: '', phone: '', fax: '', about: '' };

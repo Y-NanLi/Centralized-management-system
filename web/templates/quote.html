@@ -837,7 +837,11 @@ function loadState() {
       terms: Object.assign(d.terms, o.terms || {}),
       meta: Object.assign(d.meta, o.meta || {}),
       stamp: Object.assign(d.stamp, o.stamp || {}),
-      items: Array.isArray(o.items) && o.items.length ? o.items.map(x => ({ name: x.name || '', spec: x.spec || '', qty: x.qty === undefined ? '' : String(x.qty), price: x.price === undefined ? '' : String(x.price) })) : d.items
+      items: Array.isArray(o.items) && o.items.length ? o.items.map(x => {
+        const it = { name: x.name || '', spec: x.spec || '', qty: x.qty === undefined ? '' : String(x.qty), price: x.price === undefined ? '' : String(x.price) };
+        if (x.ref && x.ref.at) it.ref = { pid: num(x.ref.pid) || 0, at: String(x.ref.at) };
+        return it;
+      }) : d.items
     });
   } catch (e) { return defState(false); }
 }
@@ -895,11 +899,34 @@ function dateText(d) {
   return m ? m[1] + '/' + m[2] + '/' + m[3] : d;
 }
 
+/* ==================== 货品参考价（灰字 + 时效提示） ==================== */
+const REF_DAY = 86400000;
+function isRefIt(it) { return !!(it && it.ref && it.ref.at); }
+function refDays(it) {
+  const d = Math.floor((Date.now() - Date.parse(it.ref.at)) / REF_DAY);
+  return Number.isFinite(d) ? d : -1;
+}
+function refHintHtml(it) {
+  const d = refDays(it);
+  const cls = d >= 15 ? 'red' : d >= 7 ? 'amber' : 'grey';
+  const txt = d >= 3 ? ('此金额' + d + '日未更新') : '参考价待确认';
+  return '<span class="refHint ' + cls + '">' + txt + '</span>';
+}
+function amtCellHtml(it) {
+  if (isRefIt(it)) return refHintHtml(it);
+  return (String(it.price) !== '' && String(it.qty) !== '') ? fmt(num(it.qty) * num(it.price)) : '';
+}
+function syncProdPrice(pid, price) {
+  if (!pid || !(num(price) > 0)) return;
+  if (typeof window.__centralPriceSync === 'function') { try { window.__centralPriceSync(pid, num(price)); } catch (e) { } }
+}
+
 /* ==================== 计算 ==================== */
 function calc() {
   const rate = num(st.taxRate);
   const mode = st.taxMode;
-  const total = st.items.reduce((a, it) => a + num(it.qty) * num(it.price), 0);
+  /* 参考价（未确认）不进合计 */
+  const total = st.items.reduce((a, it) => a + (isRefIt(it) ? 0 : num(it.qty) * num(it.price)), 0);
   let exTax, taxAmt, gross;
   if (mode === 'in') { gross = total; exTax = total / (1 + rate / 100); taxAmt = gross - exTax; }
   else { exTax = total; taxAmt = total * rate / 100; gross = total + taxAmt; }
@@ -1004,13 +1031,14 @@ function render() {
     const has = it && (String(it.name).trim() !== '' || String(it.price).trim() !== '');
     if (has) seq++;
     const amt = it ? num(it.qty) * num(it.price) : 0;
+    const ref = isRefIt(it);
     rows += '<tr>' +
       '<td>' + (has ? seq : '') + '</td>' +
       '<td class="l">' + (it ? esc(it.name) : '') + '</td>' +
       '<td class="l">' + (it ? esc(it.spec) : '') + '</td>' +
       '<td>' + (has ? esc(it.qty) : '') + '</td>' +
-      '<td class="r">' + (has && String(it.price) !== '' ? fmt(it.price) : '') + '</td>' +
-      '<td class="r">' + (has && String(it.price) !== '' && String(it.qty) !== '' ? fmt(amt) : '') + '</td>' +
+      '<td class="r">' + (has && !ref && String(it.price) !== '' ? fmt(it.price) : '') + '</td>' +
+      '<td class="r">' + (has && !ref && String(it.price) !== '' && String(it.qty) !== '' ? fmt(amt) : '') + '</td>' +
       '</tr>';
   }
 
@@ -1217,8 +1245,8 @@ function renderEdit() {
       '<td><input data-i="' + i + '" data-f="name" value="' + esc(it.name) + '" placeholder="产品名称"></td>' +
       '<td><input data-i="' + i + '" data-f="spec" value="' + esc(it.spec) + '" placeholder="型号 / 配置"></td>' +
       '<td><input data-i="' + i + '" data-f="qty" value="' + esc(it.qty) + '" placeholder=""></td>' +
-      '<td><input data-i="' + i + '" data-f="price" value="' + esc(it.price) + '" placeholder="0.00"></td>' +
-      '<td class="amt">' + (String(it.price) !== '' && String(it.qty) !== '' ? fmt(num(it.qty) * num(it.price)) : '') + '</td>' +
+      '<td><input data-i="' + i + '" data-f="price" class="' + (isRefIt(it) ? 'ref' : '') + '" value="' + esc(it.price) + '" placeholder="0.00"></td>' +
+      '<td class="amt">' + amtCellHtml(it) + '</td>' +
     '</tr>').join('');
   syncEditAmounts();
   updateRowBar();
@@ -1241,7 +1269,7 @@ function syncEditAmounts() {
   $$('tr[data-i]', tb).forEach(tr => {
     const i = +tr.dataset.i, it = st.items[i];
     const cell = tr.querySelector('.amt');
-    if (cell && it) cell.textContent = (String(it.price) !== '' && String(it.qty) !== '') ? fmt(num(it.qty) * num(it.price)) : '';
+    if (cell && it) cell.innerHTML = amtCellHtml(it);
   });
   const c = calc();
   const sin = $('#sumInline'); if (sin) sin.textContent = '￥' + fmt(c.gross);
@@ -1262,10 +1290,17 @@ document.addEventListener('input', e => {
   if (!el.dataset || el.dataset.i === undefined || !el.dataset.f) return;
   const i = +el.dataset.i; if (!st.items[i]) return;
   st.items[i][el.dataset.f] = el.value;
+  /* 手动改了单价：参考价转正，同时把货品库价格跟着更新 */
+  if (el.dataset.f === 'price' && st.items[i].ref) {
+    const r = st.items[i].ref;
+    delete st.items[i].ref;
+    el.classList.remove('ref');
+    if (String(el.value).trim() !== '') syncProdPrice(r.pid, el.value);
+  }
   const tr = el.closest('tr');
   if (tr) {
     const it = st.items[i], cell = tr.querySelector('.amt');
-    if (cell) cell.textContent = (String(it.price) !== '' && String(it.qty) !== '') ? fmt(num(it.qty) * num(it.price)) : '';
+    if (cell) cell.innerHTML = amtCellHtml(it);
   }
   /* 填到最后一行后自动补一行空白，接着往下一行填 */
   if (i === st.items.length - 1 && String(el.value).trim() !== '') {
@@ -1297,6 +1332,39 @@ document.addEventListener('focusin', e => {
   selRow = +tr.dataset.i;
   $$('#editItems tbody tr').forEach(r => r.classList.toggle('sel', r === tr));
   updateRowBar();
+  /* 点进灰色参考单价：先清空，直接填自己的价 */
+  const inp = e.target;
+  if (inp.dataset && inp.dataset.f === 'price') {
+    const it = st.items[+inp.dataset.i];
+    if (it && isRefIt(it) && !it._bk) {
+      it._bk = { price: it.price, ref: it.ref };
+      it.ref = null;
+      it.price = '';
+      inp.value = '';
+      inp.classList.remove('ref');
+      syncEditAmounts();
+    }
+  }
+});
+
+/* 离开单价格：填了就算确认；没填则还原参考价 */
+document.addEventListener('focusout', e => {
+  const inp = e.target;
+  if (!inp.dataset || inp.dataset.f !== 'price') return;
+  const it = st.items[+inp.dataset.i];
+  if (!it || !it._bk) return;
+  if (String(it.price).trim() !== '' && num(it.price) > 0) {
+    const r = it._bk.ref;
+    delete it._bk;
+    syncProdPrice(r && r.pid, it.price);
+  } else {
+    it.price = it._bk.price;
+    it.ref = it._bk.ref;
+    delete it._bk;
+    inp.value = it.price == null ? '' : it.price;
+    inp.classList.add('ref');
+  }
+  syncEditAmounts(); render(); autoSave();
 });
 
 /* 从 Excel / CSV 粘贴：一次贴多行多列 */
@@ -1497,7 +1565,7 @@ function prodLoad() {
       if (!Array.isArray(r) || !r.length) return;
       const sp = prodNorm(r[0]);
       if (!sp) return;
-      PRODL.push([sp, String(r[1] || '')]);
+      PRODL.push([sp, String(r[1] || ''), r[2] == null ? '' : r[2], String(r[3] || ''), num(r[4]) || 0]);
     });
   } catch (e) {}
   prodRebuild();
@@ -1641,6 +1709,11 @@ function fillBySpec(i, spec) {
   it.spec = spec;
   const row = prodLookup(spec);
   if (row && !String(it.name).trim()) it.name = row[1];
+  /* 货品库有价：先当参考价带出来，灰字提示，手填才算确认 */
+  if (row && num(row[2]) > 0 && !String(it.price).trim()) {
+    it.price = String(row[2]);
+    it.ref = { pid: num(row[4]) || 0, at: String(row[3] || '') };
+  }
   renderEdit(); render(); autoSave();
   const inp = document.querySelector('#editItems [data-i="' + i + '"][data-f="spec"]');
   if (inp) { inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) {} }
@@ -2375,8 +2448,8 @@ function buildDocx() {
     .map(thCell).join(''), dxTw(9) * km, true);
 
   st.items.forEach((it, i) => {
-    const name = String(it.name || '').trim(), price = String(it.price || '').trim();
-    if (!name && !price) return;
+    const name = String(it.name || '').trim(), price = isRefIt(it) ? '' : String(it.price || '').trim();
+    if (!name && !price && !String(it.spec || '').trim()) return;
     const amt = num(it.qty) * num(it.price);
     const cells = [
       { t: String(i + 1), jc: 'center' },

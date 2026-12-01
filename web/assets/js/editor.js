@@ -132,10 +132,28 @@ function openEditor(ed) {
     ? [['code', '存货编号'], ['name', '存货名称'], ['spec', '规格型号'], ['proj', '项目编号'], ['unit', '单位'], ['qty', '数量'], ['pin', '品号'], ['contract', '合同编号']]
     : [['name', '品名'], ['spec', '规格型号'], ['qty', '数量'], ['price', '单价']];
 
+  /* 从货品库带出的单价先算“参考价”：灰字 + 时效提示，手动填过才算确认 */
+  const DAY = 86400000;
+  const isRef = (it) => !!(it && it.ref && it.ref.at);
+  function staleInfo(it) {
+    if (!isRef(it)) return null;
+    const days = Math.floor((Date.now() - Date.parse(it.ref.at)) / DAY);
+    if (!Number.isFinite(days) || days < 3) return null;
+    const cls = days >= 15 ? 'red' : days >= 7 ? 'amber' : 'grey';
+    return { days, cls, text: `此金额${days}日未更新` };
+  }
+  const amtHtml = (it) => {
+    if (isRef(it)) {
+      const s = staleInfo(it);
+      return `<span class="stale ${s ? s.cls : 'grey'}">${esc(s ? s.text : '参考价待确认')}</span>`;
+    }
+    return `￥${fmt((Number(it.qty) || 0) * (Number(it.price) || 0))}`;
+  };
+
   const itemsHtml = () => p.items.map((it, i) => `<tr data-row="${i}">
       <td class="c" style="width:30px">${i + 1}</td>
-      ${itemCols.map(([k, label]) => `<td><input data-idx="${i}" data-f="${k}" value="${esc(it[k] == null ? '' : it[k])}" placeholder="${label}"></td>`).join('')}
-      ${isDelivery ? '' : `<td class="amt">￥${fmt((Number(it.qty) || 0) * (Number(it.price) || 0))}</td>`}
+      ${itemCols.map(([k, label]) => `<td><input data-idx="${i}" data-f="${k}" class="${k === 'price' && isRef(it) ? 'ref' : ''}" value="${esc(it[k] == null ? '' : it[k])}" placeholder="${label}"></td>`).join('')}
+      ${isDelivery ? '' : `<td class="amt">${amtHtml(it)}</td>`}
       <td style="width:26px"><button class="del" data-del="${i}" title="删除本行">×</button></td>
     </tr>`).join('');
 
@@ -338,15 +356,27 @@ function openEditor(ed) {
   const recalc = () => {
     if (isDelivery) return;
     let total = 0;
-    p.items.forEach((it) => { total += (Number(it.qty) || 0) * (Number(it.price) || 0); });
+    /* 参考价（未确认）不进合计，免得没确认的钱被算进单据 */
+    p.items.forEach((it) => { if (!isRef(it)) total += (Number(it.qty) || 0) * (Number(it.price) || 0); });
     const sum = v.querySelector('#sumText'); if (sum) sum.textContent = '￥' + fmt(total);
     const up = v.querySelector('#upperText'); if (up) up.textContent = cnyUpper(total);
     const tt = v.querySelector('#totalText'); if (tt) tt.textContent = '￥' + fmt(total);
     v.querySelectorAll('tr[data-row]').forEach((tr) => {
       const i = Number(tr.dataset.row); const it = p.items[i];
-      const amt = tr.querySelector('.amt'); if (amt) amt.textContent = '￥' + fmt((Number(it.qty) || 0) * (Number(it.price) || 0));
+      const amt = tr.querySelector('.amt'); if (amt) amt.innerHTML = amtHtml(it);
     });
   };
+
+  /* 单据里确认了新价：回写货品库参考单价并刷新更新时间 */
+  async function syncProductPrice(pid, price) {
+    if (!pid || !(Number(price) > 0)) return;
+    try {
+      const hit = await api(`/products/${pid}/price`, { method: 'POST', body: { price: Number(price) } });
+      const idx = state.products.findIndex((x) => String(x.id) === String(pid));
+      if (idx >= 0) state.products[idx] = { ...state.products[idx], ...hit };
+      toast(`货品库已同步：${hit.name} 参考单价 ￥${fmt(hit.price)}`);
+    } catch { /* 货品被删不影响单据 */ }
+  }
 
   const bindRows = () => {
     v.querySelectorAll('#itemBody input').forEach((inp) => {
@@ -355,6 +385,38 @@ function openEditor(ed) {
         recalc();
         schedulePreview();
       };
+      if (inp.dataset.f === 'price' && !isDelivery) {
+        /* 点进灰色参考单价：先清空，直接填自己的价；没填就走人则还原 */
+        inp.addEventListener('focusin', () => {
+          const it = p.items[Number(inp.dataset.idx)];
+          if (!it || !isRef(it) || it._bk) return;
+          it._bk = { price: it.price, ref: it.ref };
+          it.ref = null;
+          it.price = '';
+          inp.value = '';
+          inp.classList.remove('ref');
+          recalc();
+          schedulePreview();
+        });
+        inp.addEventListener('blur', () => {
+          const it = p.items[Number(inp.dataset.idx)];
+          if (!it || !it._bk) return;
+          const typed = Number(it.price) > 0;
+          if (typed) {
+            const pid = it._bk.ref && it._bk.ref.pid;
+            delete it._bk;
+            syncProductPrice(pid, it.price);
+          } else {
+            it.price = it._bk.price;
+            it.ref = it._bk.ref;
+            delete it._bk;
+            inp.value = it.price == null ? '' : it.price;
+            inp.classList.add('ref');
+          }
+          recalc();
+          schedulePreview();
+        });
+      }
       if (inp.dataset.f === 'spec') {
         inp.setAttribute('list', 'prodList');
         inp.onchange = () => {
@@ -363,7 +425,13 @@ function openEditor(ed) {
           const tr = inp.closest('tr');
           if (hit) {
             if (!row.name) { row.name = hit.name; tr.querySelector('[data-f="name"]').value = hit.name; }
-            if (!row.price && hit.price) { row.price = hit.price; const pi = tr.querySelector('[data-f="price"]'); if (pi) pi.value = hit.price; }
+            if (!row.price && hit.price) {
+              row.price = hit.price;
+              /* 记下价格来源与货品最后更新时间，先按参考价灰显 */
+              row.ref = { pid: hit.id, at: hit.updated_at };
+              const pi = tr.querySelector('[data-f="price"]');
+              if (pi) { pi.value = hit.price; pi.classList.add('ref'); }
+            }
             if (!row.unit && hit.unit) { row.unit = hit.unit; const ui = tr.querySelector('[data-f="unit"]'); if (ui) ui.value = hit.unit; }
             recalc();
             schedulePreview();
@@ -545,6 +613,8 @@ function openEditor(ed) {
 
   const save = async (thenPrint) => {
     clearTimeout(previewTimer);
+    /* 编辑中的临时备份不进库 */
+    (p.items || []).forEach((it) => { if (it) delete it._bk; });
     const body = {
       type, company_id: ed.company_id, doc_no: ed.doc_no, doc_date: ed.doc_date, status: ed.status,
       title: ed.title, remark: p.remark || '', tax_rate: p.taxRate, payload: p,

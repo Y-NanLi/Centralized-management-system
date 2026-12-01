@@ -666,9 +666,33 @@ function genNo() {
   return co.code + '-' + y + pad3(n);
 }
 
+/* ==================== 货品参考价（灰字 + 时效提示） ==================== */
+const REF_DAY = 86400000;
+function isRefIt(it) { return !!(it && it.ref && it.ref.at); }
+function refDays(it) {
+  const d = Math.floor((Date.now() - Date.parse(it.ref.at)) / REF_DAY);
+  return Number.isFinite(d) ? d : -1;
+}
+function refHintHtml(it) {
+  const d = refDays(it);
+  const cls = d >= 15 ? 'red' : d >= 7 ? 'amber' : 'grey';
+  const txt = d >= 3 ? ('此金额' + d + '日未更新') : '参考价待确认';
+  return '<span class="refHint ' + cls + '">' + txt + '</span>';
+}
+function amtCellHtml(it) {
+  if (isRefIt(it)) return refHintHtml(it);
+  const a = rowAmt(it);
+  return a ? fmt(a) : '';
+}
+function syncProdPrice(pid, price) {
+  if (!pid || !(num(price) > 0)) return;
+  if (typeof window.__centralPriceSync === 'function') { try { window.__centralPriceSync(pid, num(price)); } catch (e) { } }
+}
+
 /* ==================== 金额 ==================== */
 function rowAmt(it) {
   if (!it) return 0;
+  if (isRefIt(it)) return 0; /* 参考价未确认不计金额 */
   const q = String(it.qty == null ? '' : it.qty).trim();
   const p = String(it.price == null ? '' : it.price).trim();
   if (q === '' || p === '') return 0;
@@ -737,7 +761,7 @@ function fillRowHtml() {
 
 function itemCells(it) {
   const q = String(it.qty == null ? '' : it.qty).trim();
-  const p = String(it.price == null ? '' : it.price).trim();
+  const p = isRefIt(it) ? '' : String(it.price == null ? '' : it.price).trim();
   return '<tr>' +
     '<td class="l">' + esc(it.name) + '</td>' +
     '<td class="l">' + esc(it.spec) + '</td>' +
@@ -851,8 +875,8 @@ function renderEdit() {
     '<td><input data-i="' + i + '" data-f="name" value="' + esc(it.name) + '" placeholder="产品名称"></td>' +
     '<td><input data-i="' + i + '" data-f="spec" value="' + esc(it.spec) + '" placeholder="型号 / 规格"></td>' +
     '<td><input data-i="' + i + '" data-f="qty" value="' + esc(it.qty) + '" placeholder="" inputmode="decimal"></td>' +
-    '<td><input data-i="' + i + '" data-f="price" value="' + esc(it.price) + '" placeholder="" inputmode="decimal"></td>' +
-    '<td class="amt">' + (rowAmt(it) ? fmt(rowAmt(it)) : '') + '</td>' +
+    '<td><input data-i="' + i + '" data-f="price" class="' + (isRefIt(it) ? 'ref' : '') + '" value="' + esc(it.price) + '" placeholder="" inputmode="decimal"></td>' +
+    '<td class="amt">' + amtCellHtml(it) + '</td>' +
     '</tr>').join('');
   applyCols();
   updateRowBar();
@@ -887,10 +911,16 @@ $('#editItems').addEventListener('input', e => {
   const i = +inp.dataset.i, f = inp.dataset.f;
   if (!st.items[i]) return;
   st.items[i][f] = inp.value;
+  /* 手动改了单价：参考价转正，并同步货品库价格 */
+  if (f === 'price' && st.items[i].ref) {
+    const r = st.items[i].ref;
+    delete st.items[i].ref;
+    inp.classList.remove('ref');
+    if (String(inp.value).trim() !== '') syncProdPrice(r.pid, inp.value);
+  }
   const tr = inp.closest('tr');
   const amtTd = tr.querySelector('td.amt');
-  const a = rowAmt(st.items[i]);
-  if (amtTd) amtTd.textContent = a ? fmt(a) : '';
+  if (amtTd) amtTd.innerHTML = amtCellHtml(st.items[i]);
   updateSum(); render(); autoSave();
   if (f === 'spec') specShow(inp);
 });
@@ -899,10 +929,43 @@ $('#editItems').addEventListener('focusin', e => {
   selRow = +inp.dataset.i;
   $$('#editItems tbody tr').forEach(tr => tr.classList.toggle('sel', +tr.dataset.i === selRow));
   updateRowBar();
+  /* 点进灰色参考单价：先清空，直接填自己的价 */
+  if (inp.dataset.f === 'price') {
+    const it = st.items[+inp.dataset.i];
+    if (it && isRefIt(it) && !it._bk) {
+      it._bk = { price: it.price, ref: it.ref };
+      it.ref = null;
+      it.price = '';
+      inp.value = '';
+      inp.classList.remove('ref');
+      const amtTd = inp.closest('tr').querySelector('td.amt');
+      if (amtTd) amtTd.innerHTML = amtCellHtml(it);
+      updateSum();
+    }
+  }
   if (inp.dataset.f === 'spec') specShow(inp);
 });
 $('#editItems').addEventListener('focusout', e => {
   const inp = e.target.closest('input[data-f]'); if (!inp) return;
+  if (inp.dataset.f === 'price') {
+    const it = st.items[+inp.dataset.i];
+    if (it && it._bk) {
+      if (String(it.price).trim() !== '' && num(it.price) > 0) {
+        const r = it._bk.ref;
+        delete it._bk;
+        syncProdPrice(r && r.pid, it.price);
+      } else {
+        it.price = it._bk.price;
+        it.ref = it._bk.ref;
+        delete it._bk;
+        inp.value = it.price == null ? '' : it.price;
+        inp.classList.add('ref');
+      }
+      const amtTd = inp.closest('tr').querySelector('td.amt');
+      if (amtTd) amtTd.innerHTML = amtCellHtml(it);
+      updateSum(); render(); autoSave();
+    }
+  }
   if (inp.dataset.f !== 'spec') return;
   setTimeout(() => { if (document.activeElement !== spFor) specHide(); }, 80);
 });
@@ -964,6 +1027,10 @@ $('#editItems').addEventListener('change', e => {
     const hit = prodList.find(p => p.spec === inp.value);
     if (hit) {
       if (!String(it.name || '').trim()) it.name = hit.name;
+      if (num(hit.price) > 0 && !String(it.price || '').trim()) {
+        it.price = String(hit.price);
+        it.ref = { pid: num(hit.id) || 0, at: String(hit.at || '') };
+      }
       renderEdit(); render(); autoSave();
     }
   }
@@ -1322,6 +1389,11 @@ function fillBySpec(i, spec) {
   it.spec = spec;
   const hit = prodList.find(p => p.spec === spec);
   if (hit && !String(it.name || '').trim()) it.name = hit.name;
+  /* 货品库有价：先当参考价带出来，手填才算确认 */
+  if (hit && num(hit.price) > 0 && !String(it.price || '').trim()) {
+    it.price = String(hit.price);
+    it.ref = { pid: num(hit.id) || 0, at: String(hit.at || '') };
+  }
   renderEdit(); render(); autoSave();
   const inp = document.querySelector('#editItems [data-i="' + i + '"][data-f="spec"]');
   if (inp) { inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) { } }
@@ -1780,7 +1852,7 @@ function buildDocx() {
   let filled = 0;
   list.forEach(it => {
     const q = String(it.qty == null ? '' : it.qty).trim();
-    const p = String(it.price == null ? '' : it.price).trim();
+    const p = isRefIt(it) ? '' : String(it.price == null ? '' : it.price).trim();
     const cells = [
       { t: it.name || '', jc: 'left' },
       { t: it.spec || '', jc: 'left' },
@@ -1949,7 +2021,7 @@ $('#btnExportCsv').onclick = () => {
   const rows = [['品名', '型号', '数量', '单价', '金额']];
   st.items.forEach(it => {
     if (!String(it.name || '').trim() && !String(it.spec || '').trim()) return;
-    rows.push([it.name || '', it.spec || '', it.qty || '', it.price || '', rowAmt(it) ? fmt(rowAmt(it)) : '']);
+    rows.push([it.name || '', it.spec || '', it.qty || '', isRefIt(it) ? '' : (it.price || ''), rowAmt(it) ? fmt(rowAmt(it)) : '']);
   });
   const csv = '\ufeff' + rows.map(r => r.map(x => '"' + String(x).replace(/"/g, '""') + '"').join(',')).join('\r\n');
   downloadBlob(new Blob([csv], { type: 'text/csv' }), '合同明细-' + (st.no || 'draft') + '.csv');

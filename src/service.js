@@ -118,7 +118,12 @@ export function docAmount(payload = {}, type) {
       return s + (Number.isFinite(qty) && Number.isFinite(price) ? qty * price : 0);
     }, 0));
   }
-  return sumItems(payload.items || []);
+  /* 参考价（未确认）不计入单据金额 */
+  return money((payload.items || []).reduce((s, it) => {
+    if (it && it.ref && it.ref.at) return s;
+    const qty = Number(it.qty), price = Number(it.price);
+    return s + (Number.isFinite(qty) && Number.isFinite(price) ? qty * price : 0);
+  }, 0));
 }
 
 /** 保存上传文件到磁盘，返回文件记录 */
