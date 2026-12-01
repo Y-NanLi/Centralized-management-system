@@ -1,5 +1,12 @@
 # 飞牛 NAS 自动更新版：直接拉取 GitHub Actions 构建的 GHCR 镜像。
 # 国内先走南京大学公益镜像；镜像站不可用时，把 image 换回 ghcr.io 官方源即可。
+#
+# 源码双仓库（内容同步，Gitee 只是代码镜像）：
+#   GitHub  https://github.com/Y-NanLi/Centralized-management-system
+#   Gitee   https://gitee.com/nan-liGit/Centralized-management-system
+# 注意：Gitee 不提供容器镜像仓库，镜像只能由 GitHub Actions 构建后推到 GHCR；
+#       Gitee 的作用是源码备份 + 镜像站抽风时可直接从源码构建（见下方 build 段）。
+#
 # 启动：
 #   docker compose -f docker-compose.ghcr.yml pull
 #   docker compose -f docker-compose.ghcr.yml up -d
@@ -9,6 +16,13 @@ services:
   jizhong:
     image: ghcr.nju.edu.cn/y-nanli/centralized-management-system:latest
     # 官方源备用：ghcr.io/y-nanli/centralized-management-system:latest
+    #
+    # 备选二（GHCR 拉不动时）：从 Gitee 源码现场构建，约 3～5 分钟，产物同样叫 latest。
+    # 启用时把下面 4 行取消注释，并把 volumes 换成绝对路径（源码构建的上下文是临时目录，
+    # ./data 会指到临时目录里，数据就丢了）：
+    # build:
+    #   context: https://gitee.com/nan-liGit/Centralized-management-system.git#main
+    #   dockerfile: Dockerfile
     container_name: jizhong-management
     restart: unless-stopped
     ports:
@@ -17,9 +31,13 @@ services:
       TZ: Asia/Shanghai
     volumes:
       - ./data:/app/data
+      # 从源码构建时改用：- /vol1/1000/docker/crm/data:/app/data
     labels:
       # 只允许 Watchtower 更新这个容器，不影响 NAS 上的其他容器
       com.centurylinklabs.watchtower.enable: "true"
+      # 容器元信息里标明源码仓库（Gitee 为主、GitHub 为镜像构建源）
+      org.opencontainers.image.source: "https://gitee.com/nan-liGit/Centralized-management-system"
+      org.opencontainers.image.url: "https://github.com/Y-NanLi/Centralized-management-system"
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9000/api/public/bootstrap >/dev/null || exit 1"]
       interval: 30s
