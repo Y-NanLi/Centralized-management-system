@@ -196,7 +196,8 @@ export function register(router) {
     return get('SELECT * FROM products WHERE id=?', id);
   });
 
-  const canEditProduct = (p, user) => user.role === 'admin' || Number(p.owner_id) === Number(user.id);
+  /* 货品库是全系统共享的资料：任何登录账号都能改、能删 */
+  const canEditProduct = () => true;
 
   router.put('/api/products/:id', (ctx) => {
     const id = Number(ctx.params.id);
