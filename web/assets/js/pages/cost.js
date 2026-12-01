@@ -31,7 +31,7 @@ function nextPart(items) {
 
 /* 新建成本表默认就是九行固定配件，只填型号与价格 */
 function defaultItems() {
-  return PARTS.map((p) => ({ part: p, model: '', qty: 1, net: 0, gross: 0 }));
+  return PARTS.map((p) => ({ part: p, model: '', qty: '', net: 0, gross: 0 }));
 }
 
 let XLSX_LOADING = null;
@@ -257,16 +257,19 @@ async function pageCostEdit(q, my) {
   const rowHtml = (it, i) => `<tr data-row="${i}">
       <td><input data-f="part" data-i="${i}" value="${esc(it.part || '')}" placeholder="配件" autocomplete="off"></td>
       <td><input data-f="model" data-i="${i}" value="${esc(it.model)}" placeholder="型号 / 规格" autocomplete="off"></td>
-      <td><input data-f="qty" data-i="${i}" type="number" min="0" step="1" value="${it.qty == null ? 1 : it.qty}"></td>
+      <td><input data-f="qty" data-i="${i}" type="number" min="0" step="1" value="${it.qty == null ? '' : it.qty}"></td>
       <td><input data-f="net" data-i="${i}" type="number" min="0" step="0.01" value="${it.net || ''}"></td>
       <td><input data-f="gross" data-i="${i}" type="number" min="0" step="0.01" value="${it.gross || ''}"></td>
       <td class="calc" data-line="${i}">0.0</td>
       <td class="del"><button class="rowdel" data-del="${i}" type="button" title="删除本行">×</button></td>
     </tr>`;
 
+  /* 数量留空时按 1 计，填价就能看出金额 */
+  const qtyOf = (it) => num(it.qty) || 1;
+
   const sum = () => data.items.reduce((a, it) => ({
-    net: a.net + num(it.qty) * num(it.net),
-    gross: a.gross + num(it.qty) * num(it.gross),
+    net: a.net + qtyOf(it) * num(it.net),
+    gross: a.gross + qtyOf(it) * num(it.gross),
   }), { net: 0, gross: 0 });
 
   function syncTotals() {
@@ -275,7 +278,7 @@ async function pageCostEdit(q, my) {
     sumGross.textContent = r1(t.gross);
     data.items.forEach((it, i) => {
       const cell = tbody.querySelector(`[data-line="${i}"]`);
-      if (cell) cell.textContent = r1(num(it.qty) * num(it.gross));
+      if (cell) cell.textContent = r1(qtyOf(it) * num(it.gross));
     });
     data.plans.forEach((p, i) => {
       const a = planBox.querySelector(`[data-pnet="${i}"]`);
@@ -309,7 +312,6 @@ async function pageCostEdit(q, my) {
     if (!it) return;
     it.part = guessPart(p);
     it.model = p.spec || p.name;
-    it.qty = num(it.qty) || 1;
     const g = num(p.price);
     it.gross = g;
     it.net = Number(r1(g / (1 + rate())));
@@ -465,7 +467,7 @@ async function pageCostEdit(q, my) {
   };
 
   v.querySelector('#btnAddRow').onclick = () => {
-    data.items.push({ part: nextPart(data.items), model: '', qty: 1, net: 0, gross: 0 });
+    data.items.push({ part: nextPart(data.items), model: '', qty: '', net: 0, gross: 0 });
     renderRows();
   };
   v.querySelector('#btnAddPlan').onclick = () => {
@@ -492,7 +494,7 @@ async function pageCostEdit(q, my) {
         const p = list[Number(b.dataset.pick)];
         if (!p) return;
         const g = num(p.price);
-        data.items.push({ part: guessPart(p), model: p.spec || p.name, qty: 1, gross: g, net: Number(r1(g / (1 + rate()))) });
+        data.items.push({ part: guessPart(p), model: p.spec || p.name, qty: '', gross: g, net: Number(r1(g / (1 + rate()))) });
         if (data.items.length === 2 && !data.items[0].part && !data.items[0].model) data.items.shift();
         renderRows();
         toast(`已添加 ${p.name}`);
@@ -593,10 +595,10 @@ async function pageCostEdit(q, my) {
       const items = filledItems().map((it) => ({
         part: String(it.part || '').trim(),
         model: String(it.model || '').trim(),
-        qty: num(it.qty),
+        qty: qtyOf(it),
         net: num(it.net) || '-',
         gross: num(it.gross) || '-',
-        line: num(it.qty) * num(it.gross),
+        line: qtyOf(it) * num(it.gross),
       }));
       const plans = data.plans.map((p) => ({ label: `${p}点`, amount: r2(t.gross * (1 + num(p) / 100)) }));
       const nRow = items.length;

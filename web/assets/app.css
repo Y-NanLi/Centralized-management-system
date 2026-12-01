@@ -636,3 +636,7 @@ table.tb tr.chain-member:hover td{background:#f7fbff}
 .cost-items input[data-f="part"]{width:100%;border:0;background:transparent;padding:9px 10px;font:inherit;color:var(--ink);outline:none}
 .cost-items input[data-f="part"]:hover{background:#f7faff}
 .cost-items input[data-f="part"]:focus{background:#fffdf3}
+/* 数量/单价这些数字框不要原生上下小箭头 */
+.cost-items input[type="number"]{-moz-appearance:textfield;appearance:textfield}
+.cost-items input[type="number"]::-webkit-outer-spin-button,
+.cost-items input[type="number"]::-webkit-inner-spin-button{-webkit-appearance:none;appearance:none;margin:0}

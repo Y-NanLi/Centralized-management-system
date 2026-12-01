@@ -32,8 +32,10 @@ function cleanPlans(raw) {
 
 function totals(items) {
   return items.reduce((acc, it) => {
-    acc.net += it.qty * it.net;
-    acc.gross += it.qty * it.gross;
+    /* 数量留空（0）时按 1 件计，和页面口径一致 */
+    const qty = it.qty || 1;
+    acc.net += qty * it.net;
+    acc.gross += qty * it.gross;
     return acc;
   }, { net: 0, gross: 0 });
 }
