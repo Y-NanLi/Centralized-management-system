@@ -145,7 +145,7 @@ async function pageRecycle(q, my) {
   const fileHref = '#/recycle?' + new URLSearchParams({ kind: 'file', ...(owner ? { owner } : {}) }).toString();
   const vaultHref = '#/recycle?' + new URLSearchParams({ kind: 'vault', ...(owner ? { owner } : {}) }).toString();
 
-  const v = view(`<div class="page-head"><div><h2>回收站</h2><div class="desc">${isAdmin ? `删除的单据和文件在回收站保留 ${data.retention_days} 天；点「移出回收站」后由管理员再保管 ${data.vault_days} 天，才彻底删除` : `删除的单据和文件在回收站保留 ${data.retention_days} 天，到期自动永久删除；管理员可查看全部成员`}</div></div>
+  const v = view(`<div class="page-head"><div><h2>回收站</h2></div>
       <div style="display:flex;gap:8px;align-items:center">${ownerOpts}</div></div>
     <div class="card">
       <div class="toolbar">
