@@ -20,8 +20,66 @@ function loadXlsx() {
   return XLSX_LOADING;
 }
 
+/* ---------------- 联想下拉（自绘，替掉浏览器原生 datalist） ---------------- */
+let POP = null;
+let POP_ITEMS = [];
+let POP_ACTIVE = 0;
+let POP_TOKEN = 0;
+
+function closePop() {
+  if (POP) { POP.remove(); POP = null; }
+  POP_ITEMS = [];
+  POP_ACTIVE = 0;
+}
+
+/* 失焦后延迟关闭：期间若又打开了新的下拉（token 变化）或焦点落进输入框，就不关 */
+function scheduleClose(keep) {
+  const token = POP_TOKEN;
+  setTimeout(() => {
+    if (token !== POP_TOKEN) return;
+    const ae = document.activeElement;
+    if (keep && ae && keep(ae)) return;
+    closePop();
+  }, 140);
+}
+
+function placePop(anchor) {
+  const r = anchor.getBoundingClientRect();
+  POP.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 300)) + 'px';
+  POP.style.top = Math.min(r.bottom + 6, window.innerHeight - 120) + 'px';
+  POP.style.width = Math.max(260, Math.min(400, r.width + 80)) + 'px';
+}
+
+function openPop(anchor, items, render, onPick) {
+  closePop();
+  POP_TOKEN += 1;
+  POP_ITEMS = items;
+  POP = document.createElement('div');
+  POP.className = 'ac-pop';
+  POP.innerHTML = items.length ? items.map(render).join('') : '<div class="ac-empty">没有匹配项，可直接手填</div>';
+  document.body.appendChild(POP);
+  placePop(anchor);
+  POP.querySelectorAll('[data-idx]').forEach((el) => {
+    el.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      onPick(Number(el.dataset.idx));
+      closePop();
+    });
+  });
+  return POP;
+}
+
+function highlightPop() {
+  if (!POP) return;
+  POP.querySelectorAll('.ac-item').forEach((el, i) => el.classList.toggle('active', i === POP_ACTIVE));
+}
+
+window.addEventListener('scroll', (e) => { if (POP && !POP.contains(e.target)) closePop(); }, true);
+window.addEventListener('resize', closePop);
+
 /* ---------------- 列表 ---------------- */
 async function pageCost(q, my) {
+  closePop();
   const kw = q.get('q') || '';
   const owner = state.user.role === 'admin' ? (q.get('owner') || '') : '';
   const params = new URLSearchParams();
@@ -88,6 +146,7 @@ async function pageCost(q, my) {
 
 /* ---------------- 编辑 ---------------- */
 async function pageCostEdit(q, my) {
+  closePop();
   const id = Number(q.get('id')) || 0;
   const rec = id ? await api('/costs/' + id) : null;
   if (my !== seq) return;
@@ -99,22 +158,14 @@ async function pageCostEdit(q, my) {
     name: rec ? rec.name : '',
     tax_rate: rec ? num(rec.tax_rate) : 13,
     items: rec && rec.items && rec.items.length ? rec.items.map((it) => ({ ...it })) : [{ part: '', model: '', qty: 1, net: 0, gross: 0 }],
-    plans: rec && rec.plans && rec.plans.length ? [...rec.plans] : [15],
+    plans: rec && rec.plans && rec.plans.length ? rec.plans.map((p) => num(p)) : [15],
     quote_no: rec ? rec.quote_no || '' : '',
+    quote_id: rec ? rec.quote_id || 0 : 0,
   };
-  const rate = () => num(taxEl.value) / 100;
-
-  const custOpts = ['<option value="">— 未选客户 —</option>']
-    .concat(state.customers.map((c) => `<option value="${c.id}" ${String(c.id) === String(data.customer_id) ? 'selected' : ''}>${esc(c.name)}</option>`))
-    .join('');
-  const prodList = state.products
-    .filter((p) => p.spec || p.name)
-    .map((p) => `<option value="${esc(p.spec || p.name)}" label="${esc(p.name)} ¥${p.price}"></option>`)
-    .join('');
 
   const v = view(`
     <div class="page-head"><div><h2>${id ? '编辑成本表' : '新建成本表'}</h2>
-      <div class="desc">${data.quote_no ? `已生成报价单 ${esc(data.quote_no)} · ` : ''}未税与含税按税点联动，加点后「生成报价单」直接把价格带过去</div></div>
+      <div class="desc">未税与含税按税点自动联动 · 明细可从货品库带出 · 加点后可一键生成报价单</div></div>
       <div class="actions">
         <button class="btn" id="btnBackList">返回列表</button>
         <button class="btn" id="btnXlsx">导出 Excel</button>
@@ -123,10 +174,13 @@ async function pageCostEdit(q, my) {
       </div></div>
 
     <div class="card">
-      <div class="toolbar" style="margin-bottom:0">
-        <div style="width:230px"><label class="tiny">客户</label><select class="input" id="costCust">${custOpts}</select></div>
-        <div style="flex:1;min-width:220px"><label class="tiny">配置名称（导出与报价单标题）</label><input class="input" id="costName" value="${esc(data.name)}" placeholder="如 HP280 I5-12500/16G/512G SSD/键鼠套装"></div>
-        <div style="width:110px"><label class="tiny">税点（%）</label><input class="input" id="costTax" type="number" min="0" step="0.01" value="${data.tax_rate}"></div>
+      <div class="toolbar" style="margin-bottom:0;align-items:flex-end">
+        <div style="width:250px"><label class="tiny">客户</label>
+          <div class="combo"><input class="input" id="custInput" autocomplete="off" placeholder="搜索客户，或直接填写名称" value="${esc(data.customer_name)}"><span class="caret">▼</span></div>
+        </div>
+        <div style="flex:1;min-width:240px"><label class="tiny">配置名称（导出与报价单标题）</label><input class="input" id="costName" value="${esc(data.name)}" placeholder="如 HP280 I5-12500/16G/512G SSD/键鼠套装"></div>
+        <div style="width:104px"><label class="tiny">税点（%）</label><input class="input" id="costTax" type="number" min="0" step="0.01" value="${data.tax_rate}"></div>
+        ${data.quote_no ? `<div><a class="cost-chip" href="#/doc?id=${data.quote_id}">已生成 ${esc(data.quote_no)}</a></div>` : ''}
       </div>
     </div>
 
@@ -135,66 +189,57 @@ async function pageCostEdit(q, my) {
         <button class="btn" id="btnPickProd" type="button">从货品库添加</button>
         <button class="btn" id="btnAddRow" type="button">+ 添加一行</button>
         <span class="spacer"></span>
-        <span class="tiny">型号栏可直接选货品库规格，自动带出配件名与参考单价</span>
+        <span class="tiny">型号栏下拉可直接选货品，自动补全配件名与参考单价</span>
       </div>
-      <table class="items-table"><thead><tr>
+      <table class="items-table cost-items"><thead><tr>
         <th style="width:16%">配件</th><th style="width:30%">型号</th><th style="width:8%">数量</th>
-        <th style="width:13%">未税单价</th><th style="width:13%">含税单价</th><th style="width:13%">含税金额</th><th style="width:38px"></th>
+        <th style="width:13%">未税单价</th><th style="width:13%">含税单价</th><th style="width:13%">含税金额</th><th style="width:40px"></th>
       </tr></thead><tbody id="costRows"></tbody></table>
-      <div class="toolbar" style="margin:14px 0 0">
-        <div>合计（未税）<b id="sumNet" class="mono">0.0</b></div>
-        <div style="margin-left:24px">合计（含税）<b id="sumGross" class="mono">0.0</b></div>
+      <div class="cost-sum">
+        <div class="box"><span>合计（未税）</span><b id="sumNet">0.0</b></div>
+        <div class="box main"><span>合计（含税）</span><b id="sumGross">0.0</b></div>
       </div>
     </div>
 
     <div class="card">
-      <h3>加点方案</h3>
-      <div id="planBox"></div>
-      <button class="btn sm" id="btnAddPlan" type="button" style="margin-top:10px">+ 加点</button>
+      <h3>加点方案 <span class="tiny" style="font-weight:400;margin-left:6px">生成报价单时可任选一档</span></h3>
+      <div class="plan-list" id="planBox"></div>
+      <button class="btn sm" id="btnAddPlan" type="button">+ 加点</button>
     </div>
 
     <div class="card">
       <h3>配置字段</h3>
       <div class="input-with-btn"><input class="input mono" id="fieldOut" readonly value=""><button class="btn" id="btnCopyField" type="button">复制</button></div>
       <div class="tiny" style="margin-top:6px">各型号按顺序拼成一行，可直接粘到报价单或聊天里</div>
-    </div>
-    <datalist id="prodList">${prodList}</datalist>`, 'docs', id ? '编辑成本表' : '新建成本表');
+    </div>`, 'docs', id ? '编辑成本表' : '新建成本表');
 
   const tbody = v.querySelector('#costRows');
   const planBox = v.querySelector('#planBox');
   const taxEl = v.querySelector('#costTax');
+  const custInput = v.querySelector('#custInput');
+  const nameInput = v.querySelector('#costName');
   const sumNet = v.querySelector('#sumNet');
   const sumGross = v.querySelector('#sumGross');
   const fieldOut = v.querySelector('#fieldOut');
 
+  const rate = () => num(taxEl.value) / 100;
+
+  /* ---------- 明细行 ---------- */
   const rowHtml = (it, i) => `<tr data-row="${i}">
       <td><input data-f="part" data-i="${i}" value="${esc(it.part)}" placeholder="配件"></td>
-      <td><input data-f="model" data-i="${i}" list="prodList" value="${esc(it.model)}" placeholder="型号 / 规格"></td>
+      <td><input data-f="model" data-i="${i}" value="${esc(it.model)}" placeholder="型号 / 规格" autocomplete="off"></td>
       <td><input data-f="qty" data-i="${i}" type="number" min="0" step="1" value="${it.qty == null ? 1 : it.qty}"></td>
       <td><input data-f="net" data-i="${i}" type="number" min="0" step="0.01" value="${it.net || ''}"></td>
       <td><input data-f="gross" data-i="${i}" type="number" min="0" step="0.01" value="${it.gross || ''}"></td>
-      <td class="right" data-line="${i}" style="padding-right:8px">0.0</td>
-      <td><button class="btn sm ghost" data-del="${i}" type="button" title="删除本行">×</button></td>
+      <td class="calc" data-line="${i}">0.0</td>
+      <td class="del"><button class="rowdel" data-del="${i}" type="button" title="删除本行">×</button></td>
     </tr>`;
 
-  const renderRows = () => {
-    tbody.innerHTML = data.items.map(rowHtml).join('');
-    syncTotals();
-  };
-  const renderPlans = () => {
-    planBox.innerHTML = data.plans.map((p, i) => `<div class="toolbar" data-plan="${i}" style="margin:0 0 8px">
-        <div>加点 <input class="input" style="width:80px;display:inline-block" type="number" min="0" step="0.1" data-p="${i}" value="${p}"> %</div>
-        <div style="margin-left:16px">未税 <b class="mono" data-pnet="${i}">0.0</b></div>
-        <div style="margin-left:16px">含税 <b class="mono" data-pgross="${i}">0.0</b></div>
-        <span class="spacer"></span>
-        <button class="btn sm ghost" data-pdel="${i}" type="button">×</button>
-      </div>`).join('') || '<div class="tiny">还没有加点方案，点下面按钮添加</div>';
-    syncTotals();
-  };
+  const sum = () => data.items.reduce((a, it) => ({
+    net: a.net + num(it.qty) * num(it.net),
+    gross: a.gross + num(it.qty) * num(it.gross),
+  }), { net: 0, gross: 0 });
 
-  function sum() {
-    return data.items.reduce((a, it) => ({ net: a.net + num(it.qty) * num(it.net), gross: a.gross + num(it.qty) * num(it.gross) }), { net: 0, gross: 0 });
-  }
   function syncTotals() {
     const t = sum();
     sumNet.textContent = r1(t.net);
@@ -211,6 +256,85 @@ async function pageCostEdit(q, my) {
     });
     fieldOut.value = data.items.map((it) => String(it.model || '').trim()).filter(Boolean).join('/');
   }
+
+  function renderRows() {
+    closePop();
+    tbody.innerHTML = data.items.map(rowHtml).join('');
+    syncTotals();
+  }
+
+  function renderPlans() {
+    planBox.innerHTML = data.plans.map((p, i) => `<div class="plan-card" data-plan="${i}">
+        <div class="pct">加点 <input class="input" type="number" min="0" step="0.1" data-p="${i}" value="${p}"> %</div>
+        <div class="amt">未税<b data-pnet="${i}">0.0</b></div>
+        <div class="amt">含税<b data-pgross="${i}">0.0</b></div>
+        <span class="spacer"></span>
+        <button class="rm" data-pdel="${i}" type="button" title="删除该方案">×</button>
+      </div>`).join('') || '<div class="tiny" style="margin-bottom:6px">还没有加点方案，点下面按钮添加</div>';
+    syncTotals();
+  }
+
+  /* 货品库里挑一件用到第 i 行 */
+  function applyProduct(i, p) {
+    const it = data.items[i];
+    if (!it) return;
+    it.part = p.name;
+    it.model = p.spec || p.name;
+    it.qty = num(it.qty) || 1;
+    const g = num(p.price);
+    it.gross = g;
+    it.net = Number(r1(g / (1 + rate())));
+    renderRows();
+  }
+
+  const productItems = (kw) => {
+    const key = String(kw || '').trim().toLowerCase();
+    const list = key
+      ? state.products.filter((p) => `${p.name} ${p.spec || ''}`.toLowerCase().includes(key))
+      : state.products;
+    return list.slice(0, 40);
+  };
+
+  function showProductPop(input, rowIndex, all) {
+    const items = all ? state.products.slice(0, 40) : productItems(input.value);
+    openPop(input, items,
+      (it, i) => `<div class="ac-item" data-idx="${i}">
+          <div class="ac-main"><b>${esc(it.name)}</b><small>${esc(it.spec || '无规格')}</small></div>
+          <div class="ac-price">¥${fmt(it.price)}</div></div>`,
+      (i) => applyProduct(rowIndex, items[i]));
+    if (items.length) { POP_ACTIVE = 0; highlightPop(); }
+  }
+
+  tbody.addEventListener('focusin', (e) => {
+    const inp = e.target;
+    if (inp.dataset && inp.dataset.f === 'model') showProductPop(inp, Number(inp.dataset.i), true);
+  });
+  tbody.addEventListener('mousedown', (e) => {
+    const inp = e.target;
+    if (inp.dataset && inp.dataset.f === 'model' && !POP) showProductPop(inp, Number(inp.dataset.i), true);
+  });
+  tbody.addEventListener('focusout', () => {
+    /* 焦点移到另一行的型号栏时不要关掉新开的下拉 */
+    scheduleClose((ae) => ae.dataset && ae.dataset.f === 'model');
+  });
+  tbody.addEventListener('keydown', (e) => {
+    if (!POP) return;
+    const inp = e.target;
+    if (!inp.dataset || inp.dataset.f !== 'model') return;
+    const count = POP.querySelectorAll('.ac-item').length;
+    if (!count) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      POP_ACTIVE = (POP_ACTIVE + (e.key === 'ArrowDown' ? 1 : -1) + count) % count;
+      highlightPop();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const el = POP.querySelectorAll('.ac-item')[POP_ACTIVE];
+      if (el) el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    } else if (e.key === 'Escape') {
+      closePop();
+    }
+  });
 
   tbody.addEventListener('input', (e) => {
     const inp = e.target;
@@ -232,21 +356,7 @@ async function pageCostEdit(q, my) {
       it.net = Number(n);
       tbody.querySelector(`[data-f="net"][data-i="${i}"]`).value = n;
     }
-    /* 型号命中货品库：带出配件名与参考单价（仅在该行还没填价格时） */
-    if (f === 'model' && inp.value.trim()) {
-      const key = inp.value.trim();
-      const p = state.products.find((x) => (x.spec || x.name) === key || x.name === key);
-      if (p && !num(it.net) && !num(it.gross)) {
-        it.part = it.part || p.name;
-        it.model = p.spec || p.name;
-        it.qty = it.qty || 1;
-        const g = num(p.price);
-        it.gross = g;
-        it.net = Number(r1(g / (1 + rate())));
-        renderRows();
-        return;
-      }
-    }
+    if (f === 'model') showProductPop(inp, i);
     syncTotals();
   });
 
@@ -258,6 +368,52 @@ async function pageCostEdit(q, my) {
     renderRows();
   });
 
+  /* ---------- 客户联想 ---------- */
+  function showCustPop() {
+    const key = String(custInput.value || '').trim().toLowerCase();
+    const list = state.customers.filter((c) => !key || String(c.name || '').toLowerCase().includes(key)).slice(0, 40);
+    const items = [{ id: '', name: '不关联客户', sub: '只填名称也能保存，生成报价单时会自动建档' }].concat(list.map((c) => ({
+      id: c.id, name: c.name, sub: [c.contact, c.phone].filter(Boolean).join(' · ') || '客户档案',
+    })));
+    openPop(custInput, items,
+      (it, i) => `<div class="ac-item" data-idx="${i}">
+          <div class="ac-main"><b>${esc(it.name)}</b><small>${esc(it.sub)}</small></div></div>`,
+      (i) => {
+        data.customer_id = items[i].id || '';
+        if (items[i].id) {
+          data.customer_name = items[i].name;
+          custInput.value = items[i].name;
+        } else {
+          /* 选“不关联客户”时保留手填的名称，只清掉关联关系 */
+          data.customer_name = custInput.value.trim();
+        }
+      });
+  }
+  custInput.addEventListener('focus', showCustPop);
+  custInput.addEventListener('input', () => {
+    data.customer_name = custInput.value.trim();
+    data.customer_id = '';
+    showCustPop();
+  });
+  custInput.addEventListener('blur', () => scheduleClose((ae) => ae === custInput));
+  custInput.addEventListener('keydown', (e) => {
+    if (!POP) return;
+    const count = POP.querySelectorAll('.ac-item').length;
+    if (!count) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      POP_ACTIVE = (POP_ACTIVE + (e.key === 'ArrowDown' ? 1 : -1) + count) % count;
+      highlightPop();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const el = POP.querySelectorAll('.ac-item')[POP_ACTIVE];
+      if (el) el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    } else if (e.key === 'Escape') {
+      closePop();
+    }
+  });
+
+  /* ---------- 加点方案 ---------- */
   planBox.addEventListener('input', (e) => {
     const i = e.target.dataset.p;
     if (i == null) return;
@@ -337,15 +493,17 @@ async function pageCostEdit(q, my) {
   async function save() {
     const body = {
       id: data.id || undefined,
-      name: v.querySelector('#costName').value.trim(),
-      customer_id: v.querySelector('#costCust').value || null,
+      name: nameInput.value.trim(),
+      customer_id: data.customer_id || null,
+      customer_name: custInput.value.trim(),
       tax_rate: num(taxEl.value),
-      items: data.items.filter((it) => String(it.part || it.model || '').trim() || num(it.qty) && (num(it.net) || num(it.gross))),
+      items: data.items.filter((it) => String(it.part || it.model || '').trim() || (num(it.qty) && (num(it.net) || num(it.gross)))),
       plans: data.plans,
     };
     const r = await api('/costs', { method: 'POST', body });
     data.id = r.id;
     data.quote_no = r.quote_no || data.quote_no;
+    data.quote_id = r.quote_id || data.quote_id;
     history.replaceState(null, '', '#/cost/edit?id=' + r.id);
     return r;
   }
@@ -357,32 +515,46 @@ async function pageCostEdit(q, my) {
     } catch (err) { toast(err.message, true); }
   };
 
+  /* ---------- 生成报价单：多档方案任选 ---------- */
   v.querySelector('#btnQuote').onclick = async () => {
     const t = sum();
+    const custName = custInput.value.trim();
     if (!t.gross) { toast('先填明细和单价', true); return; }
-    if (!v.querySelector('#costCust').value) { toast('生成报价单前先选客户', true); return; }
-    const opts = [{ pct: 0, label: '不加点（按成本价报）' }]
-      .concat(data.plans.map((p) => ({ pct: num(p), label: `加点 ${p}%` })));
+    if (!custName) { toast('生成报价单前先选客户或填写客户名称', true); return; }
+    const opts = [{ pct: 0, label: '不加点', note: '按成本价报价' }]
+      .concat(data.plans.map((p) => ({ pct: num(p), label: `加点 ${num(p)}%`, note: '按加点后单价报价' })));
+    const picked = opts.length > 1 ? 1 : 0;
+    const cards = opts.map((o, i) => `<div class="pick ${i === picked ? 'on' : ''}" data-opt="${i}">
+        <span class="dot"></span>
+        <div class="txt"><b>${esc(o.label)}</b><small>${esc(o.note)} · 未税 ¥${r1(t.net * (1 + o.pct / 100))}</small></div>
+        <div class="money">¥${r1(t.gross * (1 + o.pct / 100))}<small>含税合计</small></div>
+      </div>`).join('');
     const m = modal({
       title: '生成报价单',
-      body: `<p class="tiny" style="margin:0 0 10px">按含税单价生成，生成后是一张草稿报价单，可继续编辑或打印。</p>
-        ${opts.map((o, i) => `<label style="display:flex;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid #eef2f7">
-          <input type="radio" name="plan" value="${o.pct}" ${i === opts.length - 1 && opts.length > 1 ? 'checked' : (i === 0 && opts.length === 1 ? 'checked' : '')}>
-          <span style="flex:1">${esc(o.label)}</span>
-          <b class="mono">¥${r1(t.gross * (1 + o.pct / 100))}</b>
-        </label>`).join('')}`,
-      footer: '<button class="btn" data-close>取消</button><button class="btn primary" id="okQuote">生成并打开</button>',
+      body: `<p class="tiny" style="margin:0 0 12px">客户：<b style="color:#1b2431">${esc(custName)}</b> · 明细 ${data.items.filter((it) => it.model || it.part).length} 行 · 生成后是一张草稿报价单，可继续编辑或打印</p>
+        ${cards}`,
+      footer: '<button class="btn" data-close>取消</button><button class="btn primary" id="okQuote">按所选方案生成</button>',
     });
-    m.root.querySelector('#okQuote').onclick = async () => {
-      const picked = m.root.querySelector('input[name="plan"]:checked');
-      const pct = picked ? num(picked.value) : 0;
+    let current = picked;
+    m.root.querySelectorAll('[data-opt]').forEach((el) => {
+      el.onclick = () => {
+        current = Number(el.dataset.opt);
+        m.root.querySelectorAll('[data-opt]').forEach((x) => x.classList.toggle('on', x === el));
+      };
+    });
+    m.root.querySelector('#okQuote').onclick = async (ev) => {
+      const btn = ev.target;
+      btn.disabled = true;
       try {
         await save();
-        const r = await api(`/costs/${data.id}/quote`, { method: 'POST', body: { plan_pct: pct } });
+        const r = await api(`/costs/${data.id}/quote`, { method: 'POST', body: { plan_pct: opts[current].pct } });
         m.close();
-        toast(`已生成报价单 ${r.doc_no}`);
+        toast(`已按「${opts[current].label}」生成报价单 ${r.doc_no}`);
         location.hash = '#/doc?id=' + r.id;
-      } catch (err) { toast(err.message, true); }
+      } catch (err) {
+        btn.disabled = false;
+        toast(err.message, true);
+      }
     };
   };
 
@@ -407,8 +579,8 @@ async function pageCostEdit(q, my) {
       const blankB = (plans.length ? planEnd : blankA) + 1;
       const custRow = blankB + 1;
       const cfgRow = custRow + 1;
-      const custName = (v.querySelector('#costCust').selectedOptions[0] || {}).textContent || data.customer_name || '';
-      const cfgName = v.querySelector('#costName').value.trim();
+      const custName = custInput.value.trim();
+      const cfgName = nameInput.value.trim();
 
       const aoa = [['配件', '型号', '数量', '未税单价', '含税单价', '含税金额']];
       items.forEach((it) => aoa.push([it.part, it.model, it.qty, it.net, it.gross, r1(it.line)]));
@@ -417,7 +589,7 @@ async function pageCostEdit(q, my) {
       plans.forEach((p) => aoa.push(['', '', '', '', p.label, p.amount === 0 ? '-' : p.amount]));
       if (!plans.length) aoa.push(['', '', '', '', '', '']);
       aoa.push(['', '', '', '', '', '']);
-      aoa.push([custName && custName.indexOf('未选客户') < 0 ? `客户名称：${custName}` : '', '', '', '', '', '']);
+      aoa.push([custName ? `客户名称：${custName}` : '', '', '', '', '', '']);
       aoa.push([cfgName, '', '', '', '', '']);
 
       const ws = XLSX.utils.aoa_to_sheet(aoa);
@@ -462,7 +634,7 @@ async function pageCostEdit(q, my) {
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, '配置成本');
       const safe = (x) => String(x || '').replace(/[\\/:*?"<>|]/g, '-').trim();
-      const base = safe(custName.indexOf('未选客户') < 0 ? custName : '') ? `${safe(custName)}-${safe(cfgName) || '配置成本'}` : (safe(cfgName) || '配置成本');
+      const base = safe(custName) ? `${safe(custName)}-${safe(cfgName) || '配置成本'}` : (safe(cfgName) || '配置成本');
       XLSX.writeFile(wb, base + '.xlsx', { bookType: 'xlsx' });
     } catch (err) { toast(err.message, true); }
   };
