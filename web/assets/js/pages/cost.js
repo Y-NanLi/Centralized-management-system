@@ -176,7 +176,7 @@ async function pageCostEdit(q, my) {
     <div class="card">
       <div class="toolbar" style="margin-bottom:0;align-items:flex-end">
         <div style="width:250px"><label class="tiny">客户</label>
-          <div class="combo"><input class="input" id="custInput" autocomplete="off" placeholder="搜索客户，或直接填写名称" value="${esc(data.customer_name)}"><span class="caret">▼</span></div>
+          <div class="combo"><input class="input" id="custInput" autocomplete="off" placeholder="输入客户名会联想，也可直接填" value="${esc(data.customer_name)}"><span class="caret">▼</span></div>
         </div>
         <div style="flex:1;min-width:240px"><label class="tiny">配置名称（导出与报价单标题）</label><input class="input" id="costName" value="${esc(data.name)}" placeholder="如 HP280 I5-12500/16G/512G SSD/键鼠套装"></div>
         <div style="width:104px"><label class="tiny">税点（%）</label><input class="input" id="costTax" type="number" min="0" step="0.01" value="${data.tax_rate}"></div>
@@ -189,7 +189,7 @@ async function pageCostEdit(q, my) {
         <button class="btn" id="btnPickProd" type="button">从货品库添加</button>
         <button class="btn" id="btnAddRow" type="button">+ 添加一行</button>
         <span class="spacer"></span>
-        <span class="tiny">型号栏下拉可直接选货品，自动补全配件名与参考单价</span>
+        <span class="tiny">型号栏输入关键字才出现货品联想，选中自动补全配件名与单价</span>
       </div>
       <table class="items-table cost-items"><thead><tr>
         <th style="width:16%">配件</th><th style="width:30%">型号</th><th style="width:8%">数量</th>
@@ -289,14 +289,16 @@ async function pageCostEdit(q, my) {
 
   const productItems = (kw) => {
     const key = String(kw || '').trim().toLowerCase();
-    const list = key
-      ? state.products.filter((p) => `${p.name} ${p.spec || ''}`.toLowerCase().includes(key))
-      : state.products;
-    return list.slice(0, 40);
+    if (!key) return [];
+    const list = state.products.filter((p) => `${p.name} ${p.spec || ''}`.toLowerCase().includes(key));
+    /* 同型号有多条时，参考价高的排前面，方便先看到最近用的价钱 */
+    return list.sort((a, b) => num(b.price) - num(a.price)).slice(0, 40);
   };
 
-  function showProductPop(input, rowIndex, all) {
-    const items = all ? state.products.slice(0, 40) : productItems(input.value);
+  function showProductPop(input, rowIndex) {
+    /* 型号为空时不弹联想，只有开始输入才给候选 */
+    if (!String(input.value || '').trim()) { closePop(); return; }
+    const items = productItems(input.value);
     openPop(input, items,
       (it, i) => `<div class="ac-item" data-idx="${i}">
           <div class="ac-main"><b>${esc(it.name)}</b><small>${esc(it.spec || '无规格')}</small></div>
@@ -305,14 +307,6 @@ async function pageCostEdit(q, my) {
     if (items.length) { POP_ACTIVE = 0; highlightPop(); }
   }
 
-  tbody.addEventListener('focusin', (e) => {
-    const inp = e.target;
-    if (inp.dataset && inp.dataset.f === 'model') showProductPop(inp, Number(inp.dataset.i), true);
-  });
-  tbody.addEventListener('mousedown', (e) => {
-    const inp = e.target;
-    if (inp.dataset && inp.dataset.f === 'model' && !POP) showProductPop(inp, Number(inp.dataset.i), true);
-  });
   tbody.addEventListener('focusout', () => {
     /* 焦点移到另一行的型号栏时不要关掉新开的下拉 */
     scheduleClose((ae) => ae.dataset && ae.dataset.f === 'model');
@@ -371,8 +365,10 @@ async function pageCostEdit(q, my) {
   /* ---------- 客户联想 ---------- */
   function showCustPop() {
     const key = String(custInput.value || '').trim().toLowerCase();
-    const list = state.customers.filter((c) => !key || String(c.name || '').toLowerCase().includes(key)).slice(0, 40);
-    const items = [{ id: '', name: '不关联客户', sub: '只填名称也能保存，生成报价单时会自动建档' }].concat(list.map((c) => ({
+    /* 空输入不弹候选，只有输了字才按名称联想 */
+    if (!key) { closePop(); return; }
+    const list = state.customers.filter((c) => String(c.name || '').toLowerCase().includes(key)).slice(0, 40);
+    const items = [{ id: '', name: '不关联客户', sub: '保留手填的名称，生成报价单时自动建档' }].concat(list.map((c) => ({
       id: c.id, name: c.name, sub: [c.contact, c.phone].filter(Boolean).join(' · ') || '客户档案',
     })));
     openPop(custInput, items,
@@ -389,12 +385,12 @@ async function pageCostEdit(q, my) {
         }
       });
   }
-  custInput.addEventListener('focus', showCustPop);
   custInput.addEventListener('input', () => {
     data.customer_name = custInput.value.trim();
     data.customer_id = '';
     showCustPop();
   });
+  custInput.addEventListener('focus', () => { if (custInput.value.trim()) showCustPop(); });
   custInput.addEventListener('blur', () => scheduleClose((ae) => ae === custInput));
   custInput.addEventListener('keydown', (e) => {
     if (!POP) return;
