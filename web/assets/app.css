@@ -527,6 +527,12 @@ table.tb tr.chain-member:hover td{background:#f7fbff}
 .stamp-meta span{font-size:11.5px;color:var(--muted)}
 .stamp-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
 
+/* 章库折叠头 */
+.stamp-lib-head{cursor:pointer;user-select:none}
+.stamp-lib-head:hover{background:#f7f9fd}
+.stamp-lib-caret{display:inline-block;width:14px;color:#6b7688;transition:transform .15s ease;font-size:11px}
+.stamp-lib-toggle{font-size:12px;color:var(--brand,#1f6feb);margin-left:10px;white-space:nowrap}
+
 /* 章图裁剪 */
 .crop-stage{position:relative;margin:4px auto 0;background:#eef1f6;border:1px solid #e2e7ef;border-radius:10px;overflow:hidden;
   background-color:#fafbfd;background-image:linear-gradient(45deg,#f0f3f8 25%,transparent 25%,transparent 75%,#f0f3f8 75%),

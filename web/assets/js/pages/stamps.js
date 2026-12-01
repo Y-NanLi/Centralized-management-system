@@ -318,19 +318,46 @@ async function pageStamps(q, my) {
     </tr>`;
   }).join('');
 
-  const v = view(`<div class="page-head"><div><h2>电子章库</h2>
-      <div class="desc">全系统共用；客户发来的合同在这里上传后，选一枚章盖单章或骑缝章，盖完可直接下载</div></div>
+  const v = view(`<div class="page-head"><div><h2>文件盖章</h2>
+      <div class="desc">电子章全系统共用；客户发来的合同在这里上传后，选一枚章盖单章或骑缝章，盖完可直接下载</div></div>
       <div class="actions"><button class="btn primary" id="btnUploadStamp">+ 上传电子章（可多选）</button></div></div>
-    <div class="card"><div class="toolbar"><span>共 <b>${list.length}</b> 枚电子章</span><div class="spacer"></div>
-      <span class="tiny">上传时会自动去白底、裁掉空白边，统一成透明 PNG</span></div></div>
-    <div style="margin-top:14px">${cards ? `<div class="stamp-grid">${cards}</div>` : '<div class="card"><div class="empty"><b>还没有共享电子章</b>点右上角上传，报价单和合同盖章时就能选择</div></div>'}</div>
+    <div class="card">
+      <div class="toolbar stamp-lib-head" id="stampLibHead" title="点这里展开或收起章库">
+        <span class="stamp-lib-caret" id="stampLibCaret">▾</span>
+        <span>电子章库 · 共 <b>${list.length}</b> 枚</span>
+        <div class="spacer"></div>
+        <span class="tiny">上传时会自动去白底、裁掉空白边，统一成透明 PNG</span>
+        <span class="stamp-lib-toggle" id="stampLibToggle">收起</span>
+      </div>
+      <div id="stampLibBody" style="padding:0 16px 16px">
+        ${cards ? `<div class="stamp-grid">${cards}</div>` : '<div class="empty"><b>还没有共享电子章</b>点右上角上传，报价单和合同盖章时就能选择</div>'}
+      </div>
+    </div>
     <div class="card" style="margin-top:16px">
       <div class="card-sub" style="padding:14px 16px 0"><b>合同盖章（${docs.length}）</b>
         <div class="tiny" style="margin-top:4px">上传客户发来的合同 PDF → 选章 → 盖单章或骑缝章；文件保存在上传人自己的文件库里，可重命名、可下载。只支持 PDF，Word 请先另存为 PDF。</div></div>
       <div class="toolbar" style="padding:10px 16px"><button class="btn primary" id="btnUploadPdf">+ 上传待盖章 PDF</button></div>
       <table class="tb"><thead><tr><th>文件</th><th>页数</th>${seeOwner ? '<th>上传人</th>' : ''}<th>状态</th><th>操作</th></tr></thead>
         <tbody>${docRows || `<tr><td colspan="${seeOwner ? 5 : 4}"><div class="empty"><b>还没有上传合同</b>点上面「上传待盖章 PDF」，上传后就能盖单章或骑缝章</div></td></tr>`}</tbody></table>
-    </div>`, 'stamps', '电子章库');
+    </div>`, 'stamps', '文件盖章');
+
+  /* 章库折叠：记住上次是展开还是收起 */
+  {
+    const KEY = 'cms.stampLibOpen';
+    const head = v.querySelector('#stampLibHead');
+    const body = v.querySelector('#stampLibBody');
+    const caret = v.querySelector('#stampLibCaret');
+    const tip = v.querySelector('#stampLibToggle');
+    let open = localStorage.getItem(KEY) !== '0';
+    const paintLib = () => {
+      body.style.display = open ? '' : 'none';
+      caret.style.transform = open ? '' : 'rotate(-90deg)';
+      tip.textContent = open ? '收起' : '展开';
+      localStorage.setItem(KEY, open ? '1' : '0');
+    };
+    head.onclick = () => { open = !open; paintLib(); };
+    paintLib();
+  }
 
   const input = document.createElement('input');
   input.type = 'file'; input.multiple = true;

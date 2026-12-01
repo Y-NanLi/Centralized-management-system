@@ -130,7 +130,7 @@
     const hint = row.querySelector('#centralStampHint');
     if (meta.locked) pick.disabled = true;
     if (!list.length) {
-      hint.textContent = '还没有共享电子章，请先在左侧「电子章」页上传';
+      hint.textContent = '还没有共享电子章，请先在左侧「文件盖章」页上传';
       return;
     }
 

@@ -5,7 +5,7 @@ import { view } from '../shell.js';
 /* ---------------- 设置 ---------------- */
 async function pageSettings(q, my) {
   const v = view(`<div class="page-head"><div><h2>系统设置</h2><div class="desc">公司主体、账号说明、旧数据导入</div></div></div>
-    <div class="card"><h3>公司主体</h3><div class="card-sub">报价单、合同、送货单可分别选择主体；编号前缀取主体代码。电子章已改为全系统共享章库，请到左侧「电子章」页上传和选择</div>
+    <div class="card"><h3>公司主体</h3><div class="card-sub">报价单、合同、送货单可分别选择主体；编号前缀取主体代码。电子章已改为全系统共享章库，请到左侧「文件盖章」页上传和选择</div>
       <div id="coBox" class="grid3"></div></div>
 
     <div class="card" style="margin-top:14px"><h3>从旧工具导入数据</h3>
@@ -59,6 +59,7 @@ async function pageSettings(q, my) {
       v1.22.2 系统内的「打印 / 另存为 PDF」也自动命名：打印页和编辑器直接打印时，PDF 默认文件名是“客户名+类型+单号”。<br>
       v1.23.0 电子章页新增“合同盖章”：上传客户合同 PDF，选章盖单章或骑缝章，生成新的已盖章 PDF，可重命名、下载；文件进上传人自己的文件库。<br>
       v1.23.1 修复业务员看不到盖章入口的问题（接口没返回上传人）。<br>
+      v1.27.0 左侧「电子章」改名「文件盖章」；章库区域可折叠，收起状态会记住。<br>
       v1.26.0 回收站改两级保留：移出回收站后先进管理员保管区再留 30 天，只有管理员能恢复，期满才彻底删文件。<br>
       v1.25.3 修复章图裁剪位置错位（缩略显示时比例换算反了）。<br>
       v1.25.2 修复文件库没有删除按钮；删除被合同盖章引用的文件会连带移出那些记录。<br>
@@ -74,7 +75,7 @@ async function pageSettings(q, my) {
     </div>
 
     <div class="card" style="margin-top:14px"><h3>关于</h3>
-      <div class="tiny" style="line-height:2">CRM系统 v1.26.0 · Node.js 22 + SQLite · 数据目录 data/（app.db 与 files/）<br>
+      <div class="tiny" style="line-height:2">CRM系统 v1.27.0 · Node.js 22 + SQLite · 数据目录 data/（app.db 与 files/）<br>
       建议每天备份 data 目录；部署到 NAS 用 Docker 挂载 /app/data 即可。</div>
     </div>`, 'settings', '系统设置');
 

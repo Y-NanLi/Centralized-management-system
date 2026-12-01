@@ -117,8 +117,8 @@ function openEditor(ed) {
   const stampPicker = sharedStamps.length
     ? `<div class="field" style="margin:8px 0 0"><label>选择共享电子章</label>
         <select class="input" id="stampSel">${(hasOwnStamp || legacyUnselected) ? '<option value="" selected>单据原有章（保留）</option>' : ''}${stampOptionHtml}</select>
-        <div class="tiny" style="margin-top:4px">全系统共用；上传人和管理员可在 <a href="#/stamps">电子章</a> 页修改或删除</div></div>`
-    : `<div class="tiny" style="margin-top:6px">还没有共享电子章，请先到 <a href="#/stamps">电子章</a> 页上传</div>`;
+        <div class="tiny" style="margin-top:4px">全系统共用；上传人和管理员可在 <a href="#/stamps">文件盖章</a> 页修改或删除</div></div>`
+    : `<div class="tiny" style="margin-top:6px">还没有共享电子章，请先到 <a href="#/stamps">文件盖章</a> 页上传</div>`;
   if (p.showLogo === undefined) p.showLogo = !isContract;
   if (isDelivery) {
     ['maker', 'agent', 'dept', 'warehouse', 'shipper', 'summary'].forEach((k) => { if (p[k] == null) p[k] = ''; });

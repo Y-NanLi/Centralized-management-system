@@ -18,7 +18,7 @@ const NAV = [
   { key: 'warehouse', label: '仓库打单', icon: '▣', href: '#/warehouse', warehouse: true },
   { key: 'customers', label: '客户档案', icon: '◎', href: '#/customers' },
   { key: 'products', label: '货品库', icon: '▦', href: '#/products' },
-  { key: 'stamps', label: '电子章', icon: '◉', href: '#/stamps' },
+  { key: 'stamps', label: '文件盖章', icon: '◉', href: '#/stamps' },
   { key: 'files', label: '文件库', icon: '▧', href: '#/files' },
   { key: 'recycle', label: '回收站', icon: '♻', href: '#/recycle' },
   { key: 'users', label: '用户管理', icon: '◍', href: '#/users', admin: true },
