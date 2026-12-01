@@ -9,7 +9,14 @@ export const FILES_DIR = path.join(DATA_DIR, 'files');
 export const WEB_DIR = path.join(ROOT, 'web');
 export const PORT = Number(process.env.PORT || 9000);
 export const HOST = process.env.HOST || '0.0.0.0';
-export const APP_VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
+function readVersion() {
+  /* 版本唯一来源是根目录 VERSION：package.json 的 version 保持不变，
+     否则每次发版都会改动 package.json，Docker 的依赖层缓存失效，升级要重下整个 node_modules */
+  const vf = path.join(ROOT, 'VERSION');
+  if (fs.existsSync(vf)) return fs.readFileSync(vf, 'utf8').trim();
+  return JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
+}
+export const APP_VERSION = readVersion();
 
 fs.mkdirSync(FILES_DIR, { recursive: true });
 

@@ -4,3 +4,9 @@ data
 .shots
 *.log
 .git
+.github
+docs
+*.md
+启动.bat
+后台启动.vbs
+start.ps1
