@@ -385,17 +385,30 @@ async function pageCostEdit(q, my) {
     syncTotals();
   });
 
-  /* 成本表里确认了新价：把货品库的参考单价跟着改掉，并刷新更新时间 */
-  async function syncProductPrice(pid, price) {
-    if (!pid || !(num(price) > 0)) return;
-    try {
-      const p = await api(`/products/${pid}/price`, { method: 'POST', body: { price: num(price) } });
-      const idx = state.products.findIndex((x) => String(x.id) === String(pid));
-      if (idx >= 0) state.products[idx] = { ...state.products[idx], ...p };
-      toast(`货品库已同步：${p.name} 参考单价 ￥${fmt(p.price)}`);
-    } catch {
-      /* 货品被删或不在了，不影响填表 */
+  /* 成本表里确认了新价：先记下来，等保存成本表时再统一回写货品库 */
+  const pendingPrices = new Map();
+  function queueProductPrice(pid, price) {
+    const id = num(pid);
+    const val = num(price);
+    if (!id || !(val > 0)) return;
+    pendingPrices.set(String(id), val);
+  }
+  async function flushProductPrices() {
+    if (!pendingPrices.size) return 0;
+    const list = Array.from(pendingPrices.entries());
+    pendingPrices.clear();
+    let n = 0;
+    for (const [pid, price] of list) {
+      try {
+        const p = await api(`/products/${pid}/price`, { method: 'POST', body: { price } });
+        const idx = state.products.findIndex((x) => String(x.id) === String(pid));
+        if (idx >= 0) state.products[idx] = { ...state.products[idx], ...p };
+        n += 1;
+      } catch {
+        /* 货品被删或不在了，不影响填表 */
+      }
     }
+    return n;
   }
 
   tbody.addEventListener('focusout', (e) => {
@@ -409,7 +422,7 @@ async function pageCostEdit(q, my) {
         const price = num(it.gross) || num(it.net) * (1 + rate());
         delete it._bk;
         syncTotals();
-        syncProductPrice(pid, price);
+        queueProductPrice(pid, price);
       } else {
         /* 没填就走人：还原成参考价，别把货品库的价弄丢 */
         it.net = it._bk.net;
@@ -629,13 +642,15 @@ async function pageCostEdit(q, my) {
     data.quote_no = r.quote_no || data.quote_no;
     data.quote_id = r.quote_id || data.quote_id;
     history.replaceState(null, '', '#/cost/edit?id=' + r.id);
+    /* 保存成功后再把改过的价格回写货品库 */
+    r.synced = await flushProductPrices();
     return r;
   }
 
   v.querySelector('#btnSave').onclick = async () => {
     try {
-      await save();
-      toast('已保存');
+      const r = await save();
+      toast(r.synced ? `已保存，货品库已同步 ${r.synced} 条参考单价` : '已保存');
     } catch (err) { toast(err.message, true); }
   };
 
@@ -676,10 +691,10 @@ async function pageCostEdit(q, my) {
       const btn = ev.target;
       btn.disabled = true;
       try {
-        await save();
+        const saved = await save();
         const r = await api(`/costs/${data.id}/quote`, { method: 'POST', body: { plan_pct: opts[current].pct } });
         m.close();
-        toast(`已按「${opts[current].label}」生成报价单 ${r.doc_no}`);
+        toast(`已按「${opts[current].label}」生成报价单 ${r.doc_no}` + (saved.synced ? `，货品库同步 ${saved.synced} 条价` : ''));
         location.hash = '#/doc?id=' + r.id;
       } catch (err) {
         btn.disabled = false;

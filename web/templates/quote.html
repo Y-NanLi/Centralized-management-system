@@ -918,7 +918,8 @@ function amtCellHtml(it) {
 }
 function syncProdPrice(pid, price) {
   if (!pid || !(num(price) > 0)) return;
-  if (typeof window.__centralPriceSync === 'function') { try { window.__centralPriceSync(pid, num(price)); } catch (e) { } }
+  /* 只在保存时统一回写货品库，输入过程中先记着 */
+  if (typeof window.__centralQueuePrice === 'function') { try { window.__centralQueuePrice(pid, num(price)); } catch (e) { } }
 }
 
 /* ==================== 计算 ==================== */

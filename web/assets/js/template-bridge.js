@@ -108,27 +108,40 @@
     document.head.appendChild(css);
   }
 
-  /* 生成器里确认了新价：回写货品库参考单价并刷新更新时间 */
-  window.__centralPriceSync = async (pid, price) => {
+  /* 生成器里确认的新价先排队，保存单据时再统一回写货品库参考单价 */
+  const pendingPrices = new Map();
+  window.__centralQueuePrice = (pid, price) => {
     const id = Number(pid) || 0;
     const val = Number(price) || 0;
-    if (!id || val <= 0) return null;
-    try {
-      const res = await fetch('/api/products/' + id + '/price', {
-        method: 'POST',
-        headers: authHeaders(),
-        credentials: 'same-origin',
-        body: JSON.stringify({ price: val }),
-      });
-      const j = await res.json().catch(() => ({}));
-      if (!res.ok || !j.ok) return null;
-      const p = j.data || {};
-      say('货品库已同步：' + (p.name || '货品') + ' 参考单价 ￥' + Number(p.price || val).toFixed(2));
-      return p;
-    } catch {
-      return null;
-    }
+    if (!id || val <= 0) return;
+    pendingPrices.set(String(id), val);
   };
+
+  async function pushProductPrice(pid, price) {
+    const res = await fetch('/api/products/' + pid + '/price', {
+      method: 'POST',
+      headers: authHeaders(),
+      credentials: 'same-origin',
+      body: JSON.stringify({ price: price }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || !j.ok) throw new Error((j && j.error) || ('请求失败 ' + res.status));
+    return j.data || {};
+  }
+
+  async function flushPrices() {
+    if (!pendingPrices.size) return 0;
+    const list = Array.from(pendingPrices.entries());
+    let n = 0;
+    for (const [pid, price] of list) {
+      try {
+        await pushProductPrice(pid, price);
+        pendingPrices.delete(pid);
+        n += 1;
+      } catch { /* 货品被删或网络失败时保留，下次保存再试 */ }
+    }
+    return n;
+  }
 
   async function installStampPicker() {
     if (TYPE === 'delivery') return;
@@ -363,8 +376,12 @@
     try { baselineState = JSON.stringify(state); } catch { baselineState = null; }
     clearTimeout(draftTimer);
     localStorage.setItem(META_KEY, JSON.stringify(meta));
+    /* 单据保存成功后再把改过的价格写回货品库 */
+    const synced = await flushPrices();
     notify('saved', { id: meta.docId, doc_no: meta.docNo, title: meta.title || '', reason: reason || 'save' });
-    say('已保存到CRM系统：' + (meta.docNo || ''));
+    say(synced
+      ? '已保存到CRM系统：' + (meta.docNo || '') + '；货品库已同步 ' + synced + ' 条参考单价'
+      : '已保存到CRM系统：' + (meta.docNo || ''));
     return true;
   }
 

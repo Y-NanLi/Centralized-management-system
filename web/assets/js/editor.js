@@ -367,15 +367,28 @@ function openEditor(ed) {
     });
   };
 
-  /* 单据里确认了新价：回写货品库参考单价并刷新更新时间 */
-  async function syncProductPrice(pid, price) {
-    if (!pid || !(Number(price) > 0)) return;
-    try {
-      const hit = await api(`/products/${pid}/price`, { method: 'POST', body: { price: Number(price) } });
-      const idx = state.products.findIndex((x) => String(x.id) === String(pid));
-      if (idx >= 0) state.products[idx] = { ...state.products[idx], ...hit };
-      toast(`货品库已同步：${hit.name} 参考单价 ￥${fmt(hit.price)}`);
-    } catch { /* 货品被删不影响单据 */ }
+  /* 单据里确认的新价先记着，保存单据时再统一回写货品库 */
+  const pendingPrices = new Map();
+  function queueProductPrice(pid, price) {
+    const id = Number(pid) || 0;
+    const val = Number(price) || 0;
+    if (!id || val <= 0) return;
+    pendingPrices.set(String(id), val);
+  }
+  async function flushProductPrices() {
+    if (!pendingPrices.size) return 0;
+    const list = Array.from(pendingPrices.entries());
+    pendingPrices.clear();
+    let n = 0;
+    for (const [pid, price] of list) {
+      try {
+        const hit = await api(`/products/${pid}/price`, { method: 'POST', body: { price } });
+        const idx = state.products.findIndex((x) => String(x.id) === String(pid));
+        if (idx >= 0) state.products[idx] = { ...state.products[idx], ...hit };
+        n += 1;
+      } catch { /* 货品被删不影响单据 */ }
+    }
+    return n;
   }
 
   const bindRows = () => {
@@ -405,7 +418,7 @@ function openEditor(ed) {
           if (typed) {
             const pid = it._bk.ref && it._bk.ref.pid;
             delete it._bk;
-            syncProductPrice(pid, it.price);
+            queueProductPrice(pid, it.price);
           } else {
             it.price = it._bk.price;
             it.ref = it._bk.ref;
@@ -623,7 +636,8 @@ function openEditor(ed) {
       const doc = ed.id
         ? await api('/documents/' + ed.id, { method: 'PUT', body })
         : await api('/documents', { method: 'POST', body });
-      toast('已保存 ' + doc.doc_no);
+      const synced = await flushProductPrices();
+      toast('已保存 ' + doc.doc_no + (synced ? `；货品库已同步 ${synced} 条参考单价` : ''));
       if (thenPrint) location.hash = '#/print?id=' + doc.id;
       else location.hash = '#/doc?id=' + doc.id;
     } catch (e) { toast(e.message, true); }
