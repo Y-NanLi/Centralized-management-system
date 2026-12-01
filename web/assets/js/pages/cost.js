@@ -16,8 +16,13 @@ function guessPart(p) {
   if (/主板/.test(text)) return '主板';
   if (/(cpu|i3-|i5-|i7-|i9-|锐龙|ryzen|至强|xeon)/.test(text)) return 'CPU';
   if (/(内存|ddr)/.test(text)) return '内存';
-  if (/(固态|ssd|nvme)/.test(text)) return '固态硬盘';
+  if (/(固态|ssd|nvme|m\.2)/.test(text)) return '固态硬盘';
   if (/(机械|hdd)/.test(text)) return '机械硬盘';
+  /* 只写“硬盘”的：按容量判断，小容量（≤512G）归固态，大容量归机械 */
+  if (/(硬盘|磁盘)/.test(text)) {
+    if (/(^|\D)(500|512|1t|2t|3t|4t|6t|8t)\s*(g|t)/.test(text)) return '机械硬盘';
+    return '固态硬盘';
+  }
   if (/(显卡|gtx|rtx|铭鑫)/.test(text)) return '显卡';
   if (/电源/.test(text)) return '电源';
   return '其他';
@@ -254,12 +259,23 @@ async function pageCostEdit(q, my) {
   const rate = () => num(taxEl.value) / 100;
 
   /* ---------- 明细行 ---------- */
+  /* 从货品库带出的价格先当“参考价”，灰色显示；手动填过才是正式金额 */
+  const DAY = 86400000;
+  const isRef = (it) => !!(it && it.ref && it.ref.at);
+  function staleInfo(it) {
+    if (!isRef(it)) return null;
+    const days = Math.floor((Date.now() - Date.parse(it.ref.at)) / DAY);
+    if (!Number.isFinite(days) || days < 3) return null;
+    const cls = days >= 15 ? 'red' : days >= 7 ? 'amber' : 'grey';
+    return { days, cls, text: `此金额${days}日未更新` };
+  }
+
   const rowHtml = (it, i) => `<tr data-row="${i}">
       <td><input data-f="part" data-i="${i}" value="${esc(it.part || '')}" placeholder="配件" autocomplete="off"></td>
       <td><input data-f="model" data-i="${i}" value="${esc(it.model)}" placeholder="型号 / 规格" autocomplete="off"></td>
       <td><input data-f="qty" data-i="${i}" type="number" min="0" step="1" value="${it.qty == null ? '' : it.qty}"></td>
-      <td><input data-f="net" data-i="${i}" type="number" min="0" step="0.01" value="${it.net || ''}"></td>
-      <td><input data-f="gross" data-i="${i}" type="number" min="0" step="0.01" value="${it.gross || ''}"></td>
+      <td><input data-f="net" data-i="${i}" type="number" min="0" step="0.01" class="${isRef(it) ? 'ref' : ''}" value="${it.net || ''}"></td>
+      <td><input data-f="gross" data-i="${i}" type="number" min="0" step="0.01" class="${isRef(it) ? 'ref' : ''}" value="${it.gross || ''}"></td>
       <td class="calc" data-line="${i}">0.0</td>
       <td class="del"><button class="rowdel" data-del="${i}" type="button" title="删除本行">×</button></td>
     </tr>`;
@@ -278,7 +294,9 @@ async function pageCostEdit(q, my) {
     sumGross.textContent = r1(t.gross);
     data.items.forEach((it, i) => {
       const cell = tbody.querySelector(`[data-line="${i}"]`);
-      if (cell) cell.textContent = r1(qtyOf(it) * num(it.gross));
+      if (!cell) return;
+      const s = staleInfo(it);
+      cell.innerHTML = `${r1(qtyOf(it) * num(it.gross))}${s ? `<span class="stale ${s.cls}">${esc(s.text)}</span>` : ''}`;
     });
     data.plans.forEach((p, i) => {
       const a = planBox.querySelector(`[data-pnet="${i}"]`);
@@ -315,6 +333,13 @@ async function pageCostEdit(q, my) {
     const g = num(p.price);
     it.gross = g;
     it.net = Number(r1(g / (1 + rate())));
+    /* 记下价格来自哪个货品、货品价格最后更新于何时，用来算“N 日未更新” */
+    it.ref = { pid: p.id || 0, at: p.updated_at || new Date().toISOString() };
+    /* 同一档位已有一个空行时把它并掉，避免出现两行“固态硬盘” */
+    const dup = data.items.findIndex((x, j) => j !== i
+      && String(x.part || '').trim() === it.part
+      && !String(x.model || '').trim() && !num(x.gross) && !num(x.net));
+    if (dup >= 0) data.items.splice(dup, 1);
     renderRows();
   }
 
@@ -370,6 +395,12 @@ async function pageCostEdit(q, my) {
     if (!it) return;
     if (f === 'qty' || f === 'net' || f === 'gross') it[f] = inp.value === '' ? '' : num(inp.value);
     else it[f] = inp.value;
+
+    /* 手动填过金额，这行就不再是“参考价”，灰字和时效提示都撤掉 */
+    if ((f === 'net' || f === 'gross') && isRef(it)) {
+      it.ref = null;
+      tbody.querySelectorAll(`[data-i="${i}"][data-f="net"],[data-i="${i}"][data-f="gross"]`).forEach((el) => el.classList.remove('ref'));
+    }
 
     if (f === 'net' && inp.value !== '') {
       const g = r1(num(inp.value) * (1 + rate()));

@@ -22,6 +22,8 @@ function cleanItems(raw) {
     qty: num(it && it.qty),
     net: money(it && it.net),
     gross: money(it && it.gross),
+    /* 参考价来源：哪个货品、那个货品的价格最后更新于何时（前端用来算“N 日未更新”） */
+    ref: it && it.ref && it.ref.at ? { pid: num(it.ref.pid) || 0, at: str(it.ref.at, 40) } : null,
   })).filter((it) => it.part || it.model || it.qty || it.net || it.gross);
 }
 
