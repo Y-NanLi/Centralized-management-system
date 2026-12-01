@@ -20,7 +20,7 @@ async function previewRecycleDoc(id) {
       <div class="t"><b>${esc(f.name)}</b><span>${(Number(f.size) / 1024).toFixed(0)} KB</span></div>
       <a class="btn sm" href="${fileUrl(f.id)}" target="_blank">查看</a>
     </div>`).join('');
-  const body = `<div class="lock-note"><b>${d.in_vault ? '已移出回收站 · 管理员保管中' : '已删除 · 只读查看'}</b><span>删除于 ${esc(dt(d.deleted_at))}，操作人 ${esc(delBy)}；${d.in_vault ? `保管区剩 ${d.days_left} 天，到期彻底删除。` : `剩 ${d.days_left} 天转入管理员保管。`}恢复后才能编辑或继续流转。</span></div>
+  const body = `<div class="lock-note"><b>${d.in_vault ? '已移出回收站 · 管理员保管中' : '已删除 · 只读查看'}</b><span>删除于 ${esc(dt(d.deleted_at))}，操作人 ${esc(delBy)}；${d.in_vault ? `保管区剩 ${d.days_left} 天，到期彻底删除。` : `剩 ${d.days_left} 天到期自动永久删除。`}恢复后才能编辑或继续流转。</span></div>
     <div style="display:flex;gap:16px;align-items:flex-start;margin-bottom:13px">
       <div style="flex:1;min-width:0">
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -67,6 +67,15 @@ async function pageRecycle(q, my) {
   if (my !== seq) return;
 
   const isAdmin = state.user.role === 'admin';
+  /* 管理员看到真实流程（转保管区）；其他成员只看到“彻底删除”，不暴露管理员保管区 */
+  const purgeLabel = isAdmin ? '移出回收站' : '永久删除';
+  const purgeAskDoc = isAdmin
+    ? `移出回收站后，这张单据会转给管理员再保管 ${data.vault_days} 天，期间只有管理员能恢复，${data.vault_days} 天后才彻底删除。确定继续？`
+    : '立即永久删除这张单据？删除后不可恢复，建议先点「查看」核对内容。';
+  const purgeAskFile = isAdmin
+    ? `移出回收站后，这个文件会转给管理员再保管 ${data.vault_days} 天，期间只有管理员能恢复，${data.vault_days} 天后才彻底删除。确定继续？`
+    : '立即永久删除这个文件？删除后不可恢复。';
+  const purgeDone = isAdmin ? `已移出回收站，转管理员保管 ${data.vault_days} 天` : '已永久删除';
   const vaultDocs = data.vault_documents || [];
   const vaultFiles = data.vault_files || [];
   const vaultCount = vaultDocs.length + vaultFiles.length;
@@ -84,7 +93,7 @@ async function pageRecycle(q, my) {
       <td><span class="badge" style="background:#fff3e0;color:#a15c00">剩 ${d.days_left} 天</span></td>
       <td class="nowrap"><button class="btn sm" data-view-doc="${d.id}">查看</button>
         <button class="btn sm" data-restore-doc="${d.id}">恢复</button>
-        <button class="btn sm danger" data-purge-doc="${d.id}">移出回收站</button></td>
+        <button class="btn sm danger" data-purge-doc="${d.id}">${purgeLabel}</button></td>
     </tr>`;
   }).join('');
   const fileRows = data.files.map((f) => {
@@ -97,7 +106,7 @@ async function pageRecycle(q, my) {
       <td class="tiny nowrap">${esc(dt(f.deleted_at))}</td>
       <td><span class="badge" style="background:#fff3e0;color:#a15c00">剩 ${f.days_left} 天</span></td>
       <td class="nowrap"><button class="btn sm" data-restore-file="${f.id}">恢复</button>
-        <button class="btn sm danger" data-purge-file="${f.id}">移出回收站</button></td>
+        <button class="btn sm danger" data-purge-file="${f.id}">${purgeLabel}</button></td>
     </tr>`;
   }).join('');
 
@@ -136,7 +145,7 @@ async function pageRecycle(q, my) {
   const fileHref = '#/recycle?' + new URLSearchParams({ kind: 'file', ...(owner ? { owner } : {}) }).toString();
   const vaultHref = '#/recycle?' + new URLSearchParams({ kind: 'vault', ...(owner ? { owner } : {}) }).toString();
 
-  const v = view(`<div class="page-head"><div><h2>回收站</h2><div class="desc">删除的单据和文件在回收站保留 ${data.retention_days} 天；点「移出回收站」后由管理员再保管 ${data.vault_days} 天，才彻底删除</div></div>
+  const v = view(`<div class="page-head"><div><h2>回收站</h2><div class="desc">${isAdmin ? `删除的单据和文件在回收站保留 ${data.retention_days} 天；点「移出回收站」后由管理员再保管 ${data.vault_days} 天，才彻底删除` : `删除的单据和文件在回收站保留 ${data.retention_days} 天，到期自动永久删除；管理员可查看全部成员`}</div></div>
       <div style="display:flex;gap:8px;align-items:center">${ownerOpts}</div></div>
     <div class="card">
       <div class="toolbar">
@@ -169,18 +178,18 @@ async function pageRecycle(q, my) {
     try { await api('/recycle/files/' + b.dataset.restoreFile + '/restore', { method: 'POST' }); toast('文件已恢复'); rerender(); } catch (e) { toast(e.message, true); }
   });
   v.querySelectorAll('[data-purge-doc]').forEach((b) => b.onclick = async () => {
-    if (!await confirmBox(`移出回收站后，这张单据会转给管理员再保管 ${data.vault_days} 天，期间只有管理员能恢复，${data.vault_days} 天后才彻底删除。确定继续？`, '移出回收站')) return;
+    if (!await confirmBox(purgeAskDoc, purgeLabel)) return;
     try {
       await api('/recycle/documents/' + b.dataset.purgeDoc, { method: 'DELETE' });
-      toast(`已移出回收站，转管理员保管 ${data.vault_days} 天`);
+      toast(purgeDone);
       rerender();
     } catch (e) { toast(e.message, true); }
   });
   v.querySelectorAll('[data-purge-file]').forEach((b) => b.onclick = async () => {
-    if (!await confirmBox(`移出回收站后，这个文件会转给管理员再保管 ${data.vault_days} 天，期间只有管理员能恢复，${data.vault_days} 天后才彻底删除。确定继续？`, '移出回收站')) return;
+    if (!await confirmBox(purgeAskFile, purgeLabel)) return;
     try {
       await api('/recycle/files/' + b.dataset.purgeFile, { method: 'DELETE' });
-      toast(`已移出回收站，转管理员保管 ${data.vault_days} 天`);
+      toast(purgeDone);
       rerender();
     } catch (e) { toast(e.message, true); }
   });

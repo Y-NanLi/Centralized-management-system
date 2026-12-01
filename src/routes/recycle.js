@@ -39,15 +39,15 @@ export function register(router) {
         ORDER BY f.purged_at DESC LIMIT 500`, ...ownerParams).map(decorateVault);
     }
 
-    return {
+    const base = {
       retention_days: RECYCLE_DAYS,
-      vault_days: VAULT_DAYS,
       documents: docs.map(decorate),
       files: files.map(decorate),
-      vault_documents: vaultDocs,
-      vault_files: vaultFiles,
       can_filter_owner: isAdmin(ctx.user),
     };
+    /* 保管区只对管理员存在，其他人的返回里干脆不带这些字段 */
+    if (!isAdmin(ctx.user)) return base;
+    return { ...base, vault_days: VAULT_DAYS, vault_documents: vaultDocs, vault_files: vaultFiles };
   });
 
   /* 回收站单据只读查看：永久删除前核对客户、明细、金额、备注和附件 */
@@ -66,7 +66,7 @@ export function register(router) {
       WHERE d.id=? AND d.deleted_at IS NOT NULL`, id);
     if (!d) throw notFound('回收站里没有这张单据');
     assertOwner(ctx.user, d);
-    if (d.purged_at && !isAdmin(ctx.user)) throw notFound('这张单据已转交管理员保管');
+    if (d.purged_at && !isAdmin(ctx.user)) throw notFound('回收站里没有这张单据');
     let payload = {};
     try { payload = JSON.parse(d.payload || '{}'); } catch { payload = {}; }
     delete d.payload;
@@ -87,7 +87,7 @@ export function register(router) {
     const d = get('SELECT * FROM documents WHERE id=? AND deleted_at IS NOT NULL', id);
     if (!d) throw notFound('回收站里没有这张单据');
     assertOwner(ctx.user, d);
-    if (d.purged_at) throw forbidden('这张单据已转交管理员保管，只有管理员能恢复');
+    if (d.purged_at) throw notFound('回收站里没有这张单据');
     run('UPDATE documents SET deleted_at=NULL, deleted_by=NULL, updated_at=? WHERE id=?', new Date().toISOString(), id);
     return { ok: true };
   });
@@ -97,7 +97,7 @@ export function register(router) {
     const f = get('SELECT * FROM files WHERE id=? AND deleted_at IS NOT NULL', id);
     if (!f) throw notFound('回收站里没有这个文件');
     assertOwner(ctx.user, f);
-    if (f.purged_at) throw forbidden('这个文件已转交管理员保管，只有管理员能恢复');
+    if (f.purged_at) throw notFound('回收站里没有这个文件');
     run('UPDATE files SET deleted_at=NULL, deleted_by=NULL WHERE id=?', id);
     return { ok: true };
   });
@@ -109,7 +109,8 @@ export function register(router) {
     if (!d) throw notFound('回收站里没有这张单据');
     assertOwner(ctx.user, d);
     if (!d.purged_at) purgeDocumentToVault(id, ctx.user.id);
-    return { ok: true, vault_days: VAULT_DAYS };
+    /* 非管理员按“彻底删除”呈现，不回传保管天数 */
+    return isAdmin(ctx.user) ? { ok: true, vault_days: VAULT_DAYS } : { ok: true };
   });
 
   router.del('/api/recycle/files/:id', (ctx) => {
@@ -118,7 +119,7 @@ export function register(router) {
     if (!f) throw notFound('回收站里没有这个文件');
     assertOwner(ctx.user, f);
     if (!f.purged_at) purgeFileToVault(id, ctx.user.id);
-    return { ok: true, vault_days: VAULT_DAYS };
+    return isAdmin(ctx.user) ? { ok: true, vault_days: VAULT_DAYS } : { ok: true };
   });
 
   /* ---------- 管理员保管区 ---------- */
