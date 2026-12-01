@@ -123,7 +123,7 @@ export function register(router) {
     const data = shape(row);
     const pct = Math.max(0, num(ctx.body.plan_pct)) / 100;
     const items = data.items
-      .filter((it) => it.model || it.part)
+      .filter((it) => String(it.model || '').trim() || it.gross)
       .map((it) => ({
         name: it.part || it.model,
         spec: it.part ? it.model : '',

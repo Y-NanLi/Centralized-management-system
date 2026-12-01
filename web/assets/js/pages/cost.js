@@ -26,7 +26,12 @@ function guessPart(p) {
 /* 新增行挑一个还没用过的档位 */
 function nextPart(items) {
   const used = new Set(items.map((it) => String(it.part || '').trim()));
-  return PARTS.find((p) => !used.has(p)) || '其他';
+  return PARTS.find((p) => !used.has(p)) || '';
+}
+
+/* 新建成本表默认就是九行固定配件，只填型号与价格 */
+function defaultItems() {
+  return PARTS.map((p) => ({ part: p, model: '', qty: 1, net: 0, gross: 0 }));
 }
 
 let XLSX_LOADING = null;
@@ -181,7 +186,7 @@ async function pageCostEdit(q, my) {
     customer_name: rec ? rec.customer_name || '' : '',
     name: rec ? rec.name : '',
     tax_rate: rec ? num(rec.tax_rate) : 13,
-    items: rec && rec.items && rec.items.length ? rec.items.map((it) => ({ ...it })) : [{ part: '机箱', model: '', qty: 1, net: 0, gross: 0 }],
+    items: rec && rec.items && rec.items.length ? rec.items.map((it) => ({ ...it })) : defaultItems(),
     plans: rec && rec.plans && rec.plans.length ? rec.plans.map((p) => num(p)) : [15],
     quote_no: rec ? rec.quote_no || '' : '',
     quote_id: rec ? rec.quote_id || 0 : 0,
@@ -213,7 +218,7 @@ async function pageCostEdit(q, my) {
         <button class="btn" id="btnPickProd" type="button">从货品库添加</button>
         <button class="btn" id="btnAddRow" type="button">+ 添加一行</button>
         <span class="spacer"></span>
-        <span class="tiny">配件栏点一下可选档位（也可手填）；型号栏输入关键字才出现货品联想，选中自动补全配件名与单价</span>
+        <span class="tiny">配件默认九档（机箱 / 主板 / CPU / 内存 / 固态硬盘 / 机械硬盘 / 显卡 / 电源 / 其他），可直接改；型号栏输入关键字才出现货品联想，选中自动补全配件名与单价</span>
       </div>
       <table class="items-table cost-items"><thead><tr>
         <th style="width:16%">配件</th><th style="width:30%">型号</th><th style="width:8%">数量</th>
@@ -319,29 +324,6 @@ async function pageCostEdit(q, my) {
     return list.sort((a, b) => num(b.price) - num(a.price)).slice(0, 40);
   };
 
-  /* 配件：点开列九个固定档位，也可以直接手填；输入文字时按文字过滤 */
-  const partItems = (kw) => {
-    const key = String(kw || '').trim().toLowerCase();
-    /* 空值或正好等于某个档位时，九档全给（当前档位高亮），输入其他文字才过滤 */
-    if (!key || PARTS.some((p) => p.toLowerCase() === key)) return PARTS.slice();
-    return PARTS.filter((p) => p.toLowerCase().includes(key));
-  };
-
-  function showPartPop(input, rowIndex) {
-    const items = partItems(input.value);
-    const cur = String(input.value || '').trim();
-    openPop(input, items,
-      (it, i) => `<div class="ac-item ac-part${it === cur ? ' on' : ''}" data-idx="${i}">
-          <div class="ac-main"><b>${esc(it)}</b></div></div>`,
-      (i) => {
-        const it = data.items[rowIndex];
-        if (!it) return;
-        it.part = items[i];
-        input.value = items[i];
-      }, 'parts');
-    if (items.length) { POP_ACTIVE = Math.max(0, items.indexOf(cur)); highlightPop(); }
-  }
-
   function showProductPop(input, rowIndex) {
     /* 型号为空时不弹联想，只有开始输入才给候选 */
     if (!String(input.value || '').trim()) { closePop(); return; }
@@ -355,17 +337,13 @@ async function pageCostEdit(q, my) {
   }
 
   tbody.addEventListener('focusout', () => {
-    /* 焦点移到另一行的型号/配件栏时不要关掉新开的下拉 */
-    scheduleClose((ae) => ae.dataset && (ae.dataset.f === 'model' || ae.dataset.f === 'part'));
-  });
-  tbody.addEventListener('focusin', (e) => {
-    const inp = e.target;
-    if (inp.dataset && inp.dataset.f === 'part') showPartPop(inp, Number(inp.dataset.i));
+    /* 焦点移到另一行的型号栏时不要关掉新开的下拉 */
+    scheduleClose((ae) => ae.dataset && ae.dataset.f === 'model');
   });
   tbody.addEventListener('keydown', (e) => {
     if (!POP) return;
     const inp = e.target;
-    if (!inp.dataset || (inp.dataset.f !== 'model' && inp.dataset.f !== 'part')) return;
+    if (!inp.dataset || inp.dataset.f !== 'model') return;
     const count = POP.querySelectorAll('.ac-item').length;
     if (!count) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -402,7 +380,6 @@ async function pageCostEdit(q, my) {
       tbody.querySelector(`[data-f="net"][data-i="${i}"]`).value = n;
     }
     if (f === 'model') showProductPop(inp, i);
-    if (f === 'part') showPartPop(inp, i);
     syncTotals();
   });
 
@@ -410,7 +387,7 @@ async function pageCostEdit(q, my) {
     const b = e.target.closest('[data-del]');
     if (!b) return;
     data.items.splice(Number(b.dataset.del), 1);
-    if (!data.items.length) data.items.push({ part: '机箱', model: '', qty: 1, net: 0, gross: 0 });
+    if (!data.items.length) data.items.push(...defaultItems());
     renderRows();
   });
 
@@ -538,6 +515,9 @@ async function pageCostEdit(q, my) {
   };
   v.querySelector('#btnBackList').onclick = () => { location.hash = '#/cost'; };
 
+  /* 只保留真正填过的行：有型号或有价格；默认九档里没填的空行不落库 */
+  const filledItems = () => data.items.filter((it) => String(it.model || '').trim() || num(it.gross) || num(it.net));
+
   async function save() {
     const body = {
       id: data.id || undefined,
@@ -545,7 +525,7 @@ async function pageCostEdit(q, my) {
       customer_id: data.customer_id || null,
       customer_name: custInput.value.trim(),
       tax_rate: num(taxEl.value),
-      items: data.items.filter((it) => String(it.part || it.model || '').trim() || (num(it.qty) && (num(it.net) || num(it.gross)))),
+      items: filledItems(),
       plans: data.plans,
     };
     const r = await api('/costs', { method: 'POST', body });
@@ -579,7 +559,7 @@ async function pageCostEdit(q, my) {
       </div>`).join('');
     const m = modal({
       title: '生成报价单',
-      body: `<p class="tiny" style="margin:0 0 12px">客户：<b style="color:#1b2431">${esc(custName)}</b> · 明细 ${data.items.filter((it) => it.model || it.part).length} 行 · 生成后是一张草稿报价单，可继续编辑或打印</p>
+      body: `<p class="tiny" style="margin:0 0 12px">客户：<b style="color:#1b2431">${esc(custName)}</b> · 明细 ${filledItems().length} 行 · 生成后是一张草稿报价单，可继续编辑或打印</p>
         ${cards}`,
       footer: '<button class="btn" data-close>取消</button><button class="btn primary" id="okQuote">按所选方案生成</button>',
     });
@@ -610,7 +590,7 @@ async function pageCostEdit(q, my) {
     try {
       const XLSX = await loadXlsx();
       const t = sum();
-      const items = data.items.map((it) => ({
+      const items = filledItems().map((it) => ({
         part: String(it.part || '').trim(),
         model: String(it.model || '').trim(),
         qty: num(it.qty),
