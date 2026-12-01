@@ -223,7 +223,7 @@ async function pageCostEdit(q, my) {
         <button class="btn" id="btnPickProd" type="button">从货品库添加</button>
         <button class="btn" id="btnAddRow" type="button">+ 添加一行</button>
         <span class="spacer"></span>
-        <span class="tiny">配件默认九档（机箱 / 主板 / CPU / 内存 / 固态硬盘 / 机械硬盘 / 显卡 / 电源 / 其他），可直接改；型号栏输入关键字才出现货品联想，选中自动补全配件名与单价</span>
+        <span class="tiny">配件默认九档（机箱 / 主板 / CPU / 内存 / 固态硬盘 / 机械硬盘 / 显卡 / 电源 / 其他），可直接改；型号栏输入关键字才出现货品联想，选中自动补全配件名与单价；改动带出的价会同步回货品库</span>
       </div>
       <table class="items-table cost-items"><thead><tr>
         <th style="width:16%">配件</th><th style="width:30%">型号</th><th style="width:8%">数量</th>
@@ -296,7 +296,7 @@ async function pageCostEdit(q, my) {
     data.items.forEach((it, i) => {
       const cell = tbody.querySelector(`[data-line="${i}"]`);
       if (!cell) return;
-      if (isRef(it) || it._bk) {
+      if (isRef(it) || (it._bk && !num(it.gross) && !num(it.net))) {
         /* 参考价还没确认（或正在改）：这一列只给时效提示，不显示金额 */
         const s = staleInfo(isRef(it) ? it : { ref: it._bk.ref });
         cell.innerHTML = `<span class="stale ${s ? s.cls : 'grey'}">${esc(s ? s.text : '参考价待确认')}</span>`;
@@ -385,15 +385,31 @@ async function pageCostEdit(q, my) {
     syncTotals();
   });
 
+  /* 成本表里确认了新价：把货品库的参考单价跟着改掉，并刷新更新时间 */
+  async function syncProductPrice(pid, price) {
+    if (!pid || !(num(price) > 0)) return;
+    try {
+      const p = await api(`/products/${pid}/price`, { method: 'POST', body: { price: num(price) } });
+      const idx = state.products.findIndex((x) => String(x.id) === String(pid));
+      if (idx >= 0) state.products[idx] = { ...state.products[idx], ...p };
+      toast(`货品库已同步：${p.name} 参考单价 ￥${fmt(p.price)}`);
+    } catch {
+      /* 货品被删或不在了，不影响填表 */
+    }
+  }
+
   tbody.addEventListener('focusout', (e) => {
     const inp = e.target;
     const i = inp.dataset && inp.dataset.i != null ? Number(inp.dataset.i) : -1;
     const it = data.items[i];
     if (it && it._bk) {
-      const typed = String(it.net ?? '') !== '' || String(it.gross ?? '') !== '';
+      const typed = num(it.gross) > 0 || num(it.net) > 0;
       if (typed) {
+        const pid = it._bk.ref && it._bk.ref.pid;
+        const price = num(it.gross) || num(it.net) * (1 + rate());
         delete it._bk;
         syncTotals();
+        syncProductPrice(pid, price);
       } else {
         /* 没填就走人：还原成参考价，别把货品库的价弄丢 */
         it.net = it._bk.net;
@@ -441,7 +457,6 @@ async function pageCostEdit(q, my) {
 
     /* 手动填过金额，这行就不再是“参考价”，灰字和时效提示都撤掉 */
     if ((f === 'net' || f === 'gross') && inp.value !== '') {
-      if (it._bk) delete it._bk;
       if (isRef(it)) {
         it.ref = null;
         priceEls(i).forEach((el) => el.classList.remove('ref'));

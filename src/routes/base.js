@@ -212,6 +212,16 @@ export function register(router) {
     return get('SELECT * FROM products WHERE id=?', id);
   });
 
+  /* 只改价格：成本表里确认新价时回写货品库，不用整条货品都动 */
+  router.post('/api/products/:id/price', (ctx) => {
+    const id = Number(ctx.params.id);
+    const p = get('SELECT * FROM products WHERE id=?', id);
+    if (!p) throw notFound('货品不存在');
+    const price = Math.round((num(ctx.body.price) + 1e-9) * 100) / 100;
+    run('UPDATE products SET price=?, updated_at=? WHERE id=?', price, new Date().toISOString(), id);
+    return get('SELECT * FROM products WHERE id=?', id);
+  });
+
   router.del('/api/products/:id', (ctx) => {
     const id = Number(ctx.params.id);
     const p = get('SELECT * FROM products WHERE id=?', id);
