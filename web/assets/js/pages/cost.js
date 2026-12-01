@@ -296,9 +296,9 @@ async function pageCostEdit(q, my) {
     data.items.forEach((it, i) => {
       const cell = tbody.querySelector(`[data-line="${i}"]`);
       if (!cell) return;
-      if (isRef(it)) {
-        /* 参考价还没确认：这一列只给时效提示，不显示金额 */
-        const s = staleInfo(it);
+      if (isRef(it) || it._bk) {
+        /* 参考价还没确认（或正在改）：这一列只给时效提示，不显示金额 */
+        const s = staleInfo(isRef(it) ? it : { ref: it._bk.ref });
         cell.innerHTML = `<span class="stale ${s ? s.cls : 'grey'}">${esc(s ? s.text : '参考价待确认')}</span>`;
       } else {
         cell.textContent = r1(qtyOf(it) * num(it.gross));
@@ -369,7 +369,44 @@ async function pageCostEdit(q, my) {
     if (items.length) { POP_ACTIVE = 0; highlightPop(); }
   }
 
-  tbody.addEventListener('focusout', () => {
+  /* 点进灰色参考价：先把这一格清空，直接填自己的价；没填就走人则还原参考价 */
+  const priceEls = (i) => tbody.querySelectorAll(`[data-i="${i}"][data-f="net"],[data-i="${i}"][data-f="gross"]`);
+  tbody.addEventListener('focusin', (e) => {
+    const inp = e.target;
+    if (!inp.dataset || (inp.dataset.f !== 'net' && inp.dataset.f !== 'gross')) return;
+    const i = Number(inp.dataset.i);
+    const it = data.items[i];
+    if (!it || !isRef(it) || it._bk) return;
+    it._bk = { net: it.net, gross: it.gross, ref: it.ref };
+    it.ref = null;
+    it.net = '';
+    it.gross = '';
+    priceEls(i).forEach((el) => { el.value = ''; el.classList.remove('ref'); });
+    syncTotals();
+  });
+
+  tbody.addEventListener('focusout', (e) => {
+    const inp = e.target;
+    const i = inp.dataset && inp.dataset.i != null ? Number(inp.dataset.i) : -1;
+    const it = data.items[i];
+    if (it && it._bk) {
+      const typed = String(it.net ?? '') !== '' || String(it.gross ?? '') !== '';
+      if (typed) {
+        delete it._bk;
+        syncTotals();
+      } else {
+        /* 没填就走人：还原成参考价，别把货品库的价弄丢 */
+        it.net = it._bk.net;
+        it.gross = it._bk.gross;
+        it.ref = it._bk.ref;
+        delete it._bk;
+        priceEls(i).forEach((el) => {
+          el.value = el.dataset.f === 'net' ? it.net : it.gross;
+          el.classList.add('ref');
+        });
+        syncTotals();
+      }
+    }
     /* 焦点移到另一行的型号栏时不要关掉新开的下拉 */
     scheduleClose((ae) => ae.dataset && ae.dataset.f === 'model');
   });
@@ -403,9 +440,12 @@ async function pageCostEdit(q, my) {
     else it[f] = inp.value;
 
     /* 手动填过金额，这行就不再是“参考价”，灰字和时效提示都撤掉 */
-    if ((f === 'net' || f === 'gross') && isRef(it)) {
-      it.ref = null;
-      tbody.querySelectorAll(`[data-i="${i}"][data-f="net"],[data-i="${i}"][data-f="gross"]`).forEach((el) => el.classList.remove('ref'));
+    if ((f === 'net' || f === 'gross') && inp.value !== '') {
+      if (it._bk) delete it._bk;
+      if (isRef(it)) {
+        it.ref = null;
+        priceEls(i).forEach((el) => el.classList.remove('ref'));
+      }
     }
 
     if (f === 'net' && inp.value !== '') {
