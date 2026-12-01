@@ -13,6 +13,7 @@ import { pageWarehouse } from './js/pages/warehouse.js';
 import { pageRecycle } from './js/pages/recycle.js';
 import { pageUsers } from './js/pages/users.js';
 import { pageSettings } from './js/pages/settings.js';
+import { pageCost, pageCostEdit } from './js/pages/cost.js';
 
 const routes = {
   '/dashboard': pageDashboard,
@@ -30,6 +31,8 @@ const routes = {
   '/recycle': pageRecycle,
   '/users': pageUsers,
   '/settings': pageSettings,
+  '/cost': pageCost,
+  '/cost/edit': pageCostEdit,
 };
 
 /* 仓库账号保留仓库打单、新建送货单和送货单查看/编辑/打印，其余页面一律回到仓库打单 */

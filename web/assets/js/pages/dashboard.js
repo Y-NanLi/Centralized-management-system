@@ -46,7 +46,7 @@ async function pageDashboard(q, my) {
       : isAdmin
         ? `${esc(d.month)} 业务概览 · 全部成员汇总，可切换成员查看`
         : `${esc(d.month)} 业务概览 · 只统计你本人名下的客户、货品与单据`;
-  const actions = owner ? '<div class="tiny">查看成员工作台时不提供新建入口，切回“全部成员”再新建</div>' : `<div class="actions"><button class="btn primary" data-new="quote">+ 报价单</button><button class="btn" data-new="contract">+ 合同</button><button class="btn" data-new="delivery">+ 送货单</button></div>`;
+  const actions = owner ? '<div class="tiny">查看成员工作台时不提供新建入口，切回“全部成员”再新建</div>' : `<div class="actions"><button class="btn primary" data-new="quote">+ 报价单</button><a class="btn" href="#/cost">配置成本表</a><button class="btn" data-new="contract">+ 合同</button><button class="btn" data-new="delivery">+ 送货单</button></div>`;
 
   const v = view(`
     <div class="page-head"><div><h2>${esc(title)}</h2><div class="desc">${desc}</div></div>

@@ -130,7 +130,7 @@ async function pageDocs(q, my) {
     <div class="page-head"><div><h2>${esc(title)}</h2><div class="desc">共 ${data.total} 张 · 编号全系统共用，遇到已占用号自动跳过 · 单击查看，双击编辑${isAdmin && allMode ? ' · 当前显示所有成员的单据' : ''}${viewingOther ? ' · 正在查看成员单据，新建请先切回“我的单据”' : ''}</div></div>
       <div class="actions">
         ${isAdmin ? `<a class="btn ghost" href="${switchHref}">${allMode ? '只看我的单据' : '显示所有成员单据'}</a>` : ''}
-        ${viewingOther ? '' : '<button class="btn" data-new="quote">+ 报价单</button><button class="btn" data-new="contract">+ 合同</button><button class="btn primary" data-new="delivery">+ 送货单</button>'}
+        ${viewingOther ? '' : '<button class="btn" data-new="quote">+ 报价单</button><a class="btn" href="#/cost">配置成本表</a><button class="btn" data-new="contract">+ 合同</button><button class="btn primary" data-new="delivery">+ 送货单</button>'}
       </div></div>
     <div class="card">
       <div class="toolbar">

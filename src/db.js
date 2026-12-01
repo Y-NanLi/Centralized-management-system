@@ -63,6 +63,24 @@ CREATE TABLE IF NOT EXISTS products (
   updated_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS cost_sheets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  customer_id INTEGER,
+  customer_name TEXT DEFAULT '',
+  tax_rate REAL DEFAULT 13,
+  items TEXT NOT NULL DEFAULT '[]',
+  plans TEXT NOT NULL DEFAULT '[]',
+  field_text TEXT DEFAULT '',
+  total_net REAL DEFAULT 0,
+  total_gross REAL DEFAULT 0,
+  quote_id INTEGER,
+  owner_id INTEGER,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_cost_owner ON cost_sheets(owner_id);
+
 CREATE TABLE IF NOT EXISTS documents (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   doc_no TEXT NOT NULL,

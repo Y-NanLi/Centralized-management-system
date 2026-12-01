@@ -12,6 +12,7 @@ import { register as dashRoutes } from './routes/dashboard.js';
 import { register as importRoutes } from './routes/import.js';
 import { register as warehouseRoutes } from './routes/warehouse.js';
 import { register as recycleRoutes } from './routes/recycle.js';
+import { register as costRoutes } from './routes/costs.js';
 
 const router = new Router();
 authRoutes(router);
@@ -25,6 +26,7 @@ dashRoutes(router);
 importRoutes(router);
 warehouseRoutes(router);
 recycleRoutes(router);
+costRoutes(router);
 setRouter(router);
 
 function readBody(req) {
