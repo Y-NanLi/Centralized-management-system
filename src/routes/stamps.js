@@ -95,6 +95,23 @@ export function register(router) {
     return stampOne(id);
   }, { roles: STAMP_ROLES });
 
+  /* 从文件库导入一枚已有的图片当电子章：章库里删掉的章，文件还在文件库里，可以这样找回 */
+  router.post('/api/stamps/from-file', (ctx) => {
+    const fileId = Number(ctx.body && ctx.body.file_id);
+    if (!fileId) throw bad('请选择一个文件');
+    const f = get('SELECT * FROM files WHERE id=? AND deleted_at IS NULL', fileId);
+    if (!f) throw notFound('文件库里没有这个文件，可能已删除');
+    if (!isAdmin(ctx.user) && Number(f.owner_id) !== Number(ctx.user.id)) throw forbidden('只能导入自己文件库里的图片');
+    if (!/^image\//.test(String(f.mime || ''))) throw bad('只有图片可以当电子章');
+    const dup = get('SELECT id,name FROM stamps WHERE file_id=? AND deleted_at IS NULL LIMIT 1', fileId);
+    if (dup) throw bad(`这张图已经是章库里的「${dup.name}」`);
+    const name = str(ctx.body && ctx.body.name, 40) || cleanStampName(f.name);
+    const id = run(`INSERT INTO stamps (name,file_id,owner_id,created_at,updated_at)
+      VALUES (?,?,?,?,?)`, name, fileId, ctx.user.id, nowISO(), nowISO()).lastId;
+    audit(ctx.user.id, 'stamp.import', 'stamp', name, ctx.req.socket.remoteAddress);
+    return stampOne(id);
+  }, { roles: STAMP_ROLES });
+
   /* 删除只从共享章库移除，不删图片实体；历史单据里已嵌入的章照常打印 */
   router.del('/api/stamps/:id', (ctx) => {
     const id = Number(ctx.params.id);

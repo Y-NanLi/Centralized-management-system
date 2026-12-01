@@ -11,14 +11,17 @@ async function pageFiles(q, my) {
   if (my !== seq) return;
   const showOwner = state.user.role === 'admin' && !owner;
   const cats = [['', '全部'], ['attachment', '单据附件'], ['contract', '合同扫描件'], ['stamped', '已盖章文件'], ['invoice', '发票'], ['receipt', '送货回单'], ['stamp', '电子章'], ['logo', 'Logo'], ['other', '其他']];
+  const canStamp = ['admin', 'sales', 'warehouse'].includes(state.user.role);
   const cards = list.map((f) => {
     const isImg = /^image\//.test(f.mime || '');
+    const mine = state.user.role === 'admin' || Number(f.owner_id) === Number(state.user.id);
     return `<div class="file-card">
       <div class="thumb">${isImg ? `<img src="${fileUrl(f.id)}" loading="lazy">` : `<span class="ft">${esc((f.name.split('.').pop() || 'FILE').toUpperCase().slice(0, 5))}</span>`}</div>
       <div class="info"><b title="${esc(f.name)}">${esc(f.name)}</b><span>${(f.size / 1024).toFixed(0)} KB · ${esc(f.created_at.slice(0, 10))}${f.doc_count ? ' · 关联 ' + f.doc_count : ''}${showOwner ? ' · ' + esc(f.owner_name || f.owner_username || '—') : ''}</span></div>
       <div class="acts"><a class="btn sm" href="/api/files/${f.id}/raw?token=${encodeURIComponent(state.token)}" target="_blank">查看</a>
         <a class="btn sm" href="/api/files/${f.id}/download?token=${encodeURIComponent(state.token)}">下载</a>
-        ${(state.user.role === 'admin' || Number(f.owner_id) === Number(state.user.id)) ? `<button class="btn sm danger" data-del="${f.id}">删除</button>` : ''}</div>
+        ${isImg && canStamp && mine ? `<button class="btn sm" data-to-stamp="${f.id}">导入到章库</button>` : ''}
+        ${mine ? `<button class="btn sm danger" data-del="${f.id}">删除</button>` : ''}</div>
     </div>`;
   }).join('');
   const ownerOpts = state.user.role === 'admin' ? `<select class="input" id="selFileOwner" style="width:150px"><option value="">全部成员</option>${state.owners.map((o) => `<option value="${o.id}" ${String(o.id) === owner ? 'selected' : ''}>${esc(o.display_name)}${o.role === 'guest' ? '（游客）' : ''}</option>`).join('')}</select>` : '';
@@ -52,6 +55,12 @@ async function pageFiles(q, my) {
     try { await api('/files?category=' + (cat || 'other'), { method: 'POST', body: fd }); toast('已上传'); rerender(); } catch (e) { toast(e.message, true); }
     input.remove();
   };
+  v.querySelectorAll('[data-to-stamp]').forEach((b) => b.onclick = async () => {
+    try {
+      const s = await api('/stamps/from-file', { method: 'POST', body: { file_id: Number(b.dataset.toStamp) } });
+      toast(`已导入章库：${s && s.name ? s.name : '电子章'}（在「文件盖章」页可见）`);
+    } catch (e) { toast(e.message, true); }
+  });
   v.querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => {
     if (!await confirmBox('删除这个文件？文件会移入回收站，30 天内可恢复。', '移入回收站')) return;
     try {

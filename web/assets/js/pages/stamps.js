@@ -348,7 +348,7 @@ async function pageStamps(q, my) {
     const body = v.querySelector('#stampLibBody');
     const caret = v.querySelector('#stampLibCaret');
     const tip = v.querySelector('#stampLibToggle');
-    let open = localStorage.getItem(KEY) !== '0';
+    let open = localStorage.getItem(KEY) === '1';
     const paintLib = () => {
       body.style.display = open ? '' : 'none';
       caret.style.transform = open ? '' : 'rotate(-90deg)';
@@ -369,6 +369,7 @@ async function pageStamps(q, my) {
     try {
       await uploadStamps([...input.files]);
       state.stamps = await api('/stamps');
+      localStorage.setItem('cms.stampLibOpen', '1');  /* 刚上传完自动展开，好看到新章 */
       rerender();
     } catch (e) { toast(e.message, true); }
     input.remove();
