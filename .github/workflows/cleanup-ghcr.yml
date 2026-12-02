@@ -33,11 +33,12 @@ jobs:
       KEEP: ${{ github.event.inputs.keep || '10' }}
       DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
       GHCR_PAT: ${{ secrets.GHCR_PAT }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: List and delete old versions
         run: |
           set -uo pipefail
-          export GH_TOKEN="${GHCR_PAT:-$GITHUB_TOKEN}"
+          export GH_TOKEN="${GHCR_PAT:-$GH_TOKEN}"
           BASE=""
 
           for cand in "/repos/$GITHUB_REPOSITORY/packages/container/$PKG" \
