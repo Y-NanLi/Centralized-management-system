@@ -15,7 +15,9 @@
 services:
   jizhong:
     # 首选：Docker Hub（国内可走飞牛 KSpeeder 加速源，最稳）
-    image: nanlinet/centralized-management-system:latest
+    image: registry.linkease.net:5443/nanlinet/centralized-management-system:latest
+    # Docker Hub 经 KSpeeder 加速源拉取；写成 nanlinet/... 会先连 registry-1.docker.io 取 token，
+    # 本机 DNS 被污染时会直接失败，所以必须带前缀。
     # GHCR 备用：
     #   ghcr.nju.edu.cn/y-nanli/centralized-management-system:latest
     #   ghcr.io/y-nanli/centralized-management-system:latest

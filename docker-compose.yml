@@ -4,15 +4,21 @@
 # 启动：docker compose up -d
 # 验证：docker exec jizhong-management cat /app/VERSION
 #
-# 镜像来自 Docker Hub，国内走飞牛「Docker → 设置 → 加速源」（KSpeeder）拉取。
-# Docker Hub 出问题时，把 image 临时换成下面注释里的 GHCR 地址即可。
+# 镜像来自 Docker Hub，经飞牛 KSpeeder 加速源拉取；Watchtower 每 5 分钟比对一次新版。
+# GHCR 备用地址见下方注释。
 
 services:
   jizhong:
-    image: nanlinet/centralized-management-system:latest
+    image: registry.linkease.net:5443/nanlinet/centralized-management-system:latest
+    # 说明：这里必须带加速源前缀。写成 nanlinet/... 时 Docker 会先去 registry-1.docker.io
+    # 取 token，这台机器的 DNS 被污染会直接连不上（connection refused）。
+    # 直连加速源不经过 Hub 鉴权，实测可稳定拉取，Watchtower 也能正常比对新版本。
+    #
+    # 不带前缀的写法（换到 DNS 正常的环境时可用）：
+    #   nanlinet/centralized-management-system:latest
+    #
     # GHCR 备用：
-    #   ghcr.nju.edu.cn/y-nanli/centralized-management-system:latest
-    #   ghcr.io/y-nanli/centralized-management-system:latest
+    #   cd /vol1/1000/docker/Centralized && sed -i 's#registry.linkease.net:5443/nanlinet/centralized-management-system#ghcr.nju.edu.cn/y-nanli/centralized-management-system#' docker-compose.yml
     #
     # 需要在本机从源码构建时，注释掉上面 image，改用下面两行：
     # build: .
