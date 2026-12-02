@@ -98,19 +98,20 @@ export function register(router) {
     const fieldText = str(body.field_text, 500) || items.map((it) => it.model).filter(Boolean).join('/');
     const now = nowISO();
     const id = num(body.id);
+    const productName = str(body.product_name, 120);
     if (id) {
       const row = assertOwner(ctx.user, get('SELECT * FROM cost_sheets WHERE id=?', id));
-      run(`UPDATE cost_sheets SET name=?, customer_id=?, customer_name=?, tax_rate=?, items=?, plans=?,
+      run(`UPDATE cost_sheets SET name=?, product_name=?, customer_id=?, customer_name=?, tax_rate=?, items=?, plans=?,
           field_text=?, total_net=?, total_gross=?, updated_at=? WHERE id=?`,
-        name, customerId, customerName, num(body.tax_rate), JSON.stringify(items), JSON.stringify(plans),
+        name, productName, customerId, customerName, num(body.tax_rate), JSON.stringify(items), JSON.stringify(plans),
         fieldText, money(t.net), money(t.gross), now, row.id);
       audit(ctx.user.id, 'cost.update', String(row.id), name, ctx.req.socket.remoteAddress);
       return shape(one(row.id));
     }
-    const newId = run(`INSERT INTO cost_sheets (name,customer_id,customer_name,tax_rate,items,plans,
+    const newId = run(`INSERT INTO cost_sheets (name,product_name,customer_id,customer_name,tax_rate,items,plans,
         field_text,total_net,total_gross,quote_id,owner_id,created_at,updated_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      name, customerId, customerName, num(body.tax_rate), JSON.stringify(items), JSON.stringify(plans),
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      name, productName, customerId, customerName, num(body.tax_rate), JSON.stringify(items), JSON.stringify(plans),
       fieldText, money(t.net), money(t.gross), null, ctx.user.id, now, now).lastId;
     audit(ctx.user.id, 'cost.create', String(newId), name, ctx.req.socket.remoteAddress);
     return shape(one(newId));
@@ -123,39 +124,31 @@ export function register(router) {
     return { ok: true };
   }, { roles: COST_ROLES });
 
-  /* 用成本表生成报价单：按选定加点把含税单价推高，明细与客户一并带过去；
-     还是参考价的行也带过去，报价单里继续灰显提示，手动填价确认后才算正式金额 */
+  /* 用成本表生成报价单：只带一行——品名 + 配置名称 + 加点后的总价，
+     配件明细（机箱/主板/CPU…）是内部成本，不写进报价单；加点就加在这个总价上 */
   router.post('/api/costs/:id/quote', (ctx) => {
     const row = assertOwner(ctx.user, one(Number(ctx.params.id)));
     const data = shape(row);
     const pct = Math.max(0, num(ctx.body.plan_pct)) / 100;
-    const items = data.items
-      .filter((it) => String(it.model || '').trim())
-      .map((it) => {
-        const out = {
-          name: it.part || it.model,
-          spec: it.part ? it.model : '',
-          qty: it.qty || 1,
-          price: money(it.gross * (1 + pct)),
-        };
-        if (it.ref && it.ref.at) out.ref = { pid: num(it.ref.pid) || 0, at: it.ref.at };
-        return out;
-      });
-    if (!items.length) throw bad('明细还没填型号，先填好配件型号再生成报价单');
+    const t = totals(data.items);
+    const total = money(t.gross * (1 + pct));
+    if (!total) throw bad('还没填单价，先把成本填好再生成报价单');
     if (!data.customer_name) throw bad('成本表还没选客户，生成报价单前先补上客户');
+    const cfgName = String(data.name || '').trim() || '配置';
+    const productName = String(data.product_name || '').trim() || cfgName;
     const payload = defaultPayload('quote', { date: today() });
     payload.cust = { name: data.customer_name, contact: '', phone: '', fax: '', about: '' };
-    payload.items = items;
+    payload.items = [{ name: productName, spec: cfgName, qty: 1, price: total }];
     payload.validDays = 7;
     payload.taxRate = num(data.tax_rate);
-    payload.remark = `配置：${data.name}${pct ? `（含税加点 ${(pct * 100).toFixed(1)}%）` : ''}`;
+    payload.remark = pct ? `含税加点 ${(pct * 100).toFixed(1)}%` : '';
     const doc = createDocument({
       type: 'quote',
       customer_id: data.customer_id || null,
       doc_date: today(),
       status: 'draft',
       tax_rate: num(data.tax_rate),
-      title: data.name,
+      title: cfgName,
       remark: payload.remark,
       payload,
     }, ctx.user);

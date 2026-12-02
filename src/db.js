@@ -263,6 +263,8 @@ function ensureColumn(table, column, ddl) {
   if (!cols.some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
 }
 ensureColumn('documents', 'warehouse_status', "warehouse_status TEXT NOT NULL DEFAULT 'none'");
+/* v1.38.0 成本表新增「品名」：生成报价单时只带 品名 + 配置名称 + 加点后总价 */
+ensureColumn('cost_sheets', 'product_name', "product_name TEXT DEFAULT ''");
 ensureColumn('documents', 'warehouse_at', 'warehouse_at TEXT');
 ensureColumn('documents', 'warehouse_by', 'warehouse_by INTEGER');
 ensureColumn('documents', 'warehouse_received_at', 'warehouse_received_at TEXT');

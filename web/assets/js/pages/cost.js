@@ -1,4 +1,4 @@
-/* 配置成本表：配件成本核算 → 多档加点 → 导出 Excel / 一键生成报价单 */
+﻿/* 配置成本表：配件成本核算 → 多档加点 → 导出 Excel / 一键生成报价单 */
 import { state, api, esc, fmt, toast, modal, seq, rerender } from '../core.js';
 import { view } from '../shell.js';
 
@@ -190,6 +190,7 @@ async function pageCostEdit(q, my) {
     customer_id: rec && rec.customer_id ? rec.customer_id : '',
     customer_name: rec ? rec.customer_name || '' : '',
     name: rec ? rec.name : '',
+    product_name: rec ? rec.product_name || '' : '',
     tax_rate: rec ? num(rec.tax_rate) : 13,
     items: rec && rec.items && rec.items.length ? rec.items.map((it) => ({ ...it })) : defaultItems(),
     plans: rec && rec.plans && rec.plans.length ? rec.plans.map((p) => num(p)) : [15],
@@ -212,7 +213,8 @@ async function pageCostEdit(q, my) {
         <div style="width:250px"><label class="tiny">客户</label>
           <div class="combo"><input class="input" id="custInput" autocomplete="off" placeholder="输入客户名会联想，也可直接填" value="${esc(data.customer_name)}"><span class="caret">▼</span></div>
         </div>
-        <div style="flex:1;min-width:240px"><label class="tiny">配置名称（导出与报价单标题）</label><input class="input" id="costName" value="${esc(data.name)}" placeholder="如 HP280 I5-12500/16G/512G SSD/键鼠套装"></div>
+        <div style="flex:1;min-width:180px"><label class="tiny">品名（报价单名称列）</label><input class="input" id="prodName" value="${esc(data.product_name)}" placeholder="如 工控机整机 / 鹿鸣机器人主机"></div>
+        <div style="flex:1.3;min-width:240px"><label class="tiny">配置名称（导出与报价单型号列）</label><input class="input" id="costName" value="${esc(data.name)}" placeholder="如 I5-12500/DDR4 16G/RTX3060"></div>
         <div style="width:104px"><label class="tiny">税点（%）</label><input class="input" id="costTax" type="number" min="0" step="0.01" value="${data.tax_rate}"></div>
         ${data.quote_no ? `<div><a class="cost-chip" href="#/doc?id=${data.quote_id}">已生成 ${esc(data.quote_no)}</a></div>` : ''}
       </div>
@@ -252,6 +254,7 @@ async function pageCostEdit(q, my) {
   const taxEl = v.querySelector('#costTax');
   const custInput = v.querySelector('#custInput');
   const nameInput = v.querySelector('#costName');
+  const prodInput = v.querySelector('#prodName');
   const sumNet = v.querySelector('#sumNet');
   const sumGross = v.querySelector('#sumGross');
   const fieldOut = v.querySelector('#fieldOut');
@@ -631,6 +634,7 @@ async function pageCostEdit(q, my) {
     const body = {
       id: data.id || undefined,
       name: nameInput.value.trim(),
+      product_name: prodInput.value.trim(),
       customer_id: data.customer_id || null,
       customer_name: custInput.value.trim(),
       tax_rate: num(taxEl.value),
@@ -654,30 +658,31 @@ async function pageCostEdit(q, my) {
     } catch (err) { toast(err.message, true); }
   };
 
-  /* ---------- 生成报价单：多档方案任选 ---------- */
+  /* ---------- 生成报价单：多档方案任选（只带 品名 + 配置名称 + 加点后总价） ---------- */
   v.querySelector('#btnQuote').onclick = async () => {
     const t = sum();
     const custName = custInput.value.trim();
-    const pending = data.items.filter((it) => isRef(it) && String(it.model || '').trim()).length;
-    const modelCount = data.items.filter((it) => String(it.model || '').trim()).length;
-    if (!modelCount) {
-      toast('先填明细型号和单价', true);
-      return;
-    }
+    if (!t.gross) { toast('还没填单价，先把成本填好再生成报价单', true); return; }
     if (!custName) { toast('生成报价单前先选客户或填写客户名称', true); return; }
+    const prodName = prodInput.value.trim() || nameInput.value.trim() || '未命名';
+    const cfgName = nameInput.value.trim() || '配置';
     const opts = [{ pct: 0, label: '不加点', note: '按成本价报价' }]
       .concat(data.plans.map((p) => ({ pct: num(p), label: `加点 ${num(p)}%`, note: '按加点后单价报价' })));
     const picked = opts.length > 1 ? 1 : 0;
     const cards = opts.map((o, i) => `<div class="pick ${i === picked ? 'on' : ''}" data-opt="${i}">
         <span class="dot"></span>
-        <div class="txt"><b>${esc(o.label)}</b><small>${esc(o.note)} · 未税 ¥${r1(t.net * (1 + o.pct / 100))}</small></div>
+        <div class="txt"><b>${esc(o.label)}</b><small>${esc(o.note)}</small></div>
         <div class="money">¥${r1(t.gross * (1 + o.pct / 100))}<small>含税合计</small></div>
       </div>`).join('');
-    const pendingTip = pending ? `<p class="tiny" style="margin:8px 0 0;color:#c8890a">另有 ${pending} 行还是参考价：会一起带进报价单并灰字提示，在报价单里填价确认后才计入金额</p>` : '';
     const m = modal({
       title: '生成报价单',
-      body: `<p class="tiny" style="margin:0 0 12px">客户：<b style="color:#1b2431">${esc(custName)}</b> · 明细 ${data.items.filter((it) => String(it.model || '').trim()).length} 行（其中已确认 ${confirmedItems().length} 行）· 生成后是一张草稿报价单，可继续编辑或打印</p>
-        ${cards}${pendingTip}`,
+      body: `<p class="tiny" style="margin:0 0 10px">客户：<b style="color:#1b2431">${esc(custName)}</b></p>
+        <div class="kv" style="grid-template-columns:1fr 1fr;margin-bottom:12px">
+          <div><div class="k">品名</div><div class="v">${esc(prodName)}</div></div>
+          <div><div class="k">配置名称</div><div class="v">${esc(cfgName)}</div></div>
+        </div>
+        <p class="tiny" style="margin:0 0 12px">报价单只带这一行：品名 + 配置名称 + 加点后的含税总价；机箱/主板/CPU 等配件明细是内部成本，<b>不会写进报价单</b>。</p>
+        ${cards}`,
       footer: '<button class="btn" data-close>取消</button><button class="btn primary" id="okQuote">按所选方案生成</button>',
     });
     let current = picked;
@@ -723,9 +728,10 @@ async function pageCostEdit(q, my) {
       const planEnd = planStart + plans.length - 1;
       const blankB = (plans.length ? planEnd : blankA) + 1;
       const custRow = blankB + 1;
-      const cfgRow = custRow + 1;
       const custName = custInput.value.trim();
       const cfgName = nameInput.value.trim();
+      const prodName = prodInput.value.trim();
+      const cfgRow = custRow + (prodName ? 2 : 1);
 
       const aoa = [['配件', '型号', '数量', '未税单价', '含税单价', '含税金额']];
       items.forEach((it) => aoa.push([it.part, it.model, it.qty, it.net, it.gross, r1(it.line)]));
@@ -735,6 +741,7 @@ async function pageCostEdit(q, my) {
       if (!plans.length) aoa.push(['', '', '', '', '', '']);
       aoa.push(['', '', '', '', '', '']);
       aoa.push([custName ? `客户名称：${custName}` : '', '', '', '', '', '']);
+      if (prodName) aoa.push([`品名：${prodName}`, '', '', '', '', '']);
       aoa.push([cfgName, '', '', '', '', '']);
 
       const ws = XLSX.utils.aoa_to_sheet(aoa);
