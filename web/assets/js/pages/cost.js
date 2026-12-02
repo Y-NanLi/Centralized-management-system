@@ -205,7 +205,7 @@ async function pageCostEdit(q, my) {
     product_name: rec ? rec.product_name || '' : '',
     tax_rate: rec ? num(rec.tax_rate) : 13,
     items: rec && rec.items && rec.items.length ? rec.items.map((it) => ({ ...it })) : defaultItems(),
-    plans: rec && rec.plans && rec.plans.length ? rec.plans.map((p) => num(p)) : [15],
+    plans: rec && rec.plans && rec.plans.length ? rec.plans.map((p) => num(p)) : [5, 15, 25],
     quote_no: rec ? rec.quote_no || '' : '',
     quote_id: rec ? rec.quote_id || 0 : 0,
   };
