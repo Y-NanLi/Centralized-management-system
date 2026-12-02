@@ -63,6 +63,7 @@ async function pageSettings(q, my) {
       v1.22.2 系统内的「打印 / 另存为 PDF」也自动命名：打印页和编辑器直接打印时，PDF 默认文件名是“客户名+类型+单号”。<br>
       v1.23.0 电子章页新增“合同盖章”：上传客户合同 PDF，选章盖单章或骑缝章，生成新的已盖章 PDF，可重命名、下载；文件进上传人自己的文件库。<br>
       v1.23.1 修复业务员看不到盖章入口的问题（接口没返回上传人）。<br>
+      v1.38.5 每次发版会自动生成 Release 离线包（amd64 镜像 tar.gz + 校验文件），镜像站拉不动时下载后 <code>docker load</code> 即可升级。<br>
       v1.38.4 成本表「加点方案」默认给三档 5% / 15% / 25%，三张卡片并排一行显示，不用再手动加。<br>
       v1.38.3 单据详情页左上角加「← 返回」，按来路退回上一页（单据中心 / 客户档案 / 工作台）。<br>
       v1.38.2 报价单 / 合同 / 送货单的明细联想里去掉行尾「✕」删除按钮，选货时不会再误删货品库或客户库数据（删行仍用上方「删除本行 / 删除选中行」）。<br>
@@ -106,7 +107,7 @@ async function pageSettings(q, my) {
     </div>
 
     <div class="card" style="margin-top:14px"><h3>关于</h3>
-      <div class="tiny" style="line-height:2">CRM系统 v1.38.4 · Node.js 22 + SQLite · 数据目录 data/（app.db 与 files/）<br>
+      <div class="tiny" style="line-height:2">CRM系统 v1.38.5 · Node.js 22 + SQLite · 数据目录 data/（app.db 与 files/）<br>
       建议每天备份 data 目录；部署到 NAS 用 Docker 挂载 /app/data 即可。</div>
     </div>`, 'settings', '系统设置');
 

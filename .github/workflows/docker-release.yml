@@ -7,7 +7,7 @@ on:
       - 'v*.*.*'
 
 permissions:
-  contents: read
+  contents: write   # 发布 Release 需要
   packages: write
 
 concurrency:
@@ -72,3 +72,42 @@ jobs:
             --tag docker.io/${{ env.DOCKERHUB_USERNAME }}/centralized-management-system:latest \
             ghcr.io/y-nanli/centralized-management-system:${{ github.ref_name }}
           docker buildx imagetools inspect docker.io/${{ env.DOCKERHUB_USERNAME }}/centralized-management-system:${{ github.ref_name }}
+
+      # 导出 amd64 离线包，挂到 Release，供内网 / 镜像站不稳时 docker load 使用
+      - name: Export image tarball (amd64)
+        run: |
+          set -e
+          IMAGE=ghcr.io/y-nanli/centralized-management-system:${{ github.ref_name }}
+          docker pull --platform linux/amd64 "$IMAGE"
+          docker save "$IMAGE" | gzip -9 > "app-${{ github.ref_name }}-amd64.tar.gz"
+          sha256sum "app-${{ github.ref_name }}-amd64.tar.gz" > "app-${{ github.ref_name }}-amd64.tar.gz.sha256"
+          ls -lh app-${{ github.ref_name }}-amd64.tar.gz*
+
+      - name: Publish release with offline package
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          body: |
+            ## 集中管理系统 ${{ github.ref_name }}
+
+            镜像已发布：`ghcr.io/y-nanli/centralized-management-system:${{ github.ref_name }}`（linux/amd64 + linux/arm64）
+
+            ### 离线更新包（飞牛 NAS / 内网环境）
+
+            镜像站拉取不稳定时，直接下载本页附件导入：
+
+            ```bash
+            curl -L -o app.tar.gz "https://gh-proxy.com/https://github.com/Y-NanLi/Centralized-management-system/releases/download/${{ github.ref_name }}/app-${{ github.ref_name }}-amd64.tar.gz"
+            sha256sum app.tar.gz   # 与 .sha256 附件里的值对比
+            docker load < app.tar.gz
+            docker tag ghcr.io/y-nanli/centralized-management-system:${{ github.ref_name }} ghcr.nju.edu.cn/y-nanli/centralized-management-system:latest
+            cd /vol1/1000/docker/Centralized && docker compose up -d --force-recreate jizhong
+            docker exec jizhong-management cat /app/VERSION
+            ```
+
+            包内只含 linux/amd64（x86 NAS），导入后需重新 tag 成 compose 使用的镜像名。
+          files: |
+            app-${{ github.ref_name }}-amd64.tar.gz
+            app-${{ github.ref_name }}-amd64.tar.gz.sha256
+          fail_on_unmatched_files: true
