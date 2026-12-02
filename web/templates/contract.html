@@ -1235,7 +1235,6 @@ function custPopRender() {
     return '<div class="spIt' + (i === cpIdx ? ' on' : '') + '" data-ci="' + i + '">' +
       '<span class="cpN">' + esc(n) + '</span>' +
       '<span class="cpS">' + esc(clientSummary(x)) + '</span>' +
-      '<button class="spDel" data-cdel="' + i + '" title="从客户库删除">✕</button>' +
       '</div>';
   }).join('');
 }
@@ -1416,7 +1415,6 @@ function specShow(inp) {
     return '<div class="spIt' + (n === 0 ? ' on' : '') + '" data-n="' + n + '">' +
       '<span class="spSpec">' + hl(r.p.spec) + '</span>' +
       '<span class="spMeta">' + esc(r.p.name || '') + '</span>' +
-      '<button class="spDel" data-spec="' + esc(r.p.spec) + '" title="从货品库删掉这条">✕</button>' +
       '</div>';
   }).join('');
   const rc = inp.getBoundingClientRect();

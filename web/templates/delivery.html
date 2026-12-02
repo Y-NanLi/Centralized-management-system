@@ -1375,8 +1375,7 @@ function specPopShow(inp){
   el.querySelector('.specPopHead').textContent = '匹配 ' + rows.length + ' 条 · ↑↓ 选择 · Enter 填入';
   el.querySelector('.specPopBody').innerHTML = rows.map((x, n)=>
     '<div class="specIt" data-n="' + n + '" data-spec="' + esc(x.r[0]) + '"><span class="specT">' + hl(x.r[0]) + '</span><span class="specM">'
-    + esc(x.r[1] || '—') + (x.r[2] ? ' · ' + esc(x.r[2]) : '') + '</span>'
-    + '<span class="specDel" data-n="' + n + '" data-spec="' + esc(x.r[0]) + '" title="从货物明细库删掉这条（已开出的单据不受影响）">×</span></div>').join('');
+    + esc(x.r[1] || '—') + (x.r[2] ? ' · ' + esc(x.r[2]) : '') + '</span></div>').join('');
   el.style.display = 'block';
   const r = inp.getBoundingClientRect();
   el.style.width = Math.max(240, Math.min(Math.max(r.width, 300), window.innerWidth - 20)) + 'px';
