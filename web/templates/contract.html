@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -249,6 +249,7 @@ table.edit tbody tr.sel td.amt{background:#dbe8fb}
     <span class="tag" id="tagCust">未选客户</span>
     <span class="spacer"></span>
     <button class="btn ghost" id="btnNew">新建</button>
+    <button class="btn ghost" id="btnClearAll" title="清空当前合同的客户与明细">清空</button>
     <button class="btn ghost" id="btnSave">保存</button>
     <button class="btn ghost" id="btnHelp">说明</button>
     <button class="btn ghost" id="btnWord" title="导出可以直接编辑的 Word 文档">导出 Word</button>
@@ -262,8 +263,6 @@ table.edit tbody tr.sel td.amt{background:#dbe8fb}
       <button class="railBtn" data-panel="items" title="产品明细与金额"><svg viewBox="0 0 24 24"><path d="M4 7.5h16M4 12h16M4 16.5h10"/></svg><span>明细</span></button>
       <button class="railBtn" data-panel="terms" title="条款、备注与签章"><svg viewBox="0 0 24 24"><path d="M6 3.6h9.4L19 7.2V20.4H6z"/><path d="M9 10h7M9 13.4h7M9 16.8h4.4"/></svg><span>条款</span></button>
       <button class="railBtn" data-panel="layout" title="字号、偏移与电子章"><svg viewBox="0 0 24 24"><path d="M4.5 4.5h15v15h-15z"/><path d="M8 8.6h8M8 12h5.4M8 15.4h7"/></svg><span>版式</span></button>
-      <button class="railBtn" data-panel="recs" title="保存过的合同与货品库"><svg viewBox="0 0 24 24"><path d="M6 3.6h12v16.8l-6-4-6 4z"/><path d="M9 7.6h6M9 10.6h6"/></svg><span>记录</span></button>
-      <button class="railBtn" data-panel="store" title="备份、导入与导出"><svg viewBox="0 0 24 24"><path d="M4.8 7.4c0-1.7 3.2-3 7.2-3s7.2 1.3 7.2 3v9.2c0 1.7-3.2 3-7.2 3s-7.2-1.3-7.2-3z"/><path d="M4.8 12c0 1.7 3.2 3 7.2 3s7.2-1.3 7.2-3"/></svg><span>备份</span></button>
     </nav>
 
     <div class="pages">
@@ -441,46 +440,7 @@ table.edit tbody tr.sel td.amt{background:#dbe8fb}
         </div>
       </section>
 
-      <!-- 记录 -->
-      <section class="pagePanel" id="panelRecs">
-        <div class="card">
-          <div class="card-title">合同记录<span class="sub">存过的合同，可载入或复制</span>
-            <span class="spacer"></span>
-            <button class="btn sm" id="btnSaveRec">保存当前合同</button>
-          </div>
-          <div class="recList" id="recList"></div>
-        </div>
-        <div class="card">
-          <div class="card-title">货品库<span class="sub">型号 → 品名</span>
-            <span class="spacer"></span>
-            <span class="tiny" id="prodCount">0 条</span>
-            <button class="btn sm" id="btnProdList">查看 / 管理</button>
-          </div>
-          <p class="pnote">在「明细」的型号格里打字会弹出候选，选中后带出品名；<b>品名、型号、单价三项都填完</b>才入库，且只记品名与型号（不记价格），最多 1000 条。</p>
-        </div>
-      </section>
 
-      <!-- 备份 -->
-      <section class="pagePanel" id="panelStore">
-        <div class="card">
-          <div class="card-title">备份与迁移<span class="sub">数据只存在本机浏览器</span></div>
-          <div class="rowline" style="margin-top:0">
-            <button class="btn sm" id="btnExportJson">导出备份（.json）</button>
-            <button class="btn sm" id="btnImportJson">导入备份</button>
-            <button class="btn sm" id="btnExportAll">导出全部（含记录与货品库）</button>
-            <button class="btn sm" id="btnExportCsv">导出明细（.csv）</button>
-            <input type="file" id="fileImport" accept=".json,application/json" hidden>
-          </div>
-          <p class="pnote">换电脑、重装系统、清理浏览器数据之前先导出一份；到新机器打开本文件后再导入即可恢复。平时每次改动都会自动存草稿。</p>
-        </div>
-        <div class="card">
-          <div class="card-title">清空 / 重来</div>
-          <div class="rowline" style="margin-top:0">
-            <button class="btn sm" id="btnClearAll">清空本单（客户与明细）</button>
-          </div>
-          <p class="pnote">只清空当前这张合同，我方信息、条款文案与版式设置会保留。</p>
-        </div>
-      </section>
     </div>
 
     <aside class="previewPane">
@@ -1177,7 +1137,6 @@ $('#termsEditor').addEventListener('change', e => {
 
 /* ==================== 客户 / 货品库 ==================== */
 let clients = {};
-let recs = [];
 let prodList = [];
 
 function clientsLoad() { try { clients = JSON.parse(localStorage.getItem(KEY_CLIENTS) || '{}') || {}; } catch (e) { clients = {}; } }
@@ -1328,7 +1287,6 @@ function prodLoad() {
 function prodSave() {
   try { localStorage.setItem(KEY_PROD, JSON.stringify(prodList.slice(0, 1000))); } catch (e) { }
   renderDatalists();
-  $('#prodCount').textContent = prodList.length + ' 条';
 }
 function prodCanRemember(it) {
   if (!it) return false;
@@ -1480,51 +1438,6 @@ document.addEventListener('mousedown', e => {
 window.addEventListener('scroll', () => { if (spEl && spEl.classList.contains('show')) specHide(); }, true);
 window.addEventListener('resize', () => { if (spEl && spEl.classList.contains('show') && spFor) specShow(spFor); });
 
-/* ==================== 记录库 ==================== */
-function recsLoad() { try { recs = JSON.parse(localStorage.getItem(KEY_RECS) || '[]') || []; } catch (e) { recs = []; } if (!Array.isArray(recs)) recs = []; }
-function recsSave() { try { localStorage.setItem(KEY_RECS, JSON.stringify(recs.slice(0, 200))); } catch (e) { } }
-function recTotal(items) {
-  let t = 0; (items || []).forEach(it => { t += rowAmt(it); }); return t;
-}
-function renderRecs() {
-  const box = $('#recList');
-  if (!recs.length) { box.innerHTML = '<p class="tiny" style="margin:0">还没有保存过合同。点右上「保存当前合同」即可存进记录库。</p>'; return; }
-  box.innerHTML = recs.map((r, i) => {
-    const d = r.st || {};
-    return '<div class="recItem">' +
-      '<div class="recTop"><span class="recName">' + esc(d.cust && d.cust.name || '（未填购货方）') + '</span>' +
-      '<span class="tiny">' + esc(d.no || '') + '</span></div>' +
-      '<div class="recMeta">' + esc(d.date || '') + '　' + (d.items ? d.items.length : 0) + ' 行　￥' + fmt(recTotal(d.items)) + '</div>' +
-      '<div class="recActs">' +
-      '<button class="btn sm" data-rec-load="' + i + '">载入</button>' +
-      '<button class="btn sm" data-rec-copy="' + i + '">复制成新合同</button>' +
-      '<button class="btn sm" data-rec-del="' + i + '">删除</button>' +
-      '</div></div>';
-  }).join('');
-}
-$('#recList').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.recLoad != null) {
-    const r = recs[+b.dataset.recLoad]; if (!r || !r.st) return;
-    st = normalizeState(r.st);
-    boot(true); toast('已载入 ' + (st.no || ''));
-  } else if (b.dataset.recCopy != null) {
-    const r = recs[+b.dataset.recCopy]; if (!r || !r.st) return;
-    st = normalizeState(r.st);
-    st.no = genNo(); st.date = dateStr(new Date()); st.signDate = '';
-    boot(true); toast('已复制成新合同');
-  } else if (b.dataset.recDel != null) {
-    recs.splice(+b.dataset.recDel, 1); recsSave(); renderRecs(); toast('已删除');
-  }
-});
-$('#btnSaveRec').onclick = () => {
-  if (!String(st.cust.name || '').trim() && !st.items.some(it => String(it.name || '').trim())) { toast('先填购货方或明细再保存'); return; }
-  const snap = { no: st.no, date: st.date, cust: st.cust, st: JSON.parse(JSON.stringify(st)), t: Date.now() };
-  recs.unshift(snap); recsSave(); renderRecs();
-  clientUpsert(); prodRememberAll(); saveNow(true);
-  toast('已存入记录库');
-};
-
 /* ==================== 表单同步 ==================== */
 function syncForm() {
   $$('[data-k]').forEach(el => {
@@ -1539,7 +1452,6 @@ function syncForm() {
   $('#fsItem').textContent = (st.meta.fsItem || 100) + '%';
   $('#stampUpInfo').textContent = '当前用：' + (localStorage.getItem(KEY_STAMP + '-' + st.company) ? '上传的章' : '内置章');
   renderDatalists();
-  $('#prodCount').textContent = prodList.length + ' 条';
 }
 $$('[data-k]').forEach(el => {
   const ev = (el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'date') ? 'change' : 'input';
@@ -2033,42 +1945,7 @@ $('#btnWord').onclick = () => {
 };
 
 /* ==================== 备份 ==================== */
-$('#btnSave').onclick = () => { saveNow(false); clientUpsert(); prodRememberAll(); renderRecs(); };
-$('#btnExportJson').onclick = () => {
-  downloadBlob(new Blob([JSON.stringify({ v: 1, st }, null, 2)], { type: 'application/json' }), '合同备份-' + (st.no || 'draft') + '.json');
-  toast('已导出备份');
-};
-$('#btnExportAll').onclick = () => {
-  downloadBlob(new Blob([JSON.stringify({ v: 1, kind: 'sale-contract', st, recs, clients, prod: prodList }, null, 2)], { type: 'application/json' }), '合同全套备份-' + ymd(new Date()) + '.json');
-  toast('已导出全部（含记录与货品库）');
-};
-$('#btnImportJson').onclick = () => $('#fileImport').click();
-$('#fileImport').addEventListener('change', e => {
-  const f = e.target.files && e.target.files[0]; if (!f) return;
-  const fr = new FileReader();
-  fr.onload = () => {
-    try {
-      const d = JSON.parse(fr.result);
-      if (d.st) st = normalizeState(d.st);
-      if (Array.isArray(d.recs)) { recs = d.recs; recsSave(); }
-      if (d.clients) { clients = d.clients; clientsSave(); }
-      if (Array.isArray(d.prod)) { prodList = d.prod; prodSave(); }
-      boot(true); renderRecs(); toast('已导入');
-    } catch (err) { toast('导入失败：不是本程序的备份文件'); }
-  };
-  fr.readAsText(f);
-  e.target.value = '';
-});
-$('#btnExportCsv').onclick = () => {
-  const rows = [['品名', '型号', '数量', '单价', '金额']];
-  st.items.forEach(it => {
-    if (!String(it.name || '').trim() && !String(it.spec || '').trim()) return;
-    rows.push([it.name || '', it.spec || '', it.qty || '', isRefIt(it) ? '' : (it.price || ''), rowAmt(it) ? fmt(rowAmt(it)) : '']);
-  });
-  const csv = '\ufeff' + rows.map(r => r.map(x => '"' + String(x).replace(/"/g, '""') + '"').join(',')).join('\r\n');
-  downloadBlob(new Blob([csv], { type: 'text/csv' }), '合同明细-' + (st.no || 'draft') + '.csv');
-  toast('已导出明细 CSV');
-};
+$('#btnSave').onclick = () => { saveNow(false); clientUpsert(); prodRememberAll(); };
 $('#btnNew').onclick = () => {
   if (!confirm('新建一张合同？当前内容会先保存草稿。')) return;
   saveNow(true); clientUpsert(); prodRememberAll();
@@ -2087,16 +1964,6 @@ $('#btnClearAll').onclick = () => {
   st.remark = '';
   boot(true); toast('已清空本单');
 };
-$('#btnProdList').onclick = () => {
-  if (!prodList.length) { modal('货品库', '<p class="helpText">还没有记录。明细里品名、型号、单价三项都填完才会自动入库，只记品名与型号。</p>'); return; }
-  modal('货品库（' + prodList.length + ' 条）',
-    '<div class="helpText">' + prodList.map((p, i) =>
-      '<div style="display:flex;gap:8px;padding:4px 0;border-bottom:1px solid #f1f4f8"><span style="flex:1">' + esc(p.spec) + '</span><span style="flex:1.4;color:#374151">' + esc(p.name) + '</span><button class="btn sm" data-pd="' + i + '">删除</button></div>').join('') + '</div>');
-  $('#mBody').onclick = ev => {
-    const b = ev.target.closest('[data-pd]'); if (!b) return;
-    prodList.splice(+b.dataset.pd, 1); prodSave(); closeModal(); toast('已删除');
-  };
-};
 $('#btnHelp').onclick = () => {
   modal('使用说明',
     '<div class="helpText">' +
@@ -2108,7 +1975,7 @@ $('#btnHelp').onclick = () => {
     '<b>电子章</b>默认压在「供货方（盖章）」处，可调直径 / 左右 / 上下 / 角度；上传自己的章会自动去白底、裁边，按公司主体保存在本浏览器。<br><br>' +
     '<b>打印设置</b>：A4、纵向、缩放 100%、边距选「无」、取消「页眉页脚」、不勾「背景图形」。<br><br>' +
     '<b>货品库</b>：明细里品名、型号、单价三项都填完才自动记一条（只记品名与型号，不记价格），下次打型号就弹候选并带出品名。<br><br>' +
-    '<b>数据</b>只存本机浏览器；换电脑前在「备份」页导出，到新机器导入即可。草稿每次改动自动保存。' +
+    '<b>数据</b>存在服务器数据库里，保存后在「单据中心」随时找回；整体备份去「系统设置 → 数据备份」导出 JSON，或直接备份服务器的 data 目录。草稿每次改动自动保存。' +
     '</div>');
 };
 
@@ -2121,7 +1988,6 @@ $$('#rail .railBtn').forEach(b => {
     const el = $('#panel' + b.dataset.panel.charAt(0).toUpperCase() + b.dataset.panel.slice(1));
     if (el) el.classList.add('on');
     if (b.dataset.panel === 'items') renderEdit();
-    if (b.dataset.panel === 'recs') { renderRecs(); $('#prodCount').textContent = prodList.length + ' 条'; }
     if (b.dataset.panel === 'base') syncForm();
   };
 });
@@ -2146,7 +2012,6 @@ function boot(silentToast) {
 (function init() {
   loadState();
   clientsLoad();
-  recsLoad();
   prodLoad();
   $('#verTag').textContent = 'v' + VERSION;
   boot(false);
