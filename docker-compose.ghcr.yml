@@ -1,5 +1,5 @@
-# 飞牛 NAS 自动更新版：直接拉取 GitHub Actions 构建的 GHCR 镜像。
-# 国内先走南京大学公益镜像；镜像站不可用时，把 image 换回 ghcr.io 官方源即可。
+# 飞牛 NAS 自动更新版：镜像已同步到 Docker Hub，配合 KSpeeder 加速源 + Watchtower 自动更新。
+# Docker Hub 拉不动时，把 image 换回 GHCR（ghcr.nju.edu.cn / ghcr.io）即可。
 #
 # 源码双仓库（内容同步，Gitee 只是代码镜像）：
 #   GitHub  https://github.com/Y-NanLi/Centralized-management-system
@@ -14,11 +14,11 @@
 # 注意：本文件的 container_name 与 docker-compose.yml 相同，两个文件不要同时启动。
 services:
   jizhong:
-    image: ghcr.nju.edu.cn/y-nanli/centralized-management-system:latest
-    # 官方源备用：ghcr.io/y-nanli/centralized-management-system:latest
-    # 备选一（Docker Hub）：在 GitHub Secrets 配好 DOCKERHUB_USERNAME / DOCKERHUB_TOKEN 后，
-    # Actions 会把同一份多架构镜像同步推到 Docker Hub，把下面这行换成你实际的用户名即可：
-    # image: docker.io/<你的DockerHub用户名>/centralized-management-system:latest
+    # 首选：Docker Hub（国内可走飞牛 KSpeeder 加速源，最稳）
+    image: nanlinet/centralized-management-system:latest
+    # GHCR 备用：
+    #   ghcr.nju.edu.cn/y-nanli/centralized-management-system:latest
+    #   ghcr.io/y-nanli/centralized-management-system:latest
     #
     # 备选二（GHCR 拉不动时）：从 Gitee 源码现场构建，约 3～5 分钟，产物同样叫 latest。
     # 启用时把下面 4 行取消注释，并把 volumes 换成绝对路径（源码构建的上下文是临时目录，
