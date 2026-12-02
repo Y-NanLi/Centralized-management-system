@@ -1,12 +1,16 @@
-/* 系统设置 */
-import { state, api, esc, today, roleLabel, fileUrl, toast, cnyUpper, seq, rerender } from '../core.js';
+﻿/* 系统设置 */
+import { state, api, esc, today, roleLabel, fileUrl, toast, modal, confirmBox, cnyUpper, seq, rerender } from '../core.js';
 import { view } from '../shell.js';
 
 /* ---------------- 设置 ---------------- */
 async function pageSettings(q, my) {
   const v = view(`<div class="page-head"><div><h2>系统设置</h2><div class="desc">公司主体、账号说明、旧数据导入</div></div></div>
-    <div class="card"><h3>公司主体</h3><div class="card-sub">报价单、合同、送货单可分别选择主体；编号前缀取主体代码。电子章已改为全系统共享章库，请到左侧「文件盖章」页上传和选择</div>
-      <div id="coBox" class="grid3"></div></div>
+    <div class="card"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+        <h3 style="margin:0">公司抬头</h3>
+        ${state.user.role === 'admin' ? '<button class="btn primary sm" id="btnAddCompany">新增公司抬头</button>' : ''}
+      </div>
+      <div class="card-sub">报价单、合同、送货单可分别选择主体；编号前缀取公司代码。每家抬头可单独上传 Logo，并设置「内置电子章」——既可以从共享章库挑一枚，也可以直接上传新图，制单时自动套用。</div>
+      <div id="coBox" class="grid2"></div></div>
 
     <div class="card" style="margin-top:14px"><h3>从旧工具导入数据</h3>
       <div class="card-sub">支持三个单文件工具「导出全部 / 导出备份」的 JSON：报价单（ac-quote-all）、合同（sale-contract）、送货单（records + products）。导入的客户、货品、单据归当前登录账号。</div>
@@ -59,6 +63,7 @@ async function pageSettings(q, my) {
       v1.22.2 系统内的「打印 / 另存为 PDF」也自动命名：打印页和编辑器直接打印时，PDF 默认文件名是“客户名+类型+单号”。<br>
       v1.23.0 电子章页新增“合同盖章”：上传客户合同 PDF，选章盖单章或骑缝章，生成新的已盖章 PDF，可重命名、下载；文件进上传人自己的文件库。<br>
       v1.23.1 修复业务员看不到盖章入口的问题（接口没返回上传人）。<br>
+      v1.37.0 公司抬头改为后台可维护：管理员可新增 / 删除抬头，单独上传 Logo，并给每家抬头设置内置电子章（从共享章库选一枚或直接上传，自动去白底）；报价单 / 合同生成器的主体按钮按后台抬头动态生成，编号前缀跟着公司代码走。<br>
       v1.36.2 安全清理：移除报价单 / 合同生成器里内嵌的三枚电子章，默认不再自带章图，制单时从「文件盖章」的共享章库选择。<br>
       v1.36.1 改价回写改成「保存时才更新」：填了新价先记着，保存成本表 / 报价单 / 合同成功后统一回写货品库并刷新价格更新时间。<br>
       v1.36.0 参考价机制扩展到报价单与合同：生成器里从货品库带出的单价灰字显示、金额列按时效提示（3 天灰 / 7 天黄 / 15 天红），点进即清空、手填才算确认并同步货品库；成本表生成报价单时参考价行也一并带过去，未确认行不计入单据金额、打印留空。<br>
@@ -96,50 +101,197 @@ async function pageSettings(q, my) {
     </div>
 
     <div class="card" style="margin-top:14px"><h3>关于</h3>
-      <div class="tiny" style="line-height:2">CRM系统 v1.29.2 · Node.js 22 + SQLite · 数据目录 data/（app.db 与 files/）<br>
+      <div class="tiny" style="line-height:2">CRM系统 v1.37.0 · Node.js 22 + SQLite · 数据目录 data/（app.db 与 files/）<br>
       建议每天备份 data 目录；部署到 NAS 用 Docker 挂载 /app/data 即可。</div>
     </div>`, 'settings', '系统设置');
 
+  const isAdmin = state.user.role === 'admin';
   const coBox = v.querySelector('#coBox');
-  coBox.innerHTML = state.companies.map((c) => `<div class="card" style="box-shadow:none">
+  const reloadCompanies = async () => { state.companies = await api('/companies'); rerender(); };
+
+  const coCard = (c) => {
+    const logo = c.logo_file_id
+      ? `<img src="${fileUrl(c.logo_file_id)}" style="height:38px;max-width:120px;object-fit:contain">`
+      : '<span class="tiny">未上传</span>';
+    const stamp = c.stamp_file_id
+      ? `<img src="${fileUrl(c.stamp_file_id)}" style="height:64px;width:64px;object-fit:contain;border:1px solid #e5ebf3;border-radius:8px;background:#fff">`
+      : '<span class="tiny" style="color:#c8890a">未设置</span>';
+    const dis = isAdmin ? '' : 'disabled';
+    return `<div class="card" style="box-shadow:none" data-cid="${c.id}">
       <div style="display:flex;gap:12px;align-items:center">
-        <div style="width:46px;height:46px;border-radius:9px;background:#eef4ff;display:flex;align-items:center;justify-content:center;font-weight:700;color:#1e4b8f">${esc(c.code.toUpperCase())}</div>
+        <div style="width:46px;height:46px;border-radius:9px;background:#eef4ff;display:flex;align-items:center;justify-content:center;font-weight:700;color:#1e4b8f">${esc(String(c.code || '').toUpperCase())}</div>
         <div style="flex:1"><b>${esc(c.short_name || c.name)}</b><div class="tiny">${esc(c.name)}</div></div>
       </div>
-      <div class="field" style="margin-top:12px"><label>公司全称</label><input class="input" data-co="${c.id}" data-k="name" value="${esc(c.name)}"></div>
+      <div class="field" style="margin-top:12px"><label>公司全称</label><input class="input" data-co="${c.id}" data-k="name" value="${esc(c.name)}" ${dis}></div>
       <div class="grid2">
-        <div class="field"><label>简称</label><input class="input" data-co="${c.id}" data-k="short_name" value="${esc(c.short_name)}"></div>
-        <div class="field"><label>代表人</label><input class="input" data-co="${c.id}" data-k="rep" value="${esc(c.rep)}"></div>
-        <div class="field"><label>电话</label><input class="input" data-co="${c.id}" data-k="phone" value="${esc(c.phone)}"></div>
-        <div class="field"><label>传真</label><input class="input" data-co="${c.id}" data-k="fax" value="${esc(c.fax)}"></div>
-        <div class="field" style="grid-column:1/-1"><label>地址</label><input class="input" data-co="${c.id}" data-k="addr" value="${esc(c.addr)}"></div>
+        <div class="field"><label>简称</label><input class="input" data-co="${c.id}" data-k="short_name" value="${esc(c.short_name)}" ${dis}></div>
+        <div class="field"><label>代表人</label><input class="input" data-co="${c.id}" data-k="rep" value="${esc(c.rep)}" ${dis}></div>
+        <div class="field"><label>电话</label><input class="input" data-co="${c.id}" data-k="phone" value="${esc(c.phone)}" ${dis}></div>
+        <div class="field"><label>传真</label><input class="input" data-co="${c.id}" data-k="fax" value="${esc(c.fax)}" ${dis}></div>
+        <div class="field" style="grid-column:1/-1"><label>地址</label><input class="input" data-co="${c.id}" data-k="addr" value="${esc(c.addr)}" ${dis}></div>
       </div>
-      <div style="display:flex;gap:10px;align-items:center;margin-top:4px">
-        <div style="flex:1"><div class="tiny">Logo</div>${c.logo_file_id ? `<img src="${fileUrl(c.logo_file_id)}" style="height:34px;margin-top:4px">` : '<div class="tiny">未上传</div>'}</div>
+      <div style="display:flex;gap:22px;margin-top:12px;flex-wrap:wrap;align-items:flex-start">
+        <div><div class="tiny">抬头 Logo</div><div style="height:44px;display:flex;align-items:center;margin-top:4px">${logo}</div>
+          ${isAdmin ? `<button class="btn sm" data-act="logo" data-id="${c.id}" style="margin-top:6px">上传 Logo</button>` : ''}</div>
+        <div><div class="tiny">内置电子章</div><div style="height:68px;display:flex;align-items:center;margin-top:4px">${stamp}</div>
+          ${isAdmin ? `<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">
+            <button class="btn sm" data-act="pick" data-id="${c.id}">从章库选择</button>
+            <button class="btn sm" data-act="stampUp" data-id="${c.id}">上传新章</button>
+            ${c.stamp_file_id ? `<button class="btn sm" data-act="stampClear" data-id="${c.id}">清除</button>` : ''}
+          </div>` : ''}</div>
       </div>
-      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
-        <button class="btn sm" data-up="${c.id}" data-kind="logo">上传 Logo</button>
-        <button class="btn sm primary" data-save="${c.id}">保存</button>
-      </div>
-    </div>`).join('');
+      ${isAdmin ? `<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+        <button class="btn sm primary" data-act="save" data-id="${c.id}">保存</button>
+        <button class="btn sm" data-act="del" data-id="${c.id}" style="color:#d94a3d">删除这家抬头</button>
+      </div>` : ''}
+    </div>`;
+  };
 
-  coBox.querySelectorAll('[data-save]').forEach((b) => b.onclick = async () => {
-    const id = Number(b.dataset.save);
-    const body = {};
-    coBox.querySelectorAll(`[data-co="${id}"]`).forEach((inp) => { body[inp.dataset.k] = inp.value; });
-    try { await api('/companies/' + id, { method: 'PUT', body }); state.companies = await api('/companies'); toast('已保存'); rerender(); } catch (e) { toast(e.message, true); }
+  const renderCompanies = () => {
+    coBox.innerHTML = (state.companies || []).map(coCard).join('') || '<div class="tiny">还没有公司抬头</div>';
+  };
+  renderCompanies();
+
+  /* 上传的章图先在前端去白底、裁成正方形，再按 PNG 上传，盖出来和章库一致 */
+  const processStampFile = (file) => new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const im = new Image();
+    im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('这张图打不开，换 PNG 或 JPG')); };
+    im.onload = () => {
+      try {
+        const W = im.naturalWidth, H = im.naturalHeight;
+        const c1 = document.createElement('canvas'); c1.width = W; c1.height = H;
+        const g1 = c1.getContext('2d'); g1.drawImage(im, 0, 0, W, H);
+        const d = g1.getImageData(0, 0, W, H); const px = d.data;
+        let minX = W, minY = H, maxX = -1, maxY = -1;
+        for (let i = 0; i < px.length; i += 4) {
+          const mn = Math.min(px[i], px[i + 1], px[i + 2]);
+          const a = Math.round(px[i + 3] * Math.min(255, (255 - mn) * 1.35) / 255);
+          px[i + 3] = a;
+          if (a > 16) {
+            const p = i >> 2, x = p % W, y = (p - x) / W;
+            if (x < minX) minX = x; if (x > maxX) maxX = x;
+            if (y < minY) minY = y; if (y > maxY) maxY = y;
+          }
+        }
+        URL.revokeObjectURL(url);
+        if (maxX < minX || maxY < minY) { reject(new Error('图里没找到章，整张是白的？')); return; }
+        g1.putImageData(d, 0, 0);
+        const side = Math.max(maxX - minX + 1, maxY - minY + 1);
+        const cx = (minX + maxX + 1) / 2, cy = (minY + maxY + 1) / 2;
+        const outW = Math.min(1024, Math.round(side));
+        const c2 = document.createElement('canvas'); c2.width = outW; c2.height = outW;
+        const g2 = c2.getContext('2d');
+        g2.imageSmoothingQuality = 'high';
+        g2.drawImage(c1, cx - side / 2, cy - side / 2, side, side, 0, 0, outW, outW);
+        c2.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('章图处理失败'))), 'image/png');
+      } catch (e) { URL.revokeObjectURL(url); reject(e); }
+    };
+    im.src = url;
   });
-  coBox.querySelectorAll('[data-up]').forEach((b) => b.onclick = () => {
-    const input = document.createElement('input'); input.type = 'file'; input.accept = 'image/*';
+
+  const uploadCompanyAsset = (id, kind) => {
+    const input = document.createElement('input');
+    input.type = 'file'; input.accept = 'image/*';
     document.body.appendChild(input);
     input.onchange = async () => {
-      if (!input.files[0]) return;
-      const fd = new FormData(); fd.append('file', input.files[0]);
-      try { await api(`/companies/${b.dataset.up}/${b.dataset.kind}`, { method: 'POST', body: fd }); state.companies = await api('/companies'); toast('已上传'); rerender(); } catch (e) { toast(e.message, true); }
+      const f = input.files && input.files[0];
+      if (!f) { input.remove(); return; }
+      try {
+        let blob = f;
+        if (kind === 'stamp') {
+          try { blob = await processStampFile(f); }
+          catch (e) { toast(e.message, true); input.remove(); return; }
+        }
+        const fd = new FormData();
+        fd.append('file', blob, kind === 'stamp' ? 'stamp.png' : (f.name || 'logo.png'));
+        await api(`/companies/${id}/${kind}`, { method: 'POST', body: fd });
+        toast(kind === 'stamp' ? '电子章已上传，制单时会自动套用' : 'Logo 已上传');
+        await reloadCompanies();
+      } catch (e) { toast(e.message, true); }
       input.remove();
     };
     input.click();
+  };
+
+  const pickStampFor = async (c) => {
+    let list = [];
+    try { list = await api('/stamps'); } catch (e) { toast(e.message, true); return; }
+    if (!Array.isArray(list) || !list.length) { toast('章库还没有电子章，可以直接上传一张'); return; }
+    const body = `<div class="tiny" style="margin-bottom:10px">点一枚章，设为「${esc(c.short_name || c.name)}」的内置电子章；报表/合同生成器会自动用它。</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;max-height:420px;overflow:auto">
+      ${list.map((s) => `<div class="stampPick" data-fid="${s.file_id}" style="border:1px solid #e2e8f2;border-radius:10px;padding:8px;text-align:center;cursor:pointer;background:#fff">
+        <img src="${fileUrl(s.file_id)}" style="width:72px;height:72px;object-fit:contain">
+        <div class="tiny" style="margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(s.name || '电子章')}</div>
+      </div>`).join('')}</div>`;
+    const m = modal({ title: '从章库选择电子章', body, wide: true, footer: '<button class="btn" data-close>取消</button>' });
+    m.root.querySelectorAll('.stampPick').forEach((el) => {
+      el.onclick = async () => {
+        try {
+          await api(`/companies/${c.id}/stamp-pick`, { method: 'POST', body: { file_id: Number(el.dataset.fid) } });
+          m.close(); toast('已设为内置电子章');
+          await reloadCompanies();
+        } catch (e) { toast(e.message, true); }
+      };
+    });
+  };
+
+  coBox.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const id = Number(b.dataset.id);
+    const c = (state.companies || []).find((x) => Number(x.id) === id);
+    const act = b.dataset.act;
+    if (!c) return;
+    if (act === 'logo' || act === 'stampUp') { uploadCompanyAsset(id, act === 'logo' ? 'logo' : 'stamp'); return; }
+    if (act === 'pick') { pickStampFor(c); return; }
+    if (act === 'stampClear') {
+      try { await api(`/companies/${id}/stamp`, { method: 'DELETE' }); toast('已清除内置电子章'); await reloadCompanies(); } catch (err) { toast(err.message, true); }
+      return;
+    }
+    if (act === 'save') {
+      const body = {};
+      coBox.querySelectorAll(`[data-co="${id}"]`).forEach((inp) => { body[inp.dataset.k] = inp.value; });
+      try { await api('/companies/' + id, { method: 'PUT', body }); toast('已保存'); await reloadCompanies(); } catch (err) { toast(err.message, true); }
+      return;
+    }
+    if (act === 'del') {
+      const ok = await confirmBox(`删除「${c.short_name || c.name}」这家抬头？有单据或成本表在用就不能删。`, '删除');
+      if (!ok) return;
+      try { await api('/companies/' + id, { method: 'DELETE' }); toast('已删除'); await reloadCompanies(); } catch (err) { toast(err.message, true); }
+    }
   });
+
+  const addBtn = v.querySelector('#btnAddCompany');
+  if (addBtn) addBtn.onclick = () => {
+    const m = modal({
+      title: '新增公司抬头',
+      body: `<div class="grid2">
+        <div class="field"><label>公司代码（2–6 位大写字母）</label><input class="input" id="ncCode" placeholder="如 AC"></div>
+        <div class="field"><label>简称</label><input class="input" id="ncShort" placeholder="如 安驰"></div>
+        <div class="field" style="grid-column:1/-1"><label>公司全称</label><input class="input" id="ncName" placeholder="如 苏州安驰电子科技有限公司"></div>
+        <div class="field"><label>代表人</label><input class="input" id="ncRep"></div>
+        <div class="field"><label>电话</label><input class="input" id="ncPhone"></div>
+        <div class="field"><label>传真</label><input class="input" id="ncFax"></div>
+        <div class="field" style="grid-column:1/-1"><label>地址</label><input class="input" id="ncAddr"></div>
+      </div>
+      <div class="tiny" style="margin-top:10px">创建后在卡片里上传 Logo、设置内置电子章。</div>`,
+      footer: '<button class="btn" data-close>取消</button><button class="btn primary" id="ncSave">创建</button>',
+    });
+    m.root.querySelector('#ncSave').onclick = async () => {
+      const val = (sel) => { const el = m.root.querySelector(sel); return el ? el.value.trim() : ''; };
+      const body = {
+        code: val('#ncCode'), short_name: val('#ncShort'), name: val('#ncName'),
+        rep: val('#ncRep'), phone: val('#ncPhone'), fax: val('#ncFax'), addr: val('#ncAddr'),
+      };
+      if (!body.code || !body.name) { toast('公司代码和全称要填', true); return; }
+      try {
+        await api('/companies', { method: 'POST', body });
+        m.close(); toast('已创建，接着传 Logo 和电子章');
+        await reloadCompanies();
+      } catch (e) { toast(e.message, true); }
+    };
+  };
 
   const impInput = v.querySelector('#impInput');
   v.querySelector('#impBox').onclick = () => impInput.click();

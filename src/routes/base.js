@@ -1,7 +1,8 @@
+﻿import fs from 'node:fs';
 import { all, get, run } from '../db.js';
 import { audit } from '../auth.js';
 import { bad, notFound, forbidden, str, num, nowISO } from '../util.js';
-import { saveUpload, fileById, peekNextNo, STATUSES, TYPE_LABEL } from '../service.js';
+import { saveUpload, absFile, fileById, peekNextNo, STATUSES, TYPE_LABEL } from '../service.js';
 import { assertOwner, requestedOwner } from '../scope.js';
 import { APP_VERSION } from '../config.js';
 
@@ -24,8 +25,40 @@ export function register(router) {
     ],
   }));
 
-  /* ---------- 公司主体 ---------- */
-  router.get('/api/companies', () => all('SELECT * FROM companies ORDER BY id'));
+  /* ---------- 公司主体（抬头）：管理员维护，含 Logo 与内置电子章 ---------- */
+  function companyAssetDataUrl(fileId) {
+    const row = fileById(Number(fileId));
+    if (!row || row.deleted_at) return '';
+    const full = absFile(row);
+    if (!fs.existsSync(full)) return '';
+    const mime = row.mime || 'image/png';
+    return `data:${mime};base64,` + fs.readFileSync(full).toString('base64');
+  }
+
+  router.get('/api/companies', (ctx) => {
+    const rows = all('SELECT * FROM companies ORDER BY id');
+    /* 生成器要用到 logo 与内置章的实际图片，assets=1 时以 data URL 一并下发 */
+    if (String(ctx.query.get('assets') || '') !== '1') return rows;
+    return rows.map((c) => ({
+      ...c,
+      logo_data: c.logo_file_id ? companyAssetDataUrl(c.logo_file_id) : '',
+      stamp_data: c.stamp_file_id ? companyAssetDataUrl(c.stamp_file_id) : '',
+    }));
+  });
+
+  router.post('/api/companies', (ctx) => {
+    const code = (str(ctx.body.code, 12) || '').trim().toUpperCase();
+    if (!/^[A-Z]{2,6}$/.test(code)) throw bad('公司代码用 2–6 位大写字母，例如 AC');
+    if (get('SELECT id FROM companies WHERE code=?', code)) throw bad('公司代码已存在，换一个');
+    const name = (str(ctx.body.name, 120) || '').trim();
+    if (!name) throw bad('请填写公司全称');
+    const t = nowISO();
+    run(`INSERT INTO companies (code,name,short_name,addr,rep,phone,fax,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)`,
+      code, name, str(ctx.body.short_name, 40) || '', str(ctx.body.addr, 200) || '',
+      str(ctx.body.rep, 40) || '', str(ctx.body.phone, 60) || '', str(ctx.body.fax, 60) || '', t, t);
+    audit(ctx.user.id, 'company.create', 'company', code, ctx.req.socket.remoteAddress);
+    return get('SELECT * FROM companies WHERE code=?', code);
+  }, { roles: ['admin'] });
 
   router.put('/api/companies/:id', (ctx) => {
     const id = Number(ctx.params.id);
@@ -38,16 +71,51 @@ export function register(router) {
     return get('SELECT * FROM companies WHERE id=?', id);
   }, { roles: ['admin'] });
 
+  router.del('/api/companies/:id', (ctx) => {
+    const id = Number(ctx.params.id);
+    const c = get('SELECT * FROM companies WHERE id=?', id);
+    if (!c) throw notFound('公司主体不存在');
+    if (get('SELECT COUNT(*) AS n FROM companies').n <= 1) throw bad('至少要保留一家公司抬头');
+    const used = get('SELECT id FROM documents WHERE company_id=? AND deleted_at IS NULL LIMIT 1', id);
+    if (used) throw bad('这家公司下面还有单据，不能删除；可以改个名字留着');
+    run('DELETE FROM companies WHERE id=?', id);
+    audit(ctx.user.id, 'company.delete', 'company', c.code, ctx.req.socket.remoteAddress);
+    return { ok: true };
+  }, { roles: ['admin'] });
+
+  /* 内置电子章也可以直接从共享章库挑一枚 */
+  router.post('/api/companies/:id/stamp-pick', (ctx) => {
+    const id = Number(ctx.params.id);
+    const c = get('SELECT * FROM companies WHERE id=?', id);
+    if (!c) throw notFound('公司主体不存在');
+    const fid = Number(ctx.body.file_id) || 0;
+    const f = get('SELECT * FROM files WHERE id=? AND deleted_at IS NULL', fid);
+    if (!f) throw notFound('这枚章图不存在或已删除');
+    run('UPDATE companies SET stamp_file_id=?, updated_at=? WHERE id=?', fid, new Date().toISOString(), id);
+    audit(ctx.user.id, 'company.stamp.pick', 'company', c.code, ctx.req.socket.remoteAddress);
+    return get('SELECT * FROM companies WHERE id=?', id);
+  }, { roles: ['admin'] });
+
+  router.del('/api/companies/:id/stamp', (ctx) => {
+    const id = Number(ctx.params.id);
+    const c = get('SELECT * FROM companies WHERE id=?', id);
+    if (!c) throw notFound('公司主体不存在');
+    run('UPDATE companies SET stamp_file_id=NULL, updated_at=? WHERE id=?', new Date().toISOString(), id);
+    audit(ctx.user.id, 'company.stamp.clear', 'company', c.code, ctx.req.socket.remoteAddress);
+    return get('SELECT * FROM companies WHERE id=?', id);
+  }, { roles: ['admin'] });
+
+  /* 上传 Logo（kind=logo）或内置电子章（kind=stamp） */
   router.post('/api/companies/:id/:kind', async (ctx) => {
     const id = Number(ctx.params.id);
     const kind = ctx.params.kind;
-    if (kind !== 'logo') throw bad('电子章请到电子章库上传，公司主体只维护 Logo');
+    if (kind !== 'logo' && kind !== 'stamp') throw bad('只能上传 Logo 或内置电子章');
     const c = get('SELECT * FROM companies WHERE id=?', id);
     if (!c) throw notFound('公司主体不存在');
     const form = await ctx.form();
     const file = (form || []).find((p) => p.filename);
     if (!file) throw bad('没有收到文件');
-    const fid = saveUpload(file, ctx.user.id, kind === 'logo' ? 'logo' : 'stamp');
+    const fid = saveUpload(file, ctx.user.id, kind);
     run(`UPDATE companies SET ${kind}_file_id=?, updated_at=? WHERE id=?`, fid, new Date().toISOString(), id);
     audit(ctx.user.id, `company.${kind}`, 'company', c.code, ctx.req.socket.remoteAddress);
     return get('SELECT * FROM companies WHERE id=?', id);

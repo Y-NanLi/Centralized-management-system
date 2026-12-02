@@ -4,7 +4,7 @@ import { view } from './shell.js';
 
 function quoteState(ed, company) {
   const p = ed.payload || {};
-  const key = p.showLogo === false ? 'none' : ({ jxt: 'jxt', yzl: 'yzl', ac: 'anch' }[company.code] || 'none');
+  const key = p.showLogo === false ? 'none' : String(company.code || 'jxt').toLowerCase();
   return {
     no: ed.doc_no || p.no || '',
     date: ed.doc_date || p.date || today(),
@@ -26,7 +26,7 @@ function quoteState(ed, company) {
 
 function contractState(ed, company) {
   const p = ed.payload || {};
-  const key = ({ jxt: 'jxt', yzl: 'yzl', ac: 'anch' }[company.code] || 'anch');
+  const key = String(company.code || 'jxt').toLowerCase();
   return {
     no: ed.doc_no || p.no || '',
     date: ed.doc_date || p.date || today(),
@@ -90,6 +90,30 @@ function seedProducts() {
   localStorage.setItem('ac-quote-prod-v1', JSON.stringify({ v: 1, t: ps.map((p) => [p.spec || '', p.name || '', p.price == null ? '' : p.price, p.updated_at || '', p.id || 0]) }));
   localStorage.setItem('sc-contract-prod-v1', JSON.stringify(ps.map((p) => ({ spec: p.spec || '', name: p.name || '', price: p.price == null ? '' : p.price, at: p.updated_at || '', id: p.id || 0, t: Date.now() }))));
   localStorage.setItem('shd_prod_v1', JSON.stringify({ v: 1, t: ps.map((p) => [p.spec || '', p.name || '', p.unit || '']) }));
+}
+
+/* 把公司抬头（含管理员上传的 logo 与内置电子章）下发给生成器，生成器里主体按钮按这份数据渲染 */
+async function seedCompanies() {
+  let list = [];
+  try { list = await api('/companies?assets=1'); } catch { list = []; }
+  const map = {};
+  (Array.isArray(list) ? list : []).forEach((c) => {
+    const key = String(c.code || '').toLowerCase();
+    if (!key || !c.name) return;
+    map[key] = {
+      name: c.name,
+      short_name: c.short_name || c.name,
+      code: String(c.code || '').toUpperCase(),
+      logo: c.logo_data || '',
+      stamp: c.stamp_data || '',
+      addr: c.addr || '',
+      rep: c.rep || '',
+      phone: c.phone || '',
+      fax: c.fax || '',
+    };
+  });
+  try { localStorage.setItem('__central_companies_v1', JSON.stringify(map)); } catch { /* 存不下时生成器用内置默认 */ }
+  return map;
 }
 
 function seed(ed, autoPrint, draftState = null) {
@@ -217,7 +241,7 @@ export async function openTemplateEditor(ed, opts = {}) {
     }
   }
 
-  try { seed(ed, autoPrint, recovered); }
+  try { await seedCompanies(); seed(ed, autoPrint, recovered); }
   catch (e) { toast(e.message, true); return; }
 
   const v = view(`<div class="tpl-overlay" id="tplOverlay">

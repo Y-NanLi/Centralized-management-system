@@ -121,9 +121,7 @@ table.edit .mvBtn:hover{color:var(--accent)}
 .doc{font-family:"SimSun","宋体",serif;color:#000;font-size:13px;line-height:1.55;--kt:1;--ki:1;--km:1}
 /* 页首：logo + 标题（照图三） */
 .doc .brandHead{text-align:center;margin:0 0 5mm}
-.doc .logo{display:block;width:58mm;max-width:70mm;margin:0 auto}
-.doc[data-co="jxt"] .logo,.doc[data-co="yzl"] .logo{aspect-ratio:1792/1216}
-.doc[data-co="anch"] .logo{width:51mm;aspect-ratio:668/412}
+.doc .logo{display:block;width:58mm;height:auto;max-height:40mm;max-width:70mm;object-fit:contain;margin:0 auto}
 .doc .hCompany{font-family:"SimHei","黑体",sans-serif;font-size:calc(17px * var(--kt));font-weight:700;letter-spacing:.03em;margin-top:9mm}
 .doc .docTitle{text-align:center;font-family:"SimHei","黑体",sans-serif;font-size:calc(28px * var(--kt));font-weight:700;
   letter-spacing:.3em;text-indent:.3em;margin:0 0 4mm;line-height:1.15}
@@ -361,13 +359,7 @@ table.edit .mvBtn:hover{color:var(--accent)}
 
         <div class="card">
           <div class="card-title">我方信息<span class="sub">决定页首 logo 与发件单位</span></div>
-          <div class="coBar" id="coBar">
-            <button class="coBtn" data-co="jxt">捷信通</button>
-            <button class="coBtn" data-co="yzl">悦智乐</button>
-            <button class="coBtn" data-co="anch">安驰</button>
-            <button class="coBtn" data-co="none">只要文字</button>
-            <span class="tiny" style="margin-left:4px">切换主体会自动换 logo 与抬头</span>
-          </div>
+          <div class="coBar" id="coBar"></div>
           <div class="grid">
             <label class="lbl">发件单位</label>
             <input class="field span3" data-k="self.name">
@@ -660,14 +652,14 @@ let STAMPUP = {};
     if (!raw) return;
     const o = JSON.parse(raw);
     if (!o || typeof o !== 'object') return;
-    ['jxt', 'yzl', 'anch'].forEach(k => {
+    Object.keys(o).forEach(k => {
       if (typeof o[k] === 'string' && o[k].indexOf('data:image') === 0) STAMPUP[k] = o[k];
     });
   } catch (e) { STAMPUP = {}; }
 })();
 function stampUpSave() {
   const out = {};
-  ['jxt', 'yzl', 'anch'].forEach(k => { if (STAMPUP[k]) out[k] = STAMPUP[k]; });
+  Object.keys(STAMPUP).forEach(k => { if (STAMPUP[k]) out[k] = STAMPUP[k]; });
   try {
     localStorage.setItem(STAMPUP_KEY, JSON.stringify(out));
     return true;
@@ -679,7 +671,7 @@ function stampUpSave() {
 function stampSrcFor(co) {
   const own = st && st.stamp && st.stamp.data;
   if (own && String(own).indexOf('data:image') === 0) return own;
-  return (STAMPUP[co] || STAMPS[co] || '');
+  return (STAMPUP[co] || (COMPANIES[co] && COMPANIES[co].stamp) || STAMPS[co] || '');
 }
 /* 把任意图片处理成「去白底 + 裁成正方形 + 长边≤1024px」的透明 PNG */
 function stampProcessImage(im, done) {
@@ -762,12 +754,61 @@ function stampUpInfoSync() {
   else el.textContent = '当前用：内置章（' + coName + '）';
 }
 
-const COMPANIES = {
-  jxt:  { name: '苏州捷信通信息技术有限公司', logo: LOGO_JXT },
-  yzl:  { name: '苏州悦智乐智能科技有限公司', logo: LOGO_YZL },
-  anch: { name: '苏州安驰电子科技有限公司', logo: LOGO_ANCH },
-  none: { name: '苏州捷信通信息技术有限公司', logo: '' }
+/* 公司抬头：优先用集中系统下发的主体（后台可增删，含管理员上传的 logo 与电子章），没有就用内置默认 */
+const DEFAULT_COMPANIES = {
+  jxt: { name: '苏州捷信通信息技术有限公司', short_name: '捷信通', code: 'JXT', logo: LOGO_JXT, stamp: STAMPS.jxt },
+  yzl: { name: '苏州悦智乐智能科技有限公司', short_name: '悦智乐', code: 'YZL', logo: LOGO_YZL, stamp: STAMPS.yzl },
+  ac:  { name: '苏州安驰电子科技有限公司', short_name: '安驰', code: 'AC', logo: LOGO_ANCH, stamp: STAMPS.anch }
 };
+function loadCompanies() {
+  const out = {};
+  try {
+    const raw = localStorage.getItem('__central_companies_v1');
+    const o = raw ? JSON.parse(raw) : null;
+    if (o && typeof o === 'object') {
+      Object.keys(o).forEach(k => {
+        const c = o[k] || {};
+        if (!c.name) return;
+        const def = DEFAULT_COMPANIES[k] || Object.values(DEFAULT_COMPANIES).find(d => d.code === String(c.code || '').toUpperCase()) || {};
+        out[k] = {
+          name: c.name, short_name: c.short_name || c.name, code: String(c.code || k).toUpperCase(),
+          logo: c.logo || def.logo || '', stamp: c.stamp || def.stamp || '', addr: c.addr || '', rep: c.rep || '',
+          phone: c.phone || '', fax: c.fax || ''
+        };
+      });
+    }
+  } catch (e) { /* 读不到就用内置 */ }
+  return Object.keys(out).length ? out : Object.assign({}, DEFAULT_COMPANIES);
+}
+const COMPANIES = loadCompanies();
+const CO_KEYS = Object.keys(COMPANIES);
+const CO_DEFAULT = CO_KEYS[0] || 'jxt';
+COMPANIES.none = { name: (COMPANIES[CO_DEFAULT] || {}).name || '', short_name: '只要文字', code: '', logo: '', stamp: '' };
+/* 量一下每家 logo 的真实宽高比，导出 Word 时按这个比例放 */
+CO_KEYS.forEach(k => {
+  const c = COMPANIES[k];
+  if (!c.logo) return;
+  const im = new Image();
+  im.onload = () => { c.ratio = im.naturalHeight / im.naturalWidth; };
+  im.src = c.logo;
+});
+(function renderCoBar() {
+  const bar = document.getElementById('coBar');
+  if (!bar) return;
+  CO_KEYS.forEach(k => {
+    const b = document.createElement('button');
+    b.className = 'coBtn'; b.dataset.co = k;
+    b.textContent = COMPANIES[k].short_name || COMPANIES[k].name;
+    bar.appendChild(b);
+  });
+  const nb = document.createElement('button');
+  nb.className = 'coBtn'; nb.dataset.co = 'none'; nb.textContent = '只要文字';
+  bar.appendChild(nb);
+  const tip = document.createElement('span');
+  tip.className = 'tiny'; tip.style.marginLeft = '4px';
+  tip.textContent = '切换主体会自动换 logo 与抬头（公司抬头在系统设置里增删）';
+  bar.appendChild(tip);
+})();
 
 const KEY = 'ac-quote-draft-v1';
 const KEY_SEQ = 'ac-quote-seq';
@@ -776,14 +817,15 @@ const KEY_RECS = 'ac-quote-recs-v1';
 const KEY_OPTS = 'ac-quote-opts-v1';
 const KEY_CLIENTS = 'ac-quote-clients-v1';
 
-const noCode = () => (st.company === 'anch' ? 'AC' : String(st.company || 'jxt').toUpperCase());
+const noCode = () => ((COMPANIES[st.company] || COMPANIES[CO_DEFAULT] || {}).code || 'JXT');
 const noSeq = (n) => String(n).padStart(3, '0');
 
 function peekNo() {
   const y = ymd(new Date());
   let n = 0;
   try { const raw = JSON.parse(localStorage.getItem(KEY_SEQ) || '{}'); if (raw.day === y) n = raw.n || 0; } catch (e) {}
-  return 'JXT-' + y + noSeq(n + 1);
+  const co = COMPANIES[CO_DEFAULT] || {};
+  return (co.code || 'JXT') + '-' + y + noSeq(n + 1);
 }
 
 function genNo() {
@@ -803,9 +845,13 @@ function genNo() {
 function defState(useSeq) {
   return {
     no: useSeq ? genNo() : peekNo(), date: todayISO(), validDays: 1, taxRate: 13, taxMode: 'in', showSign: false,
-    company: 'jxt',
+    company: CO_DEFAULT,
     cust: { name: '', contact: '', phone: '', fax: '', about: '' },
-    self: { name: '苏州捷信通信息技术有限公司', phone: '0512-68128072', fax: '0512-68138215' },
+    self: {
+      name: (COMPANIES[CO_DEFAULT] || {}).name || '',
+      phone: (COMPANIES[CO_DEFAULT] || {}).phone || '',
+      fax: (COMPANIES[CO_DEFAULT] || {}).fax || ''
+    },
     items: [
       { name: '', spec: '', qty: '', price: '' }
     ],
@@ -818,20 +864,32 @@ function defState(useSeq) {
   };
 }
 
+/* 自动编号的前缀跟着当前公司代码走；手填的编号不动 */
+function retagNo(s) {
+  const obj = s || st;
+  if (!obj) return;
+  const code = (COMPANIES[obj.company] || {}).code;
+  const no = String(obj.no || '');
+  if (!code || !/^[A-Z]{2,6}-\d{11}$/.test(no)) return;
+  obj.no = code + no.slice(no.indexOf('-'));
+}
+
 function loadState() {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return defState(false);
     const o = JSON.parse(raw);
     const d = defState(false);
-    /* 旧草稿（安驰抬头）迁移到捷信通，避免 logo 与抬头不一致 */
+    /* 旧草稿（安驰抬头 / 旧主体键）迁移到当前可用的公司抬头 */
     if (!o.company) {
-      o.company = 'jxt';
+      o.company = CO_DEFAULT;
       if (!o.self || !o.self.name || o.self.name === '苏州安驰电子科技有限公司') {
-        o.self = Object.assign({ phone: d.self.phone, fax: d.self.fax }, o.self || {}, { name: COMPANIES.jxt.name });
+        o.self = Object.assign({ phone: d.self.phone, fax: d.self.fax }, o.self || {}, { name: COMPANIES[CO_DEFAULT].name });
       }
     }
-    return Object.assign(d, o, {
+    if (o.company === 'anch') o.company = 'ac';
+    if (o.company !== 'none' && !COMPANIES[o.company]) o.company = CO_DEFAULT;
+    const merged = Object.assign(d, o, {
       cust: Object.assign(d.cust, o.cust || {}),
       self: Object.assign(d.self, o.self || {}),
       terms: Object.assign(d.terms, o.terms || {}),
@@ -843,6 +901,8 @@ function loadState() {
         return it;
       }) : d.items
     });
+    retagNo(merged);
+    return merged;
   } catch (e) { return defState(false); }
 }
 
@@ -1043,7 +1103,7 @@ function render() {
       '</tr>';
   }
 
-  const co = COMPANIES[st.company] || COMPANIES.none;
+  const co = COMPANIES[st.company] || COMPANIES[CO_DEFAULT];
   const logo = co.logo || '';
   const stampSrc = (st.stamp && st.stamp.on) ? stampSrcFor(st.company) : '';
   const stampImg = stampSrc ? '<img class="stampImg" src="' + esc(stampSrc) + '" alt="">' : '';
@@ -2216,7 +2276,8 @@ $('#coBar').addEventListener('click', e => {
   const b = e.target.closest('[data-co]');
   if (!b) return;
   st.company = b.dataset.co;
-  if (st.company !== 'none') st.self.name = COMPANIES[st.company].name;
+  if (st.company !== 'none') { const sc = COMPANIES[st.company]; if (sc) { st.self.name = sc.name; if (sc.addr) st.self.addr = sc.addr; if (sc.rep) st.self.rep = sc.rep; if (sc.phone) st.self.phone = sc.phone; if (sc.fax) st.self.fax = sc.fax; } }
+  retagNo();
   syncForm(); render(); autoSave();
 });
 
@@ -2389,10 +2450,10 @@ function buildDocx() {
   const km = Math.min(2, Math.max(0.6, (num(st.meta.fsItem) || 100) / 100));
   const c = calc();
   const mode = c.mode, rate = c.rate;
-  const co = COMPANIES[st.company] || COMPANIES.none;
+  const co = COMPANIES[st.company] || COMPANIES[CO_DEFAULT];
   const hasLogo = !!co.logo;
-  const logoRatio = st.company === 'anch' ? 412 / 668 : 1216 / 1792;
-  const logoW = st.company === 'anch' ? 51 : 58;
+  const logoRatio = co.ratio || 1216 / 1792;
+  const logoW = 58;
   const logoH = logoW * logoRatio;
 
   /* 电子章：尺寸、位置与预览同一套算法（右侧 18mm 留空、章底压在签章行下方 4mm） */
@@ -2761,7 +2822,7 @@ $('#fileImport').addEventListener('change', e => {
         if (Array.isArray(o.clients) && o.clients.length) { CLIENTS = o.clients.filter(x => x && x.n); clientsSave(); } else { clientsMigrate(); }
         if (o.stampUp && typeof o.stampUp === 'object') {
           STAMPUP = {};
-          ['jxt', 'yzl', 'anch'].forEach(k => { if (typeof o.stampUp[k] === 'string' && o.stampUp[k].indexOf('data:image') === 0) STAMPUP[k] = o.stampUp[k]; });
+          Object.keys(o.stampUp).forEach(k => { if (typeof o.stampUp[k] === 'string' && o.stampUp[k].indexOf('data:image') === 0) STAMPUP[k] = o.stampUp[k]; });
           stampUpSave();
         }
         pruneBlankTail(); syncForm(); renderTermsEdit(); renderEdit(); render(); renderRecs(); renderFs(); saveNow(true);
@@ -2878,7 +2939,7 @@ function helpHtml() {
   return '<div class="helpText">' +
     '<p><b>报价单生成器 v' + VERSION + '</b> ── 单网页版，不联网、不装软件、数据只存本机。</p>' +
     '<p>版式按「安驰报价单模板」重排：标题、客户/我方两栏、明细表、说明条款，A4 纵向一页。</p>' +
-    '<p><b>公司主体：</b>「我方信息」里可一键切换 捷信通 / 悦智乐 / 安驰 / 只要文字，自动换页首 logo 与发件单位；发件单位名称仍可手动改。</p>' +
+    '<p><b>公司主体：</b>「我方信息」里可一键切换公司抬头 / 只要文字，自动换页首 logo 与发件单位；抬头在系统「设置 → 公司抬头」里增删，编号前缀跟着公司代码走，发件单位名称仍可手动改。</p>' +
     '<p><b>怎么用：</b>左边「单据」填客户和单号 → 「明细」逐行填名称、型号、数量、单价（每行金额自动算，右下角实时显示合计供自己核对）→ 「条款」改交期和发票说明 → 右上「打印」直接出纸质，或点「导出 PDF」把同一页存成 PDF 文件（两个按钮位置、版式完全一致，只是打印面板里的目标不同）。</p>' +
     '<p><b>条款：</b>「条款」页可「+ 加一条条款」自由增补，每条右侧 ✕ 可删除；交货期/发票/有效期删掉后会变成「恢复」，点一下找回。打印时序号 1、2、3… 自动顺排，留空的行不打印。</p>' +
     '<p><b>打印设置：</b>纸张 A4、纵向、缩放 100%、勾掉页眉页脚、「背景图形」可不勾。打印预览里若看不到完整的边框，检查是否选了「仅打印选定区域」。</p>' +
@@ -2890,7 +2951,7 @@ function helpHtml() {
     '<p><b>明细：</b>「明细」页可直接从 Excel 复制多行粘贴批量填入；回车跳到下一行同列，填完最后一行自动补空行。表格每行不再挂按钮：点哪一行（或把光标放进那一行的格子）就算选中，上方操作栏的「↑ 上移 / ↓ 下移 / ✕ 删除本行」就作用在这一行；选中行会整行变蓝。选中行后按 Delete 也能直接删。</p>' +
     '<p><b>列宽：</b>「明细」表格每列之间都画了竖线，按住表头上的竖线左右拖就能调宽窄：只改这条线和它右边相邻的那一格，其他列一动不动，表格总宽也不变，打印表按比例同步；双击竖线或点「列宽恢复默认」复位。</p>' +
     '<p><b>导出 Word：</b>右上「导出 Word」生成真正的 .docx（Word / WPS 打开就能直接改），不是把网页改后缀的假文档。页首 logo、标题、信息表、明细表（只含已填的行）、条款、签章都是可编辑的文字和表格，列宽与打印版同一比例；文件名自动取「客户+报价单+单号」，和导出的 PDF 一致。明细行数多到放不下一页时自动分页，条款与签章会整体留在最后一页，不会拆成两半。</p>' +
-    '<p><b>电子章：</b>「版式」页可开电子章，方框里选主体对应的章（捷信通 / 悦智乐 / 安驰三家章已内嵌，透明底），默认 42mm、压在条款区最左边；「直径」「左右 / 上下偏移」「角度」都能调（角度正数顺时针，模拟手盖的斜章）。嫌内置章不够清楚，可点「上传我的章」换成自己扫的章图（白底自动去掉、空白自动裁齐、按主体分别保存），换完大小位置照样用那三个格子调，默认位置不变。章是盖在文字上层（半透明红叠在字上，真章观感），预览、打印、导出 PDF 与导出 Word 三处位置一致；条款全空时自动落到单据底部。</p>' +
+    '<p><b>电子章：</b>「版式」页可开电子章，方框里盖当前公司抬头设置的内置章（系统「设置 → 公司抬头」里可从章库选一枚，也可直接上传，透明底自动处理），默认 42mm、压在条款区最左边；「直径」「左右 / 上下偏移」「角度」都能调（角度正数顺时针，模拟手盖的斜章）。嫌内置章不够清楚，可点「上传我的章」换成自己扫的章图（白底自动去掉、空白自动裁齐、按主体分别保存），换完大小位置照样用那三个格子调，默认位置不变。章是盖在文字上层（半透明红叠在字上，真章观感），预览、打印、导出 PDF 与导出 Word 三处位置一致；条款全空时自动落到单据底部。</p>' +
     '<p><b>客户档案：</b>「收件单位」点一下就能下拉选老客户（输入几个字即筛，↑↓ 选、Enter 确认、Esc 关闭），选中后联系人 / 电话 / 传真 / 关于一起带出来；手打完整客户名、离开输入框时也会自动带出。保存单据时自动给这家客户建档（最多 200 家），行尾 ✕ 可从客户里删掉一家。老的单据记录和输入历史会在首次打开时自动补成客户档案，不用重新录。</p>' +
     '<p style="color:#6b7280">版本 ' + VERSION + ' · 2026-11　｜　v2.8 上传的章长期保留（关页面 / 重启 / 新建单据都还在，章开关也记住）　｜　v2.7 页边距改为「左右 19mm、上下 12mm」并做进单据内部（打印面板选「边距=无」也有留白，预览 / 打印 / 导出 PDF / 导出 Word 四处一致）　｜　v2.6 电子章可上传自己的章图（自动去白底 / 裁齐，按主体分别保存）　｜　v2.5 「打印」与「导出 PDF」拆成两个按钮（导出 PDF 的文件名自动填好）　｜　v2.4 货物库只记规格与名称、不记价格（候选仍要求规格 / 名称 / 单价三者齐才入库）　｜　v2.3 客户档案：收件单位下拉选客户、联系方式联动　｜　v2.2.2 电子章默认位置改到条款区最左边　｜　v2.2.1 电子章改盖在文字上层（红墨叠在字上）　｜　v2.2 电子章（三家透明章、直径 / 偏移 / 角度可调、默认压条款）　｜　v2.1 导出 Word（真 .docx，可编辑）　｜　v2.0 货物明细库与规格联想、单据记录库、版式页（三块字号 / 上下偏移 / 表格铺底）、打印前确认与打印文件名、客户信息输入历史、6 秒撤销、全量备份　｜　v1.13 明细表铺满不出现横向滚动条　｜　v1.12 行操作移到表格上方　｜　v1.11 表头列间竖线可见　｜　v1.10 打印只输出填写过的行　｜　v1.9 拖动只影响相邻两列　｜　v1.6 长文字自动换行　｜　v1.4 明细可粘贴/回车跳行　｜　v1.3 条款可增删　｜　v1.2 去掉大写/合计　｜　v1.1 新增「安驰」主体　｜　快捷键：Ctrl+S 保存，Ctrl+P 打印。</p>' +
   '</div>';

@@ -26,7 +26,8 @@
   meta.autoPrint = meta.autoPrint === true || params.get('print') === '1';
   meta.locked = meta.locked === true;
 
-  const KEY_CODE = { jxt: 'jxt', yzl: 'yzl', anch: 'ac' };
+  /* 生成器里的主体键就是公司代码小写；anch 是安驰旧键，留着兼容老草稿 */
+  const KEY_CODE = { jxt: 'jxt', yzl: 'yzl', ac: 'ac', anch: 'ac' };
   const ready = () => window.parent && window.parent !== window
     && window.parent.postMessage({ source: 'central-template', type: 'ready', docType: TYPE }, location.origin);
   const notify = (type, extra) => {
@@ -50,7 +51,11 @@
   let companiesPromise = null;
   async function companies() {
     if (!companiesPromise) {
-      companiesPromise = fetch('/api/companies', { credentials: 'same-origin' })
+      const token = localStorage.getItem('token');
+      companiesPromise = fetch('/api/companies', {
+        credentials: 'same-origin',
+        headers: token ? { Authorization: 'Bearer ' + token } : {},
+      })
         .then((r) => r.json())
         .then((j) => (j && j.ok ? (j.data || []) : []))
         .catch(() => []);
@@ -224,7 +229,7 @@
       const byName = list.find((c) => c.name === name || c.short_name === name);
       if (byName) return byName;
     } else {
-      const code = KEY_CODE[state.company] || '';
+      const code = KEY_CODE[state.company] || String(state.company || '').toLowerCase();
       if (code) {
         const byCode = list.find((c) => String(c.code || '').toLowerCase() === code);
         if (byCode) return byCode;
