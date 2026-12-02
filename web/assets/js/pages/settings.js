@@ -22,7 +22,10 @@ async function pageSettings(q, my) {
     <div class="card" style="margin-top:14px"><h3>账号</h3>
       <div class="kv"><div><div class="k">当前账号</div><div class="v">${esc(state.user.name || state.user.username)}（${esc(state.user.username)} · ${esc(roleLabel(state.user.role))}）</div></div></div>
       <div class="tiny" style="margin-top:10px;line-height:1.9">系统已改为免密码登录，凭用户名识别身份。用户名支持中文、字母、数字、下划线、点或短横；新用户可在登录页自助注册。<br>
-      普通账号只能看到自己的工作台、客户、货品、单据和文件；管理员可查看全部成员，并在工作台按成员切换。<br>
+      普通账号只能看到自己的工作台、客户、货品、单据和文件；管理员可查看全部成员，并在工作台按成员切换。</div>
+      <details class="verlog">
+        <summary>版本说明（v1.8 起逐条）</summary>
+        <div class="tiny" style="margin-top:8px;line-height:1.9">
       v1.8 新增“仓库”角色：业务员可把送货单交仓库，仓库接收后编辑、打印、完成；删除的单据和文件进入回收站保留 30 天，到期自动永久删除。<br>
       v1.8.1 送货单默认三联纸 214.7×139.8mm，货物明细默认 7 列：序号、存货编号、存货名称、规格型号、单位、数量、项目编号；仓库账号只显示仓库打单，业务员隐藏系统设置和用户管理，接收/编辑/完成仅仓库账号操作。<br>
       v1.8.2 增加 GitHub tag 自动构建 Docker 镜像和飞牛 Watchtower 自动更新配置。<br>
@@ -63,6 +66,7 @@ async function pageSettings(q, my) {
       v1.22.2 系统内的「打印 / 另存为 PDF」也自动命名：打印页和编辑器直接打印时，PDF 默认文件名是“客户名+类型+单号”。<br>
       v1.23.0 电子章页新增“合同盖章”：上传客户合同 PDF，选章盖单章或骑缝章，生成新的已盖章 PDF，可重命名、下载；文件进上传人自己的文件库。<br>
       v1.23.1 修复业务员看不到盖章入口的问题（接口没返回上传人）。<br>
+      v1.39.0 设置页「版本说明」改为折叠面板，默认收起，点标题展开逐条查看。<br>
       v1.38.5 每次发版会自动生成 Release 离线包（amd64 镜像 tar.gz + 校验文件），镜像站拉不动时下载后 <code>docker load</code> 即可升级。<br>
       v1.38.4 成本表「加点方案」默认给三档 5% / 15% / 25%，三张卡片并排一行显示，不用再手动加。<br>
       v1.38.3 单据详情页左上角加「← 返回」，按来路退回上一页（单据中心 / 客户档案 / 工作台）。<br>
@@ -99,6 +103,7 @@ async function pageSettings(q, my) {
       v1.25.0 电子章支持手动裁剪：拖四角改范围、可锁正方形、一键自动裁到章边，保存后替换章图。<br>
       v1.24.1 预览组件的加载兜底：个别浏览器拦 .mjs 时自动改用 .js，失败可点「重试」。<br>
       v1.24.0 盖章弹窗支持实时预览：左边显示真实页面，鼠标拖动章摆位置，直径、角度、页码边调边看；骑缝章可上下拖动调垂直位置。</div>
+      </details>
     </div>
 
     <div class="card" style="margin-top:14px"><h3>数据备份</h3>
@@ -107,7 +112,7 @@ async function pageSettings(q, my) {
     </div>
 
     <div class="card" style="margin-top:14px"><h3>关于</h3>
-      <div class="tiny" style="line-height:2">CRM系统 v1.38.5 · Node.js 22 + SQLite · 数据目录 data/（app.db 与 files/）<br>
+      <div class="tiny" style="line-height:2">CRM系统 v1.39.0 · Node.js 22 + SQLite · 数据目录 data/（app.db 与 files/）<br>
       建议每天备份 data 目录；部署到 NAS 用 Docker 挂载 /app/data 即可。</div>
     </div>`, 'settings', '系统设置');
 
