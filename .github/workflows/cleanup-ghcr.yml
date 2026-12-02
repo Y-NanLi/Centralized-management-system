@@ -1,0 +1,91 @@
+name: Cleanup old GHCR images
+
+# 清理 GHCR 上的旧镜像版本：只保留最近若干个版本 tag 和 latest，
+# 带 tag 的历史版本（例如内嵌旧章图的 v1.36.1 及更早）会被删除。
+# 未打 tag 的平台镜像层一律跳过，避免破坏多架构 manifest。
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '只列出将要删除的版本，不真正删除'
+        type: boolean
+        default: false
+      keep:
+        description: '保留最近多少个版本 tag'
+        type: string
+        default: '10'
+  push:
+    tags:
+      - 'v*.*.*'
+  schedule:
+    - cron: '0 3 * * 0'
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    env:
+      PKG: centralized-management-system
+      KEEP: ${{ github.event.inputs.keep || '10' }}
+      DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+      GHCR_PAT: ${{ secrets.GHCR_PAT }}
+    steps:
+      - name: List and delete old versions
+        run: |
+          set -uo pipefail
+          export GH_TOKEN="${GHCR_PAT:-$GITHUB_TOKEN}"
+          BASE=""
+
+          for cand in "/repos/$GITHUB_REPOSITORY/packages/container/$PKG" \
+                      "/user/packages/container/$PKG"; do
+            if gh api --paginate "$cand/versions?per_page=100" \
+                 --jq '.[] | [.id, ((.metadata.container.tags // []) | join(" "))] | @tsv' \
+                 > /tmp/versions.tsv 2>/dev/null; then
+              BASE="$cand"
+              echo "接口：$cand"
+              break
+            fi
+          done
+
+          if [ -z "$BASE" ] || [ ! -s /tmp/versions.tsv ]; then
+            echo "::error::列不出镜像版本。请在仓库 Secrets 里加 GHCR_PAT（classic PAT，勾 delete:packages）"
+            exit 1
+          fi
+
+          KEEP_TAGS=$(cut -f2 /tmp/versions.tsv \
+            | tr ' ' '\n' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+            | sort -V | tail -n "$KEEP")
+          echo "保留版本 tag：$(echo $KEEP_TAGS)"
+          echo "---"
+
+          while IFS=$'\t' read -r id tags; do
+            # 没打 tag 的平台层直接跳过，删了会破坏多架构 manifest
+            if [ -z "$tags" ]; then
+              continue
+            fi
+
+            keep=0
+            for t in $tags; do
+              [ "$t" = "latest" ] && keep=1
+              if echo "$KEEP_TAGS" | grep -qx "$t"; then keep=1; fi
+            done
+
+            if [ "$keep" -eq 1 ]; then
+              echo "保留 $id [$tags]"
+            elif [ "$DRY_RUN" = "true" ]; then
+              echo "将删除 $id [$tags]（dry run）"
+            else
+              echo "删除 $id [$tags]"
+              gh api -X DELETE "$BASE/versions/$id" || echo "  删除失败（可能无 delete:packages 权限）"
+            fi
+          done < /tmp/versions.tsv
+
+          echo "---"
+          echo "完成。当前剩余："
+          gh api --paginate "$BASE/versions?per_page=100" \
+            --jq '.[] | "\(.id)\t\((.metadata.container.tags // []) | join(" "))"'
