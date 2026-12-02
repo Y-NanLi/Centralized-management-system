@@ -327,6 +327,7 @@ async function pageDocDetail(q, my) {
 
   const v = view(`
     <div class="doc-hero">
+      <button class="btn ghost sm" id="btnBack" type="button" style="flex:0 0 auto;margin-top:2px" title="返回上一页（回到单据中心）">← 返回</button>
       <div style="flex:1">
         <div class="no">${esc(d.doc_no)}</div>
         <div class="doc-meta">
@@ -394,6 +395,11 @@ async function pageDocDetail(q, my) {
       go('#/doc/edit?id=' + n.dataset.go);
     };
   });
+  if (v.querySelector('#btnBack')) v.querySelector('#btnBack').onclick = () => {
+    /* 有来路就原路退回（可能是客户档案 / 工作台 / 单据中心），没有就回单据中心 */
+    if (history.length > 1) history.back();
+    else go('#/docs');
+  };
   if (v.querySelector('#btnEdit')) v.querySelector('#btnEdit').onclick = () => go(`#/doc/edit?id=${d.id}`);
   if (v.querySelector('#btnEditRemark')) v.querySelector('#btnEditRemark').onclick = () => {
     const old = d.remark || p.remark || '';
