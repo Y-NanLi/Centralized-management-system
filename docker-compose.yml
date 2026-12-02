@@ -1,14 +1,51 @@
+# 飞牛 NAS 生产部署（Docker Hub 镜像 + Watchtower 自动更新）
+# 目录示例：/vol1/1000/docker/Centralized
+#
+# 启动：docker compose up -d
+# 验证：docker exec jizhong-management cat /app/VERSION
+#
+# 镜像来自 Docker Hub，国内走飞牛「Docker → 设置 → 加速源」（KSpeeder）拉取。
+# Docker Hub 出问题时，把 image 临时换成下面注释里的 GHCR 地址即可。
+
 services:
   jizhong:
-    build: .
-    image: jizhong-management:latest
+    image: nanlinet/centralized-management-system:latest
+    # GHCR 备用：
+    #   ghcr.nju.edu.cn/y-nanli/centralized-management-system:latest
+    #   ghcr.io/y-nanli/centralized-management-system:latest
+    #
+    # 需要在本机从源码构建时，注释掉上面 image，改用下面两行：
+    # build: .
+    # image: jizhong-management:latest
     container_name: jizhong-management
     restart: unless-stopped
     ports:
       - "9000:9000"
     environment:
       TZ: Asia/Shanghai
-      # 生产环境建议改成固定密钥，否则每次重建容器会随机生成（只影响登录态，不影响数据）
+      # 生产建议固定密钥；不配则每次重建容器随机生成（只影响登录态，不影响数据）
       # APP_SECRET: 换成你自己的长随机字符串
     volumes:
       - ./data:/app/data
+    labels:
+      # 只让 Watchtower 更新这一个容器，NAS 上其他容器不受影响
+      com.centurylinklabs.watchtower.enable: "true"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9000/api/public/bootstrap >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  # 自动更新：每 5 分钟检查一次 Docker Hub 上的 latest，有变化就重建容器
+  watchtower:
+    image: containrrr/watchtower:1.7.1
+    container_name: jizhong-watchtower
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      TZ: Asia/Shanghai
+    # --label-enable：只处理带 com.centurylinklabs.watchtower.enable=true 的容器
+    # --cleanup：更新成功后删除旧镜像，避免磁盘越堆越多
+    command: --interval 300 --cleanup --label-enable
