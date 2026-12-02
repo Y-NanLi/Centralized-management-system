@@ -237,7 +237,7 @@ async function pageCostEdit(q, my) {
         <button class="btn" id="btnPickProd" type="button">从货品库添加</button>
         <button class="btn" id="btnAddRow" type="button">+ 添加一行</button>
         <span class="spacer"></span>
-        <span class="tiny">配件默认九档（机箱 / 主板 / CPU / 内存 / 固态硬盘 / 机械硬盘 / 显卡 / 电源 / 其他），可直接改；型号栏输入关键字才出现货品联想，选中自动补全配件名与单价；改动带出的价会同步回货品库</span>
+        <span class="tiny">配件默认九档（机箱 / 主板 / CPU / 内存 / 固态硬盘 / 机械硬盘 / 显卡 / 电源 / 其他），可直接改；型号栏输入关键字才出现货品联想，选中自动补全配件名与单价；<b>保存时明细会按「档位 + 型号」写进货品库</b>，下次开单直接带出</span>
       </div>
       <table class="items-table cost-items"><thead><tr>
         <th style="width:16%">配件</th><th style="width:30%">型号</th><th style="width:8%">数量</th>
@@ -663,10 +663,18 @@ async function pageCostEdit(q, my) {
     return r;
   }
 
+  /* 保存后的提示语：配件明细与参考单价分别统计 */
+  function syncedText(r) {
+    const bits = [];
+    if (r.parts_synced) bits.push(`${r.parts_synced} 条配件`);
+    if (r.synced) bits.push(`${r.synced} 条参考单价`);
+    return bits.length ? `，货品库同步 ${bits.join('、')}` : '';
+  }
+
   v.querySelector('#btnSave').onclick = async () => {
     try {
       const r = await save();
-      toast(r.synced ? `已保存，货品库已同步 ${r.synced} 条参考单价` : '已保存');
+      toast('已保存' + syncedText(r));
     } catch (err) { toast(err.message, true); }
   };
 
@@ -711,7 +719,7 @@ async function pageCostEdit(q, my) {
         const saved = await save();
         const r = await api(`/costs/${data.id}/quote`, { method: 'POST', body: { plan_pct: opts[current].pct } });
         m.close();
-        toast(`已按「${opts[current].label}」生成报价单 ${r.doc_no}` + (saved.synced ? `，货品库同步 ${saved.synced} 条价` : ''));
+        toast(`已按「${opts[current].label}」生成报价单 ${r.doc_no}` + syncedText(saved));
         location.hash = '#/doc?id=' + r.id;
       } catch (err) {
         btn.disabled = false;

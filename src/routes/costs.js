@@ -3,9 +3,41 @@ import { all, get, run } from '../db.js';
 import { audit } from '../auth.js';
 import { bad, notFound, num, str, nowISO, money, today } from '../util.js';
 import { requestedOwner, assertOwner, ownerCondition } from '../scope.js';
-import { createDocument, defaultPayload } from '../service.js';
+import { createDocument, defaultPayload, saveProducts } from '../service.js';
 
 const COST_ROLES = ['admin', 'sales', 'guest'];
+
+/* 保存成本表时把明细同步进货品库：
+   - 配件：一条 = 「档位 + 型号」（如 CPU / I5-12500），价格取含税单价；
+   - 整机：一条 = 「品名 + 配置名称」，价格取含税合计，方便下次开单直接带出。
+   只写已确认（非参考价）且金额大于 0 的行，0 元配件不入库。
+   同品名同型号已存在时不新增，只更新本人创建的那条；别人的货品不动。 */
+function syncProducts(ctx, { productName, cfgName, items, totalGross }) {
+  let n = 0;
+  const add = (list) => {
+    if (!list.length) return;
+    const r = saveProducts(list, '', ctx.user.id);
+    n += (r.inserted || 0) + (r.updated || 0);
+  };
+
+  add(items
+    .filter((it) => !(it.ref && it.ref.at) && String(it.model || '').trim() && money(it.gross) > 0)
+    .map((it) => ({
+      name: String(it.part || '').trim() || '配件',
+      spec: String(it.model || '').trim(),
+      unit: '',
+      price: money(it.gross),
+    })));
+
+  add([{
+    name: String(productName || '').trim() || String(cfgName || '').trim(),
+    spec: String(cfgName || '').trim(),
+    unit: '',
+    price: money(totalGross),
+  }].filter((it) => it.name && it.spec && it.price > 0));
+
+  return n;
+}
 
 function parseJSON(text, fallback) {
   try {
@@ -106,7 +138,8 @@ export function register(router) {
         name, productName, customerId, customerName, num(body.tax_rate), JSON.stringify(items), JSON.stringify(plans),
         fieldText, money(t.net), money(t.gross), now, row.id);
       audit(ctx.user.id, 'cost.update', String(row.id), name, ctx.req.socket.remoteAddress);
-      return shape(one(row.id));
+      const synced = syncProducts(ctx, { productName, cfgName: name, items, totalGross: t.gross });
+      return { ...shape(one(row.id)), parts_synced: synced };
     }
     const newId = run(`INSERT INTO cost_sheets (name,product_name,customer_id,customer_name,tax_rate,items,plans,
         field_text,total_net,total_gross,quote_id,owner_id,created_at,updated_at)
@@ -114,7 +147,8 @@ export function register(router) {
       name, productName, customerId, customerName, num(body.tax_rate), JSON.stringify(items), JSON.stringify(plans),
       fieldText, money(t.net), money(t.gross), null, ctx.user.id, now, now).lastId;
     audit(ctx.user.id, 'cost.create', String(newId), name, ctx.req.socket.remoteAddress);
-    return shape(one(newId));
+    const synced = syncProducts(ctx, { productName, cfgName: name, items, totalGross: t.gross });
+    return { ...shape(one(newId)), parts_synced: synced };
   }, { roles: COST_ROLES });
 
   router.del('/api/costs/:id', (ctx) => {

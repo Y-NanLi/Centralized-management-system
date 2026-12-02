@@ -91,6 +91,8 @@ export function ensureCustomer(name, extra = {}, userId) {
 export function saveProducts(items = [], unitDefault = '', ownerId = null) {
   const owner = num(ownerId) || null;
   const list = (items || []).filter((it) => str(it.name) && (str(it.spec) || str(it.unit)));
+  let inserted = 0;
+  let updated = 0;
   for (const it of list) {
     const name = str(it.name, 120);
     const spec = str(it.spec, 120);
@@ -103,12 +105,15 @@ export function saveProducts(items = [], unitDefault = '', ownerId = null) {
       if (price > 0 || unit) {
         run('UPDATE products SET price=CASE WHEN ?>0 THEN ? ELSE price END, unit=CASE WHEN length(?)>0 THEN ? ELSE unit END, updated_at=? WHERE id=?',
           price, price, unit, unit, nowISO(), own.id);
+        updated += 1;
       }
     } else if (!any && (price > 0 || unit)) {
       run('INSERT INTO products (name,spec,unit,price,owner_id,created_at,updated_at) VALUES (?,?,?,?,?,?,?)',
         name, spec, unit, price, owner, nowISO(), nowISO());
+      inserted += 1;
     }
   }
+  return { inserted, updated };
 }
 
 export function docAmount(payload = {}, type) {
