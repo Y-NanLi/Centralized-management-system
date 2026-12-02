@@ -63,6 +63,7 @@ async function pageSettings(q, my) {
       v1.22.2 系统内的「打印 / 另存为 PDF」也自动命名：打印页和编辑器直接打印时，PDF 默认文件名是“客户名+类型+单号”。<br>
       v1.23.0 电子章页新增“合同盖章”：上传客户合同 PDF，选章盖单章或骑缝章，生成新的已盖章 PDF，可重命名、下载；文件进上传人自己的文件库。<br>
       v1.23.1 修复业务员看不到盖章入口的问题（接口没返回上传人）。<br>
+      v1.38.1 货品联想改成单行显示：品名 + 型号 + 参考价一行排开，下拉更窄；点到联想列表和输入框以外的地方会自动收起。<br>
       v1.38.0 成本表新增「品名」：生成报价单时只带一行——品名 + 配置名称 + 加点后的含税总价，机箱/主板/CPU 等配件明细不再写进报价单。<br>
       v1.37.0 公司抬头改为后台可维护：管理员可新增 / 删除抬头，单独上传 Logo，并给每家抬头设置内置电子章（从共享章库选一枚或直接上传，自动去白底）；报价单 / 合同生成器的主体按钮按后台抬头动态生成，编号前缀跟着公司代码走。<br>
       v1.36.2 安全清理：移除报价单 / 合同生成器里内嵌的三枚电子章，默认不再自带章图，制单时从「文件盖章」的共享章库选择。<br>
@@ -102,7 +103,7 @@ async function pageSettings(q, my) {
     </div>
 
     <div class="card" style="margin-top:14px"><h3>关于</h3>
-      <div class="tiny" style="line-height:2">CRM系统 v1.38.0 · Node.js 22 + SQLite · 数据目录 data/（app.db 与 files/）<br>
+      <div class="tiny" style="line-height:2">CRM系统 v1.38.1 · Node.js 22 + SQLite · 数据目录 data/（app.db 与 files/）<br>
       建议每天备份 data 目录；部署到 NAS 用 Docker 挂载 /app/data 即可。</div>
     </div>`, 'settings', '系统设置');
 

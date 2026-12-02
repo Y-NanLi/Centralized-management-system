@@ -58,9 +58,11 @@ let POP = null;
 let POP_ITEMS = [];
 let POP_ACTIVE = 0;
 let POP_TOKEN = 0;
+let POP_ANCHOR = null;
 
 function closePop() {
   if (POP) { POP.remove(); POP = null; }
+  POP_ANCHOR = null;
   POP_ITEMS = [];
   POP_ACTIVE = 0;
 }
@@ -78,16 +80,18 @@ function scheduleClose(keep) {
 
 function placePop(anchor) {
   const r = anchor.getBoundingClientRect();
+  const w = Math.max(280, Math.min(480, Math.max(r.width, 280) + 80));
   const h = POP.offsetHeight || 120;
-  POP.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 300)) + 'px';
+  POP.style.width = w + 'px';
+  POP.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
   POP.style.top = Math.min(r.bottom + 6, Math.max(8, window.innerHeight - h - 10)) + 'px';
-  POP.style.width = Math.max(230, Math.min(400, r.width + 80)) + 'px';
 }
 
 function openPop(anchor, items, render, onPick, cls) {
   closePop();
   POP_TOKEN += 1;
   POP_ITEMS = items;
+  POP_ANCHOR = anchor;
   POP = document.createElement('div');
   POP.className = 'ac-pop' + (cls ? ' ' + cls : '');
   POP.innerHTML = items.length ? items.map(render).join('') : '<div class="ac-empty">没有匹配项，可直接手填</div>';
@@ -110,6 +114,14 @@ function highlightPop() {
 
 window.addEventListener('scroll', (e) => { if (POP && !POP.contains(e.target)) closePop(); }, true);
 window.addEventListener('resize', closePop);
+
+/* 点到联想列表、当前输入框以外的地方（含其他输入框、空白、按钮）就收起 */
+document.addEventListener('pointerdown', (e) => {
+  if (!POP) return;
+  if (POP.contains(e.target)) return;
+  if (POP_ANCHOR && e.target === POP_ANCHOR) return;
+  closePop();
+}, true);
 
 /* ---------------- 列表 ---------------- */
 async function pageCost(q, my) {
