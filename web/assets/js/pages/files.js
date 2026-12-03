@@ -1,6 +1,64 @@
 /* 文件库 */
-import { state, api, esc, fileUrl, confirmBox, toast, seq, rerender } from '../core.js';
+import { state, api, esc, fileUrl, confirmBox, toast, modal, seq, rerender } from '../core.js';
 import { view } from '../shell.js';
+
+/* ---------------- 在线预览 ---------------- */
+const IMG_EXT = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg', 'avif'];
+
+function previewFile(f) {
+  const url = fileUrl(f.id);
+  const name = String(f.name || '文件');
+  const ext = (name.split('.').pop() || '').toLowerCase();
+  const mime = String(f.mime || '');
+  const isImg = /^image\//.test(mime) || IMG_EXT.includes(ext);
+  const isPdf = mime === 'application/pdf' || ext === 'pdf';
+
+  let stage;
+  if (isImg) stage = `<div class="pv-stage"><img id="pvImg" class="pv-fit" src="${url}" alt="${esc(name)}"></div>`;
+  else if (isPdf) stage = `<div class="pv-stage"><iframe id="pvFrame" src="${url}#view=FitH" title="${esc(name)}"></iframe></div>`;
+  else stage = `<div class="pv-stage"><div class="pv-empty"><b>这类文件不能在线预览</b>
+    <div style="margin-top:6px">${esc((ext || '未知格式').toUpperCase())} 请下载后用本地软件打开</div></div></div>`;
+
+  const zoomBar = isImg ? `<button class="btn sm" id="pvOut">缩小</button>
+      <button class="btn sm" id="pvIn">放大</button>
+      <span class="pv-pct" id="pvPct">100%</span>
+      <button class="btn sm" id="pvFit">适应</button>
+      <button class="btn sm" id="pvRot">旋转</button>` : '';
+  const tip = isPdf ? '<div class="pv-tip">预览区空白说明浏览器关掉了内置 PDF 阅读器，点「新窗口打开」即可查看</div>' : '';
+  const bar = `<div class="pv-bar">${zoomBar}
+      <a class="btn sm" href="${url}" target="_blank" rel="noopener">新窗口打开</a>
+      <a class="btn sm" href="/api/files/${f.id}/download?token=${encodeURIComponent(state.token)}">下载</a>
+      <span class="pv-meta">${isImg ? '图片' : isPdf ? 'PDF' : '文件'} · ${(Number(f.size) / 1024).toFixed(0)} KB · ${esc(String(f.created_at || '').slice(0, 10))}</span>
+    </div>`;
+
+  const m = modal({ title: name, body: stage + tip + bar, wide: true });
+  const box = m.root.querySelector('.modal');
+  if (box) box.classList.add('preview');
+
+  const onKey = (e) => {
+    if (e.key === 'Escape' && document.body.contains(m.root)) { m.close(); document.removeEventListener('keydown', onKey); }
+  };
+  document.addEventListener('keydown', onKey);
+
+  if (isImg) {
+    const img = m.root.querySelector('#pvImg');
+    const pctLab = m.root.querySelector('#pvPct');
+    let pct = 100; let rot = 0;
+    const apply = () => {
+      const fit = pct === 100 && rot === 0;
+      img.classList.toggle('pv-fit', fit);
+      if (fit) { img.style.width = ''; img.style.transform = ''; }
+      else { img.style.width = pct + '%'; img.style.transform = `rotate(${rot}deg)`; }
+      if (pctLab) pctLab.textContent = (fit ? 100 : pct) + '%';
+    };
+    m.root.querySelector('#pvIn').onclick = () => { pct = Math.min(400, pct + 25); apply(); };
+    m.root.querySelector('#pvOut').onclick = () => { pct = Math.max(25, pct - 25); apply(); };
+    m.root.querySelector('#pvFit').onclick = () => { pct = 100; rot = 0; apply(); };
+    m.root.querySelector('#pvRot').onclick = () => { rot = (rot + 90) % 360; if (pct === 100) pct = 100; apply(); };
+    img.ondblclick = () => { pct = pct === 100 ? 200 : 100; apply(); };
+  }
+  return m;
+}
 
 /* ---------------- 文件库 ---------------- */
 async function pageFiles(q, my) {
@@ -16,9 +74,9 @@ async function pageFiles(q, my) {
     const isImg = /^image\//.test(f.mime || '');
     const mine = state.user.role === 'admin' || Number(f.owner_id) === Number(state.user.id);
     return `<div class="file-card">
-      <div class="thumb">${isImg ? `<img src="${fileUrl(f.id)}" loading="lazy">` : `<span class="ft">${esc((f.name.split('.').pop() || 'FILE').toUpperCase().slice(0, 5))}</span>`}</div>
+      <div class="thumb" data-pv="${f.id}" title="点击预览">${isImg ? `<img src="${fileUrl(f.id)}" loading="lazy">` : `<span class="ft">${esc((f.name.split('.').pop() || 'FILE').toUpperCase().slice(0, 5))}</span>`}</div>
       <div class="info"><b title="${esc(f.name)}">${esc(f.name)}</b><span>${(f.size / 1024).toFixed(0)} KB · ${esc(f.created_at.slice(0, 10))}${f.doc_count ? ' · 关联 ' + f.doc_count : ''}${showOwner ? ' · ' + esc(f.owner_name || f.owner_username || '—') : ''}</span></div>
-      <div class="acts"><a class="btn sm" href="/api/files/${f.id}/raw?token=${encodeURIComponent(state.token)}" target="_blank">查看</a>
+      <div class="acts"><button class="btn sm" data-pv="${f.id}">预览</button>
         <a class="btn sm" href="/api/files/${f.id}/download?token=${encodeURIComponent(state.token)}">下载</a>
         ${isImg && canStamp && mine ? `<button class="btn sm" data-to-stamp="${f.id}">导入到章库</button>` : ''}
         ${mine ? `<button class="btn sm danger" data-del="${f.id}">删除</button>` : ''}</div>
@@ -55,6 +113,14 @@ async function pageFiles(q, my) {
     try { await api('/files?category=' + (cat || 'other'), { method: 'POST', body: fd }); toast('已上传'); rerender(); } catch (e) { toast(e.message, true); }
     input.remove();
   };
+  const byId = new Map(list.map((f) => [String(f.id), f]));
+  v.querySelectorAll('[data-pv]').forEach((b) => {
+    b.onclick = (e) => {
+      e.stopPropagation();
+      const f = byId.get(String(b.dataset.pv));
+      if (f) previewFile(f);
+    };
+  });
   v.querySelectorAll('[data-to-stamp]').forEach((b) => b.onclick = async () => {
     try {
       const s = await api('/stamps/from-file', { method: 'POST', body: { file_id: Number(b.dataset.toStamp) } });

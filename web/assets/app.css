@@ -1044,3 +1044,24 @@ details.verlog>div{max-height:420px;overflow:auto;padding-right:6px}
 /* .df-date 用 flex 容器，避免 inline-block 基线把行盒撑高 */
 .df-dates .df-date{display:flex;align-items:center;position:relative;width:132px;flex:0 0 auto}
 .df-dates .df-date .input{width:100%}
+
+/* ---------------- file preview modal ---------------- */
+.modal.preview{max-width:1080px;width:96vw}
+.modal.preview .m-body{padding:6px 18px 4px}
+.pv-stage{background:#f4f6fa;border:1px solid var(--line);border-radius:10px;height:min(68vh,620px);
+  display:flex;align-items:center;justify-content:center;overflow:auto;padding:8px}
+.pv-stage img{display:block;max-width:100%;max-height:100%;transition:width .12s}
+.pv-stage img.pv-fit{width:auto;object-fit:contain}
+.pv-stage iframe{width:100%;height:100%;border:0;border-radius:8px;background:#fff}
+.pv-empty{text-align:center;color:var(--muted);font-size:13px;padding:30px}
+.pv-empty b{display:block;color:var(--ink);font-size:14px;margin-bottom:2px}
+.pv-tip{font-size:12px;color:var(--muted);margin:6px 2px 0}
+.pv-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0 4px}
+.pv-bar .btn{white-space:nowrap}
+.pv-pct{font-size:12px;color:var(--muted);min-width:44px;text-align:center}
+.pv-meta{font-size:12px;color:var(--muted);margin-left:auto}
+.file-card .thumb[data-pv]{cursor:zoom-in}
+@media (max-width:640px){
+  .pv-stage{height:56vh}
+  .pv-meta{margin-left:0;flex:1 1 100%}
+}
