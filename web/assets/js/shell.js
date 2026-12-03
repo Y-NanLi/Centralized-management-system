@@ -22,6 +22,7 @@ const NAV = [
   { key: 'files', label: '文件库', icon: '▧', href: '#/files' },
   { key: 'recycle', label: '回收站', icon: '♻', href: '#/recycle' },
   { key: 'users', label: '用户管理', icon: '◍', href: '#/users', admin: true },
+  { key: 'logs', label: '系统日志', icon: '☷', href: '#/logs', admin: true },
   { key: 'settings', label: '系统设置', icon: '⚙', href: '#/settings' },
 ];
 

@@ -1,5 +1,6 @@
 import { all, get, run } from '../db.js';
 import { forbidden, notFound } from '../util.js';
+import { audit } from '../auth.js';
 import { assertOwner, isAdmin, requestedOwner } from '../scope.js';
 import {
   daysLeft, destroyDocument, destroyFile, purgeDocumentToVault, purgeFileToVault,
@@ -89,6 +90,7 @@ export function register(router) {
     assertOwner(ctx.user, d);
     if (d.purged_at) throw notFound('回收站里没有这张单据');
     run('UPDATE documents SET deleted_at=NULL, deleted_by=NULL, updated_at=? WHERE id=?', new Date().toISOString(), id);
+    audit(ctx.user.id, 'recycle.restore', d.doc_no, '单据恢复到单据中心', ctx.req.socket.remoteAddress);
     return { ok: true };
   });
 
@@ -99,6 +101,7 @@ export function register(router) {
     assertOwner(ctx.user, f);
     if (f.purged_at) throw notFound('回收站里没有这个文件');
     run('UPDATE files SET deleted_at=NULL, deleted_by=NULL WHERE id=?', id);
+    audit(ctx.user.id, 'recycle.restore', f.name, '文件恢复到文件库', ctx.req.socket.remoteAddress);
     return { ok: true };
   });
 
@@ -109,6 +112,7 @@ export function register(router) {
     if (!d) throw notFound('回收站里没有这张单据');
     assertOwner(ctx.user, d);
     if (!d.purged_at) purgeDocumentToVault(id, ctx.user.id);
+    audit(ctx.user.id, 'recycle.purge', d.doc_no, '单据永久删除，转入保管区', ctx.req.socket.remoteAddress);
     /* 非管理员按“彻底删除”呈现，不回传保管天数 */
     return isAdmin(ctx.user) ? { ok: true, vault_days: VAULT_DAYS } : { ok: true };
   });
@@ -119,6 +123,7 @@ export function register(router) {
     if (!f) throw notFound('回收站里没有这个文件');
     assertOwner(ctx.user, f);
     if (!f.purged_at) purgeFileToVault(id, ctx.user.id);
+    audit(ctx.user.id, 'recycle.purge', f.name, '文件永久删除，转入保管区', ctx.req.socket.remoteAddress);
     return isAdmin(ctx.user) ? { ok: true, vault_days: VAULT_DAYS } : { ok: true };
   });
 
@@ -126,12 +131,14 @@ export function register(router) {
   router.post('/api/recycle/vault/documents/:id/restore', (ctx) => {
     if (!isAdmin(ctx.user)) throw forbidden('只有管理员能操作保管区');
     if (!restoreFromVault('document', Number(ctx.params.id))) throw notFound('保管区里没有这张单据');
+    audit(ctx.user.id, 'recycle.vault.restore', String(ctx.params.id), '保管区单据恢复', ctx.req.socket.remoteAddress);
     return { ok: true };
   });
 
   router.post('/api/recycle/vault/files/:id/restore', (ctx) => {
     if (!isAdmin(ctx.user)) throw forbidden('只有管理员能操作保管区');
     if (!restoreFromVault('file', Number(ctx.params.id))) throw notFound('保管区里没有这个文件');
+    audit(ctx.user.id, 'recycle.vault.restore', String(ctx.params.id), '保管区文件恢复', ctx.req.socket.remoteAddress);
     return { ok: true };
   });
 
@@ -141,6 +148,7 @@ export function register(router) {
     const d = get('SELECT * FROM documents WHERE id=? AND purged_at IS NOT NULL', Number(ctx.params.id));
     if (!d) throw notFound('保管区里没有这张单据');
     destroyDocument(d.id);
+    audit(ctx.user.id, 'recycle.vault.destroy', d.doc_no, '保管区单据彻底删除', ctx.req.socket.remoteAddress);
     return { ok: true };
   });
 
@@ -149,6 +157,7 @@ export function register(router) {
     const f = get('SELECT * FROM files WHERE id=? AND purged_at IS NOT NULL', Number(ctx.params.id));
     if (!f) throw notFound('保管区里没有这个文件');
     destroyFile(f);
+    audit(ctx.user.id, 'recycle.vault.destroy', f.name, '保管区文件彻底删除', ctx.req.socket.remoteAddress);
     return { ok: true };
   });
 }

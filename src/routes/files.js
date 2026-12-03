@@ -4,6 +4,7 @@ import { bad, notFound, str } from '../util.js';
 import { saveUpload, absFile, fileById } from '../service.js';
 import { assertOwner, isAdmin, isCompanyAsset, requestedOwner } from '../scope.js';
 import { softDeleteFile } from '../recycle.js';
+import { audit } from '../auth.js';
 
 function sendFile(ctx, attachment) {
   const row = fileById(Number(ctx.params.id));
@@ -74,6 +75,7 @@ export function register(router) {
         new Date().toISOString(), ctx.user.id, new Date().toISOString(), id, id);
     }
     softDeleteFile(id, ctx.user.id);
+    audit(ctx.user.id, 'file.delete', row.name, '移入回收站', ctx.req.socket.remoteAddress);
     return { ok: true, recycled: true, stampdocs: stampDocs.length };
   });
 }
