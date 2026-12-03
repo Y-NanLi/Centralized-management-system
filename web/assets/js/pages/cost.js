@@ -741,33 +741,38 @@ async function pageCostEdit(q, my) {
         line: qtyOf(it) * num(it.gross),
       }));
       const plans = data.plans.map((p) => ({ label: `${p}点`, amount: r2(t.gross * (1 + num(p) / 100)) }));
-      const nRow = items.length;
-      const totalRow = nRow + 1;
-      const blankA = totalRow + 1;
-      const planStart = blankA + 1;
-      const planEnd = planStart + plans.length - 1;
-      const blankB = (plans.length ? planEnd : blankA) + 1;
-      const custRow = blankB + 1;
       const custName = custInput.value.trim();
       const cfgName = nameInput.value.trim();
       const prodName = prodInput.value.trim();
-      const cfgRow = custRow + (prodName ? 2 : 1);
+      /* 客户名称 / 品名 / 配置名称排在最上面，配件明细在下面，截图或打印时一眼看到是谁的什么机器 */
+      const infoRows = [];
+      if (custName) infoRows.push(`客户名称：${custName}`);
+      if (prodName) infoRows.push(`品名：${prodName}`);
+      if (cfgName) infoRows.push(cfgName);
+      const headerRow = infoRows.length ? infoRows.length + 1 : 0;
+      const firstRow = headerRow + 1;
+      const nRow = items.length;
+      const totalRow = firstRow + nRow;
+      const blankA = totalRow + 1;
+      const planStart = blankA + 1;
+      const planEnd = planStart + plans.length - 1;
 
-      const aoa = [['配件', '型号', '数量', '未税单价', '含税单价', '含税金额']];
+      const aoa = infoRows.map((text) => [text]);
+      if (infoRows.length) aoa.push(['', '', '', '', '', '']);
+      aoa.push(['配件', '型号', '数量', '未税单价', '含税单价', '含税金额']);
       items.forEach((it) => aoa.push([it.part, it.model, it.qty, it.net, it.gross, r1(it.line)]));
       aoa.push(['合计', '', '', '', '', r1(t.gross)]);
       aoa.push(['', '', '', '', '', '']);
       plans.forEach((p) => aoa.push(['', '', '', '', p.label, p.amount === 0 ? '-' : p.amount]));
       if (!plans.length) aoa.push(['', '', '', '', '', '']);
-      aoa.push(['', '', '', '', '', '']);
-      aoa.push([custName ? `客户名称：${custName}` : '', '', '', '', '', '']);
-      if (prodName) aoa.push([`品名：${prodName}`, '', '', '', '', '']);
-      aoa.push([cfgName, '', '', '', '', '']);
 
       const ws = XLSX.utils.aoa_to_sheet(aoa);
       ws['!cols'] = [{ wch: 14 }, { wch: 24 }, { wch: 6 }, { wch: 11 }, { wch: 11 }, { wch: 12 }];
       ws['!margins'] = { left: 0.25, right: 0.25, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 };
-      ws['!rows'] = [{ hpt: 22 }];
+      const heights = [];
+      for (let i = 0; i < headerRow; i += 1) heights.push({ hpt: 20 });
+      heights.push({ hpt: 22 });
+      ws['!rows'] = heights;
 
       const thin = { style: 'thin', color: { rgb: 'FFB7C6C0' } };
       const bd = { top: thin, bottom: thin, left: thin, right: thin };
@@ -777,14 +782,14 @@ async function pageCostEdit(q, my) {
         ws[addr].s = s;
       };
       for (let c = 0; c <= 5; c += 1) {
-        st(0, c, {
+        st(headerRow, c, {
           font: { bold: true, color: { rgb: 'FF1F2A26' } },
           fill: { fgColor: { rgb: 'FFE7F1EE' } },
           alignment: { horizontal: c <= 1 ? 'left' : 'center', vertical: 'center' },
           border: bd,
         });
       }
-      for (let r = 1; r <= nRow; r += 1) {
+      for (let r = firstRow; r < firstRow + nRow; r += 1) {
         for (let c = 0; c <= 5; c += 1) {
           const s = { alignment: { horizontal: c <= 1 ? 'left' : 'right', vertical: 'center' }, border: bd };
           if (c === 0) s.font = { bold: true };
@@ -797,12 +802,16 @@ async function pageCostEdit(q, my) {
         st(planStart + i, 4, { alignment: { horizontal: 'left', vertical: 'center' } });
         st(planStart + i, 5, { alignment: { horizontal: 'right', vertical: 'center' }, numFmt: '0.0' });
       });
-      st(custRow, 0, { font: { bold: true }, alignment: { horizontal: 'left', vertical: 'center' } });
-      st(cfgRow, 0, { alignment: { horizontal: 'left', vertical: 'center' } });
-      ws['!merges'] = [
-        { s: { r: custRow, c: 0 }, e: { r: custRow, c: 5 } },
-        { s: { r: cfgRow, c: 0 }, e: { r: cfgRow, c: 5 } },
-      ];
+      /* 顶部信息块：客户名称、品名加粗，配置名称常规；每行合并 A:F */
+      const merges = [];
+      infoRows.forEach((text, i) => {
+        st(i, 0, {
+          font: { bold: i < 2, size: i === 0 ? 12 : 11 },
+          alignment: { horizontal: 'left', vertical: 'center' },
+        });
+        merges.push({ s: { r: i, c: 0 }, e: { r: i, c: 5 } });
+      });
+      if (merges.length) ws['!merges'] = merges;
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, '配置成本');
       const safe = (x) => String(x || '').replace(/[\\/:*?"<>|]/g, '-').trim();
