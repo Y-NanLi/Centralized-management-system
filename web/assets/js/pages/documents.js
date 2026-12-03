@@ -126,6 +126,28 @@ async function pageDocs(q, my) {
   const switchHref = '#/docs?' + new URLSearchParams({
     ...commonFilters, owner: allMode ? selfId : 'all', ...(type ? { type } : {}),
   }).toString();
+
+  /* 日期快选：点一下把区间填进日期框并立即筛选 */
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const ymd = (dt) => `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
+  const dateRange = (key) => {
+    const now = new Date();
+    const shift = (days) => { const d = new Date(now); d.setDate(d.getDate() - days); return d; };
+    switch (key) {
+      case 'thisMonth': return [ymd(new Date(now.getFullYear(), now.getMonth(), 1)), ymd(new Date(now.getFullYear(), now.getMonth() + 1, 0))];
+      case 'lastMonth': return [ymd(new Date(now.getFullYear(), now.getMonth() - 1, 1)), ymd(new Date(now.getFullYear(), now.getMonth(), 0))];
+      case 'last7': return [ymd(shift(6)), ymd(now)];
+      case 'last30': return [ymd(shift(29)), ymd(now)];
+      case 'last90': return [ymd(shift(89)), ymd(now)];
+      default: return ['', ''];
+    }
+  };
+  const chip = (key, label) => {
+    const [f, t] = dateRange(key);
+    const on = !!(f && f === from && t === to);
+    return `<button type="button" class="chip${on ? ' on' : ''}" data-range="${key}">${label}</button>`;
+  };
+
   const v = view(`
     <div class="page-head"><div><h2>${esc(title)}</h2><div class="desc">共 ${data.total} 张 · 编号全系统共用，遇到已占用号自动跳过 · 单击查看，双击编辑${isAdmin && allMode ? ' · 当前显示所有成员的单据' : ''}${viewingOther ? ' · 正在查看成员单据，新建请先切回“我的单据”' : ''}</div></div>
       <div class="actions">
@@ -133,27 +155,45 @@ async function pageDocs(q, my) {
         ${viewingOther ? '' : '<button class="btn" data-new="quote">+ 报价单</button><a class="btn" href="#/cost">配置成本表</a><button class="btn" data-new="contract">+ 合同</button><button class="btn primary" data-new="delivery">+ 送货单</button>'}
       </div></div>
     <div class="card">
-      <div class="toolbar">
-        <div style="display:flex;gap:4px;background:#f3f6fb;border-radius:9px;padding:3px">
+      <div class="doc-top">
+        <div class="doc-tabs">
           ${['', 'quote', 'contract', 'delivery'].map((t) => `<a class="btn ghost ${t === type ? 'primary' : ''}" style="border:0;padding:5px 12px" href="${tabHref(t)}">${t ? typeLabel(t) : '全部'}</a>`).join('')}
         </div>
-        <form id="fDoc" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <div class="doc-pager">
+          <span class="tiny">第 ${data.page} / ${pages} 页 · 共 ${data.total} 张</span>
+          ${data.page > 1 ? `<a class="btn sm" href="${hashWith(q, { page: data.page - 1 })}">上一页</a>` : ''}
+          ${data.page < pages ? `<a class="btn sm" href="${hashWith(q, { page: data.page + 1 })}">下一页</a>` : ''}
+          <button class="btn sm" id="btnExport" type="button" title="按当前筛选条件导出，最多 2 万行">导出 CSV</button>
+        </div>
+      </div>
+      <form id="fDoc" class="doc-filter">
+        <div class="df-line">
           <div class="search"><input class="input" name="q" value="${esc(kw)}" placeholder="单号 / 客户 / 标题"></div>
-          <select class="input" name="quick" style="width:126px" title="快捷筛选">${quickOpts}</select>
-          <input class="input" type="date" name="from" value="${esc(from)}" style="width:132px" title="开始日期">
-          <span class="tiny">至</span>
-          <input class="input" type="date" name="to" value="${esc(to)}" style="width:132px" title="结束日期">
-          <select class="input" name="customer_id" style="width:150px" title="按客户筛选">${customerOpts}</select>
-          <select class="input" name="status" style="width:118px"><option value="">全部状态</option>${statusOpts}</select>
-          ${ownerOpts ? `<select class="input" name="owner" style="width:140px">${ownerOpts}</select>` : ''}
+          <select class="input" name="quick" title="快捷筛选">${quickOpts}</select>
+          <div class="df-dates">
+            <div class="df-date ${from ? '' : 'empty'}"><input class="input" type="date" name="from" value="${esc(from)}" title="开始日期"><span class="df-ph">开始日期</span></div>
+            <span class="df-tilde">至</span>
+            <div class="df-date ${to ? '' : 'empty'}"><input class="input" type="date" name="to" value="${esc(to)}" title="结束日期"><span class="df-ph">结束日期</span></div>
+          </div>
+          <select class="input" name="customer_id" title="按客户筛选">${customerOpts}</select>
+          <select class="input" name="status"><option value="">全部状态</option>${statusOpts}</select>
+          ${ownerOpts ? `<select class="input" name="owner">${ownerOpts}</select>` : ''}
+        </div>
+        <div class="df-chips">
           <button class="btn">筛选</button>
           <a class="btn ghost sm" href="#/docs">重置</a>
-        </form>
-        <div class="spacer"></div>
-        <div class="tiny">第 ${data.page} / ${pages} 页</div>
-        ${data.page > 1 ? `<a class="btn sm" href="${hashWith(q, { page: data.page - 1 })}">上一页</a>` : ''}
-        ${data.page < pages ? `<a class="btn sm" href="${hashWith(q, { page: data.page + 1 })}">下一页</a>` : ''}
-      </div>
+          <span class="df-sep"></span>
+          <span class="tiny">日期快选</span>
+          ${chip('thisMonth', '本月')}
+          ${chip('lastMonth', '上月')}
+          ${chip('last7', '近 7 天')}
+          ${chip('last30', '近 30 天')}
+          ${chip('last90', '近 90 天')}
+          ${chip('clear', '不限日期')}
+          <span class="spacer"></span>
+          <span class="tiny df-hint">导出会带上当前筛选条件</span>
+        </div>
+      </form>
       <table class="tb"><thead><tr><th>类型</th><th>编号</th><th>客户</th><th>关联</th><th class="right">金额</th><th>状态</th><th>日期</th><th>制单人</th></tr></thead>
       <tbody>${rows || `<tr><td colspan="8"><div class="empty"><b>暂无单据</b>${viewingOther ? '该成员还没有单据' : allMode ? '所有成员都还没有单据' : '点右上角新建，或从旧系统导入备份'}</div></td></tr>`}</tbody></table>
     </div>`, 'docs', '单据中心 / ' + (type ? typeLabel(type) : (viewingOther ? '成员筛选' : (allMode ? '全部成员' : (isAdmin ? '我的单据' : '全部')))));
@@ -188,6 +228,54 @@ async function pageDocs(q, my) {
     if (ow === 'all') np.set('owner', 'all');
     else if (ow && ow !== selfId) np.set('owner', ow);
     location.hash = '#/docs' + (np.toString() ? '?' + np.toString() : '');
+  };
+
+  const fDoc = v.querySelector('#fDoc');
+  /* 日期框空值时藏掉浏览器自带的 mm/dd/yyyy 段，改用中文占位；聚焦后恢复原生输入 */
+  const syncDatePh = () => {
+    fDoc.querySelectorAll('.df-date').forEach((w) => {
+      w.classList.toggle('empty', !w.querySelector('input').value);
+    });
+  };
+  fDoc.querySelectorAll('.df-date input').forEach((inp) => {
+    inp.addEventListener('input', syncDatePh);
+    inp.addEventListener('change', syncDatePh);
+    inp.addEventListener('blur', syncDatePh);
+  });
+  syncDatePh();
+  fDoc.querySelectorAll('.chip').forEach((b) => {
+    b.onclick = () => {
+      const [f, t] = dateRange(b.dataset.range);
+      fDoc.querySelector('[name=from]').value = f;
+      fDoc.querySelector('[name=to]').value = t;
+      if (fDoc.requestSubmit) fDoc.requestSubmit(); else fDoc.onsubmit(new Event('submit'));
+    };
+  });
+
+  const btnExport = v.querySelector('#btnExport');
+  if (btnExport) btnExport.onclick = async () => {
+    const qs = new URLSearchParams(location.hash.split('?')[1] || '');
+    qs.delete('page'); qs.delete('page_size');
+    const label = btnExport.textContent;
+    btnExport.disabled = true;
+    btnExport.textContent = '导出中…';
+    try {
+      const res = await api('/documents/export' + (qs.toString() ? '?' + qs.toString() : ''));
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `单据清单-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      toast('已按当前筛选导出 CSV');
+    } catch (err) {
+      toast(err.message || '导出失败', true);
+    } finally {
+      btnExport.disabled = false;
+      btnExport.textContent = label;
+    }
   };
 }
 

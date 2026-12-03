@@ -945,3 +945,98 @@ details.verlog>div{max-height:420px;overflow:auto;padding-right:6px}
   .quote-card .q-mark{font-size:30px}
   .quote-card .q-text{font-size:14px}
 }
+
+/* ---------------- 单据列表：类型/分页一行 + 筛选两行 ---------------- */
+.doc-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:2px 0 12px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+.doc-tabs{display:flex;gap:4px;background:#f3f6fb;border-radius:9px;padding:3px;flex:none}
+.doc-pager{display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap}
+.doc-pager .tiny{color:var(--muted)}
+.doc-filter{display:flex;flex-direction:column;gap:9px;margin-bottom:14px}
+.df-line{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.df-line .search{flex:1 1 200px;min-width:170px}
+.df-line .search .input{width:100%}
+.df-dates{display:flex;align-items:center;gap:6px;flex:none}
+.df-dates .input{width:140px}
+.df-tilde{color:var(--muted);font-size:12px}
+#fDoc [name=customer_id]{width:170px}
+#fDoc [name=status]{width:118px}
+.df-chips{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.df-chips .tiny{color:var(--muted);margin-right:2px}
+.df-chips .chip{cursor:pointer;background:#f4f7fc;border:1px solid #e3eaf5;color:#41506a;border-radius:99px;
+  padding:4px 12px;font-size:12px;line-height:1.25;transition:background .15s,border-color .15s,color .15s}
+.df-chips .chip:hover{background:#e9f0fb;border-color:#cfdcef}
+.df-chips .chip.on{background:#123869;border-color:#123869;color:#fff}
+.df-chips .spacer{flex:1}
+
+/* 待跟进：单据在抽屉里放了几天 */
+.age-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;font-size:11px;line-height:1.65;
+  background:#eef2f8;color:#6b7d95;white-space:nowrap;vertical-align:1px}
+.age-tag.warn{background:#fff5e2;color:#a8690a;border:1px solid #ffe1ab}
+.age-tag.danger{background:#fdeceb;color:#b3251f;border:1px solid #f6c9c5}
+
+@media (max-width:980px){
+  .df-line .search{flex:1 1 100%}
+  .df-dates{width:100%}
+  .df-dates .input{flex:1;width:auto}
+  #fDoc [name=customer_id],#fDoc [name=owner],#fDoc [name=quick]{width:auto;flex:1 1 140px;max-width:none}
+  .doc-pager{width:100%;margin-left:0;justify-content:flex-end}
+}
+
+#fDoc [name=quick]{width:134px}
+#fDoc [name=owner]{width:138px}
+
+/* 筛选按钮与日期快选同排：整表高度控制在两行 */
+.df-chips .btn{padding:4px 14px;font-size:12px;height:28px}
+.df-chips .btn.ghost.sm{padding:4px 11px;height:28px}
+.df-sep{width:1px;height:16px;background:var(--line);margin:0 3px}
+
+/* 日期框：空值时用中文占位盖掉浏览器自带的 mm/dd/yyyy */
+.df-dates .df-date{position:relative;width:142px;flex:none;display:block}
+.df-dates .df-date .input{width:100%}
+.df-date .df-ph{display:none;position:absolute;left:11px;top:50%;transform:translateY(-50%);
+  font-size:13px;color:#9aa5b7;pointer-events:none}
+.df-date.empty .df-ph{display:block}
+.df-date.empty input:not(:focus){color:transparent}
+.df-date.empty input:not(:focus)::-webkit-datetime-edit{color:transparent}
+@media (max-width:980px){
+  .df-dates .df-date{flex:1 1 0;width:auto}
+}
+
+/* 待跟进卡片：客户名与停留天数同一行，长名字省略 */
+.task .t .t-row{display:flex;align-items:center;gap:6px;min-width:0}
+.task .t .t-row b{min-width:0}
+.task .t .t-row .age-tag{flex:none;margin-left:0}
+.task .t span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* 尺寸微调：让 1366 宽度的笔记本也能把第一行排满 */
+.df-line .search{flex:1 1 180px;min-width:140px}
+.df-dates .df-date{width:132px}
+#fDoc [name=quick]{width:126px}
+#fDoc [name=customer_id]{width:162px}
+#fDoc [name=status]{width:112px}
+#fDoc [name=owner]{width:130px}
+@media (max-width:1150px){
+  .df-line .search{flex:1 1 100%}
+  .df-dates{width:100%}
+  .df-dates .df-date{flex:1 1 0;width:auto}
+  #fDoc [name=customer_id],#fDoc [name=owner],#fDoc [name=quick]{width:auto;flex:1 1 140px;max-width:none}
+}
+
+/* 最终尺寸：搜索框基准收窄，1300 以下让筛选区整齐分行 */
+.df-line .search{flex:1 1 140px;min-width:130px}
+@media (max-width:1300px){
+  .df-line .search{flex:1 1 100%}
+  .df-dates{width:auto}
+  .df-dates .df-date{flex:0 0 132px;width:132px}
+  #fDoc [name=quick]{width:126px}
+  #fDoc [name=customer_id]{width:162px}
+  #fDoc [name=status]{width:112px}
+  #fDoc [name=owner]{width:130px}
+}
+@media (max-width:1000px){
+  .df-dates{width:100%}
+  .df-dates .df-date{flex:1 1 0;width:auto}
+  #fDoc [name=customer_id],#fDoc [name=owner],#fDoc [name=quick]{width:auto;flex:1 1 140px;max-width:none}
+}
+
+@media (max-width:1100px){ .df-chips .df-hint{display:none} }

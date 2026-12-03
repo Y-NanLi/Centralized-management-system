@@ -17,10 +17,19 @@ async function pageDashboard(q, my) {
       <div class="b" style="height:${h}px"></div><div class="m">${t.month.slice(5)}月</div></div>`;
   }).join('');
 
+  /* 待跟进单据在抽屉里躺了多久：7 天起标黄，15 天起标红 */
+  const ageTag = (days) => {
+    const n = Math.max(0, Number(days) || 0);
+    const cls = n >= 15 ? 'age-tag danger' : n >= 7 ? 'age-tag warn' : 'age-tag';
+    return `<span class="${cls}">已放 ${n} 天</span>`;
+  };
   const taskHtml = (list, empty) => list.length ? list.map((x) => `
     <div class="task" data-go="#/doc?id=${x.id}">
       <span class="type-tag">${esc(x.doc_no.split('-')[1] || '')}</span>
-      <div class="t"><b>${esc(x.customer_name || '未填客户')}</b><span>${esc(x.doc_no)} · ${esc(x.doc_date)} · ￥${fmt(x.amount)}</span></div>
+      <div class="t">
+        <div class="t-row"><b>${esc(x.customer_name || '未填客户')}</b>${ageTag(x.days)}</div>
+        <span>${esc(x.doc_no)} · ${esc(x.doc_date)} · ￥${fmt(x.amount)}</span>
+      </div>
       <span class="tiny">查看 →</span>
     </div>`).join('') : `<div class="empty" style="padding:18px">${esc(empty)}</div>`;
 

@@ -12,6 +12,7 @@ const LABELS = {
   'doc.convert': '单据转换',
   'doc.convert.overwrite': '转换并覆盖',
   'doc.file': '单据附件',
+  'doc.export': '导出单据清单',
   'cost.create': '新建成本表',
   'cost.update': '修改成本表',
   'cost.delete': '删除成本表',

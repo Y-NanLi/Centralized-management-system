@@ -38,15 +38,23 @@ export function register(router) {
       });
     }
 
+    // 今天（按东八区算），用于给待跟进单据算「已放多少天」
+    const todayKey = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    const todayTs = Date.parse(todayKey + 'T00:00:00Z');
+    const withDays = (rows) => rows.map((r) => {
+      const ts = Date.parse(String(r.doc_date || '').slice(0, 10) + 'T00:00:00Z');
+      const days = Number.isFinite(ts) ? Math.max(0, Math.round((todayTs - ts) / 86400000)) : 0;
+      return { ...r, days };
+    });
     const tasks = {
-      quote_no_contract: all(`SELECT d.id,d.doc_no,d.doc_date,d.amount,c.name AS customer_name FROM documents d
+      quote_no_contract: withDays(all(`SELECT d.id,d.doc_no,d.doc_date,d.amount,c.name AS customer_name FROM documents d
         LEFT JOIN customers c ON c.id=d.customer_id
         WHERE d.type='quote' AND d.status<>'closed'${own} AND NOT EXISTS (SELECT 1 FROM documents x WHERE x.parent_id=d.id AND x.type='contract' AND x.deleted_at IS NULL)
-        ORDER BY d.id DESC LIMIT 8`, ...p),
-      contract_no_delivery: all(`SELECT d.id,d.doc_no,d.doc_date,d.amount,c.name AS customer_name FROM documents d
+        ORDER BY d.id DESC LIMIT 8`, ...p)),
+      contract_no_delivery: withDays(all(`SELECT d.id,d.doc_no,d.doc_date,d.amount,c.name AS customer_name FROM documents d
         LEFT JOIN customers c ON c.id=d.customer_id
         WHERE d.type='contract' AND d.status IN ('signed','delivering')${own} AND NOT EXISTS (SELECT 1 FROM documents x WHERE x.parent_id=d.id AND x.type='delivery' AND x.deleted_at IS NULL)
-        ORDER BY d.id DESC LIMIT 8`, ...p),
+        ORDER BY d.id DESC LIMIT 8`, ...p)),
     };
 
     const topCustomers = all(`SELECT c.id,c.name,COALESCE(SUM(d.amount),0) AS amount,COUNT(*) AS docs
