@@ -156,7 +156,7 @@ async function pageCost(q, my) {
         <div class="search"><input class="input" name="q" value="${esc(kw)}" placeholder="配置名称 / 客户"></div>${ownerOpts}<button class="btn">搜索</button></form></div>
       <table class="tb" style="table-layout:fixed"><colgroup><col style="width:26%"><col style="width:16%"><col style="width:12%"><col style="width:12%"><col style="width:14%"><col style="width:12%"><col style="width:8%"></colgroup>
       <thead><tr><th>配置名称</th><th>客户</th><th class="right">合计（未税）</th><th class="right">合计（含税）</th><th>关联报价单</th><th>更新时间</th><th class="right">操作</th></tr></thead>
-      <tbody>${rows || '<tr><td colspan="7"><div class="empty"><b>还没有成本表</b>点右上角「配置成本表」新建，配件和单价可从货品库直接带出</div></td></tr>'}</tbody></table></div>`, 'docs', '配置成本表');
+      <tbody>${rows || '<tr><td colspan="7"><div class="empty"><b>还没有成本表</b>点右上角「配置成本表」新建，配件和单价可从货品库直接带出</div></td></tr>'}</tbody></table></div>`, 'cost', '单据中心 / 配置成本表');
 
   v.querySelector('#btnBackDocs').onclick = () => { location.hash = '#/docs'; };
   v.querySelector('#btnNewCost').onclick = () => { location.hash = '#/cost/edit'; };
@@ -259,7 +259,7 @@ async function pageCostEdit(q, my) {
       <h3>配置字段</h3>
       <div class="input-with-btn"><input class="input mono" id="fieldOut" readonly value=""><button class="btn" id="btnCopyField" type="button">复制</button></div>
       <div class="tiny" style="margin-top:6px">各型号按顺序拼成一行，可直接粘到报价单或聊天里</div>
-    </div>`, 'docs', id ? '编辑成本表' : '新建成本表');
+    </div>`, 'cost', id ? '单据中心 / 编辑成本表' : '单据中心 / 新建成本表');
 
   const tbody = v.querySelector('#costRows');
   const planBox = v.querySelector('#planBox');

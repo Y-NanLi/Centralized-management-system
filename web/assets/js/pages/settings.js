@@ -66,6 +66,7 @@ async function pageSettings(q, my) {
       v1.22.2 系统内的「打印 / 另存为 PDF」也自动命名：打印页和编辑器直接打印时，PDF 默认文件名是“客户名+类型+单号”。<br>
       v1.23.0 电子章页新增“合同盖章”：上传客户合同 PDF，选章盖单章或骑缝章，生成新的已盖章 PDF，可重命名、下载；文件进上传人自己的文件库。<br>
       v1.23.1 修复业务员看不到盖章入口的问题（接口没返回上传人）。<br>
+      v1.47.0 单据中心改成可折叠分组：侧栏「单据中心」点标题可展开/收起并记住状态，下设「单据列表」「配置成本表」两个缩进子项，配置成本表从一级入口移进分组。<br>
       v1.46.0 主界面视觉刷新：侧栏、顶栏、卡片、按钮、表格、工作台统一圆角与层次，功能与操作路径完全不变。<br>
       v1.45.0 报价单模板去掉「记录」「备份」两个旧版入口（和销售合同一致）：单据已存服务器，「记录」看单据中心、备份用系统设置；清空本单移到顶栏。<br>
       v1.44.0 条款模板可以设「默认」：每个单据类型只有一个默认，新建报价单/合同时自动把默认条款带出来；条款已经改过（草稿里动过）的不覆盖。<br>
@@ -120,7 +121,7 @@ async function pageSettings(q, my) {
     </div>
 
     <div class="card" style="margin-top:14px"><h3>关于</h3>
-      <div class="tiny" style="line-height:2">CRM系统 v1.46.0 · Node.js 22 + SQLite · 数据目录 data/（app.db 与 files/）<br>
+      <div class="tiny" style="line-height:2">CRM系统 v1.47.0 · Node.js 22 + SQLite · 数据目录 data/（app.db 与 files/）<br>
       建议每天备份 data 目录；部署到 NAS 用 Docker 挂载 /app/data 即可。</div>
     </div>`, 'settings', '系统设置');
 

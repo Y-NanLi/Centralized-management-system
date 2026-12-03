@@ -14,7 +14,13 @@ async function loadBase() {
 /* ---------------- 外壳 ---------------- */
 const NAV = [
   { key: 'dashboard', label: '工作台', icon: '◪', href: '#/dashboard' },
-  { key: 'docs', label: '单据中心', icon: '▤', href: '#/docs' },
+  {
+    key: 'docs', label: '单据中心', icon: '▤',
+    children: [
+      { key: 'docs', label: '单据列表', href: '#/docs' },
+      { key: 'cost', label: '配置成本表', href: '#/cost' },
+    ],
+  },
   { key: 'warehouse', label: '仓库打单', icon: '▣', href: '#/warehouse', warehouse: true },
   { key: 'customers', label: '客户档案', icon: '◎', href: '#/customers' },
   { key: 'products', label: '货品库', icon: '▦', href: '#/products' },
@@ -25,6 +31,17 @@ const NAV = [
   { key: 'logs', label: '系统日志', icon: '☷', href: '#/logs', admin: true },
   { key: 'settings', label: '系统设置', icon: '⚙', href: '#/settings' },
 ];
+
+/* 分组展开状态记在本机，默认展开 */
+const NAV_OPEN_KEY = 'crm_nav_open_v1';
+function navOpenMap() {
+  try { return JSON.parse(localStorage.getItem(NAV_OPEN_KEY) || '{}') || {}; } catch { return {}; }
+}
+function navSaveOpen(key, open) {
+  const m = navOpenMap();
+  m[key] = open;
+  try { localStorage.setItem(NAV_OPEN_KEY, JSON.stringify(m)); } catch { /* 隐私模式下忽略 */ }
+}
 
 function renderShell() {
   const isGuest = state.user.role === 'guest';
@@ -37,8 +54,19 @@ function renderShell() {
       && (!n.warehouse || ['admin', 'warehouse'].includes(state.user.role))
       && (state.user.role !== 'guest' || n.key !== 'stamps')
       && (!hideSettings || n.key !== 'settings');
-  }).map((n) => `
-    <a class="nav-item" data-nav="${n.key}" href="${n.href}"><span class="ic">${n.icon}</span>${n.label}</a>`).join('');
+  }).map((n) => {
+    if (!n.children) {
+      return `<a class="nav-item" data-nav="${n.key}" href="${n.href}"><span class="ic">${n.icon}</span>${n.label}</a>`;
+    }
+    /* 可折叠分组：标题一行 + 缩进子项，默认展开，展开状态记在本机 */
+    const kids = n.children.filter((c) => !c.admin || state.user.role === 'admin');
+    if (!kids.length) return '';
+    const open = navOpenMap()[n.key] !== false;
+    return `<div class="nav-group${open ? ' open' : ''}" data-navgroup="${n.key}">
+        <button class="nav-group-head" type="button" aria-expanded="${open ? 'true' : 'false'}"><span class="ic">${n.icon}</span>${n.label}<svg class="chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.7 5 6.7 8 3.7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="nav-sub">${kids.map((c) => `<a class="nav-item sub" data-nav="${c.key}" href="${c.href}"><i class="dot"></i>${c.label}</a>`).join('')}</div>
+      </div>`;
+  }).join('');
   app.innerHTML = `<div class="shell">
       <aside class="sidebar">
         <div class="brand"><div class="brand-mark">AC</div><div class="brand-text"><b>CRM系统</b><span>${isWh ? '仓库打单' : '报价 · 合同 · 送货单'}</span>${ver ? `<i class="brand-ver">${esc(ver)}</i>` : ''}</div></div>
@@ -61,12 +89,33 @@ function renderShell() {
   } else {
     if (state.onLogout) document.getElementById('btnLogout').onclick = state.onLogout;
   }
+  /* 点击分组标题只折叠/展开，不跳转 */
+  document.querySelectorAll('[data-navgroup]').forEach((g) => {
+    const head = g.querySelector('.nav-group-head');
+    if (!head) return;
+    head.onclick = () => {
+      const open = g.classList.toggle('open');
+      head.setAttribute('aria-expanded', open ? 'true' : 'false');
+      navSaveOpen(g.dataset.navgroup, open);
+    };
+  });
 }
 
 function setNav(key, crumb) {
   const k = state.user && state.user.role === 'warehouse' && ['docs', 'doc', 'doc/edit', 'print'].includes(key)
     ? 'warehouse' : key;
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === k));
+  /* 子项在选中时把所在分组点亮；分组没被手动收起过就自动展开 */
+  document.querySelectorAll('[data-navgroup]').forEach((g) => {
+    const head = g.querySelector('.nav-group-head');
+    const on = !!g.querySelector('[data-nav].active');
+    if (head) head.classList.toggle('active', on);
+    const collapsedByUser = navOpenMap()[g.dataset.navgroup] === false;
+    if (on && !collapsedByUser && !g.classList.contains('open')) {
+      g.classList.add('open');
+      if (head) head.setAttribute('aria-expanded', 'true');
+    }
+  });
   const c = document.getElementById('crumb');
   if (c) c.textContent = crumb || '';
 }
