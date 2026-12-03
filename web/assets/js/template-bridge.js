@@ -497,7 +497,7 @@
   /* 已生下游的系统单据进入模板时只读，避免在生成器里改出与系统不一致的金额 */
   function applyLockedUi() {
     if (!meta.locked) return;
-    const allow = new Set(['btnPrint', 'btnPdf', 'btnWord', 'btnHelp', 'centralBackBtn']);
+    const allow = new Set(['btnPrint', 'btnPdf', 'btnWord', 'btnHelp', 'btnPvOn', 'pvBack', 'centralBackBtn']);
     document.querySelectorAll('input, textarea, select').forEach((el) => {
       if (el.closest('.topbar')) return;
       if (el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'radio') el.disabled = true;
