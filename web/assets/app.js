@@ -132,8 +132,12 @@ function showGuestTip(user) {
       <p style="margin:12px 0 0;line-height:1.8;color:#3d4a5c">注册只要填一个用户名，<b>不用密码</b>。注册后，这台浏览器里已经录好的单据、客户、货品、文件会<b>自动并入新账号</b>，一条都不会丢。</p>`,
     footer: `<button class="btn" data-close>先随便看看</button><button class="btn primary" id="tipRegister">注册账号，保存这些数据</button>`,
   });
+  /* 5 秒后自动收起，不挡着录单；点了按钮就立刻收 */
+  const timer = setTimeout(() => m.close(), 5000);
+  m.root.querySelectorAll('[data-close]').forEach((btn) => btn.addEventListener('click', () => clearTimeout(timer)));
   const go = m.root.querySelector('#tipRegister');
   if (go) go.onclick = () => {
+    clearTimeout(timer);
     m.close();
     state.token = ''; state.user = null; state.owners = [];
     localStorage.removeItem('token');
