@@ -132,12 +132,32 @@ function showGuestTip(user) {
       <p style="margin:12px 0 0;line-height:1.8;color:#3d4a5c">注册只要填一个用户名，<b>不用密码</b>。注册后，这台浏览器里已经录好的单据、客户、货品、文件会<b>自动并入新账号</b>，一条都不会丢。</p>`,
     footer: `<button class="btn" data-close>先随便看看</button><button class="btn primary" id="tipRegister">注册账号，保存这些数据</button>`,
   });
-  /* 5 秒后自动收起，不挡着录单；点了按钮就立刻收 */
-  const timer = setTimeout(() => m.close(), 5000);
-  m.root.querySelectorAll('[data-close]').forEach((btn) => btn.addEventListener('click', () => clearTimeout(timer)));
+  /* 5 秒后自动收起，不挡着录单；鼠标停在卡上就暂停，移开接着倒数；点按钮立刻收。
+     暂停最多累计 15 秒，防止鼠标正好停在卡上时一直不关。 */
+  const HOLD_MS = 5000, MAX_HOLD = 15000;
+  let timer = null, left = HOLD_MS, startedAt = 0, holdTimer = null;
+  const arm = () => { startedAt = Date.now(); timer = setTimeout(() => m.close(), left); };
+  const resume = () => { clearTimeout(holdTimer); holdTimer = null; if (timer) return; if (left <= 0) { m.close(); return; } arm(); };
+  const pause = () => {
+    if (!timer) return;
+    clearTimeout(timer); timer = null;
+    left = Math.max(0, left - (Date.now() - startedAt));
+    clearTimeout(holdTimer); holdTimer = setTimeout(resume, MAX_HOLD);
+  };
+  const stop = () => { clearTimeout(holdTimer); holdTimer = null; if (timer) { clearTimeout(timer); timer = null; } };
+  arm();
+  /* 鼠标停在卡片上暂停，移到卡片外（含灰色遮罩）接着倒数；手机上按住也暂停 */
+  const card = m.root.querySelector('.modal');
+  if (card) {
+    card.addEventListener('mouseenter', pause);
+    card.addEventListener('mouseleave', resume);
+    card.addEventListener('touchstart', pause, { passive: true });
+    card.addEventListener('touchend', resume);
+  }
+  m.root.querySelectorAll('[data-close]').forEach((btn) => btn.addEventListener('click', stop));
   const go = m.root.querySelector('#tipRegister');
   if (go) go.onclick = () => {
-    clearTimeout(timer);
+    stop();
     m.close();
     state.token = ''; state.user = null; state.owners = [];
     localStorage.removeItem('token');
