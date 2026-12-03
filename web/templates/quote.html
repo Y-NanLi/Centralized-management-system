@@ -1053,6 +1053,30 @@ function renderTermsEdit() {
   syncForm();
 }
 
+/* 供集中管理系统读取 / 套用「我的条款模板」：交货期、发票、附加条款、显示开关与有效期天数 */
+window.__centralTermsApi = {
+  get: () => ({
+    delivery: String(st.terms.delivery || ''),
+    invoice: String(st.terms.invoice || ''),
+    extra: (Array.isArray(st.terms.extra) ? st.terms.extra : []).map(x => String(x || '')),
+    show: { delivery: st.terms.show.delivery !== false, invoice: st.terms.show.invoice !== false, valid: st.terms.show.valid !== false },
+    validDays: num(st.validDays) || 1,
+  }),
+  apply: p => {
+    if (!p || typeof p !== 'object') return false;
+    normTerms();
+    if (typeof p.delivery === 'string') st.terms.delivery = p.delivery.slice(0, 800);
+    if (typeof p.invoice === 'string') st.terms.invoice = p.invoice.slice(0, 800);
+    if (Array.isArray(p.extra)) st.terms.extra = p.extra.slice(0, 30).map(x => String(x || '').slice(0, 800));
+    if (p.show && typeof p.show === 'object') {
+      st.terms.show = { delivery: p.show.delivery !== false, invoice: p.show.invoice !== false, valid: p.show.valid !== false };
+    }
+    if (p.validDays) st.validDays = Math.max(1, Math.min(365, Number(p.validDays) || 1));
+    renderTermsEdit(); renderEdit(); render(); autoSave();
+    return true;
+  },
+};
+
 /* ==================== 预览渲染 ==================== */
 /* 打印明细表列宽（百分比，按输入值归一化到 100） */
 const DOC_COLS_DEF = [7, 25, 28, 9, 15, 16];

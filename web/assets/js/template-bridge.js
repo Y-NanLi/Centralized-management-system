@@ -515,12 +515,122 @@
     else document.body.insertBefore(note, document.body.firstChild);
   }
 
+  /* ---------------- 条款自定义模板（按账号私有，不共享） ---------------- */
+  const escTpl = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  async function termApi(path, opts) {
+    const o = opts || {};
+    const res = await fetch('/api' + path, {
+      method: o.method || 'GET',
+      headers: authHeaders(),
+      credentials: 'same-origin',
+      body: o.body ? JSON.stringify(o.body) : undefined,
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || !j.ok) throw new Error((j && j.error) || ('请求失败 ' + res.status));
+    return j.data;
+  }
+
+  async function installTermTemplates() {
+    if (TYPE === 'delivery' || meta.locked) return;
+    const termsApi = window.__centralTermsApi;
+    const panel = document.querySelector('#panelTerms');
+    const card = panel && panel.querySelector('.card');
+    if (!termsApi || !card || !document.querySelector('#termsEditor')) return;
+
+    const bar = document.createElement('div');
+    bar.id = 'centralTermBar';
+    bar.style.cssText = 'margin:0 0 10px;padding:9px 11px;background:#f5f9ff;border:1px solid #dce7f7;border-radius:9px';
+    bar.innerHTML = `
+      <div class="rowline" style="margin-top:0;flex-wrap:wrap">
+        <span class="lbl" style="text-align:left;margin:0">我的条款模板</span>
+        <select class="field" id="centralTermPick" style="max-width:220px"></select>
+        <button class="btn sm" type="button" id="centralTermApply">套用</button>
+        <button class="btn sm" type="button" id="centralTermDelete">删除</button>
+      </div>
+      <div class="rowline" style="margin-top:6px;flex-wrap:wrap">
+        <span class="lbl" style="text-align:left;margin:0">模板名称</span>
+        <input class="field" id="centralTermName" style="max-width:220px" placeholder="如：整机标准条款" maxlength="40">
+        <button class="btn sm primary" type="button" id="centralTermSave">保存模板</button>
+        <span class="tiny" id="centralTermMsg" style="flex:1;min-width:180px">只有你自己能看到、修改和使用；不选模板时「保存模板」= 新建，选中时 = 覆盖</span>
+      </div>`;
+    const title = card.querySelector('.card-title');
+    if (title && title.nextSibling) card.insertBefore(bar, title.nextSibling);
+    else card.insertBefore(bar, card.firstChild);
+
+    const pick = bar.querySelector('#centralTermPick');
+    const nameInput = bar.querySelector('#centralTermName');
+    const msg = bar.querySelector('#centralTermMsg');
+    const say2 = (t) => { msg.textContent = t; };
+    let list = [];
+    const current = () => list.find((t) => String(t.id) === String(pick.value)) || null;
+
+    function fill() {
+      const opts = ['<option value="">（未选择模板）</option>'];
+      list.forEach((t) => opts.push(`<option value="${t.id}">${escTpl(t.name)}</option>`));
+      pick.innerHTML = opts.join('');
+    }
+
+    async function reload(selectId) {
+      list = await termApi('/term-templates?type=' + TYPE);
+      fill();
+      if (selectId) pick.value = String(selectId);
+      const t = current();
+      nameInput.value = t ? t.name : '';
+    }
+
+    pick.addEventListener('change', () => {
+      const t = current();
+      nameInput.value = t ? t.name : '';
+      say2(t ? `已选「${t.name}」，点「套用」写入当前条款` : '填好名称点「保存」就是新模板');
+    });
+
+    bar.querySelector('#centralTermApply').addEventListener('click', () => {
+      const t = current();
+      if (!t) { say2('先在上面的下拉里选一个模板'); return; }
+      if (!termsApi.apply(t.payload)) { say2('这个模板内容不完整，换一个试试'); return; }
+      say2(`已套用「${t.name}」，可直接在下面改`);
+    });
+
+    bar.querySelector('#centralTermSave').addEventListener('click', async () => {
+      const name = nameInput.value.trim();
+      const t = current();
+      if (!name) { say2('先给模板起个名字'); nameInput.focus(); return; }
+      try {
+        if (t) {
+          if (!confirm(`把当前条款保存到模板「${t.name}」？会覆盖它原来的内容。`)) return;
+          await termApi('/term-templates/' + t.id, { method: 'PUT', body: { name, payload: termsApi.get() } });
+          await reload(t.id);
+          say2(`已保存到「${name}」`);
+        } else {
+          const created = await termApi('/term-templates', { method: 'POST', body: { type: TYPE, name, payload: termsApi.get() } });
+          await reload(created.id);
+          say2(`已存为新模板「${name}」`);
+        }
+      } catch (e) { say2(e.message || '保存失败'); }
+    });
+
+    bar.querySelector('#centralTermDelete').addEventListener('click', async () => {
+      const t = current();
+      if (!t) { say2('先选一个要删除的模板'); return; }
+      if (!confirm(`删除模板「${t.name}」？删了就找不回来。`)) return;
+      try {
+        await termApi('/term-templates/' + t.id, { method: 'DELETE' });
+        await reload();
+        say2(`已删除「${t.name}」`);
+      } catch (e) { say2(e.message || '删除失败'); }
+    });
+
+    try { await reload(); } catch (e) { say2('模板读取失败：' + (e.message || '')); }
+  }
+
   setTimeout(() => {
     arrangeTopbar();
     applyLockedUi();
     installRefPriceStyle();
     ready();
     setTimeout(() => { installStampPicker().catch(() => { /* 章库不可用时保持模板原行为 */ }); }, 60);
+    setTimeout(() => { installTermTemplates().catch(() => { /* 模板接口不可用时不显示这块 */ }); }, 120);
     setTimeout(() => {
       try {
         const s = currentState();

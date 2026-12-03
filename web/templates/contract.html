@@ -1135,6 +1135,23 @@ $('#termsEditor').addEventListener('change', e => {
   if (e.target.id === 'termNum') { st.termNumbered = e.target.checked; render(); autoSave(); }
 });
 
+/* 供集中管理系统读取 / 套用「我的条款模板」：只动条款与编号开关 */
+window.__centralTermsApi = {
+  get: () => ({ terms: JSON.parse(JSON.stringify(st.terms || [])), numbered: !!st.termNumbered }),
+  apply: p => {
+    if (!p || !Array.isArray(p.terms) || !p.terms.length) return false;
+    st.terms = p.terms.slice(0, 40).map((t, i) => ({
+      id: 'x' + Date.now() + i,
+      label: String(t.label || '').slice(0, 60),
+      text: String(t.text || '').slice(0, 800),
+      on: t.on !== false,
+    }));
+    if (typeof p.numbered === 'boolean') st.termNumbered = p.numbered;
+    renderTermsEdit(); render(); autoSave();
+    return true;
+  },
+};
+
 /* ==================== 客户 / 货品库 ==================== */
 let clients = {};
 let prodList = [];

@@ -196,6 +196,18 @@ CREATE TABLE IF NOT EXISTS audit (
   ip TEXT DEFAULT '',
   created_at TEXT NOT NULL
 );
+
+/* 条款自定义模板：按「账号 + 单据类型」私有，不共享 */
+CREATE TABLE IF NOT EXISTS term_templates (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  type TEXT NOT NULL DEFAULT 'contract',
+  payload TEXT NOT NULL DEFAULT '{}',
+  owner_id INTEGER,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_term_templates_owner ON term_templates(owner_id, type);
 `);
 
 const seeds = [
