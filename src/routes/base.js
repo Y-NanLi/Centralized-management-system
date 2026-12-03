@@ -264,7 +264,7 @@ export function register(router) {
     return get('SELECT * FROM products WHERE id=?', id);
   });
 
-  /* 货品库是全系统共享的资料：任何登录账号都能改、能删 */
+  /* 货品库是全系统共享的资料：任何登录账号都能改；删除只给注册账号，游客只能新增和修改 */
   const canEditProduct = () => true;
 
   router.put('/api/products/:id', (ctx) => {
@@ -293,6 +293,7 @@ export function register(router) {
 
   router.del('/api/products/:id', (ctx) => {
     const id = Number(ctx.params.id);
+    if (ctx.user.role === 'guest') throw forbidden('游客不能删除货品，注册账号后再操作');
     const p = get('SELECT * FROM products WHERE id=?', id);
     if (!p) throw notFound('货品不存在');
     if (!canEditProduct(p, ctx.user)) throw forbidden('只能删除自己创建的货品');
