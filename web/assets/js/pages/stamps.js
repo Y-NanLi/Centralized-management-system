@@ -1,6 +1,7 @@
 /* 电子章库：全系统共用，多张章，盖章时自行选择 */
 import { state, api, esc, fileUrl, toast, modal, confirmBox, seq, rerender } from '../core.js';
 import { view } from '../shell.js';
+import { previewFile } from '../preview.js';
 
 const canManage = (s) => state.user.role === 'admin' || Number(s.owner_id) === Number(state.user.id);
 const canUseDoc = (d) => state.user.role === 'admin' || Number(d.owner_id) === Number(state.user.id);
@@ -288,7 +289,7 @@ async function pageStamps(q, my) {
   const seeOwner = state.user.role === 'admin';
 
   const cards = list.map((s) => `<div class="stamp-card">
-      <div class="stamp-thumb"><img src="${fileUrl(s.file_id)}" alt="${esc(s.name)}" loading="lazy"></div>
+      <div class="stamp-thumb" data-pv-stamp="${s.id}" title="点击预览章图"><img src="${fileUrl(s.file_id)}" alt="${esc(s.name)}" loading="lazy"></div>
       <div class="stamp-meta"><b title="${esc(s.name)}">${esc(s.name)}</b>
         <span>${seeOwner ? `上传人：${esc(s.owner_name || s.owner_username || '—')} · ` : ''}${esc(String(s.created_at || '').slice(0, 10))}</span></div>
       ${canManage(s) ? `<div class="stamp-acts">
@@ -309,12 +310,14 @@ async function pageStamps(q, my) {
         ? `<span class="badge accepted">已盖章</span><div class="tiny" style="margin-top:4px">${esc(d.stamp_name || '')} · ${esc((d.mode === 'seam' ? '骑缝章' : '单章'))} · ${esc(String(d.stamped_at || '').slice(0, 16).replace('T', ' '))}</div>`
         : '<span class="badge closed">待盖章</span>'}</td>
       <td class="nowrap">${canUseDoc(d) ? `
-        <a href="#" data-stamp="${d.id}" data-mode="single">盖章</a>
+        <a href="#" data-pv-doc="${d.id}">预览</a>
+        <a href="#" data-stamp="${d.id}" data-mode="single" style="margin-left:8px">盖章</a>
         <a href="#" data-stamp="${d.id}" data-mode="seam" style="margin-left:8px">盖骑缝章</a>
         <a href="#" data-rename-doc="${d.id}" style="margin-left:8px">重命名</a>
         <a href="/api/stampdocs/${d.id}/download?token=${encodeURIComponent(state.token || '')}" style="margin-left:8px">下载</a>
         <a href="#" data-del-doc="${d.id}" style="color:#c0392b;margin-left:8px">删除</a>`
-        : `<a href="/api/stampdocs/${d.id}/download?token=${encodeURIComponent(state.token || '')}">下载</a>`}</td>
+        : `<a href="#" data-pv-doc="${d.id}">预览</a>
+        <a href="/api/stampdocs/${d.id}/download?token=${encodeURIComponent(state.token || '')}" style="margin-left:8px">下载</a>`}</td>
     </tr>`;
   }).join('');
 
@@ -358,6 +361,32 @@ async function pageStamps(q, my) {
     head.onclick = () => { open = !open; paintLib(); };
     paintLib();
   }
+
+  /* 章图预览：点缩略图放大看细节 */
+  v.querySelectorAll('[data-pv-stamp]').forEach((el) => {
+    el.onclick = () => {
+      const s = list.find((x) => String(x.id) === el.dataset.pvStamp);
+      if (s) previewFile({ id: s.file_id, name: s.name || '电子章', mime: 'image/png' });
+    };
+  });
+
+  /* 合同预览：待盖章看原件，已盖章看盖完的那份 */
+  const docById = new Map(docs.map((d) => [String(d.id), d]));
+  v.querySelectorAll('[data-pv-doc]').forEach((a) => {
+    a.onclick = (e) => {
+      e.preventDefault();
+      const d = docById.get(a.dataset.pvDoc);
+      if (!d) return;
+      const done = !!d.result_file_id;
+      previewFile({
+        id: done ? d.result_file_id : d.file_id,
+        name: (done ? (d.result_file_name || d.file_name) : d.file_name) || d.title || '合同.pdf',
+        mime: 'application/pdf',
+        size: done ? d.result_size : d.file_size,
+        created_at: d.created_at,
+      });
+    };
+  });
 
   const input = document.createElement('input');
   input.type = 'file'; input.multiple = true;

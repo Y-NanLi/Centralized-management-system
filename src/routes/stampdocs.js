@@ -31,7 +31,7 @@ function listRows(user, q) {
   const params = [];
   if (!isAdmin(user)) { where.push('d.owner_id=?'); params.push(user.id); }
   if (q) { where.push('d.title LIKE ?'); params.push(`%${q}%`); }
-  return all(`SELECT d.id,d.title,d.pages,d.mode,d.stamped_at,d.result_file_id,d.created_at,d.owner_id,
+  return all(`SELECT d.id,d.title,d.pages,d.mode,d.stamped_at,d.file_id,d.result_file_id,d.created_at,d.owner_id,
       f.name AS file_name, f.size AS file_size, rf.name AS result_file_name, rf.size AS result_size,
       s.name AS stamp_name, u.name AS owner_name, u.username AS owner_username
     FROM stamp_docs d
