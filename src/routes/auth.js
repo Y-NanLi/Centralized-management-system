@@ -1,7 +1,7 @@
 import { get, run } from '../db.js';
 import {
   signToken, audit, getOrCreateGuest, guestCookieId, guestUser,
-  mergeGuestData, clearGuestCookie,
+  mergeGuestData, clearGuestCookie, issueAdminConfirm, readAdminConfirm, consumeAdminConfirm,
 } from '../auth.js';
 import { bad, unauthorized, str } from '../util.js';
 import { normalizeUsername, tidyUsernameInput } from '../username.js';
@@ -17,31 +17,64 @@ function consumeGuest(ctx, user) {
   return merged;
 }
 
-export function register(router) {
-  /* 免密码登录：用户名就是身份。
-     手机键盘自动大写、输入法带出全角字母、粘贴带零宽字符/多余空格，都会让「admin」变成
-     「Admin」「ａｄｍｉｎ」「admin 」，第一次提交就匹配不上。这里统一归一化后再按大小写不敏感兜底一轮。 */
-  router.post('/api/auth/login', (ctx) => {
-    const raw = String(ctx.body.username || '').trim();
-    const tidy = tidyUsernameInput(raw);
-    if (!tidy) throw bad('请输入用户名');
-    const cands = [...new Set([tidy, raw].filter(Boolean))];
-    let u = null;
+/* 手机键盘自动大写、输入法带出全角字母、粘贴带零宽字符或多余空格，都会让「admin」变成
+   「Admin」「ａｄｍｉｎ」「admin 」。统一归一化后再按大小写不敏感兜底一轮。 */
+function findLoginUser(input) {
+  const raw = String(input == null ? '' : input).trim();
+  const tidy = tidyUsernameInput(raw);
+  if (!tidy) return { user: null, empty: true };
+  const cands = [...new Set([tidy, raw].filter(Boolean))];
+  let u = null;
+  for (const c of cands) {
+    u = get("SELECT * FROM users WHERE username=? AND role<>'guest'", c);
+    if (u) break;
+  }
+  if (!u) {
     for (const c of cands) {
-      u = get("SELECT * FROM users WHERE username=? AND role<>'guest'", c);
+      u = get("SELECT * FROM users WHERE lower(username)=lower(?) AND role<>'guest' ORDER BY id LIMIT 1", c);
       if (u) break;
     }
-    if (!u) {
-      for (const c of cands) {
-        u = get("SELECT * FROM users WHERE lower(username)=lower(?) AND role<>'guest' ORDER BY id LIMIT 1", c);
-        if (u) break;
-      }
-    }
+  }
+  return { user: u, empty: false };
+}
+
+function finishLogin(ctx, u, note) {
+  audit(u.id, 'login', 'user', note ? `${u.username}（${note}）` : u.username, ctx.req.socket.remoteAddress);
+  const merged = consumeGuest(ctx, u);
+  return { token: signToken(u), user: publicUser(u), merged };
+}
+
+export function register(router) {
+  /* 免密码登录：用户名就是身份。
+     管理员账号多一道保险：第一遍只发一张 5 分钟、一次性的确认票，必须再输入一遍同一个用户名才换正式 token。 */
+  router.post('/api/auth/login', (ctx) => {
+    const { user: u, empty } = findLoginUser(ctx.body.username);
+    if (empty) throw bad('请输入用户名');
     if (!u) throw unauthorized('用户名不存在，请先注册');
     if (!u.active) throw unauthorized('账号已停用，请联系管理员');
-    audit(u.id, 'login', 'user', u.username, ctx.req.socket.remoteAddress);
-    const merged = consumeGuest(ctx, u);
-    return { token: signToken(u), user: publicUser(u), merged };
+    if (u.role === 'admin') {
+      return { needConfirm: true, ticket: issueAdminConfirm(u), name: u.name || u.username };
+    }
+    return finishLogin(ctx, u);
+  }, { auth: false });
+
+  /* 管理员第二遍用户名：必须与票里绑定的账号一致，一致才发 token；输错一次票作废，从头再来两遍 */
+  router.post('/api/auth/login/confirm', (ctx) => {
+    const ticket = String(ctx.body.ticket || '');
+    const p = readAdminConfirm(ticket);
+    if (!p) throw unauthorized('二次确认已超时或已使用，请重新登录');
+    const u = get('SELECT * FROM users WHERE id=?', p.uid);
+    if (!u || u.role !== 'admin') throw unauthorized('二次确认已失效，请重新登录');
+    if (!u.active) throw unauthorized('账号已停用，请联系管理员');
+    const again = tidyUsernameInput(ctx.body.username);
+    if (!again) throw bad('请再输入一次用户名');
+    const target = tidyUsernameInput(u.username);
+    if (again.toLowerCase() !== target.toLowerCase()) {
+      consumeAdminConfirm(ticket);
+      throw unauthorized('两次输入的用户名不一致，请从头重新登录');
+    }
+    consumeAdminConfirm(ticket);
+    return finishLogin(ctx, u, '二次确认');
   }, { auth: false });
 
   /* 公开注册：默认业务员角色，注册后直接登录 */

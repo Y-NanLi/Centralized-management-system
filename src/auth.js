@@ -111,6 +111,43 @@ export function mergeGuestData(guestUserId, userId) {
   return { documents: docs, files, customers, products };
 }
 
+/* ---------- 管理员二次确认票据：第一遍用户名通过后签一张 5 分钟、一次的票，第二遍凭票换正式 token ---------- */
+const ADMIN_CONFIRM_TTL = 5 * 60 * 1000;
+const usedConfirmTickets = new Set();
+
+export function issueAdminConfirm(user) {
+  const payload = { uid: user.id, u: String(user.username || ''), exp: Date.now() + ADMIN_CONFIRM_TTL };
+  const body = b64u(JSON.stringify(payload));
+  const sig = crypto.createHmac('sha256', SECRET).update('admin-confirm:' + body).digest('base64url');
+  return `${body}.${sig}`;
+}
+
+export function readAdminConfirm(ticket) {
+  try {
+    const key = String(ticket || '');
+    if (!key || usedConfirmTickets.has(key)) return null;
+    const [body, sig] = key.split('.');
+    if (!body || !sig) return null;
+    const expect = crypto.createHmac('sha256', SECRET).update('admin-confirm:' + body).digest('base64url');
+    if (sig.length !== expect.length) return null;
+    if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expect))) return null;
+    const p = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    if (!p || !p.exp || p.exp < Date.now() || !p.uid) return null;
+    return p;
+  } catch {
+    return null;
+  }
+}
+
+export function consumeAdminConfirm(ticket) {
+  usedConfirmTickets.add(String(ticket || ''));
+  /* 票只有 5 分钟寿命；超过 500 条（几乎不可能）时整体清空，防止内存无限增长 */
+  if (usedConfirmTickets.size > 500) {
+    usedConfirmTickets.clear();
+    usedConfirmTickets.add(String(ticket || ''));
+  }
+}
+
 export function signToken(user) {
   const payload = { uid: user.id, role: user.role, exp: Date.now() + TOKEN_TTL };
   const body = b64u(JSON.stringify(payload));
