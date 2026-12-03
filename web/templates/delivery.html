@@ -264,7 +264,7 @@ table.items td.rowSel input[type=checkbox]:focus{background:transparent}
 
 <div id="app">
   <div class="topbar">
-    <span class="brand">送货单<span style="font-size:11px;font-weight:600;color:#93a3b5;margin-left:7px;letter-spacing:.5px">v1.32</span></span>
+    <span class="brand">送货单<span style="font-size:11px;font-weight:600;color:#93a3b5;margin-left:7px;letter-spacing:.5px">v1.33</span></span>
     <span class="tag" id="tagNo">未编号</span>
     <span class="tag" id="tagLayout">三联纸 214.7×139.8</span>
     <span class="spacer"></span>
@@ -351,7 +351,7 @@ table.items td.rowSel input[type=checkbox]:focus{background:transparent}
 
       <div class="pagePanel" id="panelPrint">
         <div class="card">
-          <div class="card-title">版式与字号<span class="sub">改一次就一直记住，下次打开还是这样；三联纸和 A4 各记各的</span></div>
+          <div class="card-title">版式与字号<span class="sub">默认就是预设（标头 135% / 单据信息 130% / 货物明细 115%），改一次一直记住；三联纸和 A4 各记各的</span></div>
           <div class="prow">
             <label>打印版式</label>
             <select id="layout">
@@ -374,9 +374,9 @@ table.items td.rowSel input[type=checkbox]:focus{background:transparent}
             <label>字号</label>
             <span class="fsGroup" id="fsGroup">
               <label>三块分开调</label>
-              <span class="fsItem"><em>标头</em><button class="fsBtn" data-part="title" data-d="-1" title="调小 5%">－</button><span class="fsVal" id="fsTitle">100%</span><button class="fsBtn" data-part="title" data-d="1" title="调大 5%">＋</button></span>
-              <span class="fsItem"><em>单据信息</em><button class="fsBtn" data-part="info" data-d="-1" title="调小 5%">－</button><span class="fsVal" id="fsInfo">100%</span><button class="fsBtn" data-part="info" data-d="1" title="调大 5%">＋</button></span>
-              <span class="fsItem"><em>货物明细</em><button class="fsBtn" data-part="item" data-d="-1" title="调小 5%">－</button><span class="fsVal" id="fsItem">100%</span><button class="fsBtn" data-part="item" data-d="1" title="调大 5%">＋</button></span>
+              <span class="fsItem"><em>标头</em><button class="fsBtn" data-part="title" data-d="-1" title="调小 5%">－</button><span class="fsVal" id="fsTitle">135%</span><button class="fsBtn" data-part="title" data-d="1" title="调大 5%">＋</button></span>
+              <span class="fsItem"><em>单据信息</em><button class="fsBtn" data-part="info" data-d="-1" title="调小 5%">－</button><span class="fsVal" id="fsInfo">130%</span><button class="fsBtn" data-part="info" data-d="1" title="调大 5%">＋</button></span>
+              <span class="fsItem"><em>货物明细</em><button class="fsBtn" data-part="item" data-d="-1" title="调小 5%">－</button><span class="fsVal" id="fsItem">115%</span><button class="fsBtn" data-part="item" data-d="1" title="调大 5%">＋</button></span>
               <button class="btn sm" id="fsPreset" title="一键预设：标头 135% / 单据信息 130% / 货物明细 115%">预设</button>
               <button class="btn sm" id="fsReset" title="三块都回到 100%">复位</button>
             </span>
@@ -581,7 +581,7 @@ let model = {
 function blankItem(){ return {code:'',name:'',spec:'',proj:'',unit:'',qty:'',pin:'',contract:''}; }
 
 let UI = { layout:'tri', ofs:{tri:0, a4:0}, zoom:0, recs:[], cols:defaultCols(), colsCustom:false, opts:{}, optsHidden:{},
-           fillTri:false, fs:{title:100, info:100, item:100}, suggest:true };
+           fillTri:false, fs:{title:135, info:130, item:115}, suggest:true };
 const REC_KEY='shd_records_v1', SET_KEY='shd_settings_v1', LIB_KEY='shd_lib_v1', DRAFT_KEY='shd_draft_v1';
 
 /* ============ 初始化 ============ */
@@ -738,7 +738,7 @@ function saveSettings(){
   LS.set(SET_KEY, Object.assign(LS.get(SET_KEY,{}), {
     layout:UI.layout, ofs:UI.ofs, company:model.company, maker:model.maker,
     agent:model.agent, shipper:model.shipper, warehouse:model.warehouse,
-    cols:UI.cols, colsCustom:UI.colsCustom, opts:UI.opts, optsHidden:UI.optsHidden, fillTri:UI.fillTri, fs:UI.fs, suggest:UI.suggest
+    cols:UI.cols, colsCustom:UI.colsCustom, opts:UI.opts, optsHidden:UI.optsHidden, fillTri:UI.fillTri, fs:UI.fs, fsVersion:FS_VER, suggest:UI.suggest
   }));
 }
 /* 改某一块的字号：立刻重排预览并记住 */
@@ -876,9 +876,19 @@ function clampFs(v){
   v = Math.round((+v||100)/FS_STEP)*FS_STEP;
   return Math.max(FS_MIN, Math.min(FS_MAX, v));
 }
+/* 默认字号＝预设（标头 135% / 单据信息 130% / 货物明细 115%，按三联纸针式打印机调好的） */
+const DEFAULT_FS = { title:135, info:130, item:115 };
+const FS_VER = 2;
 function loadFs(set){
   const saved = (set && set.fs) || {};
-  return { title:clampFs(saved.title), info:clampFs(saved.info), item:clampFs(saved.item) };
+  const has = saved.title!=null && saved.info!=null && saved.item!=null;
+  if(!has) return Object.assign({}, DEFAULT_FS);
+  const out = { title:clampFs(saved.title), info:clampFs(saved.info), item:clampFs(saved.item) };
+  /* 旧版默认就是 100/100/100：从没自己调过的老环境，升级成预设；自己调过的一律不动 */
+  if((set.fsVersion||0) < FS_VER && out.title===100 && out.info===100 && out.item===100){
+    return Object.assign({}, DEFAULT_FS);
+  }
+  return out;
 }
 /* 取三个倍数（0.6 ~ 2.0），打印/预览全部按它缩放 */
 function fontScale(){
