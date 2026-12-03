@@ -266,7 +266,7 @@ table.items td.rowSel input[type=checkbox]:focus{background:transparent}
 
 <div id="app">
   <div class="topbar">
-    <span class="brand">送货单<span style="font-size:11px;font-weight:600;color:#93a3b5;margin-left:7px;letter-spacing:.5px">v1.30</span></span>
+    <span class="brand">送货单<span style="font-size:11px;font-weight:600;color:#93a3b5;margin-left:7px;letter-spacing:.5px">v1.31</span></span>
     <span class="tag" id="tagNo">未编号</span>
     <span class="tag" id="tagLayout">三联纸 214.7×139.8</span>
     <span class="spacer"></span>
@@ -451,7 +451,7 @@ table.items td.rowSel input[type=checkbox]:focus{background:transparent}
 
       <div class="pagePanel" id="panelAbout">
         <div class="card">
-          <div class="card-title">关于送货单<span class="sub">v1.30 · 单文件网页版，不联网、不装插件</span></div>
+          <div class="card-title">关于送货单<span class="sub">v1.31 · 单文件网页版，不联网、不装插件</span></div>
           <div class="helpText">
             <div style="margin:0 0 8px">开送货单用的一个小工具：左边录单，右边实时预览，按三联纸 214.7×139.8mm 打出来直接能撕下来。</div>
             <div style="margin:0 0 8px">全部功能都在一个 <code>送货单.html</code> 里，双击 <code>启动送货单.bat</code> 会用 Edge 独立小窗口打开；不用装任何软件，也不往网上传数据。</div>
@@ -1110,6 +1110,7 @@ function renderItems(){
   tb.querySelectorAll('.cellInput').forEach(inp=>{
     inp.addEventListener('input', e=>{
       const i=+e.target.dataset.i, k=e.target.dataset.k;
+      ensureRows(i);
       model.items[i][k] = e.target.value;
       e.target.title = e.target.value;
       if(k==='qty') updateTotal();
@@ -1127,6 +1128,8 @@ function renderItems(){
     });
     inp.addEventListener('blur', e=>{
       const i=+e.target.dataset.i, k=e.target.dataset.k;
+      ensureRows(i);
+      commitCell(i, k, e.target.value);
       specComposing = false;
       if(k==='code') autoFill(i, e.target.value.trim());
       if(k==='spec'){ hideSpecPop(); fillBySpec(i, e.target.value); prodRememberRow(i); }
@@ -1144,6 +1147,37 @@ function renderItems(){
   });
   updateTotal();
 }
+/* 表格行与模型行必须一一对应：行号大于模型长度时补齐，
+   避免 model.items[i] 为 undefined 导致输入报错、只留在表格里 */
+function ensureRows(i){
+  while(model.items.length <= i) model.items.push(blankItem());
+  return model.items[i];
+}
+function commitCell(i, k, v){
+  const it = ensureRows(i);
+  if(String(it[k]==null?'':it[k]) === String(v==null?'':v)) return;
+  it[k] = v;
+  updateTotal();
+  refresh();
+}
+/* 保存 / 打印 / 导出 / 自动暂存前，把表格里看得见的值回写模型，
+   保证合计、预览、单据内容永远和表格一致 */
+function syncItemsFromDom(){
+  const inputs = document.querySelectorAll('#itemBody .cellInput');
+  if(!inputs.length) return false;
+  let maxI = -1;
+  inputs.forEach(inp=>{ const i=+inp.dataset.i; if(i>maxI) maxI=i; });
+  ensureRows(maxI);
+  let dirty = false;
+  inputs.forEach(inp=>{
+    const i = +inp.dataset.i, k = inp.dataset.k, it = model.items[i];
+    if(!it) return;
+    if(String(it[k]==null?'':it[k]) !== inp.value){ it[k] = inp.value; dirty = true; }
+  });
+  if(dirty) updateTotal();
+  return dirty;
+}
+
 /* ============ 拖动表头边界调列宽 ============ */
 function startColResize(ci, ev){
   const ths = [...document.querySelectorAll('#itemHead th')].slice(1);
@@ -2109,7 +2143,7 @@ function onPaste(e){
   if(model.items.length===1 && !Object.values(model.items[0]).some(v=>String(v).trim())) model.items=[];
   rows.forEach(r=>model.items.push(r));
   renderItems(); refresh();
-  toast('已导入 '+rows.length+' 行明细');
+  checkPaste(rows);
 }
 function parseTSV(raw){
   const lines = String(raw).replace(/\r\n|\r/g,'\n').split('\n').filter(l=>l.trim());
@@ -2119,13 +2153,21 @@ function parseTSV(raw){
     cells = cells.map(c=>c.trim());
     if(!cells.length) continue;
     if(ln.includes('存货编号') || cells[0]==='序号') continue;
-    if(cells.length>=9 && /^\d+$/.test(cells[0])) cells=cells.slice(1);
-    while(cells.length<8) cells.push('');
-    cells = cells.slice(0,8);
-    const it = {code:cells[0],name:cells[1],spec:cells[2],unit:cells[3],qty:cells[4],proj:cells[5],pin:cells[6],contract:cells[7]};
+    /* 带序号粘贴：首格是 1~3 位纯数字且下一格像存货编号，就剔掉序号列 */
+    if(cells.length>=2 && /^\d{1,3}$/.test(cells[0]) && /^[A-Za-z0-9\-]{4,}$/.test(cells[1])) cells=cells.slice(1);
+    /* 按表格当前显示的列顺序对号入座（以前是固定 8 列顺序，列数和表格不一致就整体错位） */
+    const it = blankItem();
+    tsvCols().forEach((k,i2)=>{ it[k] = cells[i2]==null? '': cells[i2]; });
     if(Object.values(it).some(v=>v)) out.push(it);
   }
   return out;
+}
+function tsvCols(){ return visibleCols().filter(c=>c.k!=='seq').map(c=>c.k); }
+/* 粘贴后自检：有行但数量全空 → 基本是列数和表格对不上 */
+function checkPaste(items){
+  const q = items.reduce((s,it)=>s+num(it.qty),0);
+  toast(q ? ('已导入 '+items.length+' 行，合计数量 '+fmtQty(q))
+          : ('已导入 '+items.length+' 行，但数量列是空的：请按表格当前列顺序粘贴（'+tsvCols().length+' 列），或逐格补数量'));
 }
 
 /* ============ 分页 & 渲染 ============ */
@@ -2392,6 +2434,7 @@ function pageHTML(page, idx, total, P){
 }
 
 function renderPrint(){
+  syncItemsFromDom();
   const P=currentProfile();
   const pages = buildPages();
   // 计算每页起始序号
@@ -2436,7 +2479,7 @@ function applyZoom(){
 let refreshTimer=null;
 function refresh(){
   if(refreshTimer) clearTimeout(refreshTimer);
-  refreshTimer = setTimeout(()=>{ renderPrint(); }, 180);
+  refreshTimer = setTimeout(()=>{ syncItemsFromDom(); renderPrint(); }, 180);
 }
 
 /* ============ 单据操作 ============ */
@@ -2476,14 +2519,18 @@ function ensureNo(){
 }
 
 function collect(){
+  syncItemsFromDom();
   const keys = UI.cols.map(c=>c.k);
-  model.items = model.items.map(it=>{
+  /* 只做输出副本：空行不写进单据，但绝不动 model.items，
+     否则表格里的行号会和模型错位，后面的输入全部落空 */
+  const items = model.items.map(it=>{
     const o={};
     keys.forEach(k=>{ if(k!=='seq') o[k] = String(it[k]==null? '' : it[k]); });
     return o;
   }).filter(it=>Object.values(it).some(v=>String(v||'').trim()));
-  if(!model.items.length) model.items=[blankItem()];
-  return JSON.parse(JSON.stringify(model));
+  const out = JSON.parse(JSON.stringify(model));
+  out.items = items.length ? items : [blankItem()];
+  return out;
 }
 
 function newDoc(){
