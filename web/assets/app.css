@@ -23,7 +23,6 @@ a{color:var(--brand-2);text-decoration:none}
 .login-card .field{margin-bottom:14px}
 .login-note{margin-top:18px;color:var(--muted);font-size:12px;line-height:1.7}
 .login-err{background:#fdecea;color:#a02a1e;border:1px solid #f5c6c1;border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:12px}
-.login-info{background:#eaf2ff;color:#1d4f9c;border:1px solid #c9dcfa;border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:12px}
 .login-switch{margin-top:14px;text-align:center;font-size:12.5px;color:#6b7688}
 .login-switch a{color:#1e4b8f;margin-left:2px}
 .login-alt{display:flex;gap:10px;margin-top:10px}

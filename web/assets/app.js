@@ -67,29 +67,28 @@ async function enterSystem(r, reg) {
   else toast(reg ? '注册成功' : '登录成功');
 }
 
-/* 管理员账号二次确认：第一遍用户名通过后，同一张卡片里再输一遍，两遍一致才发 token */
+/* 管理员账号二次确认：界面和普通登录完全一样，第一遍通过后只回「用户名不存在」，
+   再输入一遍同一个管理员用户名才真正进系统；换别的名字或超时都要从头输两遍。 */
 function renderLogin(msg, mode = 'login', confirm = null) {
   document.body.classList.remove('printing');
   const isConfirm = !!confirm;
   const reg = mode === 'register' && !isConfirm;
-  const alt = isConfirm
-    ? '<button class="btn" type="button" id="toLogin">取消，重新登录</button>'
-    : reg
-      ? '<button class="btn" type="button" id="toLogin">返回登录</button><button class="btn" type="button" id="toGuest">临时游客模式</button>'
-      : '<button class="btn" type="button" id="toRegister">注册新账号</button><button class="btn" type="button" id="toGuest">临时游客模式</button>';
   app.innerHTML = `<div class="login-wrap"><form class="login-card" id="loginForm">
       <div class="login-brand"><div class="login-logo">AC</div><div><h1>CRM系统</h1></div></div>
-      <div class="sub">${isConfirm ? '管理员账号 · 二次确认' : '报价单 · 销售合同 · 送货单 一体化管理'}</div>
-      ${msg ? `<div class="${isConfirm ? 'login-info' : 'login-err'}">${esc(msg)}</div>` : ''}
-      ${isConfirm ? '<div class="login-note" style="margin:0 0 12px">确认是本人操作：请再输入一次刚才的管理员用户名。两次不一致会回到第一步，重新输两遍。</div>' : ''}
-      <div class="field"><label>用户名</label><input class="input" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="${isConfirm ? '再输入一次管理员用户名' : '支持中文，2–24 位'}" autofocus></div>
+      <div class="sub">报价单 · 销售合同 · 送货单 一体化管理</div>
+      ${msg ? `<div class="login-err">${esc(msg)}</div>` : ''}
+      <div class="field"><label>用户名</label><input class="input" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="支持中文，2–24 位" autofocus></div>
       ${reg ? `<div class="field"><label>显示名称</label><input class="input" name="name" placeholder="留空则与用户名相同"></div>
       <div class="field"><label>电话（可选）</label><input class="input" name="phone" placeholder="联系电话"></div>` : ''}
-      <button class="btn primary" style="width:100%;justify-content:center;padding:10px" type="submit">${isConfirm ? '确 认 并 登 录' : (reg ? '注 册 并 登 录' : '登 录')}</button>
-      <div class="login-alt">${alt}</div>
-      <div class="login-note">${isConfirm
-        ? '管理员账号要连续输入两次用户名才能进入，避免别人随手输一次就进到管理端。'
-        : '登录不需要密码，凭用户名识别身份。用户名支持中文、字母、数字、下划线、点或短横。<br>每个人只能看到自己的工作台和单据；注册后默认为业务员，没有系统设置和用户管理；仓库账号只进入仓库打单。'}</div>
+      <button class="btn primary" style="width:100%;justify-content:center;padding:10px" type="submit">${reg ? '注 册 并 登 录' : '登 录'}</button>
+      <div class="login-alt">
+        ${reg
+          ? '<button class="btn" type="button" id="toLogin">返回登录</button>'
+          : '<button class="btn" type="button" id="toRegister">注册新账号</button>'}
+        <button class="btn" type="button" id="toGuest">临时游客模式</button>
+      </div>
+      <div class="login-note">登录不需要密码，凭用户名识别身份。用户名支持中文、字母、数字、下划线、点或短横。<br>
+      每个人只能看到自己的工作台和单据；注册后默认为业务员，没有系统设置和用户管理；仓库账号只进入仓库打单。</div>
     </form></div>`;
   const form = document.getElementById('loginForm');
   form.onsubmit = async (e) => {
@@ -107,7 +106,7 @@ function renderLogin(msg, mode = 'login', confirm = null) {
       if (reg) { body.name = fd.get('name'); body.phone = fd.get('phone'); }
       const r = await api(path, { method: 'POST', body });
       if (r && r.needConfirm) {
-        renderLogin('管理员账号需要二次确认：请再输入一次用户名', 'login', { ticket: r.ticket });
+        renderLogin('用户名不存在，请先注册', 'login', { ticket: r.ticket });
         return;
       }
       await enterSystem(r, reg);

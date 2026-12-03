@@ -53,7 +53,8 @@ export function register(router) {
     if (!u) throw unauthorized('用户名不存在，请先注册');
     if (!u.active) throw unauthorized('账号已停用，请联系管理员');
     if (u.role === 'admin') {
-      return { needConfirm: true, ticket: issueAdminConfirm(u), name: u.name || u.username };
+      /* 页面不暴露「要输两遍」：第一遍照常返回，前端统一显示「用户名不存在」，再输一遍同一用户名才进 */
+      return { needConfirm: true, ticket: issueAdminConfirm(u) };
     }
     return finishLogin(ctx, u);
   }, { auth: false });
@@ -62,16 +63,16 @@ export function register(router) {
   router.post('/api/auth/login/confirm', (ctx) => {
     const ticket = String(ctx.body.ticket || '');
     const p = readAdminConfirm(ticket);
-    if (!p) throw unauthorized('二次确认已超时或已使用，请重新登录');
+    if (!p) throw unauthorized('登录状态已失效，请重新登录');
     const u = get('SELECT * FROM users WHERE id=?', p.uid);
-    if (!u || u.role !== 'admin') throw unauthorized('二次确认已失效，请重新登录');
+    if (!u || u.role !== 'admin') throw unauthorized('登录状态已失效，请重新登录');
     if (!u.active) throw unauthorized('账号已停用，请联系管理员');
     const again = tidyUsernameInput(ctx.body.username);
-    if (!again) throw bad('请再输入一次用户名');
+    if (!again) throw bad('请输入用户名');
     const target = tidyUsernameInput(u.username);
     if (again.toLowerCase() !== target.toLowerCase()) {
       consumeAdminConfirm(ticket);
-      throw unauthorized('两次输入的用户名不一致，请从头重新登录');
+      throw unauthorized('用户名不存在，请先注册');
     }
     consumeAdminConfirm(ticket);
     return finishLogin(ctx, u, '二次确认');
