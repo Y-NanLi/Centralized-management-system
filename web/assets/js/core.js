@@ -165,4 +165,10 @@ function dt(iso, fallback = '—') {
   return d.toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-');
 }
 
-export { state, app, esc, fmt, qtyFmt, today, typeLabel, statusLabel, roleLabel, fileUrl, fileDataUrl, api, toast, modal, confirmBox, cnyUpper, parseHash, rerender, dt, docFileName, withDocFileTitle };
+/* 今日毒鸡汤卡片：工作台与仓库打单页共用，取不到句子时返回空串 */
+function quoteCard(qt) {
+  if (!qt || !qt.text) return '';
+  return `<div class="quote-card"><div class="q-mark">“</div><div class="q-body"><div class="q-text">${esc(qt.text)}</div></div></div>`;
+}
+
+export { state, app, esc, fmt, qtyFmt, today, typeLabel, statusLabel, roleLabel, fileUrl, fileDataUrl, api, toast, modal, confirmBox, cnyUpper, parseHash, rerender, dt, docFileName, withDocFileTitle, quoteCard };

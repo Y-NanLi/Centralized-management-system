@@ -1,5 +1,5 @@
 /* 仓库专用：接收送货单、编辑与打印 */
-import { state, api, esc, fmt, typeLabel, toast, seq, rerender, dt } from '../core.js';
+import { state, api, esc, fmt, typeLabel, toast, seq, rerender, dt, quoteCard } from '../core.js';
 import { view } from '../shell.js';
 
 async function pageWarehouse(q, my) {
@@ -10,6 +10,8 @@ async function pageWarehouse(q, my) {
   const params = new URLSearchParams({ status, page: String(page) });
   if (kw) params.set('q', kw);
   const data = await api('/warehouse/deliveries?' + params.toString());
+  /* 仓库账号首页就是这一页，毒鸡汤也在这显示一句 */
+  const qt = await api('/daily-quote').catch(() => null);
   if (my !== seq) return;
 
   const labels = data.labels || {};
@@ -50,6 +52,7 @@ async function pageWarehouse(q, my) {
     <div class="page-head"><div><h2>仓库打单</h2><div class="desc">${isWh ? '业务员提交送货单后，在这里接收、编辑、打印并完成；列表单击查看、双击编辑；也可以不接收，直接手动新建送货单' : '管理员只读查看仓库队列；单击可查看；接收、编辑、打印和完成由仓库账号操作'}</div></div>
       ${isWh ? '<button class="btn primary" id="btnNewWh" type="button">＋ 新建送货单</button>' : ''}
     </div>
+    ${quoteCard(qt)}
     <div class="stat-grid" style="grid-template-columns:repeat(3,1fr)">
       <div class="stat"><div class="k">待接收</div><div class="v">${data.stats.pending}</div><div class="s">其他用户刚提交的送货单</div><div class="bar"></div></div>
       <div class="stat"><div class="k">处理中</div><div class="v">${data.stats.received}</div><div class="s">已接收，可编辑和打印</div><div class="bar"></div></div>

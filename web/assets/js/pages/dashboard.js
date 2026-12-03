@@ -1,5 +1,5 @@
 /* 工作台 */
-import { state, api, esc, fmt, typeLabel, statusLabel, seq } from '../core.js';
+import { state, api, esc, fmt, typeLabel, statusLabel, seq, quoteCard } from '../core.js';
 import { view } from '../shell.js';
 
 /* ---------------- 工作台 ---------------- */
@@ -53,12 +53,7 @@ async function pageDashboard(q, my) {
     <div class="page-head"><div><h2>${esc(title)}</h2><div class="desc">${desc}</div></div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${ownerOptions}${actions}</div></div>
 
-    ${qt && qt.text ? `<div class="quote-card">
-      <div class="q-mark">“</div>
-      <div class="q-body">
-        <div class="q-text">${esc(qt.text)}</div>
-      </div>
-    </div>` : ''}
+    ${quoteCard(qt)}
 
     <div class="stat-grid">
       <div class="stat"><div class="k">本月单据</div><div class="v">${d.counts.quote + d.counts.contract + d.counts.delivery}</div><div class="s">报价 ${d.counts.quote} · 合同 ${d.counts.contract} · 送货 ${d.counts.delivery}</div><div class="bar"></div></div>
