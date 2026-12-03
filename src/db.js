@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR } from './config.js';
 import { hashPassword } from './password.js';
@@ -209,6 +210,23 @@ CREATE TABLE IF NOT EXISTS term_templates (
   updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_term_templates_owner ON term_templates(owner_id, type);
+
+/* 工作台「今日毒鸡汤」：句子库 + 每人每天一条的发放记录，保证同一个人跨天不重样 */
+CREATE TABLE IF NOT EXISTS quotes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  text TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS quote_daily (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  day TEXT NOT NULL,
+  quote_id INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  UNIQUE(user_id, day)
+);
+CREATE INDEX IF NOT EXISTS idx_quote_daily_user ON quote_daily(user_id);
+CREATE INDEX IF NOT EXISTS idx_quote_daily_day ON quote_daily(day);
 `);
 
 const seeds = [
@@ -225,6 +243,26 @@ if (db.prepare('SELECT COUNT(*) AS c FROM companies').get().c === 0) {
 if (db.prepare('SELECT COUNT(*) AS c FROM users').get().c === 0) {
   db.prepare('INSERT INTO users (username,name,password,role,phone,active,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)')
     .run('admin', '系统管理员', hashPassword('admin123'), 'admin', '', 1, nowISO(), nowISO());
+}
+
+/* ---------- 工作台「今日毒鸡汤」：首次启动把随包的语料灌进库，之后只在库里取 ---------- */
+if (db.prepare('SELECT COUNT(*) AS c FROM quotes').get().c === 0) {
+  try {
+    const seed = JSON.parse(fs.readFileSync(new URL('./data/quotes.json', import.meta.url), 'utf8'));
+    const ins = db.prepare('INSERT OR IGNORE INTO quotes (text, created_at) VALUES (?, ?)');
+    const stamp = nowISO();
+    db.exec('BEGIN');
+    try {
+      for (const t of seed) ins.run(String(t), stamp);
+      db.exec('COMMIT');
+    } catch (e) {
+      db.exec('ROLLBACK');
+      throw e;
+    }
+    console.log(`工作台毒鸡汤语料已导入 ${db.prepare('SELECT COUNT(*) AS c FROM quotes').get().c} 条`);
+  } catch (e) {
+    console.error('毒鸡汤语料导入失败：', e.message);
+  }
 }
 
 /* ---------- v1.7 多用户隔离迁移 ---------- */

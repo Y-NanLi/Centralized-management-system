@@ -7,7 +7,8 @@ async function pageDashboard(q, my) {
   const isAdmin = state.user.role === 'admin';
   const owner = isAdmin ? (q.get('owner') || '') : '';
   const apiPath = '/dashboard' + (owner ? '?owner=' + encodeURIComponent(owner) : '');
-  const d = await api(apiPath);
+  /* 今日毒鸡汤：取不到就不显示这张卡片，不影响工作台其它内容 */
+  const [d, qt] = await Promise.all([api(apiPath), api('/daily-quote').catch(() => null)]);
   if (my !== seq) return;
   const maxAmt = Math.max(...d.trend.map((t) => t.contract_amount), 1);
   const trend = d.trend.map((t) => {
@@ -51,6 +52,14 @@ async function pageDashboard(q, my) {
   const v = view(`
     <div class="page-head"><div><h2>${esc(title)}</h2><div class="desc">${desc}</div></div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${ownerOptions}${actions}</div></div>
+
+    ${qt && qt.text ? `<div class="quote-card">
+      <div class="q-mark">“</div>
+      <div class="q-body">
+        <div class="q-text">${esc(qt.text)}</div>
+        <div class="q-foot">今日毒鸡汤 · 每天一碗，不重样</div>
+      </div>
+    </div>` : ''}
 
     <div class="stat-grid">
       <div class="stat"><div class="k">本月单据</div><div class="v">${d.counts.quote + d.counts.contract + d.counts.delivery}</div><div class="s">报价 ${d.counts.quote} · 合同 ${d.counts.contract} · 送货 ${d.counts.delivery}</div><div class="bar"></div></div>

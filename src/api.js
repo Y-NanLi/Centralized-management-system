@@ -15,6 +15,7 @@ import { register as recycleRoutes } from './routes/recycle.js';
 import { register as costRoutes } from './routes/costs.js';
 import { register as logRoutes } from './routes/logs.js';
 import { register as termRoutes } from './routes/terms.js';
+import { register as quoteRoutes } from './routes/quotes.js';
 
 const router = new Router();
 authRoutes(router);
@@ -31,6 +32,7 @@ recycleRoutes(router);
 costRoutes(router);
 logRoutes(router);
 termRoutes(router);
+quoteRoutes(router);
 setRouter(router);
 
 function readBody(req) {
