@@ -57,7 +57,6 @@ async function pageDashboard(q, my) {
       <div class="q-mark">“</div>
       <div class="q-body">
         <div class="q-text">${esc(qt.text)}</div>
-        <div class="q-foot">今日毒鸡汤 · 每天一碗，不重样</div>
       </div>
     </div>` : ''}
 
