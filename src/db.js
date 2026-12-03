@@ -204,6 +204,7 @@ CREATE TABLE IF NOT EXISTS term_templates (
   type TEXT NOT NULL DEFAULT 'contract',
   payload TEXT NOT NULL DEFAULT '{}',
   owner_id INTEGER,
+  is_default INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -277,6 +278,8 @@ function ensureColumn(table, column, ddl) {
 ensureColumn('documents', 'warehouse_status', "warehouse_status TEXT NOT NULL DEFAULT 'none'");
 /* v1.38.0 成本表新增「品名」：生成报价单时只带 品名 + 配置名称 + 加点后总价 */
 ensureColumn('cost_sheets', 'product_name', "product_name TEXT DEFAULT ''");
+/* v1.44.0 条款模板可设一个「默认」：新建单据时自动套用 */
+ensureColumn('term_templates', 'is_default', 'is_default INTEGER NOT NULL DEFAULT 0');
 ensureColumn('documents', 'warehouse_at', 'warehouse_at TEXT');
 ensureColumn('documents', 'warehouse_by', 'warehouse_by INTEGER');
 ensureColumn('documents', 'warehouse_received_at', 'warehouse_received_at TEXT');

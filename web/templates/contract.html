@@ -1150,6 +1150,12 @@ window.__centralTermsApi = {
     renderTermsEdit(); render(); autoSave();
     return true;
   },
+  /* 条款是否仍是模板自带内容（新建单据时用来判断能不能自动套用默认模板） */
+  isDefault: () => {
+    const a = (st.terms || []).map(t => [String(t.label || ''), String(t.text || ''), t.on !== false]);
+    const b = DEFAULT_TERMS.map(t => [String(t.label || ''), String(t.text || ''), t.on !== false]);
+    return JSON.stringify(a) === JSON.stringify(b);
+  },
 };
 
 /* ==================== 客户 / 货品库 ==================== */

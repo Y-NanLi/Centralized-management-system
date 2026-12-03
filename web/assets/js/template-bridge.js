@@ -546,13 +546,14 @@
         <span class="lbl" style="text-align:left;margin:0">我的条款模板</span>
         <select class="field" id="centralTermPick" style="max-width:220px"></select>
         <button class="btn sm" type="button" id="centralTermApply">套用</button>
+        <button class="btn sm" type="button" id="centralTermDefault">设为默认</button>
         <button class="btn sm" type="button" id="centralTermDelete">删除</button>
       </div>
       <div class="rowline" style="margin-top:6px;flex-wrap:wrap">
         <span class="lbl" style="text-align:left;margin:0">模板名称</span>
         <input class="field" id="centralTermName" style="max-width:220px" placeholder="如：整机标准条款" maxlength="40">
         <button class="btn sm primary" type="button" id="centralTermSave">保存模板</button>
-        <span class="tiny" id="centralTermMsg" style="flex:1;min-width:180px">只有你自己能看到、修改和使用；不选模板时「保存模板」= 新建，选中时 = 覆盖</span>
+        <span class="tiny" id="centralTermMsg" style="flex:1;min-width:180px">只有你自己能看到、修改和使用；默认模板会在新建单据时自动带出，每个类型只有一个默认</span>
       </div>`;
     const title = card.querySelector('.card-title');
     if (title && title.nextSibling) card.insertBefore(bar, title.nextSibling);
@@ -561,14 +562,22 @@
     const pick = bar.querySelector('#centralTermPick');
     const nameInput = bar.querySelector('#centralTermName');
     const msg = bar.querySelector('#centralTermMsg');
+    const defBtn = bar.querySelector('#centralTermDefault');
     const say2 = (t) => { msg.textContent = t; };
     let list = [];
     const current = () => list.find((t) => String(t.id) === String(pick.value)) || null;
 
     function fill() {
       const opts = ['<option value="">（未选择模板）</option>'];
-      list.forEach((t) => opts.push(`<option value="${t.id}">${escTpl(t.name)}</option>`));
+      list.forEach((t) => opts.push(`<option value="${t.id}">${escTpl(t.name)}${t.is_default ? '（默认）' : ''}</option>`));
       pick.innerHTML = opts.join('');
+    }
+
+    function syncDefaultBtn() {
+      const t = current();
+      defBtn.textContent = t && t.is_default ? '取消默认' : '设为默认';
+      defBtn.disabled = !t;
+      defBtn.title = t && t.is_default ? '取消后新建单据不再自动带出这套条款' : '设为默认后，新建单据自动带出这套条款';
     }
 
     async function reload(selectId) {
@@ -577,12 +586,27 @@
       if (selectId) pick.value = String(selectId);
       const t = current();
       nameInput.value = t ? t.name : '';
+      syncDefaultBtn();
     }
 
     pick.addEventListener('change', () => {
       const t = current();
       nameInput.value = t ? t.name : '';
+      syncDefaultBtn();
       say2(t ? `已选「${t.name}」，点「套用」写入当前条款` : '填好名称点「保存」就是新模板');
+    });
+
+    defBtn.addEventListener('click', async () => {
+      const t = current();
+      if (!t) { say2('先在上面的下拉里选一个模板'); return; }
+      try {
+        const next = !t.is_default;
+        await termApi('/term-templates/' + t.id, { method: 'PUT', body: { is_default: next } });
+        await reload(t.id);
+        say2(next
+          ? `「${t.name}」已设为默认，新建${TYPE === 'quote' ? '报价单' : '合同'}时自动带出`
+          : `已取消「${t.name}」的默认，新建单据不再自动带出`);
+      } catch (e) { say2(e.message || '设置失败'); }
     });
 
     bar.querySelector('#centralTermApply').addEventListener('click', () => {
@@ -622,6 +646,19 @@
     });
 
     try { await reload(); } catch (e) { say2('模板读取失败：' + (e.message || '')); }
+
+    /* 新建单据、条款还没被改过时，自动带出默认模板；有草稿且改过条款的保持原样 */
+    try {
+      if (!meta.docId && list.length && typeof termsApi.isDefault === 'function' && termsApi.isDefault()) {
+        const dft = list.find((t) => t.is_default);
+        if (dft && termsApi.apply(dft.payload)) {
+          pick.value = String(dft.id);
+          nameInput.value = dft.name;
+          syncDefaultBtn();
+          say2(`已自动套用默认模板「${dft.name}」，可直接在下面改`);
+        }
+      }
+    } catch { /* 自动套用失败就当没设默认，不影响手动套用 */ }
   }
 
   setTimeout(() => {

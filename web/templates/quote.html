@@ -1075,6 +1075,13 @@ window.__centralTermsApi = {
     renderTermsEdit(); renderEdit(); render(); autoSave();
     return true;
   },
+  /* 条款是否仍是模板自带内容（新建单据时用来判断能不能自动套用默认模板） */
+  isDefault: () => {
+    const d = (st.terms.delivery || '') === '5个工作日';
+    const i = (st.terms.invoice || '') === '以税率13%增值税发票';
+    const e = (Array.isArray(st.terms.extra) ? st.terms.extra : []).filter(x => String(x || '').trim() !== '');
+    return d && i && e.length === 0;
+  },
 };
 
 /* ==================== 预览渲染 ==================== */
