@@ -59,7 +59,7 @@ function renderLogin(msg, mode = 'login') {
       <div class="login-brand"><div class="login-logo">AC</div><div><h1>CRM系统</h1></div></div>
       <div class="sub">报价单 · 销售合同 · 送货单 一体化管理</div>
       ${msg ? `<div class="login-err">${esc(msg)}</div>` : ''}
-      <div class="field"><label>用户名</label><input class="input" name="username" autocomplete="username" placeholder="支持中文，2–24 位" autofocus></div>
+      <div class="field"><label>用户名</label><input class="input" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="支持中文，2–24 位" autofocus></div>
       ${reg ? `<div class="field"><label>显示名称</label><input class="input" name="name" placeholder="留空则与用户名相同"></div>
       <div class="field"><label>电话（可选）</label><input class="input" name="phone" placeholder="联系电话"></div>` : ''}
       <button class="btn primary" style="width:100%;justify-content:center;padding:10px" type="submit">${reg ? '注 册 并 登 录' : '登 录'}</button>
@@ -77,7 +77,7 @@ function renderLogin(msg, mode = 'login') {
     e.preventDefault();
     const fd = new FormData(form);
     const path = reg ? '/auth/register' : '/auth/login';
-    const body = { username: fd.get('username') };
+    const body = { username: String(fd.get('username') || '').trim() };
     if (reg) { body.name = fd.get('name'); body.phone = fd.get('phone'); }
     try {
       const r = await api(path, { method: 'POST', body });

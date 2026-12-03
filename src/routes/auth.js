@@ -4,7 +4,7 @@ import {
   mergeGuestData, clearGuestCookie,
 } from '../auth.js';
 import { bad, unauthorized, str } from '../util.js';
-import { normalizeUsername } from '../username.js';
+import { normalizeUsername, tidyUsernameInput } from '../username.js';
 
 const publicUser = (u) => ({ id: u.id, username: u.username, name: u.name, role: u.role, phone: u.phone });
 
@@ -18,14 +18,28 @@ function consumeGuest(ctx, user) {
 }
 
 export function register(router) {
-  /* 免密码登录：用户名就是身份 */
+  /* 免密码登录：用户名就是身份。
+     手机键盘自动大写、输入法带出全角字母、粘贴带零宽字符/多余空格，都会让「admin」变成
+     「Admin」「ａｄｍｉｎ」「admin 」，第一次提交就匹配不上。这里统一归一化后再按大小写不敏感兜底一轮。 */
   router.post('/api/auth/login', (ctx) => {
-    const username = String(ctx.body.username || '').trim();
-    if (!username) throw bad('请输入用户名');
-    const u = get("SELECT * FROM users WHERE username=? AND role<>'guest'", username);
+    const raw = String(ctx.body.username || '').trim();
+    const tidy = tidyUsernameInput(raw);
+    if (!tidy) throw bad('请输入用户名');
+    const cands = [...new Set([tidy, raw].filter(Boolean))];
+    let u = null;
+    for (const c of cands) {
+      u = get("SELECT * FROM users WHERE username=? AND role<>'guest'", c);
+      if (u) break;
+    }
+    if (!u) {
+      for (const c of cands) {
+        u = get("SELECT * FROM users WHERE lower(username)=lower(?) AND role<>'guest' ORDER BY id LIMIT 1", c);
+        if (u) break;
+      }
+    }
     if (!u) throw unauthorized('用户名不存在，请先注册');
     if (!u.active) throw unauthorized('账号已停用，请联系管理员');
-    audit(u.id, 'login', 'user', username, ctx.req.socket.remoteAddress);
+    audit(u.id, 'login', 'user', u.username, ctx.req.socket.remoteAddress);
     const merged = consumeGuest(ctx, u);
     return { token: signToken(u), user: publicUser(u), merged };
   }, { auth: false });
