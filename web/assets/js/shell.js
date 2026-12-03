@@ -69,6 +69,7 @@ function renderShell() {
   }).join('');
   app.innerHTML = `<div class="shell">
       <aside class="sidebar">
+        <button class="nav-toggle" id="btnNav" type="button" aria-label="菜单" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><g class="ic-menu"><path d="M2 4.5h14M2 9h14M2 13.5h14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></g><g class="ic-x"><path d="M4.2 4.2l9.6 9.6M13.8 4.2l-9.6 9.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></g></svg></button>
         <div class="brand"><div class="brand-mark">AC</div><div class="brand-text"><b>CRM系统</b><span>${isWh ? '仓库打单' : '报价 · 合同 · 送货单'}</span>${ver ? `<i class="brand-ver">${esc(ver)}</i>` : ''}</div></div>
         <nav class="nav">${nav}</nav>
         <div class="userbox">
@@ -88,6 +89,21 @@ function renderShell() {
     if (b) b.onclick = () => { location.hash = '#/login'; };
   } else {
     if (state.onLogout) document.getElementById('btnLogout').onclick = state.onLogout;
+  }
+  /* 手机端：汉堡按钮收起/展开整块导航 */
+  const shellEl = document.querySelector('.shell');
+  const btnNav = document.getElementById('btnNav');
+  if (btnNav && shellEl) {
+    btnNav.onclick = () => {
+      const open = shellEl.classList.toggle('nav-open');
+      btnNav.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+    document.querySelectorAll('.nav a.nav-item').forEach((a) => {
+      a.addEventListener('click', () => {
+        shellEl.classList.remove('nav-open');
+        btnNav.setAttribute('aria-expanded', 'false');
+      });
+    });
   }
   /* 点击分组标题只折叠/展开，不跳转 */
   document.querySelectorAll('[data-navgroup]').forEach((g) => {
