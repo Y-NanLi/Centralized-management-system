@@ -1,5 +1,5 @@
 /* 集中管理系统 前端入口（零构建，原生 ES Module） */
-import { app, state, api, esc, toast, parseHash, nextSeq } from './js/core.js';
+import { app, state, api, esc, toast, modal, parseHash, nextSeq } from './js/core.js';
 import { loadBase, renderShell } from './js/shell.js';
 import { pageDashboard } from './js/pages/dashboard.js';
 import { pageDocs, pageDocDetail } from './js/pages/documents.js';
@@ -105,6 +105,43 @@ function renderLogin(msg, mode = 'login') {
 }
 
 /* ---------------- 游客身份 ---------------- */
+/* 进游客模式先弹一次说明：讲清游客和注册账号（业务员）的差别，把注册这条路摆明白 */
+function showGuestTip(user) {
+  const name = (user && (user.name || user.username)) || '游客';
+  const cell = 'padding:8px 10px;border-top:1px solid #eef2f7;vertical-align:top';
+  const m = modal({
+    title: '你正在使用临时游客模式',
+    wide: true,
+    body: `<p style="margin:0 0 10px;line-height:1.8">不用注册就能开单、打印、导出，当前身份是 <b>${esc(name)}</b>。
+        但游客是<b>临时身份</b>，数据跟着这台浏览器走，建议先注册一个账号再用。</p>
+      <table style="width:100%;border-collapse:collapse;font-size:13px;border:1px solid #e5eaf1;border-radius:8px;overflow:hidden">
+        <thead><tr style="background:#f5f8fc;color:#54637a">
+          <th style="text-align:left;padding:8px 10px;font-weight:600">对比项</th>
+          <th style="text-align:left;padding:8px 10px;font-weight:600">游客模式（你现在）</th>
+          <th style="text-align:left;padding:8px 10px;font-weight:600">注册账号（默认业务员）</th>
+        </tr></thead>
+        <tbody>
+          <tr><td style="${cell};color:#54637a">数据存在哪</td><td style="${cell}">只跟<b>这台浏览器的游客身份</b>绑定</td><td style="${cell}">跟<b>账号</b>绑定，存在服务器上</td></tr>
+          <tr><td style="${cell};color:#54637a">换电脑 / 换浏览器 / 清缓存</td><td style="${cell};color:#b45309">找不到，等于丢失</td><td style="${cell}">任何设备输用户名就能看到全部</td></tr>
+          <tr><td style="${cell};color:#54637a">能做的事</td><td style="${cell}">开单、打印、导出、客户、货品、文件、条款模板</td><td style="${cell}">和游客<b>完全一样</b>，另外数据可长期保留</td></tr>
+          <tr><td style="${cell};color:#54637a">系统设置 / 用户管理 / 系统日志</td><td style="${cell}">不能</td><td style="${cell}">不能（这三项只有管理员有）</td></tr>
+          <tr><td style="${cell};color:#54637a">电子章、仓库打单</td><td style="${cell}">不能</td><td style="${cell}">电子章可上传自己的章；仓库打单只归仓库账号，业务员也进不去</td></tr>
+          <tr><td style="${cell};color:#54637a">成员身份</td><td style="${cell}">临时，管理员在「用户管理 → 临时游客」里能看到这个 ID 和数据量</td><td style="${cell}">正式成员，出现在成员列表里</td></tr>
+        </tbody>
+      </table>
+      <p style="margin:12px 0 0;line-height:1.8;color:#3d4a5c">注册只要填一个用户名，<b>不用密码</b>。注册后，这台浏览器里已经录好的单据、客户、货品、文件会<b>自动并入新账号</b>，一条都不会丢。</p>`,
+    footer: `<button class="btn" data-close>先随便看看</button><button class="btn primary" id="tipRegister">注册账号，保存这些数据</button>`,
+  });
+  const go = m.root.querySelector('#tipRegister');
+  if (go) go.onclick = () => {
+    m.close();
+    state.token = ''; state.user = null; state.owners = [];
+    localStorage.removeItem('token');
+    history.replaceState(null, '', '#/login');
+    renderLogin('', 'register');
+  };
+}
+
 async function startGuest() {
   try {
     const r = await api('/auth/guest');
@@ -115,7 +152,8 @@ async function startGuest() {
     renderShell();
     history.replaceState(null, '', '#/dashboard');
     route();
-    toast(`临时游客模式：你的游客 ID 是「${r.user.name}」，数据只保存在本浏览器对应的游客身份，建议注册账号长期保存`);
+    toast(`已进入临时游客模式，游客 ID：${r.user.name}`);
+    showGuestTip(r.user);
   } catch (err) {
     app.innerHTML = `<div class="login-wrap"><div class="login-card">
       <div class="login-brand"><div class="login-logo">AC</div><div><h1>CRM系统</h1></div></div>
