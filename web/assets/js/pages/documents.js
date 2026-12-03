@@ -171,9 +171,9 @@ async function pageDocs(q, my) {
           <div class="search"><input class="input" name="q" value="${esc(kw)}" placeholder="单号 / 客户 / 标题"></div>
           <select class="input" name="quick" title="快捷筛选">${quickOpts}</select>
           <div class="df-dates">
-            <div class="df-date ${from ? '' : 'empty'}"><input class="input" type="date" name="from" value="${esc(from)}" title="开始日期"><span class="df-ph">开始日期</span></div>
+            <div class="df-date ${from ? '' : 'is-empty'}"><input class="input" type="date" name="from" value="${esc(from)}" title="开始日期"><span class="df-ph">开始日期</span></div>
             <span class="df-tilde">至</span>
-            <div class="df-date ${to ? '' : 'empty'}"><input class="input" type="date" name="to" value="${esc(to)}" title="结束日期"><span class="df-ph">结束日期</span></div>
+            <div class="df-date ${to ? '' : 'is-empty'}"><input class="input" type="date" name="to" value="${esc(to)}" title="结束日期"><span class="df-ph">结束日期</span></div>
           </div>
           <select class="input" name="customer_id" title="按客户筛选">${customerOpts}</select>
           <select class="input" name="status"><option value="">全部状态</option>${statusOpts}</select>
@@ -234,7 +234,7 @@ async function pageDocs(q, my) {
   /* 日期框空值时藏掉浏览器自带的 mm/dd/yyyy 段，改用中文占位；聚焦后恢复原生输入 */
   const syncDatePh = () => {
     fDoc.querySelectorAll('.df-date').forEach((w) => {
-      w.classList.toggle('empty', !w.querySelector('input').value);
+      w.classList.toggle('is-empty', !w.querySelector('input').value);
     });
   };
   fDoc.querySelectorAll('.df-date input').forEach((inp) => {
