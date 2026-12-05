@@ -136,7 +136,7 @@ async function pageFinance(q, my) {
       <table class="tb">
         <thead>${head}</thead>
         <tbody>${body || `<tr><td colspan="${cols}"><div class="empty"><b>${tab === 'ar' ? '还没有应收记录' : '还没有回款记录'}</b>${
-          tab === 'ar' ? '可以点「从合同导入应收」把已签合同的金额一次带过来，也可以手工新增' : '收到客户货款后在这里记一笔，会自动冲抵对应的应收'}</div></td></tr>`}</tbody>
+          tab === 'ar' ? '合同改成「交货中」或「已完成」后，点「从合同导入应收」把金额一次带过来，也可以手工新增' : '收到客户货款后在这里记一笔，会自动冲抵对应的应收'}</div></td></tr>`}</tbody>
       </table>
       ${list.length ? `<div class="tiny" style="padding:8px 4px 0">共 ${list.length} 条${tab === 'ar' ? ' · 未结清的排在前面，同状态按约定回款日先后' : ''}</div>` : ''}
     </div>`, 'finance', '应收 · 回款');
@@ -442,7 +442,7 @@ async function importForm() {
     title: '从合同生成应收',
     wide: true,
     body: cands.length
-      ? `<p class="tiny" style="margin:0 0 10px;line-height:1.7">这里只列<b>已签订 / 交货中 / 已完成</b>且还没生成过应收的合同（草稿和已取消的不显示，金额为 0 的跳过）。勾选后一键生成，金额取合同金额，约定回款日留空，之后可以在台账里逐张补。</p>
+      ? `<p class="tiny" style="margin:0 0 10px;line-height:1.7">这里只列<b>交货中 / 已完成</b>且还没生成过应收的合同。签了还没交货的（草稿、已签订）先不生成，等状态改成「交货中」或「已完成」再来导入；已取消的不列，金额为 0 的跳过。生成后金额取合同金额，约定回款日留空，之后可以在台账里逐张补。</p>
         <div style="max-height:52vh;overflow:auto"><table class="tb"><colgroup><col style="width:40px"><col><col style="width:190px"><col style="width:110px"><col style="width:100px"></colgroup>
         <thead><tr><th><input type="checkbox" id="impAll" checked></th><th>合同</th><th>客户</th><th class="right">金额</th><th>日期</th></tr></thead>
         <tbody>${cands.map((d) => `<tr>

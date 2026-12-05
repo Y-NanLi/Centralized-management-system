@@ -182,12 +182,13 @@ export function register(router) {
     return list;
   }, { roles: ROLES });
 
-  /* 可导入的合同：只认已签订的（草稿还没签、取消的不算应收），有金额、有客户、还没生成过应收。
-     必须排在 /api/receivables/:id 前面，否则 contract-candidates 会被当成 id。 */
+  /* 可导入的合同：只认「交货中 / 已完成」——签了还没交货的合同先在工作台待跟进里盯着，交货了才形成应收。
+     还要求有金额、有客户、还没生成过应收。必须排在 /api/receivables/:id 前面，
+     否则 contract-candidates 会被当成 id。 */
   router.get('/api/receivables/contract-candidates', (ctx) => {
     const owner = requestedOwner(ctx.user, ctx.query);
     const where = [`d.type='contract'`, 'd.deleted_at IS NULL',
-      `d.status IN ('signed','delivering','completed')`, 'd.amount>0', 'd.customer_id IS NOT NULL',
+      `d.status IN ('delivering','completed')`, 'd.amount>0', 'd.customer_id IS NOT NULL',
       'NOT EXISTS (SELECT 1 FROM receivables r WHERE r.document_id=d.id AND r.deleted_at IS NULL)'];
     const params = [];
     if (owner) { where.push('d.owner_id=?'); params.push(owner); }
@@ -258,7 +259,7 @@ export function register(router) {
     const ids = Array.isArray(b.ids) ? b.ids.map((x) => num(x)).filter(Boolean) : [];
     const owner = requestedOwner(ctx.user, ctx.query);
     const where = [`d.type='contract'`, 'd.deleted_at IS NULL',
-      `d.status IN ('signed','delivering','completed')`, 'd.amount>0', 'd.customer_id IS NOT NULL',
+      `d.status IN ('delivering','completed')`, 'd.amount>0', 'd.customer_id IS NOT NULL',
       'NOT EXISTS (SELECT 1 FROM receivables r WHERE r.document_id=d.id AND r.deleted_at IS NULL)'];
     const params = [];
     if (ids.length) { where.push(`d.id IN (${ids.map(() => '?').join(',')})`); params.push(...ids); }

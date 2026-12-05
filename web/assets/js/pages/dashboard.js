@@ -68,14 +68,14 @@ async function pageDashboard(q, my) {
       <div class="stat"><div class="k">本月单据</div><div class="v">${d.counts.quote + d.counts.contract + d.counts.delivery}</div><div class="s">报价 ${d.counts.quote} · 合同 ${d.counts.contract} · 送货 ${d.counts.delivery}</div><div class="bar"></div></div>
       <div class="stat alt"><div class="k">合同金额（累计）</div><div class="v">￥${fmt(d.amount.contract)}</div><div class="s">报价累计 ￥${fmt(d.amount.quote)}</div><div class="bar"></div></div>
       <div class="stat"><div class="k">客户 / 货品</div><div class="v">${d.customers} / ${d.products}</div><div class="s">${owner || !isAdmin ? '本人名下客户与货品' : '全部成员客户与货品'}</div><div class="bar"></div></div>
-      <div class="stat"><div class="k">待跟进</div><div class="v">${d.tasks.quote_no_contract.length + d.tasks.contract_no_delivery.length}</div><div class="s">报价未转合同 ${d.tasks.quote_no_contract.length} · 合同未送货 ${d.tasks.contract_no_delivery.length}</div><div class="bar"></div></div>
+      <div class="stat"><div class="k">待跟进</div><div class="v">${d.tasks.quote_no_contract.length + d.tasks.contract_no_delivery.length}</div><div class="s">报价未转合同 ${d.tasks.quote_no_contract.length} · 合同待跟进 ${d.tasks.contract_no_delivery.length}</div><div class="bar"></div></div>
     </div>
 
     <div class="dash-grid">
       <div class="card"><h3>近 6 个月合同金额</h3><div class="card-sub">按合同日期统计，已取消的不计</div><div class="trend">${trend}</div></div>
-      <div class="card"><h3>待跟进</h3><div class="card-sub">报价还没转合同、合同签了还没送货</div>
+      <div class="card"><h3>待跟进</h3><div class="card-sub">报价还没转合同；合同只要没取消都列在这里（草稿、已签订、交货中、已完成），方便逐个盯</div>
         <div class="task-list">${taskHtml(d.tasks.quote_no_contract, '没有待转合同的报价单')}</div>
-        <div class="task-list" style="margin-top:8px">${taskHtml(d.tasks.contract_no_delivery, '没有待送货的合同')}</div>
+        <div class="task-list" style="margin-top:8px">${taskHtml(d.tasks.contract_no_delivery, '没有待跟进的合同')}</div>
       </div>
     </div>
 

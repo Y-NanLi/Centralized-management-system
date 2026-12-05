@@ -53,7 +53,7 @@ export function register(router) {
         ORDER BY d.id DESC LIMIT 8`, ...p)),
       contract_no_delivery: withDays(all(`SELECT d.id,d.doc_no,d.doc_date,d.amount,c.name AS customer_name FROM documents d
         LEFT JOIN customers c ON c.id=d.customer_id
-        WHERE d.type='contract' AND d.status IN ('signed','delivering')${own} AND NOT EXISTS (SELECT 1 FROM documents x WHERE x.parent_id=d.id AND x.type='delivery' AND x.deleted_at IS NULL)
+        WHERE d.type='contract' AND d.status<>'canceled'${own}
         ORDER BY d.id DESC LIMIT 8`, ...p)),
     };
 
