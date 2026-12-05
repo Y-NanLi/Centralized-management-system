@@ -649,13 +649,14 @@ function stampForm(doc, mode, stamps) {
       const localIdx = idx % MAX;
       const count = Math.min(MAX, n - g * MAX);
       const slice = Math.max(2, wPx / count);
-      const stepPx = groups > 1
-        ? Math.min(hPx * 0.55, Math.max(2, (st.H - 12 - hPx) / (groups - 1)))
-        : 0;
+      /* 与后端同一套布局：整组定位、每枚严格等距；页数太多放不下时按最大可容纳间距整体压缩，
+         不单独夹某一枚，避免台阶忽大忽小 */
+      const span = Math.max(0, st.H - 4 - hPx);
+      const stepPx = groups > 1 ? Math.min(hPx * 0.55, span / (groups - 1)) : 0;
       const blockH = hPx + (groups - 1) * stepPx;
       /* 与后端同一套坐标：PDF 的 y 从页底算，这里翻成 CSS 的 top（从页顶算） */
       const yCenter = st.y * st.H;
-      const yStart = Math.min(Math.max(yCenter - hPx / 2, 6), Math.max(6, st.H - 6 - blockH));
+      const yStart = Math.min(Math.max(yCenter - hPx / 2, 2), Math.max(2, st.H - 2 - blockH));
       const blockTop = st.H - (yStart + blockH);
       stampBox.style.width = slice + 'px';
       stampBox.style.height = hPx + 'px';

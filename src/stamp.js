@@ -50,31 +50,32 @@ export async function stampPdf(o) {
     const n = to - from + 1;
     const side = o.side === 'left' ? 'left' : 'right';
     /* 一枚章最多切 15 条：再多每条就窄成一条线，字看不清。
-       超过 15 页时自动再起一枚章，垂直位置逐级下移，形成阶梯状排布。 */
+       超过 15 页时自动再起一枚章，垂直位置逐级错开成阶梯。
+       布局要点：整组一起定位，每枚之间严格等距；绝不单独夹某一枚，
+       否则靠近纸张上下边的章会被单独夹住，台阶就忽大忽小。 */
     const MAX_PER_STAMP = 15;
     const groups = Math.ceil(n / MAX_PER_STAMP);
-    const { height: ph0 } = pages[from - 1].getSize();
-
-    let stepY = height * 0.55;                        // 阶梯步长：章高的 55%
-    let blockH = height + (groups - 1) * stepY;
-    const maxBlock = Math.max(height, ph0 - 12);      // 整组章不超出纸张上下边
-    if (groups > 1 && blockH > maxBlock) {
-      stepY = Math.max(2, (maxBlock - height) / (groups - 1));
-      blockH = height + (groups - 1) * stepY;
-    }
-    const yCenter = clamp(o.y == null ? 0.5 : o.y, 0, 1) * ph0;
-    const yStart = clamp(yCenter - height / 2, 6, Math.max(6, ph0 - 6 - blockH));
+    /* 多页尺寸不一致时按最矮的那页算，保证每一枚都落在纸内 */
+    let pageH = Infinity;
+    for (let p = from - 1; p < to; p += 1) pageH = Math.min(pageH, pages[p].getSize().height);
+    const span = Math.max(0, pageH - 4 - height);           // 章在页内可移动的跨度
+    const GAP_RATIO = 0.55;                                  // 台阶间距 = 章高的 55%
+    let stepY = groups > 1 ? Math.min(height * GAP_RATIO, span / (groups - 1)) : 0;
+    if (!(stepY > 0)) stepY = 0;
+    const blockH = height + (groups - 1) * stepY;
+    const yCenter = clamp(o.y == null ? 0.5 : o.y, 0, 1) * pageH;
+    const yStart = clamp(yCenter - height / 2, 2, Math.max(2, pageH - 2 - blockH));
 
     const groupsInfo = [];
     for (let g = 0; g < groups; g += 1) {
       const offset = g * MAX_PER_STAMP;
       const count = Math.min(MAX_PER_STAMP, n - offset);
       const slice = width / count;
+      const y0 = yStart + g * stepY;
       for (let i = 0; i < count; i += 1) {
         const page = pages[from - 1 + offset + i];
-        const { width: pw, height: ph } = page.getSize();
+        const { width: pw } = page.getSize();
         const x0 = side === 'right' ? pw - width : 0;
-        const y0 = clamp(yStart + g * stepY, 2, Math.max(2, ph - height - 2));
         const x1 = x0 + i * slice;
         const x2 = x1 + slice;
         page.pushOperators(
@@ -85,9 +86,9 @@ export async function stampPdf(o) {
         page.drawImage(img, { x: x0, y: y0, width, height, rotate: degrees(rotate) });
         page.pushOperators(popGraphicsState());
       }
-      groupsInfo.push({ from: from + offset, to: from + offset + count - 1, y: yStart + g * stepY });
+      groupsInfo.push({ from: from + offset, to: from + offset + count - 1, y: Number(y0.toFixed(2)) });
     }
-    info = { mode: 'seam', pages: n, from, to, side, stamps: groups, groups: groupsInfo };
+    info = { mode: 'seam', pages: n, from, to, side, stamps: groups, step: Number(stepY.toFixed(2)), groups: groupsInfo };
   } else {
     const pageNo = clamp(o.page || total, 1, total);
     const page = pages[pageNo - 1];
