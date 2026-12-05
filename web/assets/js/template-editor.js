@@ -34,7 +34,8 @@ function contractState(ed, company) {
     taxRate: p.taxRate == null ? 13 : p.taxRate,
     company: key,
     logoOn: p.showLogo === true,
-    cust: p.cust || { name: '', addr: '', rep: '', phone: '' },
+    /* _def 让模板知道这两个值来自个人默认，选了客户档案就该被替换 */
+    cust: { ...(p.cust || { name: '', addr: '', rep: '', phone: '' }), _def: { phone: p._def_phone || '', addr: p._def_addr || '' } },
     self: p.self || { name: company.name, addr: company.addr, rep: company.rep, phone: company.phone, fax: company.fax },
     items: Array.isArray(p.items) && p.items.length ? p.items : [{ name: '', spec: '', qty: '', price: '' }],
     terms: p.terms,

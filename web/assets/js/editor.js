@@ -35,14 +35,24 @@ function blankItem(type) {
 
 async function pageDocNew(q, my) {
   const type = state.user.role === 'warehouse' ? 'delivery' : (q.get('type') || 'quote');
-  const company = state.companies[0];
+  const me = state.user || {};
+  /* 个人中心设的默认公司抬头；没设或已删除就退回第一个 */
+  const defCo = me.def_company ? state.companies.find((c) => c.id === Number(me.def_company)) : null;
+  const company = defCo || state.companies[0];
   const payload = blankPayload(type, company);
   const noPreview = await api(`/number/next?type=${type}&company_id=${company.id}`);
   if (my !== seq) return;
   payload.no = noPreview.doc_no;
   if (type === 'delivery') {
-    payload.maker = state.user.name || state.user.username || '';
-    payload.agent = '';
+    payload.maker = me.name || me.username || '';
+    payload.agent = me.def_agent || '';
+  }
+  /* 常用收货地址 / 电话先垫在客户栏：报价单没有地址栏，只有合同有；之后选了客户档案，凡还是这两个默认值的会被客户资料替换 */
+  if (payload.cust) {
+    if (type === 'contract' && me.def_addr) payload.cust.addr = me.def_addr;
+    if (me.phone) payload.cust.phone = me.phone;
+    payload._def_addr = me.def_addr || '';
+    payload._def_phone = me.phone || '';
   }
   const ed = { id: 0, type, payload, status: 'draft', doc_date: today(), doc_no: noPreview.doc_no, title: '', remark: '', company_id: company.id };
   if (!q.get('classic')) { openTemplateEditor(ed); return; }
@@ -483,8 +493,10 @@ function openEditor(ed) {
     const hit = state.customers.find((x) => x.name === name);
     if (hit) {
       if (!p.cust.contact && (hit.contact || hit.rep)) { p.cust.contact = hit.contact || hit.rep; v.querySelector('#custContact').value = p.cust.contact; }
-      if (!p.cust.phone && hit.phone) { p.cust.phone = hit.phone; v.querySelector('#custPhone').value = hit.phone; }
-      if (!p.cust.addr && hit.addr) { p.cust.addr = hit.addr; v.querySelector('#custAddr').value = hit.addr; }
+      /* 电话 / 地址还是个人默认值（或空的）时，以客户档案为准；用户自己改过的不动 */
+      const stillDefault = (val, def) => !val || (def && String(val) === String(def));
+      if (stillDefault(p.cust.phone, p._def_phone) && hit.phone) { p.cust.phone = hit.phone; v.querySelector('#custPhone').value = hit.phone; }
+      if (stillDefault(p.cust.addr, p._def_addr) && hit.addr) { p.cust.addr = hit.addr; v.querySelector('#custAddr').value = hit.addr; }
     }
     schedulePreview();
   };

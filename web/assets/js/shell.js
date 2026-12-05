@@ -147,15 +147,22 @@ function setNav(key, crumb) {
 }
 
 
-/* 头像变了只换侧栏那一个圆形头像，不整壳重绘，菜单展开状态和滚动位置都不动 */
-function refreshAvatar() {
+/* 头像或名字变了：只换侧栏那两处，不整壳重绘，菜单展开状态和滚动位置都不动 */
+function refreshUserBox() {
+  if (!state.user) return;
   const el = document.getElementById('btnMe');
-  if (!el || !state.user) return;
-  const has = !!state.user.avatar;
-  el.classList.toggle('has-img', has);
-  el.innerHTML = has
-    ? `<img src="${esc(avatarUrl(state.user.id, state.user.avatar))}" alt="${esc(state.user.name || state.user.username)}">`
-    : esc((state.user.name || state.user.username || '?').slice(0, 1));
+  if (el) {
+    const has = !!state.user.avatar;
+    el.classList.toggle('has-img', has);
+    el.innerHTML = has
+      ? `<img src="${esc(avatarUrl(state.user.id, state.user.avatar))}" alt="${esc(state.user.name || state.user.username)}">`
+      : esc((state.user.name || state.user.username || '?').slice(0, 1));
+  }
+  const who = document.getElementById('whoMe');
+  if (who) {
+    const isGuest = state.user.role === 'guest';
+    who.innerHTML = `<b>${esc(state.user.name || state.user.username)}</b><span>${esc(roleLabel(state.user.role))}${isGuest ? ' · 免登录' : ''}</span>`;
+  }
 }
 
 function view(html, navKey, crumb) {
@@ -167,4 +174,4 @@ function view(html, navKey, crumb) {
 }
 
 
-export { loadBase, NAV, renderShell, setNav, view, refreshAvatar };
+export { loadBase, NAV, renderShell, setNav, view, refreshUserBox };

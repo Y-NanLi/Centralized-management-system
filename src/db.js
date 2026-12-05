@@ -318,6 +318,14 @@ ensureColumn('documents', 'warehouse_status', "warehouse_status TEXT NOT NULL DE
 ensureColumn('users', 'skin', "skin TEXT NOT NULL DEFAULT 'blue'");
 /* v1.61.0 个人中心：自定义头像，存 data/avatars 下的文件名（空表示用姓名首字） */
 ensureColumn('users', 'avatar', 'avatar TEXT');
+/* v1.62.0 个人中心：开单默认值（默认公司抬头 / 常用收货地址 / 默认经办人） */
+ensureColumn('users', 'def_company', 'def_company INTEGER');
+ensureColumn('users', 'def_addr', 'def_addr TEXT');
+ensureColumn('users', 'def_agent', 'def_agent TEXT');
+/* v1.62.0 个人中心：界面偏好 —— 字号 normal/large、表格密度 normal/compact、登录后默认落地页 */
+ensureColumn('users', 'ui_font', "ui_font TEXT NOT NULL DEFAULT 'normal'");
+ensureColumn('users', 'ui_density', "ui_density TEXT NOT NULL DEFAULT 'normal'");
+ensureColumn('users', 'ui_landing', "ui_landing TEXT NOT NULL DEFAULT ''");
 /* v1.38.0 成本表新增「品名」：生成报价单时只带 品名 + 配置名称 + 加点后总价 */
 ensureColumn('cost_sheets', 'product_name', "product_name TEXT DEFAULT ''");
 /* v1.44.0 条款模板可设一个「默认」：新建单据时自动套用 */

@@ -1281,9 +1281,12 @@ function custApply(name) {
   const c = clients[name];
   if (!c) return;
   st.cust.name = name;
-  // 只补空着的字段，已经手填过的不覆盖
+  // 只补空着的字段，已经手填过的不覆盖；个人中心设的默认地址 / 电话允许被客户档案替换
+  const dft = (st.cust && st.cust._def) || {};
   ['addr', 'rep', 'phone'].forEach(k => {
-    if (!String(st.cust[k] || '').trim() && c[k]) st.cust[k] = c[k];
+    const cur = String(st.cust[k] || '').trim();
+    const isDefault = cur && dft[k] && cur === String(dft[k]).trim();
+    if ((!cur || isDefault) && c[k]) st.cust[k] = c[k];
   });
   syncForm(); render(); autoSave();
   custPopHide();
@@ -1327,8 +1330,11 @@ $('#custNameInput').addEventListener('change', () => {
   const name = String(st.cust.name || '').trim();
   const c = clients[name];
   if (!c) return;
+  const dft2 = (st.cust && st.cust._def) || {};
   ['addr', 'rep', 'phone'].forEach(k => {
-    if (!String(st.cust[k] || '').trim() && c[k]) st.cust[k] = c[k];
+    const cur = String(st.cust[k] || '').trim();
+    const isDefault = cur && dft2[k] && cur === String(dft2[k]).trim();
+    if ((!cur || isDefault) && c[k]) st.cust[k] = c[k];
   });
   syncForm(); render(); autoSave();
 });

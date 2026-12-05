@@ -35,7 +35,7 @@ export function setGuestCookie(res, id, clear = false) {
 
 export function guestUser(id) {
   if (!UUID_RE.test(String(id || ''))) return null;
-  const u = get("SELECT id,username,name,role,phone,active,skin,avatar,last_seen_at FROM users WHERE username=? AND role='guest'", 'guest:' + id);
+  const u = get("SELECT id,username,name,role,phone,active,skin,avatar,def_company,def_addr,def_agent,ui_font,ui_density,ui_landing,last_seen_at FROM users WHERE username=? AND role='guest'", 'guest:' + id);
   return u && u.active ? u : null;
 }
 
@@ -56,7 +56,7 @@ export function getOrCreateGuest(req, res) {
   }
   const id = old || crypto.randomUUID();
   const username = 'guest:' + id;
-  let existing = get("SELECT id,username,name,role,phone,active,skin,avatar FROM users WHERE username=?", username);
+  let existing = get("SELECT id,username,name,role,phone,active,skin,avatar,def_company,def_addr,def_agent,ui_font,ui_density,ui_landing FROM users WHERE username=?", username);
   if (!existing) {
     /* 名称里带短码，管理员在成员列表/单据制单人里能区分不同游客；短码重复时加长 */
     let name = guestLabel(username);
@@ -67,7 +67,7 @@ export function getOrCreateGuest(req, res) {
       run('INSERT INTO users (username,name,password,role,phone,active,created_at,updated_at,last_seen_at) VALUES (?,?,?,?,?,1,?,?,?)',
         username, name, hashPassword(crypto.randomUUID()), 'guest', '', nowISO(), nowISO(), nowISO());
     } catch { /* 并发下重查 */ }
-    existing = get("SELECT id,username,name,role,phone,active,skin,avatar FROM users WHERE username=?", username);
+    existing = get("SELECT id,username,name,role,phone,active,skin,avatar,def_company,def_addr,def_agent,ui_font,ui_density,ui_landing FROM users WHERE username=?", username);
   }
   setGuestCookie(res, id);
   return existing;
@@ -183,7 +183,7 @@ function tokenFrom(req, url) {
 export function currentUser(req, res, url) {
   const p = verifyToken(tokenFrom(req, url));
   if (p) {
-    const u = get('SELECT id,username,name,role,phone,active,skin,avatar FROM users WHERE id=?', p.uid);
+    const u = get('SELECT id,username,name,role,phone,active,skin,avatar,def_company,def_addr,def_agent,ui_font,ui_density,ui_landing FROM users WHERE id=?', p.uid);
     if (u && u.active && u.role !== 'guest') return u;
   }
   const gid = guestCookieId(req);

@@ -10,7 +10,20 @@ import {
 import { bad, unauthorized, notFound, str } from '../util.js';
 import { normalizeUsername, tidyUsernameInput } from '../username.js';
 
-const publicUser = (u) => ({ id: u.id, username: u.username, name: u.name, role: u.role, phone: u.phone, skin: u.skin || 'blue', avatar: u.avatar || '' });
+const publicUser = (u) => ({
+  id: u.id, username: u.username, name: u.name, role: u.role, phone: u.phone,
+  skin: u.skin || 'blue', avatar: u.avatar || '',
+  /* 开单默认值 */
+  def_company: u.def_company || 0, def_addr: u.def_addr || '', def_agent: u.def_agent || '',
+  /* 界面偏好 */
+  ui_font: u.ui_font || 'normal', ui_density: u.ui_density || 'normal', ui_landing: u.ui_landing || '',
+});
+
+/* 界面偏好白名单：字号、密度、落地页，非法值一律回默认 */
+const UI_FONTS = ['normal', 'large'];
+const UI_DENSITIES = ['normal', 'compact'];
+const UI_LANDINGS = ['', '/dashboard', '/docs', '/customers', '/files', '/warehouse'];
+const pickOne = (v, list, def) => (list.includes(String(v || '')) ? String(v || '') : def);
 
 /* 头像：只存 data/avatars 下的一张图，不进文件库；换新图时把旧图删掉 */
 const AVATAR_MAX = 4 * 1024 * 1024;
@@ -157,6 +170,69 @@ export function register(router) {
     run('UPDATE users SET skin=?, updated_at=? WHERE id=?', skin, new Date().toISOString(), ctx.user.id);
     audit(ctx.user.id, 'update', 'user', `皮肤 ${skin}`, ctx.req.socket.remoteAddress);
     return { skin };
+  });
+
+  /* 个人资料：只改自己的显示名和电话，用户名是登录标识不在这里改 */
+  router.put('/api/auth/profile', (ctx) => {
+    const name = str(ctx.body.name, 40);
+    const phone = str(ctx.body.phone, 60);
+    run('UPDATE users SET name=?, phone=?, updated_at=? WHERE id=?', name, phone, new Date().toISOString(), ctx.user.id);
+    audit(ctx.user.id, 'update', 'user', `资料 ${name || ctx.user.username}`, ctx.req.socket.remoteAddress);
+    return publicUser(get('SELECT * FROM users WHERE id=?', ctx.user.id));
+  });
+
+  /* 开单默认值 + 界面偏好：一次保存，字段都在服务端兜底校验 */
+  router.put('/api/auth/prefs', (ctx) => {
+    const u = get('SELECT * FROM users WHERE id=?', ctx.user.id);
+    const companyId = Number(ctx.body.def_company) || 0;
+    const company = companyId ? get('SELECT id FROM companies WHERE id=?', companyId) : null;
+    const def_company = company ? companyId : 0;
+    const def_addr = str(ctx.body.def_addr, 120);
+    const def_agent = str(ctx.body.def_agent, 40);
+    const ui_font = pickOne(ctx.body.ui_font, UI_FONTS, u.ui_font || 'normal');
+    const ui_density = pickOne(ctx.body.ui_density, UI_DENSITIES, u.ui_density || 'normal');
+    const ui_landing = pickOne(ctx.body.ui_landing, UI_LANDINGS, u.ui_landing || '');
+    run('UPDATE users SET def_company=?, def_addr=?, def_agent=?, ui_font=?, ui_density=?, ui_landing=?, updated_at=? WHERE id=?',
+      def_company, def_addr, def_agent, ui_font, ui_density, ui_landing, new Date().toISOString(), ctx.user.id);
+    audit(ctx.user.id, 'update', 'user', '个人默认设置', ctx.req.socket.remoteAddress);
+    return publicUser(get('SELECT * FROM users WHERE id=?', ctx.user.id));
+  });
+
+  /* 个人统计：本月我的单、待跟进、仓库待处理、文件占用，个人中心一屏看完 */
+  router.get('/api/me/stats', (ctx) => {
+    const uid = ctx.user.id;
+    const d = new Date();
+    const month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const mine = {};
+    for (const t of ['quote', 'contract', 'delivery']) {
+      mine[t] = {
+        count: get(`SELECT COUNT(*) AS c FROM documents WHERE owner_id=? AND type=? AND deleted_at IS NULL AND substr(doc_date,1,7)=?`, uid, t, month).c,
+        amount: get(`SELECT COALESCE(SUM(amount),0) AS s FROM documents WHERE owner_id=? AND type=? AND deleted_at IS NULL AND status NOT IN ('canceled','closed') AND substr(doc_date,1,7)=?`, uid, t, month).s,
+      };
+    }
+    const contractTotal = get(`SELECT COALESCE(SUM(amount),0) AS s FROM documents WHERE owner_id=? AND type='contract' AND deleted_at IS NULL AND status NOT IN ('canceled','closed')`, uid).s;
+    const follow = {
+      quote_no_contract: get(`SELECT COUNT(*) AS c FROM documents d WHERE d.owner_id=? AND d.type='quote' AND d.deleted_at IS NULL AND d.status<>'closed'
+        AND NOT EXISTS (SELECT 1 FROM documents x WHERE x.parent_id=d.id AND x.type='contract' AND x.deleted_at IS NULL)`, uid).c,
+      contract_no_delivery: get(`SELECT COUNT(*) AS c FROM documents d WHERE d.owner_id=? AND d.type='contract' AND d.deleted_at IS NULL AND d.status IN ('signed','delivering')
+        AND NOT EXISTS (SELECT 1 FROM documents x WHERE x.parent_id=d.id AND x.type='delivery' AND x.deleted_at IS NULL)`, uid).c,
+    };
+    /* 仓库口径和仓库打单页一致（全站送货单），管理员与仓库账号才看 */
+    const canWh = ['admin', 'warehouse'].includes(ctx.user.role);
+    const warehouse = canWh ? {
+      pending: get("SELECT COUNT(*) AS c FROM documents WHERE type='delivery' AND deleted_at IS NULL AND warehouse_status='pending'").c,
+      received: get("SELECT COUNT(*) AS c FROM documents WHERE type='delivery' AND deleted_at IS NULL AND warehouse_status='received'").c,
+    } : null;
+    const fileCount = get('SELECT COUNT(*) AS c FROM files WHERE owner_id=? AND deleted_at IS NULL', uid).c;
+    const fileSize = get('SELECT COALESCE(SUM(size),0) AS s FROM files WHERE owner_id=? AND deleted_at IS NULL', uid).s;
+    const biggest = all(`SELECT id,name,size,category,created_at FROM files
+      WHERE owner_id=? AND deleted_at IS NULL ORDER BY size DESC LIMIT 5`, uid);
+    return {
+      month, mine, follow, warehouse, contract_total: contractTotal,
+      files: { count: fileCount, size: fileSize, biggest },
+      customers: get('SELECT COUNT(*) AS c FROM customers WHERE created_by=?', uid).c,
+      products: get('SELECT COUNT(*) AS c FROM products WHERE owner_id=?', uid).c,
+    };
   });
 
   /* 上传 / 更换头像：只收图片，前端已压到 512 方图，这里再兜一层大小与类型 */

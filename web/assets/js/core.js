@@ -176,6 +176,35 @@ function applySkin(skin) {
 }
 applySkin(localStorage.getItem(SKIN_KEY));
 
+/* ---------------- 界面偏好：字号 / 表格密度 / 默认落地页 ---------------- */
+const UI_FONTS = [
+  { key: 'normal', label: '标准', desc: '默认大小' },
+  { key: 'large', label: '大字', desc: '整体放大一档，投影和远看更清楚' },
+];
+const UI_DENSITIES = [
+  { key: 'normal', label: '舒适', desc: '默认行高' },
+  { key: 'compact', label: '紧凑', desc: '表格更密，一屏多看几行' },
+];
+const UI_LANDINGS = [
+  { key: '', label: '按身份默认', desc: '仓库落仓库打单，其他落工作台' },
+  { key: '/dashboard', label: '工作台', desc: '先看数据和待跟进' },
+  { key: '/docs', label: '单据列表', desc: '直接进单据中心' },
+  { key: '/customers', label: '客户档案', desc: '常维护客户就用这个' },
+  { key: '/files', label: '文件库', desc: '常传附件就用这个' },
+];
+const UI_KEY = 'crm_ui';
+/* 只改根节点属性，CSS 里按属性给规则；写 localStorage 让刷新瞬间就是用户选的字号 */
+function applyUi(prefs) {
+  const p = prefs || {};
+  const font = p.ui_font === 'large' ? 'large' : 'normal';
+  const density = p.ui_density === 'compact' ? 'compact' : 'normal';
+  document.documentElement.setAttribute('data-font', font);
+  document.documentElement.setAttribute('data-density', density);
+  try { localStorage.setItem(UI_KEY, JSON.stringify({ font, density })); } catch { /* 隐私模式忽略 */ }
+  return { font, density };
+}
+try { applyUi(JSON.parse(localStorage.getItem(UI_KEY) || '{}')); } catch { applyUi({}); }
+
 /* ---------------- 路由解析 ---------------- */
 function parseHash() {
   const raw = location.hash.replace(/^#/, '') || '/dashboard';
@@ -201,4 +230,4 @@ function quoteCard(qt) {
   return `<div class="quote-card"><div class="q-mark">“</div><div class="q-body"><div class="q-text">${esc(qt.text)}</div></div></div>`;
 }
 
-export { state, app, esc, fmt, qtyFmt, today, typeLabel, statusLabel, roleLabel, fileUrl, avatarUrl, fileDataUrl, api, toast, modal, confirmBox, cnyUpper, parseHash, rerender, dt, docFileName, withDocFileTitle, quoteCard, SKINS, applySkin };
+export { state, app, esc, fmt, qtyFmt, today, typeLabel, statusLabel, roleLabel, fileUrl, avatarUrl, fileDataUrl, api, toast, modal, confirmBox, cnyUpper, parseHash, rerender, dt, docFileName, withDocFileTitle, quoteCard, SKINS, applySkin, UI_FONTS, UI_DENSITIES, UI_LANDINGS, applyUi };
