@@ -1065,3 +1065,162 @@ details.verlog>div{max-height:420px;overflow:auto;padding-right:6px}
   .pv-stage{height:56vh}
   .pv-meta{margin-left:0;flex:1 1 100%}
 }
+
+/* ================= 毛玻璃主题（glassmorphism） ================= */
+:root{
+  --glass:rgba(255,255,255,.5);
+  --glass-2:rgba(255,255,255,.68);
+  --glass-line:rgba(255,255,255,.88);
+  --glass-line-2:rgba(255,255,255,.96);
+  --glass-hair:rgba(120,142,176,.16);
+  --glass-blur:blur(26px) saturate(180%);
+  --glass-blur-sm:blur(12px) saturate(160%);
+  --glass-shadow:0 26px 56px -32px rgba(22,42,76,.46), 0 2px 10px rgba(22,42,76,.04);
+  --glass-high:inset 0 1px 0 rgba(255,255,255,.98), inset 0 0 0 1px rgba(255,255,255,.4);
+}
+
+/* 背景：冷调天光为主，右下角一小团暖阳 */
+body{
+  background:
+    radial-gradient(1400px 260px at 46% -80px, rgba(255,255,255,.92) 0%, rgba(255,255,255,0) 72%),
+    radial-gradient(1120px 720px at 0% -16%, #a9cbfb 0%, rgba(169,203,251,0) 62%),
+    radial-gradient(1020px 640px at 96% -8%, #b9ccff 0%, rgba(185,204,255,0) 60%),
+    radial-gradient(620px 460px at 98% 104%, #ffdcae 0%, rgba(255,220,174,0) 58%),
+    radial-gradient(900px 680px at 8% 96%, #c3e8f7 0%, rgba(195,232,247,0) 60%),
+    linear-gradient(160deg,#e4edfc 0%,#f4f8fe 46%,#eef2fb 100%);
+  background-attachment:fixed;
+  background-repeat:no-repeat;
+  background-color:#eef3fc;
+}
+
+/* 登录 */
+.login-wrap{background:transparent}
+.login-card{
+  background:rgba(255,255,255,.62);
+  -webkit-backdrop-filter:blur(28px) saturate(170%);backdrop-filter:blur(28px) saturate(170%);
+  border:1px solid var(--glass-line-2);
+  box-shadow:0 34px 80px -42px rgba(18,38,70,.55), var(--glass-high)
+}
+
+/* 框架 */
+.content{
+  background:
+    radial-gradient(900px 320px at 100% 0%, rgba(47,111,208,.06), transparent 62%),
+    radial-gradient(760px 300px at 0% 34%, rgba(200,137,42,.045), transparent 60%)
+}
+.sidebar{
+  background:rgba(255,255,255,.4);
+  -webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);
+  border-right:1px solid rgba(255,255,255,.72);
+  box-shadow:inset -1px 0 0 rgba(255,255,255,.55), 20px 0 50px -46px rgba(22,42,76,.9)
+}
+.topbar{
+  background:rgba(255,255,255,.5);
+  -webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);
+  border-bottom:1px solid rgba(255,255,255,.72);
+  box-shadow:0 1px 0 rgba(255,255,255,.6)
+}
+
+/* 玻璃面板总成 */
+.card,.stat,.doc-section,.stamp-card,.file-card,.plan-card,.pick,.ac-pop,.task,.modal,.login-card{
+  background:
+    linear-gradient(180deg,rgba(255,255,255,.34) 0%,rgba(255,255,255,.1) 46%,rgba(255,255,255,0) 100%),
+    var(--glass);
+  -webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);
+  border:1px solid var(--glass-line);
+  box-shadow:var(--glass-shadow), var(--glass-high)
+}
+.card,.stat,.doc-section{border-radius:18px}
+.file-card,.stamp-card,.plan-card,.pick,.task,.ac-pop{border-radius:14px}
+.modal{border-radius:20px;background:rgba(255,255,255,.82)}
+.stat{padding:18px 20px 20px}
+.stat:hover{box-shadow:0 28px 56px -30px rgba(22,42,76,.5), var(--glass-high)}
+.file-card{overflow:hidden}
+.file-card .thumb,.stamp-thumb{background:rgba(255,255,255,.66);border-color:rgba(255,255,255,.85)}
+.drop{background:rgba(255,255,255,.5);border-color:rgba(150,175,210,.42)}
+.drop:hover{background:rgba(255,255,255,.72)}
+
+/* 导航 / 用户区 */
+.nav-item{border-radius:12px}
+.nav-item:hover{background:rgba(255,255,255,.7);color:#173f79}
+.nav-item.active{
+  background:linear-gradient(96deg,rgba(210,229,255,.92) 0%,rgba(255,255,255,.62) 100%);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.9), 0 10px 22px -18px rgba(30,75,143,.75)
+}
+.userbox{
+  background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.42));
+  border-top:1px solid rgba(255,255,255,.7)
+}
+.brand-mark{background:linear-gradient(140deg,rgba(255,255,255,.95),#ffe4de);border-color:rgba(255,255,255,.9)}
+
+/* 表格：表头半透明，行线用极淡冷灰，保证白玻璃上可读 */
+table.tb th{background:rgba(255,255,255,.44);border-bottom:1px solid var(--glass-hair);color:#5d6a80}
+table.tb td{border-bottom:1px solid rgba(120,142,176,.1)}
+table.tb tbody tr:hover td{background:rgba(255,255,255,.5)}
+.chain{background:rgba(255,255,255,.4);border-color:rgba(150,175,210,.32)}
+.chain-group td,.chain-member td{background:rgba(255,255,255,.28)!important}
+
+/* 控件 */
+.btn{
+  background:rgba(255,255,255,.62);border-color:rgba(255,255,255,.92);
+  -webkit-backdrop-filter:var(--glass-blur-sm);backdrop-filter:var(--glass-blur-sm)
+}
+.btn:hover{background:rgba(255,255,255,.9);border-color:#cfe0f7}
+.btn.primary,.btn.ghost.primary{
+  background:linear-gradient(160deg,#4a8bf0,#1d4a8d);border-color:rgba(30,75,143,.85);
+  box-shadow:0 12px 24px -14px rgba(30,75,143,.9), inset 0 1px 0 rgba(255,255,255,.28)
+}
+.btn.primary:hover{background:linear-gradient(160deg,#3f7fe4,#183f79)}
+.input,select.input,textarea.input{
+  background-color:rgba(255,255,255,.58);
+  border-color:rgba(255,255,255,.9);
+  box-shadow:inset 0 1px 2px rgba(22,42,76,.045)
+}
+.input:hover,select.input:hover,textarea.input:hover{background-color:rgba(255,255,255,.74)}
+.input:focus,select.input:focus,textarea.input:focus{
+  background-color:rgba(255,255,255,.94);border-color:#9dc0f0;
+  box-shadow:0 0 0 3px rgba(47,111,208,.14)
+}
+.doc-tabs{background:rgba(255,255,255,.5);box-shadow:inset 0 0 0 1px rgba(255,255,255,.7)}
+.chip{background:rgba(255,255,255,.6);border-color:rgba(255,255,255,.9)}
+.badge,.type-tag{backdrop-filter:blur(6px)}
+.doc-topbar{box-shadow:0 14px 34px -22px rgba(18,56,105,.55)}
+
+/* 弹窗遮罩 */
+.overlay{background:rgba(26,40,64,.26);-webkit-backdrop-filter:blur(7px) saturate(130%);backdrop-filter:blur(7px) saturate(130%)}
+.pv-stage{background:rgba(255,255,255,.55);border-color:rgba(255,255,255,.85)}
+
+/* 提示条：深色玻璃，浮在内容上依然好认 */
+.toast{
+  background:rgba(24,34,52,.76);
+  -webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%);
+  border:1px solid rgba(255,255,255,.16);
+  box-shadow:0 20px 44px -24px rgba(10,20,40,.85), inset 0 1px 0 rgba(255,255,255,.14)
+}
+.toast.err{background:rgba(150,40,30,.8);border-color:rgba(255,255,255,.2)}
+
+/* 滚动条 */
+*::-webkit-scrollbar-thumb{background:rgba(160,178,204,.72);border-radius:99px;border:3px solid transparent;background-clip:content-box}
+*::-webkit-scrollbar-thumb:hover{background:rgba(130,152,184,.9);background-clip:content-box}
+
+/* 手机端：iOS 对 fixed 背景支持差，改成随内容滚动 */
+@media (max-width:900px){
+  body{background-attachment:scroll}
+}
+
+/* 老浏览器没有 backdrop-filter 时退回接近实的浅白，保证可读 */
+@supports not ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
+  .card,.stat,.doc-section,.stamp-card,.file-card,.plan-card,.pick,.ac-pop,.task,.modal,.login-card{background:rgba(255,255,255,.86)}
+  .sidebar{background:rgba(255,255,255,.92)}
+  .topbar{background:rgba(255,255,255,.92)}
+}
+
+/* 打印/导出：一律回到纯白，且不打玻璃阴影 */
+@media print{
+  body{background:#fff!important}
+  .card,.stat,.doc-section,.stamp-card,.file-card,.plan-card,.pick,.task,.modal,.login-card,.sidebar,.topbar{
+    background:#fff!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+    box-shadow:none!important;border-color:#e2e7f0!important
+  }
+  .content{background:none!important}
+}
