@@ -604,7 +604,7 @@ function stampForm(doc, mode, stamps) {
           <span class="spacer"></span>
           <button class="btn sm" id="sfReset" type="button">复位</button>
         </div>
-        <div class="sf-tip" id="sfTip">${isSeam ? '在预览里上下拖动可以调垂直位置；同一条边每页贴一条，叠起来是完整的圆。' : '在预览里按住章拖动调整位置，也可以直接点页面上想盖的地方。'}</div>
+        <div class="sf-tip" id="sfTip">${isSeam ? '在预览里上下拖动可以调垂直位置；同一枚章每页贴一条，叠起来是完整圆。超过 15 页会自动再起一枚，位置逐级下移。' : '在预览里按住章拖动调整位置，也可以直接点页面上想盖的地方。'}</div>
       </div>
       <div class="sf-side">
         <div class="field"><label>用哪枚章 *</label><select class="input" id="sfStamp">${opts}</select></div>
@@ -613,7 +613,7 @@ function stampForm(doc, mode, stamps) {
           <input type="range" id="sfWidth" min="10" max="120" step="1" value="40" style="width:100%"></div>
         <div class="tiny" id="sfPosText"></div>
         <div class="tiny" style="color:#6b7688">${isSeam
-          ? '章会按覆盖页数竖切成等分，每页只贴自己那一条。至少 2 页才有意义。'
+          ? '每枚章最多管 15 页，超过会自动再盖一枚，位置逐级下移，翻页看是阶梯状；每页只贴自己那一条。至少 2 页才有意义。'
           : '章图叠在 PDF 上，原文件保留；盖完可以下载，也能再盖一次（每次生成新文件）。'}</div>
       </div>
     </div>`;
@@ -640,17 +640,31 @@ function stampForm(doc, mode, stamps) {
     const wPx = st.widthMm * PT_PER_MM * st.scale;
     const hPx = wPx * (st.aspect || 1);
     if (isSeam) {
+      /* 与后端一致：每 15 页一枚章，超过就再起一枚并往下错开，形成阶梯 */
+      const MAX = 15;
       const n = Math.max(1, st.to - st.from + 1);
-      const slice = Math.max(2, wPx / n);
+      const groups = Math.ceil(n / MAX);
       const idx = Math.min(n - 1, Math.max(0, st.page - st.from));
+      const g = Math.floor(idx / MAX);
+      const localIdx = idx % MAX;
+      const count = Math.min(MAX, n - g * MAX);
+      const slice = Math.max(2, wPx / count);
+      const stepPx = groups > 1
+        ? Math.min(hPx * 0.55, Math.max(2, (st.H - 12 - hPx) / (groups - 1)))
+        : 0;
+      const blockH = hPx + (groups - 1) * stepPx;
+      /* 与后端同一套坐标：PDF 的 y 从页底算，这里翻成 CSS 的 top（从页顶算） */
+      const yCenter = st.y * st.H;
+      const yStart = Math.min(Math.max(yCenter - hPx / 2, 6), Math.max(6, st.H - 6 - blockH));
+      const blockTop = st.H - (yStart + blockH);
       stampBox.style.width = slice + 'px';
       stampBox.style.height = hPx + 'px';
       img.style.width = wPx + 'px';
       img.style.height = hPx + 'px';
-      img.style.left = (-idx * slice) + 'px';
+      img.style.left = (-localIdx * slice) + 'px';
       img.style.top = '0px';
       stampBox.style.left = (st.side === 'right' ? st.W - slice : 0) + 'px';
-      stampBox.style.top = ((1 - st.y) * st.H - hPx / 2) + 'px';
+      stampBox.style.top = (blockTop + (blockH - hPx) - g * stepPx) + 'px';
     } else {
       stampBox.style.width = wPx + 'px';
       stampBox.style.height = hPx + 'px';
@@ -663,9 +677,14 @@ function stampForm(doc, mode, stamps) {
     }
     stampBox.style.transform = `rotate(${-st.rotate}deg)`;
     $('#sfWidthVal').textContent = st.widthMm + ' mm';
-    $('#sfPosText').textContent = isSeam
-      ? `贴边垂直位置 ${Math.round(st.y * 100)}%`
-      : `水平 ${Math.round(st.x * 100)}% · 垂直 ${Math.round(st.y * 100)}%（从页底算）`;
+    if (isSeam) {
+      const n = Math.max(1, st.to - st.from + 1);
+      const gs = Math.ceil(n / 15);
+      $('#sfPosText').textContent = `贴边垂直位置 ${Math.round(st.y * 100)}% · 共 ${n} 页`
+        + (gs > 1 ? `，分 ${gs} 枚章（每枚最多 15 页）` : '');
+    } else {
+      $('#sfPosText').textContent = `水平 ${Math.round(st.x * 100)}% · 垂直 ${Math.round(st.y * 100)}%（从页底算）`;
+    }
     $('#sfPageNow').textContent = `第 ${st.page} / ${total} 页`;
   }
 

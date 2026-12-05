@@ -48,24 +48,46 @@ export async function stampPdf(o) {
     const from = clamp(o.from || 1, 1, total);
     const to = clamp(o.to || total, from, total);
     const n = to - from + 1;
-    const slice = width / n;
     const side = o.side === 'left' ? 'left' : 'right';
-    for (let i = 0; i < n; i += 1) {
-      const page = pages[from - 1 + i];
-      const { width: pw, height: ph } = page.getSize();
-      const x0 = side === 'right' ? pw - width : 0;
-      const y0 = clamp(o.y == null ? 0.5 : o.y, 0, 1) * ph - height / 2;
-      const x1 = x0 + i * slice;
-      const x2 = x1 + slice;
-      page.pushOperators(
-        pushGraphicsState(),
-        moveTo(x1, y0), lineTo(x2, y0), lineTo(x2, y0 + height), lineTo(x1, y0 + height),
-        closePath(), clip(), endPath(),
-      );
-      page.drawImage(img, { x: x0, y: y0, width, height, rotate: degrees(rotate) });
-      page.pushOperators(popGraphicsState());
+    /* 一枚章最多切 15 条：再多每条就窄成一条线，字看不清。
+       超过 15 页时自动再起一枚章，垂直位置逐级下移，形成阶梯状排布。 */
+    const MAX_PER_STAMP = 15;
+    const groups = Math.ceil(n / MAX_PER_STAMP);
+    const { height: ph0 } = pages[from - 1].getSize();
+
+    let stepY = height * 0.55;                        // 阶梯步长：章高的 55%
+    let blockH = height + (groups - 1) * stepY;
+    const maxBlock = Math.max(height, ph0 - 12);      // 整组章不超出纸张上下边
+    if (groups > 1 && blockH > maxBlock) {
+      stepY = Math.max(2, (maxBlock - height) / (groups - 1));
+      blockH = height + (groups - 1) * stepY;
     }
-    info = { mode: 'seam', pages: n, from, to, side };
+    const yCenter = clamp(o.y == null ? 0.5 : o.y, 0, 1) * ph0;
+    const yStart = clamp(yCenter - height / 2, 6, Math.max(6, ph0 - 6 - blockH));
+
+    const groupsInfo = [];
+    for (let g = 0; g < groups; g += 1) {
+      const offset = g * MAX_PER_STAMP;
+      const count = Math.min(MAX_PER_STAMP, n - offset);
+      const slice = width / count;
+      for (let i = 0; i < count; i += 1) {
+        const page = pages[from - 1 + offset + i];
+        const { width: pw, height: ph } = page.getSize();
+        const x0 = side === 'right' ? pw - width : 0;
+        const y0 = clamp(yStart + g * stepY, 2, Math.max(2, ph - height - 2));
+        const x1 = x0 + i * slice;
+        const x2 = x1 + slice;
+        page.pushOperators(
+          pushGraphicsState(),
+          moveTo(x1, y0), lineTo(x2, y0), lineTo(x2, y0 + height), lineTo(x1, y0 + height),
+          closePath(), clip(), endPath(),
+        );
+        page.drawImage(img, { x: x0, y: y0, width, height, rotate: degrees(rotate) });
+        page.pushOperators(popGraphicsState());
+      }
+      groupsInfo.push({ from: from + offset, to: from + offset + count - 1, y: yStart + g * stepY });
+    }
+    info = { mode: 'seam', pages: n, from, to, side, stamps: groups, groups: groupsInfo };
   } else {
     const pageNo = clamp(o.page || total, 1, total);
     const page = pages[pageNo - 1];
