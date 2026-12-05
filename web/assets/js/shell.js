@@ -1,5 +1,5 @@
 /* 外壳、导航、基础数据 */
-import { app, state, api, esc, roleLabel } from './core.js';
+import { app, state, api, esc, roleLabel, avatarUrl } from './core.js';
 
 async function loadBase() {
   if (!state.meta) state.meta = await api('/meta');
@@ -73,7 +73,9 @@ function renderShell() {
         <div class="brand"><div class="brand-mark">AC</div><div class="brand-text"><b>CRM系统</b><span>${isWh ? '仓库打单' : '报价 · 合同 · 送货单'}</span>${ver ? `<i class="brand-ver">${esc(ver)}</i>` : ''}</div></div>
         <nav class="nav">${nav}</nav>
         <div class="userbox">
-          <button class="avatar" id="btnMe" type="button" title="个人中心" aria-label="个人中心">${esc((state.user.name || state.user.username).slice(0, 1))}</button>
+          <button class="avatar${state.user.avatar ? ' has-img' : ''}" id="btnMe" type="button" title="个人中心" aria-label="个人中心">${state.user.avatar
+            ? `<img src="${esc(avatarUrl(state.user.id, state.user.avatar))}" alt="${esc(state.user.name || state.user.username)}">`
+            : esc((state.user.name || state.user.username).slice(0, 1))}</button>
           <div class="who" id="whoMe" title="个人中心"><b>${esc(state.user.name || state.user.username)}</b><span>${esc(roleLabel(state.user.role))}${isGuest ? ' · 免登录' : ''}</span></div>
           ${isGuest ? '<a class="out" id="btnLogin" href="#/login">登录</a>' : '<div class="out" id="btnLogout">退出</div>'}
         </div>
@@ -145,6 +147,17 @@ function setNav(key, crumb) {
 }
 
 
+/* 头像变了只换侧栏那一个圆形头像，不整壳重绘，菜单展开状态和滚动位置都不动 */
+function refreshAvatar() {
+  const el = document.getElementById('btnMe');
+  if (!el || !state.user) return;
+  const has = !!state.user.avatar;
+  el.classList.toggle('has-img', has);
+  el.innerHTML = has
+    ? `<img src="${esc(avatarUrl(state.user.id, state.user.avatar))}" alt="${esc(state.user.name || state.user.username)}">`
+    : esc((state.user.name || state.user.username || '?').slice(0, 1));
+}
+
 function view(html, navKey, crumb) {
   const v = document.getElementById('view');
   if (v) v.innerHTML = html;
@@ -154,4 +167,4 @@ function view(html, navKey, crumb) {
 }
 
 
-export { loadBase, NAV, renderShell, setNav, view };
+export { loadBase, NAV, renderShell, setNav, view, refreshAvatar };

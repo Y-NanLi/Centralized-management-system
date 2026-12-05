@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DATA_DIR = process.env.DATA_DIR || path.join(ROOT, 'data');
 export const FILES_DIR = path.join(DATA_DIR, 'files');
+/* 头像单独存：不进文件库，换头像时直接替换，不会在「文件库」里越堆越多 */
+export const AVATAR_DIR = path.join(DATA_DIR, 'avatars');
 export const WEB_DIR = path.join(ROOT, 'web');
 export const PORT = Number(process.env.PORT || 9000);
 export const HOST = process.env.HOST || '0.0.0.0';
@@ -19,6 +21,7 @@ function readVersion() {
 export const APP_VERSION = readVersion();
 
 fs.mkdirSync(FILES_DIR, { recursive: true });
+fs.mkdirSync(AVATAR_DIR, { recursive: true });
 
 function loadSecret() {
   if (process.env.APP_SECRET) return process.env.APP_SECRET;

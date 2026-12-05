@@ -48,6 +48,15 @@ function fileUrl(id) {
   return `/api/files/${id}/raw${state.token ? '?token=' + encodeURIComponent(state.token) : ''}`;
 }
 
+/* 头像地址：带 token（<img> 发不出 Authorization 头）+ 头像文件名做版本号，换图立刻生效 */
+function avatarUrl(id, ver) {
+  if (!id) return '';
+  const q = new URLSearchParams();
+  if (state.token) q.set('token', state.token);
+  if (ver) q.set('v', String(ver));
+  return `/api/users/${id}/avatar${q.toString() ? '?' + q.toString() : ''}`;
+}
+
 async function fileDataUrl(id) {
   const res = await fetch(fileUrl(id));
   if (!res.ok) throw new Error('章图读取失败');
@@ -192,4 +201,4 @@ function quoteCard(qt) {
   return `<div class="quote-card"><div class="q-mark">“</div><div class="q-body"><div class="q-text">${esc(qt.text)}</div></div></div>`;
 }
 
-export { state, app, esc, fmt, qtyFmt, today, typeLabel, statusLabel, roleLabel, fileUrl, fileDataUrl, api, toast, modal, confirmBox, cnyUpper, parseHash, rerender, dt, docFileName, withDocFileTitle, quoteCard, SKINS, applySkin };
+export { state, app, esc, fmt, qtyFmt, today, typeLabel, statusLabel, roleLabel, fileUrl, avatarUrl, fileDataUrl, api, toast, modal, confirmBox, cnyUpper, parseHash, rerender, dt, docFileName, withDocFileTitle, quoteCard, SKINS, applySkin };

@@ -316,6 +316,8 @@ function ensureColumn(table, column, ddl) {
 ensureColumn('documents', 'warehouse_status', "warehouse_status TEXT NOT NULL DEFAULT 'none'");
 /* v1.60.0 个人中心：每个账号自己选皮肤配色（blue / pink / yellow / green / purple） */
 ensureColumn('users', 'skin', "skin TEXT NOT NULL DEFAULT 'blue'");
+/* v1.61.0 个人中心：自定义头像，存 data/avatars 下的文件名（空表示用姓名首字） */
+ensureColumn('users', 'avatar', 'avatar TEXT');
 /* v1.38.0 成本表新增「品名」：生成报价单时只带 品名 + 配置名称 + 加点后总价 */
 ensureColumn('cost_sheets', 'product_name', "product_name TEXT DEFAULT ''");
 /* v1.44.0 条款模板可设一个「默认」：新建单据时自动套用 */

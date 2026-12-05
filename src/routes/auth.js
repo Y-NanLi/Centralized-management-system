@@ -1,12 +1,30 @@
 import { get, run } from '../db.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { AVATAR_DIR } from '../config.js';
 import {
   signToken, audit, getOrCreateGuest, guestCookieId, guestUser,
   mergeGuestData, clearGuestCookie, issueAdminConfirm, readAdminConfirm, consumeAdminConfirm,
 } from '../auth.js';
-import { bad, unauthorized, str } from '../util.js';
+import { bad, unauthorized, notFound, str } from '../util.js';
 import { normalizeUsername, tidyUsernameInput } from '../username.js';
 
-const publicUser = (u) => ({ id: u.id, username: u.username, name: u.name, role: u.role, phone: u.phone, skin: u.skin || 'blue' });
+const publicUser = (u) => ({ id: u.id, username: u.username, name: u.name, role: u.role, phone: u.phone, skin: u.skin || 'blue', avatar: u.avatar || '' });
+
+/* 头像：只存 data/avatars 下的一张图，不进文件库；换新图时把旧图删掉 */
+const AVATAR_MAX = 4 * 1024 * 1024;
+const AVATAR_EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' };
+const AVATAR_MIME = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif' };
+function avatarPath(name) {
+  if (!name) return '';
+  const safe = path.basename(String(name));
+  return safe ? path.join(AVATAR_DIR, safe) : '';
+}
+function dropAvatar(name) {
+  const full = avatarPath(name);
+  try { if (full && fs.existsSync(full)) fs.unlinkSync(full); } catch { /* 删不掉不影响换头像 */ }
+}
 
 /* 皮肤配色白名单：只认这几套，别的一律回默认蓝 */
 const SKINS = ['blue', 'pink', 'yellow', 'green', 'purple'];
@@ -111,6 +129,49 @@ export function register(router) {
     run('UPDATE users SET skin=?, updated_at=? WHERE id=?', skin, new Date().toISOString(), ctx.user.id);
     audit(ctx.user.id, 'update', 'user', `皮肤 ${skin}`, ctx.req.socket.remoteAddress);
     return { skin };
+  });
+
+  /* 上传 / 更换头像：只收图片，前端已压到 512 方图，这里再兜一层大小与类型 */
+  router.post('/api/auth/avatar', async (ctx) => {
+    const form = await ctx.form();
+    const f = (form || []).find((p) => p.filename && p.data && p.data.length);
+    if (!f) throw bad('没有收到图片');
+    const ext = AVATAR_EXT[String(f.contentType || '').toLowerCase()];
+    if (!ext) throw bad('头像只支持 JPG / PNG / WebP / GIF 格式');
+    if (f.data.length > AVATAR_MAX) throw bad('头像图片请控制在 4MB 以内');
+    const name = crypto.randomBytes(12).toString('hex') + ext;
+    fs.writeFileSync(path.join(AVATAR_DIR, name), f.data);
+    const old = get('SELECT avatar FROM users WHERE id=?', ctx.user.id);
+    run('UPDATE users SET avatar=?, updated_at=? WHERE id=?', name, new Date().toISOString(), ctx.user.id);
+    if (old && old.avatar && old.avatar !== name) dropAvatar(old.avatar);
+    audit(ctx.user.id, 'update', 'user', '更换头像', ctx.req.socket.remoteAddress);
+    return { avatar: name };
+  });
+
+  /* 移除头像，退回姓名首字 */
+  router.del('/api/auth/avatar', (ctx) => {
+    const old = get('SELECT avatar FROM users WHERE id=?', ctx.user.id);
+    run('UPDATE users SET avatar=NULL, updated_at=? WHERE id=?', new Date().toISOString(), ctx.user.id);
+    if (old && old.avatar) dropAvatar(old.avatar);
+    audit(ctx.user.id, 'update', 'user', '移除头像', ctx.req.socket.remoteAddress);
+    return { avatar: '' };
+  });
+
+  /* 读头像：登录用户都能看（管理员看成员、同事看单据制单人都用得上） */
+  router.get('/api/users/:id/avatar', (ctx) => {
+    const u = get('SELECT id,avatar FROM users WHERE id=?', Number(ctx.params.id));
+    if (!u || !u.avatar) throw notFound('没有设置头像');
+    const full = avatarPath(u.avatar);
+    if (!full || !fs.existsSync(full)) throw notFound('头像文件已丢失');
+    const mime = AVATAR_MIME[path.extname(full).toLowerCase()] || 'image/jpeg';
+    const stat = fs.statSync(full);
+    ctx.res.writeHead(200, {
+      'Content-Type': mime,
+      'Content-Length': stat.size,
+      'Content-Disposition': 'inline',
+      'Cache-Control': 'private, max-age=604800',
+    });
+    fs.createReadStream(full).pipe(ctx.res);
   });
 
   router.put('/api/auth/password', () => {
