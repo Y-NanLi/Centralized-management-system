@@ -15,6 +15,7 @@ import { pageUsers } from './js/pages/users.js';
 import { pageLogs } from './js/pages/logs.js';
 import { pageSettings } from './js/pages/settings.js';
 import { pageCost, pageCostEdit } from './js/pages/cost.js';
+import { pageFinance } from './js/pages/finance.js';
 import { pageProfile } from './js/pages/profile.js';
 
 const routes = {
@@ -36,6 +37,7 @@ const routes = {
   '/settings': pageSettings,
   '/cost': pageCost,
   '/cost/edit': pageCostEdit,
+  '/finance': pageFinance,
   '/me': pageProfile,
 };
 
@@ -229,7 +231,7 @@ async function route() {
     location.hash = '#/dashboard';
     return;
   }
-  if (state.user.role === 'guest' && r.path === '/stamps') {
+  if (state.user.role === 'guest' && (r.path === '/stamps' || r.path === '/finance')) {
     location.hash = '#/dashboard';
     return;
   }

@@ -231,6 +231,66 @@ CREATE INDEX IF NOT EXISTS idx_quote_daily_user ON quote_daily(user_id);
 CREATE INDEX IF NOT EXISTS idx_quote_daily_day ON quote_daily(day);
 `);
 
+/* ---------- v1.65.0 应收 / 回款 ----------
+   应收台账：一张应收 = 一笔该收的钱（多来自合同，也可手工建）。
+   回款记录：客户实际打进来的一笔钱，可能同时冲掉好几张应收，所以拆出 payment_allocs 核销明细。
+   已收 / 未收不落库里算死，一律由核销明细汇总出来，改单或删单都不会留下脏数据。 */
+db.exec(`
+CREATE TABLE IF NOT EXISTS receivables (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  customer_id INTEGER,
+  source TEXT NOT NULL DEFAULT 'manual',
+  document_id INTEGER,
+  title TEXT DEFAULT '',
+  amount REAL NOT NULL DEFAULT 0,
+  due_date TEXT DEFAULT '',
+  invoice_no TEXT DEFAULT '',
+  note TEXT DEFAULT '',
+  owner_id INTEGER,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT,
+  deleted_by INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_receivables_customer ON receivables(customer_id);
+CREATE INDEX IF NOT EXISTS idx_receivables_owner ON receivables(owner_id);
+CREATE INDEX IF NOT EXISTS idx_receivables_deleted ON receivables(deleted_at);
+CREATE INDEX IF NOT EXISTS idx_receivables_due ON receivables(due_date);
+/* 同一张合同只能派生一张应收，避免重复点「从合同导入」生成两遍 */
+CREATE UNIQUE INDEX IF NOT EXISTS idx_receivables_doc
+  ON receivables(document_id) WHERE document_id IS NOT NULL AND deleted_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS payments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  customer_id INTEGER,
+  pay_date TEXT NOT NULL,
+  amount REAL NOT NULL DEFAULT 0,
+  method TEXT NOT NULL DEFAULT 'bank',
+  account TEXT DEFAULT '',
+  ref_no TEXT DEFAULT '',
+  note TEXT DEFAULT '',
+  owner_id INTEGER,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT,
+  deleted_by INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_payments_customer ON payments(customer_id);
+CREATE INDEX IF NOT EXISTS idx_payments_owner ON payments(owner_id);
+CREATE INDEX IF NOT EXISTS idx_payments_deleted ON payments(deleted_at);
+CREATE INDEX IF NOT EXISTS idx_payments_date ON payments(pay_date);
+
+CREATE TABLE IF NOT EXISTS payment_allocs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  payment_id INTEGER NOT NULL,
+  receivable_id INTEGER NOT NULL,
+  amount REAL NOT NULL DEFAULT 0,
+  UNIQUE(payment_id, receivable_id)
+);
+CREATE INDEX IF NOT EXISTS idx_alloc_payment ON payment_allocs(payment_id);
+CREATE INDEX IF NOT EXISTS idx_alloc_receivable ON payment_allocs(receivable_id);
+`);
+
 const seeds = [
   ['jxt', '苏州捷信通信息技术有限公司', '捷信通', '', '司婷婷', '18915588129', '0512-68138215'],
   ['yzl', '苏州悦智乐智能科技有限公司', '悦智乐', '', '', '', ''],

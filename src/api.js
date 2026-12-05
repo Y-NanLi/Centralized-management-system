@@ -17,6 +17,7 @@ import { register as logRoutes } from './routes/logs.js';
 import { register as termRoutes } from './routes/terms.js';
 import { register as quoteRoutes } from './routes/quotes.js';
 import { register as backupRoutes } from './routes/backup.js';
+import { register as financeRoutes } from './routes/finance.js';
 
 const router = new Router();
 authRoutes(router);
@@ -35,6 +36,7 @@ logRoutes(router);
 termRoutes(router);
 quoteRoutes(router);
 backupRoutes(router);
+financeRoutes(router);
 setRouter(router);
 
 function readBody(req) {

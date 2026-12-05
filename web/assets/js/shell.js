@@ -21,6 +21,7 @@ const NAV = [
       { key: 'cost', label: '配置成本表', href: '#/cost' },
     ],
   },
+  { key: 'finance', label: '应收 · 回款', icon: '￥', href: '#/finance' },
   { key: 'warehouse', label: '仓库打单', icon: '▣', href: '#/warehouse', warehouse: true },
   { key: 'customers', label: '客户档案', icon: '◎', href: '#/customers' },
   { key: 'products', label: '货品库', icon: '▦', href: '#/products' },
@@ -52,7 +53,7 @@ function renderShell() {
     if (isWh) return n.key === 'warehouse';
     return (!n.admin || state.user.role === 'admin')
       && (!n.warehouse || ['admin', 'warehouse'].includes(state.user.role))
-      && (state.user.role !== 'guest' || n.key !== 'stamps')
+      && (state.user.role !== 'guest' || !['stamps', 'finance'].includes(n.key))
       && (!hideSettings || n.key !== 'settings');
   }).map((n) => {
     if (!n.children) {
