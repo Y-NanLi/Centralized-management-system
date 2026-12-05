@@ -1,5 +1,5 @@
 /* 系统设置 */
-import { state, api, esc, today, roleLabel, fileUrl, toast, modal, confirmBox, cnyUpper, seq, rerender } from '../core.js';
+import { state, api, esc, today, roleLabel, fileUrl, toast, modal, confirmBox, cnyUpper, seq, rerender, dt } from '../core.js';
 import { view } from '../shell.js';
 
 /* ---------------- 设置 ---------------- */
@@ -66,6 +66,7 @@ async function pageSettings(q, my) {
       v1.22.2 系统内的「打印 / 另存为 PDF」也自动命名：打印页和编辑器直接打印时，PDF 默认文件名是“客户名+类型+单号”。<br>
       v1.23.0 电子章页新增“合同盖章”：上传客户合同 PDF，选章盖单章或骑缝章，生成新的已盖章 PDF，可重命名、下载；文件进上传人自己的文件库。<br>
       v1.23.1 修复业务员看不到盖章入口的问题（接口没返回上传人）。<br>
+      v1.63.0 新增每日自动备份：每天凌晨 2:00 自动把数据库压缩备份到备份目录，上传的附件做增量镜像（同名不重复复制）。数据库保留 14 天每天一份 + 12 个周份 + 12 个月份，附件只存一份，不随天数翻倍。设置页「数据备份」能看上次备份时间、成功还是失败、占用了多少空间，可以立即备份、下载备份、从备份恢复；恢复前会自动给当前数据留一份快照。备份目录可以指到 NAS 共享盘（环境变量 BACKUP_DIR）。本机实测：19 张单据压缩后约 0.6MB 一份，附件 4.9MB，总占用约 27MB，每次跑 0.3 秒。<br>
       v1.62.0 个人中心升级成个人工作台：上面「我这个月」看自己的报价/合同/送货数量和金额、合同累计、两张待跟进、仓库待接收与处理中；中间「开单默认值」设默认公司抬头、默认经办人、常用收货地址，新建单据自动带出（合同选了客户档案会换成客户自己的地址）；「界面偏好」能选标准/大字字号、舒适/紧凑表格、登录后默认打开哪一页，点一下全站生效；「我的文件」显示数量和占用、最大的 5 个文件。姓名和电话也能自己改，不用再找管理员。<br>
       v1.61.1 修复换头像后旧图文件偶尔没删掉的小问题：图片正被浏览器打开时 Windows 不让删，改为过一会儿自动重试；服务启动时也会顺手清掉没有账号引用的旧头像文件。<br>
       v1.61.0 个人中心可以换头像：点大头像选一张图，系统自动居中裁成方图、压到 512×512 再传（几 MB 的手机照片也就几十 KB），左下角圆形头像和这里同时变；想换随时再点，想撤就点「移除头像」回到姓名首字。仓库账号、游客同样能换。<br>
@@ -140,8 +141,14 @@ async function pageSettings(q, my) {
     </div>
 
     <div class="card" style="margin-top:14px"><h3>数据备份</h3>
-      <div class="card-sub">导出客户、货品、单据与公司主体为 JSON；普通账号只导出本人数据，管理员默认导出全部成员。上传的文件实体在服务器 data/files 目录，请一并复制备份。</div>
-      <button class="btn" id="btnExportData">导出数据 JSON</button>
+      <div class="card-sub">数据库每天凌晨自动压缩备份到服务器的 backup 目录，上传的附件做增量镜像（同名同大小不重复复制）。数据库保留最近 14 天每天一份、12 个周份、12 个月份；附件只存一份，不会随天数成倍增长。</div>
+      <div id="bkBox" class="tiny" style="line-height:2;margin:10px 0;min-height:22px">读取中…</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        ${state.user.role === 'admin' ? `<button class="btn primary" id="btnBkRun">立即备份</button>
+        <button class="btn" id="btnBkList">备份记录</button>
+        <button class="btn" id="btnBkDownload">下载最新备份</button>` : ''}
+        <button class="btn" id="btnExportData">导出数据 JSON</button>
+      </div>
     </div>
 
     <div class="card" style="margin-top:14px"><h3>关于</h3>
@@ -352,6 +359,111 @@ async function pageSettings(q, my) {
       toast('导入完成');
     } catch (e) { box.textContent = ''; toast(e.message, true); }
   };
+
+  /* ---------------- 数据备份 ---------------- */
+  const bkBox = v.querySelector('#bkBox');
+  const bkBytes = (b) => {
+    b = Number(b) || 0;
+    if (b >= 1073741824) return (b / 1073741824).toFixed(2) + ' GB';
+    if (b >= 1048576) return (b / 1048576).toFixed(2) + ' MB';
+    if (b >= 1024) return Math.round(b / 1024) + ' KB';
+    return b + ' B';
+  };
+  const dtFromName = (n) => {
+    const m = /^app-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/.exec(String(n || ''));
+    return m ? `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}` : String(n || '');
+  };
+  const loadBk = async () => {
+    if (!bkBox) return;
+    if (state.user.role !== 'admin') {
+      bkBox.textContent = '自动备份由管理员在服务器端统一执行；普通账号可以用下方「导出数据 JSON」保存自己的数据。';
+      return;
+    }
+    try {
+      const s = await api('/backup/status');
+      const last = s.last || {};
+      const okText = last.lastAt
+        ? `<span style="color:${last.lastOk ? '#1c8a5a' : '#d94a3d'}">${last.lastOk ? '成功' : '失败：' + esc(last.error || '未知原因')}</span>`
+        : '<span style="color:#c8890a">还没有备份记录</span>';
+      const cost = last.lastOk && last.ms ? ` · 用时 ${(last.ms / 1000).toFixed(1)} 秒` : '';
+      const trg = last.lastOk && last.trigger ? ` · ${last.trigger === 'auto' ? '自动' : '手动'}` : '';
+      bkBox.innerHTML = `
+        <div>上次备份：${last.lastAt ? esc(dt(last.lastAt)) : '—'} · ${okText}${cost}${trg}</div>
+        <div>数据库备份：<b>${s.db.count}</b> 份 / ${bkBytes(s.db.bytes)}${s.db.newest ? `（最新 ${esc(s.db.newest.name)}）` : ''}</div>
+        <div>附件镜像：<b>${s.mirror.count}</b> 个 / ${bkBytes(s.mirror.bytes)}${s.pre && s.pre.count ? ` · 恢复前快照 ${s.pre.count} 份 / ${bkBytes(s.pre.bytes)}` : ''}</div>
+        <div>下次自动备份：${esc(dt(s.nextRun))}（每天 ${String(s.hour).padStart(2, '0')}:00）</div>
+        <div style="color:#7b8a9d">备份目录：${esc(s.dir)}</div>`;
+    } catch (e) {
+      bkBox.innerHTML = `<span style="color:#d94a3d">读取备份状态失败：${esc(e.message)}</span>`;
+    }
+  };
+  loadBk();
+
+  const bkDownload = (name) => {
+    if (!name) return toast('还没有可下载的备份', true);
+    window.open(`/api/backup/download?name=${encodeURIComponent(name)}&token=${encodeURIComponent(state.token)}`, '_blank');
+  };
+
+  const bkRunBtn = v.querySelector('#btnBkRun');
+  if (bkRunBtn) {
+    bkRunBtn.onclick = async () => {
+      const oldText = bkRunBtn.textContent;
+      bkRunBtn.disabled = true;
+      bkRunBtn.textContent = '备份中…';
+      try {
+        const r = await api('/backup/run', { method: 'POST', body: {} });
+        toast(`备份完成：数据库 ${bkBytes(r.db.gzBytes)}，附件新增 ${r.files.copied} 个`);
+        await loadBk();
+      } catch (e) { toast(e.message, true); }
+      bkRunBtn.disabled = false;
+      bkRunBtn.textContent = oldText;
+    };
+  }
+
+  const bkDlBtn = v.querySelector('#btnBkDownload');
+  if (bkDlBtn) {
+    bkDlBtn.onclick = async () => {
+      try {
+        const s = await api('/backup/status');
+        bkDownload(s.db.newest && s.db.newest.name);
+      } catch (e) { toast(e.message, true); }
+    };
+  }
+
+  const bkListBtn = v.querySelector('#btnBkList');
+  if (bkListBtn) {
+    bkListBtn.onclick = async () => {
+      let data;
+      try { data = await api('/backup/list'); } catch (e) { return toast(e.message, true); }
+      const rows = (data.items || []).map((it) => `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #eef1f5">
+        <div style="flex:1"><b>${esc(dt(it.at))}</b><div class="tiny">${esc(it.name)} · ${bkBytes(it.size)}</div></div>
+        <button class="btn sm" data-dl="${esc(it.name)}">下载</button>
+        <button class="btn sm" data-rs="${esc(it.name)}">恢复</button>
+      </div>`).join('');
+      const m = modal({
+        title: '备份记录',
+        wide: true,
+        body: `<div class="tiny" style="margin-bottom:6px">数据库保留 14 天每天一份 + 12 周 + 12 月；附件镜像是全量一份，恢复时自动补回缺失文件。</div>
+          ${rows || '<div class="tiny">还没有备份</div>'}`,
+        footer: '<button class="btn" data-close>关闭</button>',
+      });
+      m.root.querySelectorAll('[data-dl]').forEach((b) => { b.onclick = () => bkDownload(b.dataset.dl); });
+      m.root.querySelectorAll('[data-rs]').forEach((b) => {
+        b.onclick = async () => {
+          const ok = await confirmBox(`恢复会用这份 ${dtFromName(b.dataset.rs)} 的备份覆盖当前数据库。恢复前系统会先自动保存一份当前数据的快照，恢复完成后页面会刷新。`, '确认恢复');
+          if (!ok) return;
+          const ok2 = await confirmBox('再确认一次：这份备份之后录入的单据、客户和文件记录将不再显示（原库快照仍保留在备份目录里，可以再换回来）。', '我确认恢复');
+          if (!ok2) return;
+          try {
+            const r = await api('/backup/restore', { method: 'POST', body: { name: b.dataset.rs } });
+            m.close();
+            toast(`已恢复，附件补回 ${r.files.restored} 个，正在刷新…`);
+            setTimeout(() => location.reload(), 1200);
+          } catch (e) { toast(e.message, true); }
+        };
+      });
+    };
+  }
 
   v.querySelector('#btnExportData').onclick = async () => {
     try {

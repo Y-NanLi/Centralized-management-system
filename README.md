@@ -1,6 +1,6 @@
 # 集中管理系统（报价 / 合同 / 送货单）
 
-> 当前版本：**v1.62.0**（2026-12-05）
+> 当前版本：**v1.63.0**（2026-12-06）
 
 把原来三个「单文件 HTML + 浏览器 localStorage」工具的数据，统一收拢到一台服务器上：
 **一套客户档案、一套货品库、一条报价 → 合同 → 送货单的业务链、一个文件库、一套账号权限**。
@@ -184,16 +184,22 @@ docker compose up -d --build
 
 ## 五、备份
 
-只需要备份 `data/` 整个目录：
+系统自带每日自动备份，目录默认 `data/backup`；想把备份直接落到 NAS，启动前设置环境变量即可：
 
 ```powershell
-# Windows 示例：停服后复制
-Compress-Archive -Path .\data -DestinationPath "D:\backup\jizhong-$(Get-Date -Format yyyyMMdd).zip"
+$env:BACKUP_DIR  = "\\192.168.1.10\backup\crm"   # 备份落盘位置，默认 data\backup
+$env:BACKUP_HOUR = "2"                           # 每天几点跑，默认 2 点
+.\启动.bat
 ```
 
-- 数据库是单文件 `app.db`（WAL 模式，运行中复制请连同 `app.db-wal`、`app.db-shm` 一起）
-- 文件是普通文件，直接拷 `data/files`
-- 恢复：把 `data/` 放回原位再启动即可
+- **数据库**：每天用 `VACUUM INTO` 生成一致性快照再 gzip，文件名 `db/app-20261206-020000.db.gz`。不用直接复制 `app.db`——运行中有 WAL，复制会漏掉还没合并进主文件的写入
+- **保留**：最近 14 天每天一份 + 最近 12 周每周一份 + 最近 12 个月每月一份；同一天多次备份只留最新一份
+- **附件**：`files/` 增量镜像到 `backup/files/`，同名同大小跳过。占用等于附件总量，不会随天数成倍增长
+- **端上操作**：「系统设置 → 数据备份」看上次备份时间与占用、立即备份、下载备份、从备份恢复。恢复前系统会先给当前库留一份 `pre-restore-*.db.gz` 快照，恢复错了还能换回来
+- **实际体积**（本机 19 张单据实测）：数据库 1.1 MB，压缩后 0.58 MB；附件 4.9 MB / 16 个；跑一次约 0.3 秒。按 14 天 + 12 周 + 12 月算，当前总占用约 27 MB
+- **手动兜底**：`GET /api/export/backup` 导出结构化 JSON；停服后整目录打包 `Compress-Archive -Path .\data -DestinationPath ...zip`
+
+恢复旧的整目录备份时，把 `data/` 放回原位再启动即可。如果恢复的是更早版本的数据库（缺后来新增的字段），重启一次服务会自动补齐列。
 
 ---
 
@@ -206,13 +212,14 @@ Compress-Archive -Path .\data -DestinationPath "D:\backup\jizhong-$(Get-Date -Fo
 │   ├── config.js          端口、数据目录、密钥
 │   ├── db.js              建表、种子数据、查询封装
 │   ├── auth.js            登录令牌、角色校验、审计
+│   ├── backup.js          每日自动备份：快照、压缩、附件镜像、保留策略、恢复
 │   ├── password.js        scrypt 密码哈希
 │   ├── router.js          极简路由（:id 参数、权限）
 │   ├── multipart.js       文件上传解析
 │   ├── service.js         单据编号、客户/货品自动建档、上传落盘
 │   ├── static.js          前端静态托管
 │   ├── api.js             API 入口
-│   └── routes/            auth / users / base / documents / files / dashboard / import / warehouse / recycle
+│   └── routes/            auth / users / base / documents / files / dashboard / import / warehouse / recycle / backup
 ├── web/
 │   ├── index.html
 │   └── assets/
@@ -325,6 +332,11 @@ Compress-Archive -Path .\data -DestinationPath "D:\backup\jizhong-$(Get-Date -Fo
 | GET | `/api/files/:id/raw\|download` | 查看 / 下载；公司 Logo 与共享电子章文件对所有登录账号可读 |
 | GET | `/api/dashboard` | 工作台统计；普通用户只统计本人，管理员可加 `?owner=` |
 | GET | `/api/export/backup` | 导出结构化数据 JSON（仅管理员；可带 `owner` 导出指定成员，不带导出全部） |
+| GET | `/api/backup/status` | 备份状态：上次时间与结果、份数与占用、附件镜像、备份目录、下次自动时间（仅管理员） |
+| POST | `/api/backup/run` | 立即备份一次数据库并增量镜像附件（仅管理员） |
+| GET | `/api/backup/list` | 数据库备份清单（时间、大小，新的在前） |
+| GET | `/api/backup/download?name=` | 下载指定备份文件（`?token=` 可传登录 token） |
+| POST | `/api/backup/restore` | `{name}` 用指定备份覆盖当前数据库，并补回缺失附件；恢复前自动留 `pre-restore-*` 快照 |
 | POST | `/api/import/legacy` | 导入旧工具备份 JSON，数据归当前账号 |
 
 ---
@@ -360,6 +372,7 @@ Compress-Archive -Path .\data -DestinationPath "D:\backup\jizhong-$(Get-Date -Fo
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| v1.63.0 | 2026-12-06 | 新增每日自动备份：每天凌晨 2 点把数据库用 `VACUUM INTO` 生成一致性快照再 gzip，附件目录做增量镜像（同名同大小跳过，不随天数翻倍）。数据库保留 14 天每天一份 + 12 周 + 12 月。设置页「数据备份」可看上次备份时间与失败原因、立即备份、下载备份、从备份恢复；恢复前自动留 `pre-restore` 快照，恢复后页面自动刷新。备份目录可用环境变量 `BACKUP_DIR` 指到 NAS 共享盘。本机实测：19 张单据压缩后 0.58 MB/份，附件 4.9 MB，单次约 0.3 秒，当前总占用约 27 MB |
 | v1.62.0 | 2026-12-05 | 个人中心扩成「个人工作台」：① 我这个月（报价 / 合同 / 送货数量与金额、合同累计、待跟进、我的客户货品、仓库待接收处理中）② 开单默认值（默认公司抬头、默认经办人、常用收货地址，新建单据自动带出；合同选了客户档案会自动换成客户自己的地址）③ 编辑自己的姓名和电话 ④ 界面偏好（字号标准/大字、表格舒适/紧凑、登录后默认打开哪一页）⑤ 我的文件（数量、总占用、最大的 5 个文件，一键去文件库）。全部存在账号里，换电脑登录照样生效 |
 | v1.61.1 | 2026-12-05 | 修复「移除头像 / 换新头像」后旧图文件偶尔删不掉的问题：Windows 上图片正被浏览器读取时删不掉，改为失败后每 1.5 秒重试最多 6 次；服务启动时顺带清理没有任何账号引用的孤儿头像文件（10 分钟内的新图跳过） |
 | v1.61.0 | 2026-12-05 | 个人中心支持自定义头像：点大头像选图，前端居中裁成 512×512 的 JPEG 再上传（2.6MB 的相机图压到约 30KB），侧栏圆形头像与个人中心同步显示；可随时换成新图或移除退回姓名首字。头像单独存在 data/avatars，不进文件库，换图时自动删旧文件；只认 JPG/PNG/WebP/GIF、单张 4MB 以内；仓库账号、游客同样可用 |

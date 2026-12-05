@@ -3,6 +3,7 @@ import { PORT, HOST } from './src/config.js';
 import { handleApi } from './src/api.js';
 import { serveStatic } from './src/static.js';
 import { purgeRecycleBin } from './src/recycle.js';
+import { startBackupScheduler } from './src/backup.js';
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
@@ -37,6 +38,9 @@ setInterval(() => {
     if (p.documents || p.files) console.log(`保管区到期已彻底删除：单据 ${p.documents} 张、文件 ${p.files} 个`);
   } catch (e) { console.error('回收站清理失败', e); }
 }, 6 * 60 * 60 * 1000).unref();
+
+/* 每天凌晨自动备份数据库与附件（启动后先补一次当天漏掉的） */
+startBackupScheduler();
 
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, () => {

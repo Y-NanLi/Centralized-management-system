@@ -6,7 +6,9 @@ import { hashPassword } from './password.js';
 import { nowISO } from './util.js';
 import { guestLabel } from './guest.js';
 
-export const db = new DatabaseSync(path.join(DATA_DIR, 'app.db'));
+/* 用 let 而不是 const：从备份恢复时要先关掉旧连接、替换 app.db 文件，再重新打开。
+   ESM 的 let 导出是 live binding，其他模块 import 到的始终是最新连接。 */
+export let db = new DatabaseSync(path.join(DATA_DIR, 'app.db'));
 
 db.exec(`
 PRAGMA journal_mode = WAL;
@@ -373,6 +375,14 @@ if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'last_s
       db.prepare('UPDATE users SET name=?, updated_at=? WHERE id=?').run(label, nowISO(), g.id);
     }
   }
+}
+
+/** 从备份恢复时用：关闭当前连接并重新打开 app.db（表结构已存在，不用重跑建表） */
+export function reopenDb() {
+  try { db.close(); } catch { /* 已关闭 */ }
+  db = new DatabaseSync(path.join(DATA_DIR, 'app.db'));
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+  return db;
 }
 
 export function all(sql, ...params) {
