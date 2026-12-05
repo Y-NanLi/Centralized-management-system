@@ -60,7 +60,7 @@ async function pageProfile() {
   const u = state.user || {};
   const isGuest = u.role === 'guest';
   const isWarehouse = u.role === 'warehouse';
-  const cur = SKINS.some((s) => s.key === (u.skin || 'blue')) ? (u.skin || 'blue') : 'blue';
+  let cur = SKINS.some((s) => s.key === (u.skin || 'blue')) ? (u.skin || 'blue') : 'blue';
   const initial = esc((u.name || u.username || '?').slice(0, 1));
   const stats = await api('/me/stats').catch(() => null);
 
@@ -305,10 +305,14 @@ async function pageProfile() {
   v.querySelectorAll('[data-skin]').forEach((b) => {
     b.onclick = async () => {
       const skin = b.dataset.skin;
-      if (skin === cur) { applySkin(skin); return; }
+      const same = skin === cur;
+      /* 无论点的是不是当前色，都先把选中框挪过去：
+         之前这里对"点击当前色"直接 return，导致紫→蓝时蓝卡不亮、紫卡还挂着「已使用」 */
       applySkin(skin);
       v.querySelectorAll('.skin-card').forEach((c) => c.classList.toggle('on', c.dataset.skin === skin));
       if (state.user) state.user.skin = skin;
+      cur = skin;
+      if (same) return;
       try {
         await api('/auth/skin', { method: 'PUT', body: { skin } });
         toast('皮肤已换成' + (SKINS.find((s) => s.key === skin) || {}).label);
