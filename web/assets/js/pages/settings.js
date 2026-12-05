@@ -66,6 +66,7 @@ async function pageSettings(q, my) {
       v1.22.2 系统内的「打印 / 另存为 PDF」也自动命名：打印页和编辑器直接打印时，PDF 默认文件名是“客户名+类型+单号”。<br>
       v1.23.0 电子章页新增“合同盖章”：上传客户合同 PDF，选章盖单章或骑缝章，生成新的已盖章 PDF，可重命名、下载；文件进上传人自己的文件库。<br>
       v1.23.1 修复业务员看不到盖章入口的问题（接口没返回上传人）。<br>
+      v1.63.1 自动备份改成「有变化才备」：每天先比对业务数据，单据、客户、货品、文件、账号等有新增或修改才生成新备份；当天什么都没改就跳过，不占空间。审计日志、单号流水、每日毒鸡汤、登录时间不算改动。手动点「立即备份」仍然每次都备，设置页会多一行「上次检查」说明这次是跳过还是备份。<br>
       v1.63.0 新增每日自动备份：每天凌晨 2:00 自动把数据库压缩备份到备份目录，上传的附件做增量镜像（同名不重复复制）。数据库保留 14 天每天一份 + 12 个周份 + 12 个月份，附件只存一份，不随天数翻倍。设置页「数据备份」能看上次备份时间、成功还是失败、占用了多少空间，可以立即备份、下载备份、从备份恢复；恢复前会自动给当前数据留一份快照。备份目录可以指到 NAS 共享盘（环境变量 BACKUP_DIR）。本机实测：19 张单据压缩后约 0.6MB 一份，附件 4.9MB，总占用约 27MB，每次跑 0.3 秒。<br>
       v1.62.0 个人中心升级成个人工作台：上面「我这个月」看自己的报价/合同/送货数量和金额、合同累计、两张待跟进、仓库待接收与处理中；中间「开单默认值」设默认公司抬头、默认经办人、常用收货地址，新建单据自动带出（合同选了客户档案会换成客户自己的地址）；「界面偏好」能选标准/大字字号、舒适/紧凑表格、登录后默认打开哪一页，点一下全站生效；「我的文件」显示数量和占用、最大的 5 个文件。姓名和电话也能自己改，不用再找管理员。<br>
       v1.61.1 修复换头像后旧图文件偶尔没删掉的小问题：图片正被浏览器打开时 Windows 不让删，改为过一会儿自动重试；服务启动时也会顺手清掉没有账号引用的旧头像文件。<br>
@@ -141,7 +142,7 @@ async function pageSettings(q, my) {
     </div>
 
     <div class="card" style="margin-top:14px"><h3>数据备份</h3>
-      <div class="card-sub">数据库每天凌晨自动压缩备份到服务器的 backup 目录，上传的附件做增量镜像（同名同大小不重复复制）。数据库保留最近 14 天每天一份、12 个周份、12 个月份；附件只存一份，不会随天数成倍增长。</div>
+      <div class="card-sub">数据库每天凌晨检查一次，只有单据、客户、货品、文件等业务数据有新增或修改时才生成新备份；当天没有任何改动就跳过，不占空间。上传的附件做增量镜像（同名同大小不重复复制）。数据库保留最近 14 天每天一份、12 个周份、12 个月份，附件只存一份。</div>
       <div id="bkBox" class="tiny" style="line-height:2;margin:10px 0;min-height:22px">读取中…</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         ${state.user.role === 'admin' ? `<button class="btn primary" id="btnBkRun">立即备份</button>
@@ -387,11 +388,17 @@ async function pageSettings(q, my) {
         : '<span style="color:#c8890a">还没有备份记录</span>';
       const cost = last.lastOk && last.ms ? ` · 用时 ${(last.ms / 1000).toFixed(1)} 秒` : '';
       const trg = last.lastOk && last.trigger ? ` · ${last.trigger === 'auto' ? '自动' : '手动'}` : '';
+      const checkLine = last.lastCheck === 'skipped' && last.lastCheckAt
+        ? `<div>上次检查：${esc(dt(last.lastCheckAt))} · <span style="color:#7b8a9d">数据没有变化，未生成新备份</span></div>`
+        : (last.lastCheck === 'failed' && last.lastCheckAt
+          ? `<div>上次检查：${esc(dt(last.lastCheckAt))} · <span style="color:#d94a3d">检查失败</span></div>`
+          : '');
       bkBox.innerHTML = `
         <div>上次备份：${last.lastAt ? esc(dt(last.lastAt)) : '—'} · ${okText}${cost}${trg}</div>
+        ${checkLine}
         <div>数据库备份：<b>${s.db.count}</b> 份 / ${bkBytes(s.db.bytes)}${s.db.newest ? `（最新 ${esc(s.db.newest.name)}）` : ''}</div>
         <div>附件镜像：<b>${s.mirror.count}</b> 个 / ${bkBytes(s.mirror.bytes)}${s.pre && s.pre.count ? ` · 恢复前快照 ${s.pre.count} 份 / ${bkBytes(s.pre.bytes)}` : ''}</div>
-        <div>下次自动备份：${esc(dt(s.nextRun))}（每天 ${String(s.hour).padStart(2, '0')}:00）</div>
+        <div>下次自动检查：${esc(dt(s.nextRun))}（每天 ${String(s.hour).padStart(2, '0')}:00，有变化才生成备份）</div>
         <div style="color:#7b8a9d">备份目录：${esc(s.dir)}</div>`;
     } catch (e) {
       bkBox.innerHTML = `<span style="color:#d94a3d">读取备份状态失败：${esc(e.message)}</span>`;

@@ -1,10 +1,12 @@
 /* 每日自动备份
+   - 每天先算一份业务数据指纹，和上次备份时一样就跳过，不生成重复备份
    - 数据库：VACUUM INTO 生成一致性快照（直接复制 app.db 会漏掉还在 WAL 里的最新写入），再 gzip
    - 附件：增量镜像到 backup/files，同名同大小跳过，占用只等于附件总量，不随天数翻倍
    - 保留：最近 14 天每天一份 + 最近 12 个月每月一份 + 最近 12 周每周一份
    - 目录：默认 data/backup，可用环境变量 BACKUP_DIR 指到 NAS 共享盘 */
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { DATA_DIR, FILES_DIR, BACKUP_DIR, BACKUP_HOUR } from './config.js';
 import { db, reopenDb } from './db.js';
@@ -34,6 +36,33 @@ function readState() {
 }
 function writeState(st) {
   fs.writeFileSync(STATE_FILE, JSON.stringify(st, null, 2));
+}
+
+/* ---------------- 业务数据指纹 ----------------
+   只算真正需要备份的数据。审计日志、单号流水、每日毒鸡汤不算：
+   它们每天都会变，但变了对恢复没有意义，不触发备份。
+   users 的 last_seen_at 每次登录都会更新，也要剔掉。 */
+const DATA_TABLES = [
+  'companies', 'customers', 'products', 'cost_sheets', 'documents', 'files',
+  'stamps', 'stamp_docs', 'document_files', 'customer_files', 'term_templates', 'quotes', 'users',
+];
+
+export function dataFingerprint() {
+  const h = crypto.createHash('sha256');
+  for (const t of DATA_TABLES) {
+    let rows = [];
+    try { rows = db.prepare(`SELECT * FROM ${t} ORDER BY rowid`).all(); } catch { continue; }
+    h.update(`#${t}:${rows.length}\n`);
+    for (const r of rows) {
+      const o = {};
+      for (const k of Object.keys(r).sort()) {
+        if (k === 'last_seen_at') continue;
+        o[k] = r[k];
+      }
+      h.update(JSON.stringify(o));
+    }
+  }
+  return h.digest('hex');
 }
 
 /* ---------------- 数据库快照 ---------------- */
@@ -172,10 +201,31 @@ function pruneBackups(now = new Date()) {
 
 /* ---------------- 执行备份 ---------------- */
 
+/**
+ * @param {'auto'|'manual'} trigger 自动备份时先比对指纹，数据没变化就跳过；手动备份永远执行
+ */
 export function runBackup(trigger = 'manual') {
   const t0 = Date.now();
   const now = new Date();
   let name = '', rawBytes = 0, gzBytes = 0;
+
+  const prev = readState() || {};
+  const fingerprint = dataFingerprint();
+
+  /* 自动备份：数据、附件、账号信息一项都没变，就不生成重复文件，只记一次检查时间 */
+  if (trigger === 'auto' && prev.fingerprint && prev.fingerprint === fingerprint) {
+    const st = {
+      ...prev,
+      lastCheckAt: nowISO(),
+      lastCheck: 'skipped',
+      fingerprint,
+    };
+    writeState(st);
+    return {
+      skipped: true, reason: 'no-change', fingerprint,
+      dir: BACKUP_DIR, ms: Date.now() - t0,
+    };
+  }
 
   try {
     const tmp = path.join(DB_DIR, `.vacuum-${process.pid}-${t0}.db`);
@@ -188,6 +238,8 @@ export function runBackup(trigger = 'manual') {
     fs.writeFileSync(path.join(DB_DIR, name), gz);
   } catch (e) {
     const st = {
+      ...prev,
+      lastCheckAt: nowISO(), lastCheck: 'failed',
       lastAt: nowISO(), lastOk: false, trigger,
       error: String((e && e.message) || e),
       db: { name, rawBytes, gzBytes }, files: null, ms: Date.now() - t0,
@@ -199,9 +251,11 @@ export function runBackup(trigger = 'manual') {
   const files = mirrorFiles();
   const pruned = pruneBackups(now);
   const st = {
+    lastCheckAt: nowISO(), lastCheck: 'backup',
     lastAt: nowISO(), lastOk: true, trigger, error: '',
     db: { name, rawBytes, gzBytes },
     files, pruned, ms: Date.now() - t0, dir: BACKUP_DIR,
+    fingerprint,
   };
   writeState(st);
   return st;
@@ -308,16 +362,23 @@ let timer = null;
 function autoCheck() {
   const now = new Date();
   const st = readState();
-  const first = !st || !st.lastAt; // 刚部署、还没有任何备份：立刻做首份，不用等到凌晨
+  const checkedAt = st && (st.lastCheckAt || st.lastAt);
+  const first = !checkedAt; // 刚部署、还没检查过：立刻检查一次，不用等到凌晨
   if (!first && now.getHours() < BACKUP_HOUR) return;
-  if (st && st.lastOk) {
-    const last = new Date(st.lastAt);
-    if (!Number.isNaN(last.getTime()) && dayKey(last) === dayKey(now)) return; // 今天已经备份过
+
+  if (checkedAt) {
+    const last = new Date(checkedAt);
+    if (!Number.isNaN(last.getTime()) && dayKey(last) === dayKey(now)) return; // 今天已经检查过
   }
-  console.log('[backup] 开始每日自动备份');
+
+  console.log('[backup] 开始每日自动备份检查');
   try {
     const r = runBackup('auto');
-    console.log(`[backup] 完成：${r.db.name}（${(r.db.gzBytes / 1024 / 1024).toFixed(2)}MB），附件新增 ${r.files.copied} 个，清理旧份 ${r.pruned.removed} 个，用时 ${r.ms}ms`);
+    if (r.skipped) {
+      console.log('[backup] 数据没有变化，今天不生成新备份');
+    } else {
+      console.log(`[backup] 完成：${r.db.name}（${(r.db.gzBytes / 1024 / 1024).toFixed(2)}MB），附件新增 ${r.files.copied} 个，清理旧份 ${r.pruned.removed} 个，用时 ${r.ms}ms`);
+    }
   } catch (e) {
     console.error('[backup] 自动备份失败：', (e && e.message) || e);
   }
