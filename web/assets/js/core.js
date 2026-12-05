@@ -146,6 +146,27 @@ function cnyUpper(n) {
 }
 
 
+/* ---------------- 皮肤配色 ---------------- */
+/* 5 套皮肤，只换「点缀色」：主按钮、导航选中、链接、卡片标题竖条、KPI 色条、背景光斑。
+   颜色值定义在 app.css 的 html[data-skin="xxx"] 里，这里只管切换和记本地缓存。 */
+const SKINS = [
+  { key: 'blue', label: '静谧蓝', dot: '#2f6fd0', desc: '默认，偏冷静的商务蓝' },
+  { key: 'pink', label: '樱花粉', dot: '#e04b86', desc: '柔和一点的粉，适合日常录单' },
+  { key: 'yellow', label: '暖阳金', dot: '#d99a10', desc: '偏暖的金黄，白天看屏幕更松弛' },
+  { key: 'green', label: '竹青绿', dot: '#1f9c6a', desc: '清爽的绿，长时间核单不累眼' },
+  { key: 'purple', label: '暮光紫', dot: '#8b5cf6', desc: '稳重的紫，偏设计感' },
+];
+const SKIN_KEY = 'crm_skin';
+const isSkin = (v) => SKINS.some((s) => s.key === v);
+/* 切皮肤：只改根节点属性，CSS 变量会跟着变；同时写 localStorage，刷新瞬间不会先闪一下蓝 */
+function applySkin(skin) {
+  const k = isSkin(skin) ? skin : 'blue';
+  document.documentElement.setAttribute('data-skin', k);
+  try { localStorage.setItem(SKIN_KEY, k); } catch { /* 隐私模式忽略 */ }
+  return k;
+}
+applySkin(localStorage.getItem(SKIN_KEY));
+
 /* ---------------- 路由解析 ---------------- */
 function parseHash() {
   const raw = location.hash.replace(/^#/, '') || '/dashboard';
@@ -171,4 +192,4 @@ function quoteCard(qt) {
   return `<div class="quote-card"><div class="q-mark">“</div><div class="q-body"><div class="q-text">${esc(qt.text)}</div></div></div>`;
 }
 
-export { state, app, esc, fmt, qtyFmt, today, typeLabel, statusLabel, roleLabel, fileUrl, fileDataUrl, api, toast, modal, confirmBox, cnyUpper, parseHash, rerender, dt, docFileName, withDocFileTitle, quoteCard };
+export { state, app, esc, fmt, qtyFmt, today, typeLabel, statusLabel, roleLabel, fileUrl, fileDataUrl, api, toast, modal, confirmBox, cnyUpper, parseHash, rerender, dt, docFileName, withDocFileTitle, quoteCard, SKINS, applySkin };

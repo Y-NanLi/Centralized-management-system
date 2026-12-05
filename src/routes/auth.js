@@ -6,7 +6,11 @@ import {
 import { bad, unauthorized, str } from '../util.js';
 import { normalizeUsername, tidyUsernameInput } from '../username.js';
 
-const publicUser = (u) => ({ id: u.id, username: u.username, name: u.name, role: u.role, phone: u.phone });
+const publicUser = (u) => ({ id: u.id, username: u.username, name: u.name, role: u.role, phone: u.phone, skin: u.skin || 'blue' });
+
+/* 皮肤配色白名单：只认这几套，别的一律回默认蓝 */
+const SKINS = ['blue', 'pink', 'yellow', 'green', 'purple'];
+const skinOf = (v) => (SKINS.includes(String(v || '')) ? String(v) : 'blue');
 
 function consumeGuest(ctx, user) {
   const gid = guestCookieId(ctx.req);
@@ -100,6 +104,14 @@ export function register(router) {
   }, { auth: false });
 
   router.get('/api/auth/me', (ctx) => ({ user: ctx.user, guest: ctx.user.role === 'guest' }));
+
+  /* 个人中心改皮肤：账号维度保存，换设备登录还是这套颜色 */
+  router.put('/api/auth/skin', (ctx) => {
+    const skin = skinOf(ctx.body.skin);
+    run('UPDATE users SET skin=?, updated_at=? WHERE id=?', skin, new Date().toISOString(), ctx.user.id);
+    audit(ctx.user.id, 'update', 'user', `皮肤 ${skin}`, ctx.req.socket.remoteAddress);
+    return { skin };
+  });
 
   router.put('/api/auth/password', () => {
     throw bad('系统已改为免密码登录，不需要设置密码');

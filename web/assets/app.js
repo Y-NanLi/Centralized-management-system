@@ -1,5 +1,5 @@
 /* 集中管理系统 前端入口（零构建，原生 ES Module） */
-import { app, state, api, esc, toast, modal, parseHash, nextSeq } from './js/core.js';
+import { app, state, api, esc, toast, modal, parseHash, nextSeq, applySkin } from './js/core.js';
 import { loadBase, renderShell } from './js/shell.js';
 import { pageDashboard } from './js/pages/dashboard.js';
 import { pageDocs, pageDocDetail } from './js/pages/documents.js';
@@ -15,6 +15,7 @@ import { pageUsers } from './js/pages/users.js';
 import { pageLogs } from './js/pages/logs.js';
 import { pageSettings } from './js/pages/settings.js';
 import { pageCost, pageCostEdit } from './js/pages/cost.js';
+import { pageProfile } from './js/pages/profile.js';
 
 const routes = {
   '/dashboard': pageDashboard,
@@ -35,10 +36,11 @@ const routes = {
   '/settings': pageSettings,
   '/cost': pageCost,
   '/cost/edit': pageCostEdit,
+  '/me': pageProfile,
 };
 
 /* 仓库账号保留仓库打单、新建送货单和送货单查看/编辑/打印，其余页面一律回到仓库打单 */
-const WAREHOUSE_ROUTES = new Set(['/warehouse', '/doc/new', '/doc', '/doc/edit', '/print']);
+const WAREHOUSE_ROUTES = new Set(['/warehouse', '/doc/new', '/doc', '/doc/edit', '/print', '/me']);
 const SALES_BLOCKED = new Set(['/settings', '/users', '/logs']);
 const homeHash = (role) => role === 'warehouse' ? '#/warehouse' : '#/dashboard';
 
@@ -57,6 +59,7 @@ async function enterSystem(r, reg) {
   state.token = r.token;
   state.user = r.user;
   localStorage.setItem('token', r.token);
+  applySkin(r.user && r.user.skin);
   await loadBase();
   history.replaceState(null, '', homeHash(r.user.role));
   renderShell();
@@ -191,6 +194,7 @@ async function startGuest() {
     state.token = '';
     state.user = r.user;
     localStorage.removeItem('token');
+    applySkin(r.user && r.user.skin);
     await loadBase();
     renderShell();
     history.replaceState(null, '', '#/dashboard');
@@ -253,6 +257,7 @@ async function boot() {
   try {
     const r = await api('/auth/me');
     state.user = r.user;
+    applySkin(r.user && r.user.skin);
     await loadBase();
     renderShell();
     if (!location.hash || location.hash === '#/login') history.replaceState(null, '', homeHash(r.user.role));

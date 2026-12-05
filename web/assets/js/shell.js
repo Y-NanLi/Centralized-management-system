@@ -73,8 +73,8 @@ function renderShell() {
         <div class="brand"><div class="brand-mark">AC</div><div class="brand-text"><b>CRM系统</b><span>${isWh ? '仓库打单' : '报价 · 合同 · 送货单'}</span>${ver ? `<i class="brand-ver">${esc(ver)}</i>` : ''}</div></div>
         <nav class="nav">${nav}</nav>
         <div class="userbox">
-          <div class="avatar">${esc((state.user.name || state.user.username).slice(0, 1))}</div>
-          <div class="who"><b>${esc(state.user.name || state.user.username)}</b><span>${esc(roleLabel(state.user.role))}${isGuest ? ' · 免登录' : ''}</span></div>
+          <button class="avatar" id="btnMe" type="button" title="个人中心" aria-label="个人中心">${esc((state.user.name || state.user.username).slice(0, 1))}</button>
+          <div class="who" id="whoMe" title="个人中心"><b>${esc(state.user.name || state.user.username)}</b><span>${esc(roleLabel(state.user.role))}${isGuest ? ' · 免登录' : ''}</span></div>
           ${isGuest ? '<a class="out" id="btnLogin" href="#/login">登录</a>' : '<div class="out" id="btnLogout">退出</div>'}
         </div>
       </aside>
@@ -90,6 +90,14 @@ function renderShell() {
   } else {
     if (state.onLogout) document.getElementById('btnLogout').onclick = state.onLogout;
   }
+  /* 点头像 / 名字进个人中心（仓库账号也能进，进去能改皮肤） */
+  ['btnMe', 'whoMe'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.onclick = () => { location.hash = '#/me'; };
+      if (el.tagName !== 'BUTTON') el.style.cursor = 'pointer';
+    }
+  });
   /* 手机端：汉堡按钮收起/展开整块导航 */
   const shellEl = document.querySelector('.shell');
   const btnNav = document.getElementById('btnNav');

@@ -35,7 +35,7 @@ export function setGuestCookie(res, id, clear = false) {
 
 export function guestUser(id) {
   if (!UUID_RE.test(String(id || ''))) return null;
-  const u = get("SELECT id,username,name,role,phone,active,last_seen_at FROM users WHERE username=? AND role='guest'", 'guest:' + id);
+  const u = get("SELECT id,username,name,role,phone,active,skin,last_seen_at FROM users WHERE username=? AND role='guest'", 'guest:' + id);
   return u && u.active ? u : null;
 }
 
@@ -183,7 +183,7 @@ function tokenFrom(req, url) {
 export function currentUser(req, res, url) {
   const p = verifyToken(tokenFrom(req, url));
   if (p) {
-    const u = get('SELECT id,username,name,role,phone,active FROM users WHERE id=?', p.uid);
+    const u = get('SELECT id,username,name,role,phone,active,skin FROM users WHERE id=?', p.uid);
     if (u && u.active && u.role !== 'guest') return u;
   }
   const gid = guestCookieId(req);
