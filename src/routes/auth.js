@@ -1,4 +1,4 @@
-import { get, run } from '../db.js';
+import { all, get, run } from '../db.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -23,8 +23,36 @@ function avatarPath(name) {
 }
 function dropAvatar(name) {
   const full = avatarPath(name);
-  try { if (full && fs.existsSync(full)) fs.unlinkSync(full); } catch { /* 删不掉不影响换头像 */ }
+  if (!full) return;
+  /* Windows 上正在被 <img> 读取的文件删不掉，等浏览器松开再重试几次 */
+  let tries = 0;
+  const attempt = () => {
+    try {
+      if (fs.existsSync(full)) fs.unlinkSync(full);
+    } catch {
+      if (++tries < 6) setTimeout(attempt, 1500).unref?.();
+    }
+  };
+  attempt();
 }
+
+/* 启动时扫一遍孤儿头像：删掉没有任何账号引用的旧文件（10 分钟内的跳过，避免误删刚上传的） */
+function sweepOrphanAvatars() {
+  try {
+    const used = new Set(all('SELECT avatar FROM users WHERE avatar IS NOT NULL AND avatar <> ""')
+      .map((r) => path.basename(String(r.avatar))));
+    const deadline = Date.now() - 10 * 60 * 1000;
+    for (const f of fs.readdirSync(AVATAR_DIR)) {
+      if (used.has(f)) continue;
+      const full = path.join(AVATAR_DIR, f);
+      try {
+        if (fs.statSync(full).mtimeMs > deadline) continue;
+        fs.unlinkSync(full);
+      } catch { /* 单个文件失败不影响其它 */ }
+    }
+  } catch { /* 清理失败不影响启动 */ }
+}
+try { sweepOrphanAvatars(); } catch { /* 同上 */ }
 
 /* 皮肤配色白名单：只认这几套，别的一律回默认蓝 */
 const SKINS = ['blue', 'pink', 'yellow', 'green', 'purple'];
