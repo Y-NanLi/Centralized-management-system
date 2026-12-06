@@ -123,7 +123,7 @@ export function register(router) {
     if (!isInstalled()) throw unauthorized('系统还没完成安装，请先走一遍安装向导');
     const { user: u, empty } = findLoginUser(ctx.body.username);
     if (empty) throw bad('请输入用户名');
-    if (!u) throw unauthorized('用户名不存在，请先注册');
+    if (!u) throw unauthorized('该用户不存在');
     if (!u.active) throw unauthorized('账号已停用，请联系管理员');
     if (authMode() === 'password') {
       if (!verifyPassword(String(ctx.body.password || ''), u.password)) throw unauthorized('用户名或密码不对');
@@ -150,7 +150,7 @@ export function register(router) {
     const target = tidyUsernameInput(u.username);
     if (again.toLowerCase() !== target.toLowerCase()) {
       consumeAdminConfirm(ticket);
-      throw unauthorized('用户名不存在，请先注册');
+      throw unauthorized('该用户不存在');
     }
     consumeAdminConfirm(ticket);
     const left = Math.max(0, Math.round(Number(p.left) || 1) - 1);

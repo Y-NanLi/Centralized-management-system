@@ -82,7 +82,7 @@ async function enterSystem(r, reg) {
   else toast(reg ? '注册成功' : '登录成功');
 }
 
-/* 管理员账号二次确认：界面和普通登录完全一样，第一遍通过后只回「用户名不存在」，
+/* 管理员账号二次确认：界面和普通登录完全一样，第一遍通过后只回「该用户不存在」，
    再输入一遍同一个管理员用户名才真正进系统；换别的名字或超时都要从头输两遍。 */
 function renderLogin(msg, mode = 'login', confirm = null) {
   document.body.classList.remove('printing');
@@ -124,7 +124,7 @@ function renderLogin(msg, mode = 'login', confirm = null) {
       if (isConfirm) {
         const r = await api('/auth/login/confirm', { method: 'POST', body: { ticket: confirm.ticket, username: uname } });
         if (r && r.needConfirm) {
-          renderLogin(`请再输一次用户名确认（第 ${r.step + 1}/${r.total} 次）`, 'login', { ticket: r.ticket });
+          renderLogin('该用户不存在', 'login', { ticket: r.ticket });
           return;
         }
         await enterSystem(r, false);
@@ -136,9 +136,7 @@ function renderLogin(msg, mode = 'login', confirm = null) {
       if (reg) { body.name = fd.get('name'); body.phone = fd.get('phone'); }
       const r = await api(path, { method: 'POST', body });
       if (r && r.needConfirm) {
-        const total = r.total || 2;
-        const tip = total === 2 ? '用户名不存在，请先注册' : `请再输一次用户名确认（第 ${(r.step || 1) + 1}/${total} 次）`;
-        renderLogin(tip, 'login', { ticket: r.ticket });
+        renderLogin('该用户不存在', 'login', { ticket: r.ticket });
         return;
       }
       await enterSystem(r, reg);
