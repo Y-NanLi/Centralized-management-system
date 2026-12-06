@@ -32,6 +32,40 @@ async function pageSettings(q, my) {
       ${state.user.role === 'admin' ? '<button class="btn primary" id="btnSaveSys">保存系统信息</button>' : ''}
     </div>
 
+    ${state.user.role === 'admin' ? `<div class="card" style="margin-top:14px"><h3>版本更新</h3>
+      <div class="card-sub">当前版本 <b>v${esc((state.meta && state.meta.version) || '')}</b>，去 GitHub Release 取最新版本号比对。只做提示，不会自动下载或安装。</div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+        <span class="pill" id="updState">未检查</span>
+        <span class="tiny" id="updMeta">上次检查：—</span>
+        <button class="btn primary sm" id="btnUpdCheck">检查更新</button>
+      </div>
+      <div id="updNotes" class="tiny" style="line-height:1.9;margin-bottom:10px"></div>
+      <div class="grid2">
+        <div class="field"><label>下载线路</label>
+          <select class="input" id="updChannel">
+            <option value="auto">自动（GitHub、官方镜像、加速代理）</option>
+            <option value="github">仅连接 GitHub</option>
+            <option value="proxy">仅使用加速代理</option>
+          </select></div>
+        <div class="field"><label>加速代理</label>
+          <select class="input" id="updProxy">
+            <option value="gh-proxy.com">gh-proxy.com</option>
+            <option value="gh-proxy.org">gh-proxy.org</option>
+            <option value="ghfast.top">ghfast.top</option>
+            <option value="__custom">自定义…</option>
+          </select></div>
+        <div class="field" id="updCustomField" hidden><label>自定义代理域名</label>
+          <input class="input" id="updProxyCustom" placeholder="例如 gh-proxy.com"></div>
+        <div class="field"><label>自动检查</label>
+          <select class="input" id="updAuto">
+            <option value="1">打开设置页时自动检查（10 分钟缓存）</option>
+            <option value="0">只在我点「检查更新」时检查</option>
+          </select></div>
+      </div>
+      <div class="tiny" id="updHint" style="margin-bottom:10px;line-height:1.9">加速代理由第三方提供，可获知本机 IP 地址及所下载的文件；GitHub 和官方镜像均连接失败时才会依次尝试。安装包请核对版本号与 sha256。</div>
+      <button class="btn primary" id="btnSaveUpd">保存更新设置</button>
+    </div>` : ''}
+
     <div class="card" style="margin-top:14px"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
         <h3 style="margin:0">公司抬头</h3>
         ${state.user.role === 'admin' ? '<button class="btn primary sm" id="btnAddCompany">新增公司抬头</button>' : ''}
@@ -53,6 +87,7 @@ async function pageSettings(q, my) {
       <details class="verlog">
         <summary>版本说明（v1.8 起逐条）</summary>
         <div class="tiny" style="margin-top:8px;line-height:1.9">
+      v1.71.0 系统设置新增「版本更新」：查 GitHub Release 最新版本并与本机 VERSION 比对，有新版直接给安装包 / 离线包下载按钮；可设「下载线路」（自动 / 仅 GitHub / 仅加速代理）和「加速代理」（gh-proxy.com、gh-proxy.org、ghfast.top、自定义），只提示不自动下载安装。<br>
       v1.70.2 设置页「版本说明」按版本号从新到旧重排：之前 v1.24 以后的新条目插在列表顶部，v1.8–v1.23 那段还停在最上面升序排列，越看越乱。<br>
       v1.70.1 登录提示统一改成「该用户不存在」：管理员重复确认时不再显示「请再输一次用户名确认（第 n/m 次）」，界面与普通登录完全一致。<br>
       v1.70.0 启动改成后台常驻：双击「启动.bat」后按回车关窗服务不停，要停服务用「停止.bat」。<br>
@@ -289,9 +324,159 @@ async function pageSettings(q, my) {
     }
   });
 
+  /* ---------- 版本更新：检查 + 下载线路设置 ---------- */
+  const UPD_REPO = 'Y-NanLi/Centralized-management-system';
+  const UPD_PROXIES = ['gh-proxy.com', 'gh-proxy.org', 'ghfast.top'];
+  const updState = v.querySelector('#updState');
+  const updMeta = v.querySelector('#updMeta');
+  const updNotes = v.querySelector('#updNotes');
+  const updChannel = v.querySelector('#updChannel');
+  const updProxy = v.querySelector('#updProxy');
+  const updCustomField = v.querySelector('#updCustomField');
+  const updProxyCustom = v.querySelector('#updProxyCustom');
+  const updAuto = v.querySelector('#updAuto');
+  const btnUpdCheck = v.querySelector('#btnUpdCheck');
+  const btnSaveUpd = v.querySelector('#btnSaveUpd');
+  let updInfo = null;
+
+  if (updState) {
+    const when = (iso) => {
+      if (!iso) return '—';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '—';
+      const p = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+    };
+    const proxyNow = () => {
+      const sel = updProxy.value;
+      const host = sel === '__custom' ? String(updProxyCustom.value || '').trim() : sel;
+      return String(host || UPD_PROXIES[0]).replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+    };
+    const paintProxyField = () => {
+      updCustomField.hidden = updProxy.value !== '__custom';
+    };
+    /* 下载链接按当前线路拼：仅 GitHub 用原地址，其余走加速代理前缀 */
+    const downloadUrl = (rawUrl) => {
+      if (!rawUrl) return '';
+      return updChannel.value === 'github' ? rawUrl : `https://${proxyNow()}/${rawUrl}`;
+    };
+    const paint = (r) => {
+      updInfo = r;
+      if (!r) {
+        updState.textContent = '未检查';
+        updState.className = 'pill';
+        return;
+      }
+      if (r.has_error) {
+        updState.textContent = '检查失败';
+        updState.className = 'pill';
+        updState.style.color = '#c0392b';
+      } else if (r.has_update) {
+        updState.textContent = `有新版本 v${r.latest}`;
+        updState.className = 'pill';
+        updState.style.color = '#c0392b';
+      } else {
+        updState.textContent = `已是最新 v${r.current}`;
+        updState.className = 'pill';
+        updState.style.color = '#1f8a4c';
+      }
+      updMeta.textContent = `上次检查：${when(r.checked_at)}${r.source ? ' · ' + r.source : ''}${r.cached ? ' · 缓存' : ''}`;
+
+      if (r.has_error) {
+        updNotes.innerHTML = `<span style="color:#c0392b">${esc(r.error || '检查失败')}</span>`;
+        return;
+      }
+      if (!r.has_update) {
+        const cmp = (() => {
+          const a = String(r.current || '').split('.').map((x) => parseInt(x, 10) || 0);
+          const b = String(r.latest || '').split('.').map((x) => parseInt(x, 10) || 0);
+          for (let i = 0; i < Math.max(a.length, b.length); i++) {
+            if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0) ? 1 : -1;
+          }
+          return 0;
+        })();
+        updNotes.textContent = !r.latest
+          ? ''
+          : cmp > 0
+            ? `线上最新 v${r.latest}，本机 v${r.current} 比它新（开发版或预发布），不用升级。`
+            : `最新版本 v${r.latest}，和当前版本一致，不用升级。`;
+        return;
+      }
+      const tag = r.tag || ('v' + r.latest);
+      const exe = r.installer;
+      const tar = r.offline;
+      const link = (name) => downloadUrl(`https://github.com/${UPD_REPO}/releases/download/${tag}/${name}`);
+      const bits = [];
+      bits.push(`<div style="margin-bottom:6px">最新版本 <b>v${esc(r.latest)}</b>${r.published_at ? ` · 发布于 ${esc(String(r.published_at).slice(0, 10))}` : ''}</div>`);
+      bits.push('<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">');
+      if (exe) bits.push(`<a class="btn sm primary" href="${esc(link(exe.name))}" target="_blank" rel="noreferrer">下载 Windows 安装包（${Math.round((exe.size || 0) / 1024 / 1024)}MB）</a>`);
+      if (tar) bits.push(`<a class="btn sm" href="${esc(link(tar.name))}" target="_blank" rel="noreferrer">下载离线镜像包</a>`);
+      bits.push(`<a class="btn sm" href="${esc(r.html_url || '')}" target="_blank" rel="noreferrer">打开 Release 页</a>`);
+      bits.push('</div>');
+      if (r.notes) {
+        bits.push(`<details style="margin-top:4px"><summary style="cursor:pointer">更新内容</summary><div style="white-space:pre-wrap;margin-top:6px;color:#54637a">${esc(r.notes)}</div></details>`);
+      }
+      updNotes.innerHTML = bits.join('');
+    };
+    const runCheck = async (force) => {
+      btnUpdCheck.disabled = true;
+      const old = btnUpdCheck.textContent;
+      btnUpdCheck.textContent = '检查中…';
+      try {
+        const r = await api('/system/update' + (force ? '?force=1' : ''), { timeout: 40000 });
+        paint(r);
+        if (force) toast(r.has_update ? `发现新版本 v${r.latest}` : '已是最新版本');
+      } catch (e) {
+        paint({ has_error: true, error: e.message, current: (state.meta && state.meta.version) || '', checked_at: new Date().toISOString() });
+        if (force) toast(e.message, true);
+      } finally {
+        btnUpdCheck.disabled = false;
+        btnUpdCheck.textContent = old;
+      }
+    };
+    updProxy.addEventListener('change', paintProxyField);
+    updChannel.addEventListener('change', () => { if (updInfo && !updInfo.has_error) paint(updInfo); });
+    updProxy.addEventListener('change', () => { if (updInfo && !updInfo.has_error) paint(updInfo); });
+    updProxyCustom.addEventListener('input', () => { if (updInfo && !updInfo.has_error) paint(updInfo); });
+    btnUpdCheck.addEventListener('click', () => runCheck(true));
+    btnSaveUpd.addEventListener('click', async () => {
+      btnSaveUpd.disabled = true;
+      try {
+        await api('/system/update/settings', {
+          method: 'PUT',
+          body: { channel: updChannel.value, proxy: proxyNow(), auto: updAuto.value },
+        });
+        toast('更新设置已保存');
+        if (updInfo && !updInfo.has_error) paint(updInfo);
+      } catch (e) {
+        toast(e.message, true);
+      } finally {
+        btnSaveUpd.disabled = false;
+      }
+    });
+
+    try {
+      const s = await api('/system/update/settings');
+      updChannel.value = s.channel || 'auto';
+      if (UPD_PROXIES.includes(s.proxy)) {
+        updProxy.value = s.proxy;
+      } else {
+        updProxy.value = '__custom';
+        updProxyCustom.value = s.proxy || '';
+      }
+      updAuto.value = s.auto === '0' ? '0' : '1';
+      paintProxyField();
+      if (s.last) {
+        paint({ current: s.current, latest: s.last.latest, has_update: s.last.has_update, checked_at: s.last.at, source: '', cached: true });
+      }
+      if (updAuto.value === '1') runCheck(false);
+    } catch (e) {
+      updMeta.textContent = '更新设置读取失败：' + e.message;
+    }
+  }
+
   const coBox = v.querySelector('#coBox');
   const reloadCompanies = async () => { state.companies = await api('/companies'); rerender(); };
-
   const coCard = (c) => {
     const logo = c.logo_file_id
       ? `<img src="${fileUrl(c.logo_file_id)}" style="height:38px;max-width:120px;object-fit:contain">`

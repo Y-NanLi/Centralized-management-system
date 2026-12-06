@@ -19,9 +19,11 @@ import { register as quoteRoutes } from './routes/quotes.js';
 import { register as backupRoutes } from './routes/backup.js';
 import { register as financeRoutes } from './routes/finance.js';
 import { register as setupRoutes } from './routes/setup.js';
+import { register as updateRoutes } from './update.js';
 
 const router = new Router();
 setupRoutes(router);
+updateRoutes(router);
 authRoutes(router);
 userRoutes(router);
 baseRoutes(router);
