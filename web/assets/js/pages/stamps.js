@@ -607,7 +607,7 @@ function stampForm(doc, mode, stamps) {
           <span class="spacer"></span>
           <button class="btn sm" id="sfReset" type="button">复位</button>
         </div>
-        <div class="sf-tip" id="sfTip">${isSeam ? '在预览里上下拖动可以调垂直位置；每枚章管 10 页，每页贴自己那一条，叠起来是完整圆。超过 10 页会自动再起一枚，位置逐级下移，枚与枚之间页间距一致。' : '在预览里按住章拖动调整位置，也可以直接点页面上想盖的地方。'}</div>
+        <div class="sf-tip" id="sfTip">${isSeam ? '在预览里上下拖动可以调垂直位置；每枚章管 15 页，每页贴自己那一条，叠起来是完整圆。超过 15 页会自动再起一枚，位置逐级下移，枚与枚之间页间距一致。' : '在预览里按住章拖动调整位置，也可以直接点页面上想盖的地方。'}</div>
       </div>
       <div class="sf-side">
         <div class="field"><label>用哪枚章 *</label><select class="input" id="sfStamp">${opts}</select></div>
@@ -616,7 +616,7 @@ function stampForm(doc, mode, stamps) {
           <input type="range" id="sfWidth" min="10" max="120" step="1" value="40" style="width:100%"></div>
         <div class="tiny" id="sfPosText"></div>
         <div class="tiny" style="color:#6b7688">${isSeam
-          ? '每枚章管 10 页，超过就再起一枚，位置逐级下移，翻页看是阶梯状；每页贴自己那一条。三枚以上可以选重叠（相邻两枚必压 2 页）或不重叠。至少 2 页才有意义。'
+          ? '每枚章管 15 页，超过就再起一枚，位置逐级下移，翻页看是阶梯状；每页贴自己那一条。三枚以上可以选重叠（相邻两枚必压 2 页）或不重叠。至少 2 页才有意义。'
           : '章图叠在 PDF 上，原文件保留；盖完可以下载，也能再盖一次（每次生成新文件）。'}</div>
       </div>
     </div>`;
@@ -638,16 +638,16 @@ function stampForm(doc, mode, stamps) {
 
   const stampAt = (v) => stamps.find((s) => String(s.id) === String(v)) || stamps[0];
 
-  /* 与后端同一套分组：每枚章管 10 页。
-     重叠：相邻两枚起页最多隔 8 页（必压 2 页），起页在整段里均分；
-     不重叠：每枚各管 10 页，1 / 11 / 21 起，最后一枚拿剩下的页数。 */
-  const PER_STAMP = 10;
+  /* 与后端同一套分组：每枚章管 15 页。
+     重叠：相邻两枚起页最多隔 13 页（必压 2 页），起页在整段里均分；
+     不重叠：每枚各管 15 页，1 / 16 / 31 起，最后一枚拿剩下的页数。 */
+  const PER_STAMP = 15;
   function seamLayout() {
     const n = Math.max(1, st.to - st.from + 1);
     const overlap = st.overlap !== false;
-    const groups = overlap
-      ? (n <= PER_STAMP ? 1 : Math.ceil((n - PER_STAMP) / 8) + 1)
-      : Math.ceil(n / PER_STAMP);
+    const gOverlap = n <= PER_STAMP ? 1 : Math.ceil((n - PER_STAMP) / 13) + 1;
+    const gSplit = Math.ceil(n / PER_STAMP);
+    const groups = overlap ? gOverlap : gSplit;
     const stepPages = groups > 1 ? (overlap ? (n - PER_STAMP) / (groups - 1) : PER_STAMP) : 0;
     const list = [];
     for (let g = 0; g < groups; g += 1) {
@@ -655,7 +655,7 @@ function stampForm(doc, mode, stamps) {
       const count = Math.min(PER_STAMP, st.to - start + 1);
       list.push({ g, start, count });
     }
-    return { n, groups, stepPages, list };
+    return { n, groups, stepPages, list, maxGroups: Math.max(gOverlap, gSplit) };
   }
 
   function place() {
@@ -663,7 +663,7 @@ function stampForm(doc, mode, stamps) {
     const wPx = st.widthMm * PT_PER_MM * st.scale;
     const hPx = wPx * (st.aspect || 1);
     if (isSeam) {
-      const { n, groups, list } = seamLayout();
+      const { n, groups, list, maxGroups } = seamLayout();
       /* 与后端同一套布局：整组定位、每枚严格等距；页数太多放不下时按最大可容纳间距整体压缩，
          不单独夹某一枚，避免台阶忽大忽小 */
       const span = Math.max(0, st.H - 4 - hPx);
@@ -707,7 +707,7 @@ function stampForm(doc, mode, stamps) {
         });
       }
       const ovField = $('#sfOverlapField');
-      if (ovField) ovField.style.display = groups > 2 ? '' : 'none';
+      if (ovField) ovField.style.display = maxGroups > 2 ? '' : 'none';
       $('#sfPosText').textContent = `贴边垂直位置 ${Math.round(st.y * 100)}% · 共 ${n} 页 · 分 ${groups} 枚章`
         + (groups > 1 ? `（每枚 ${PER_STAMP} 页，${st.overlap === false ? '不重叠' : '相邻两枚压 2 页'}）` : '');
     } else {

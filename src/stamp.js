@@ -49,16 +49,16 @@ export async function stampPdf(o) {
     const to = clamp(o.to || total, from, total);
     const n = to - from + 1;
     const side = o.side === 'left' ? 'left' : 'right';
-    /* 一枚章切 10 条：每条约占章宽的十分之一，字还认得出。
-       页数超过 10 页就再加一枚章，两种排法（只有 3 枚及以上才有区别）：
-       - 重叠（默认）：相邻两枚的起页最多隔 8 页，也就是必定有 2 页同时贴上一枚和下一枚的条；
+    /* 一枚章切 15 条：每条约占章宽的十五分之一，字还认得出。
+       页数超过 15 页就再加一枚章，两种排法（只有 3 枚及以上才有区别）：
+       - 重叠（默认）：相邻两枚的起页最多隔 13 页，也就是必定有 2 页同时贴上一枚和下一枚的条；
          起页在整段范围内均分，所以每枚管的页数一样、枚与枚之间的页间距也一样：
-         22 页 -> 3 枚（1/7/13 起），26 页 -> 3 枚（1/9/17 起），34 页 -> 4 枚（1/9/17/25 起）。
-       - 不重叠：每枚各管 10 页，一枚接下一枚，1/11/21 起，最后一枚拿剩下的页数。
+         22 页 -> 2 枚（1/8 起），34 页 -> 3 枚（1/11/21 起），60 页 -> 5 枚（均分）。
+       - 不重叠：每枚各管 15 页，一枚接下一枚，1/16/31 起，最后一枚拿剩下的页数。
        布局要点：整组一起定位，每枚之间严格等距；绝不单独夹某一枚，
        否则靠近纸张上下边的章会被单独夹住，台阶就忽大忽小。 */
-    const PER_STAMP = 10;
-    const MAX_STEP = 8;
+    const PER_STAMP = 15;
+    const MAX_STEP = 13;
     const overlap = o.overlap !== false;
     const groups = overlap
       ? (n <= PER_STAMP ? 1 : Math.ceil((n - PER_STAMP) / MAX_STEP) + 1)
@@ -87,15 +87,17 @@ export async function stampPdf(o) {
       for (let i = 0; i < count; i += 1) {
         const page = pages[start - 1 + i];
         const { width: pw } = page.getSize();
-        const x0 = side === 'right' ? pw - width : 0;
-        const x1 = x0 + i * slice;
-        const x2 = x1 + slice;
+        /* 每页只在自己那一条的位置露出来，条永远贴着页边（和盖章弹窗的预览一致）：
+           第 i 条就是章图从左往右第 i 个竖条，挪到页边那一列再裁。 */
+        const bandX1 = side === 'right' ? pw - slice : 0;
+        const bandX2 = side === 'right' ? pw : slice;
+        const imgX = side === 'right' ? pw - slice - i * slice : -i * slice;
         page.pushOperators(
           pushGraphicsState(),
-          moveTo(x1, y0), lineTo(x2, y0), lineTo(x2, y0 + height), lineTo(x1, y0 + height),
+          moveTo(bandX1, y0), lineTo(bandX2, y0), lineTo(bandX2, y0 + height), lineTo(bandX1, y0 + height),
           closePath(), clip(), endPath(),
         );
-        page.drawImage(img, { x: x0, y: y0, width, height, rotate: degrees(rotate) });
+        page.drawImage(img, { x: imgX, y: y0, width, height, rotate: degrees(rotate) });
         page.pushOperators(popGraphicsState());
       }
       groupsInfo.push({ from: start, to: start + count - 1, pages: count, y: Number(y0.toFixed(2)) });
