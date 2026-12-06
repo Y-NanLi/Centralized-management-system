@@ -1,0 +1,86 @@
+name: Windows Installer
+
+# 推 v* 标签时自动构建 Windows 安装包，并挂到同一个 Release（和 Docker 离线包并列）。
+# 也可以在 Actions 页面手动 Run workflow：
+#   - 不填 release_tag：只出 artifact，方便先验证
+#   - 填 release_tag：构建完直接补挂到指定 Release（比如给历史版本补包）
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: '要挂到哪个 Release（如 v1.69.0，留空只出 artifact）'
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-installer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: 准备 Node 22（打包时给 payload 补 runtime\node\node.exe）
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 安装依赖（payload 里要带 node_modules）
+        run: npm ci --omit=dev --no-audit --no-fund
+
+      - name: 生成安装包
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\installer\build.ps1
+
+      - name: 生成 SHA256
+        shell: powershell
+        run: |
+          $exe = Get-ChildItem dist\*.exe | Select-Object -First 1
+          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()
+          "$hash  $($exe.Name)" | Out-File -FilePath "$($exe.FullName).sha256" -Encoding ascii
+          Get-Content "$($exe.FullName).sha256"
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: |
+            dist/*.exe
+            dist/*.sha256
+          retention-days: 30
+
+      - name: 挂到 Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = '${{ github.ref_name }}'
+          if ('${{ github.event_name }}' -eq 'workflow_dispatch') { $tag = '${{ inputs.release_tag }}' }
+          if (-not $tag) { Write-Host '没有指定 Release，跳过'; exit 0 }
+          Write-Host "目标 Release: $tag"
+          # Docker Release 那个 workflow 可能还在创建 Release，最多等 2 分钟
+          $ok = $false
+          for ($i = 0; $i -lt 12; $i++) {
+            gh release view $tag 2>$null | Out-Null
+            if ($LASTEXITCODE -eq 0) { $ok = $true; break }
+            Start-Sleep -Seconds 10
+          }
+          if (-not $ok) {
+            gh release create $tag --title $tag --notes "Windows 安装包"
+            if ($LASTEXITCODE -ne 0) { throw "创建 Release 失败：$tag" }
+          }
+          Get-ChildItem dist\*.exe, dist\*.sha256 | ForEach-Object {
+            gh release upload $tag $_.FullName --clobber
+            if ($LASTEXITCODE -ne 0) { throw "上传失败：$($_.Name)" }
+          }
+          gh release view $tag --json assets --jq '.assets[] | "\(.name)  \(.size) 字节"'

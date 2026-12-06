@@ -43,11 +43,33 @@ if (-not (Test-Path (Join-Path $rn 'node.exe'))) {
 Copy-Item (Join-Path $here 'crm.ico') (Join-Path $stage 'crm.ico') -Force
 
 Write-Host '压缩 payload…'
-& 'C:\Program Files\7-Zip\7z.exe' a -tzip -mx=7 -bso0 -bsp0 $zip (Join-Path $stage '*') | Out-Null
+# 7-Zip：本机装在默认位置，GitHub Actions 上也在这个路径；再不然用 PATH 里的
+$sevenZip = 'C:\Program Files\7-Zip\7z.exe'
+if (-not (Test-Path $sevenZip)) {
+  $cmd = Get-Command 7z.exe -ErrorAction SilentlyContinue
+  if ($cmd) { $sevenZip = $cmd.Source }
+}
+if (-not (Test-Path $sevenZip)) {
+  foreach ($p in @('C:\Program Files (x86)\7-Zip\7z.exe', "$env:ProgramFiles\7-Zip\7z.exe", "$env:ChocolateyInstall\bin\7z.exe")) {
+    if ($p -and (Test-Path $p)) { $sevenZip = $p; break }
+  }
+}
+if (-not (Test-Path $sevenZip)) { throw '找不到 7z.exe（装一个 7-Zip，或把它加进 PATH）' }
+& $sevenZip a -tzip -mx=7 -bso0 -bsp0 $zip (Join-Path $stage '*') | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "7z 打包失败，退出码 $LASTEXITCODE" }
 Write-Host ("payload.zip {0:N1} MB" -f ((Get-Item $zip).Length / 1MB))
 
+# csc：Win10/11 自带 .NET Framework 4.x，GitHub Actions 的 windows-latest 也有
 $csc = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+if (-not (Test-Path $csc)) {
+  $found = Get-ChildItem "$env:WINDIR\Microsoft.NET\Framework64\v4.*\csc.exe" -ErrorAction SilentlyContinue |
+    Sort-Object FullName -Descending | Select-Object -First 1
+  if ($found) { $csc = $found.FullName }
+}
+if (-not (Test-Path $csc)) {
+  $cmd = Get-Command csc.exe -ErrorAction SilentlyContinue
+  if ($cmd) { $csc = $cmd.Source }
+}
 if (-not (Test-Path $csc)) { throw '找不到 csc.exe（需要 .NET Framework 4.x）' }
 $out = Join-Path $OutDir ("CRM系统-安装程序-v$ver.exe")
 $cscArgs = @(
