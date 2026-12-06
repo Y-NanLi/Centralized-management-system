@@ -64,6 +64,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # Actions 的 powershell 默认 $ErrorActionPreference='stop'，
+          # 原生命令的 stderr 重定向会被当成异常抛出，先改回 Continue 再用 $LASTEXITCODE 判断
+          $ErrorActionPreference = 'Continue'
           $tag = '${{ github.ref_name }}'
           if ('${{ github.event_name }}' -eq 'workflow_dispatch') { $tag = '${{ inputs.release_tag }}' }
           if (-not $tag) { Write-Host '没有指定 Release，跳过'; exit 0 }
@@ -73,14 +76,21 @@ jobs:
           for ($i = 0; $i -lt 12; $i++) {
             gh release view $tag 2>$null | Out-Null
             if ($LASTEXITCODE -eq 0) { $ok = $true; break }
+            Write-Host "Release 还没出现，等 10 秒（第 $($i + 1) 次）"
             Start-Sleep -Seconds 10
           }
           if (-not $ok) {
-            gh release create $tag --title $tag --notes "Windows 安装包"
-            if ($LASTEXITCODE -ne 0) { throw "创建 Release 失败：$tag" }
+            gh release create $tag --title $tag --notes "Windows 安装包（自动构建）"
+            if ($LASTEXITCODE -ne 0) {
+              # 可能是另一个 workflow 刚好抢先建了，再确认一次
+              gh release view $tag 2>$null | Out-Null
+              if ($LASTEXITCODE -ne 0) { throw "创建 Release 失败：$tag" }
+            }
           }
           Get-ChildItem dist\*.exe, dist\*.sha256 | ForEach-Object {
+            Write-Host "上传 $($_.Name)…"
             gh release upload $tag $_.FullName --clobber
             if ($LASTEXITCODE -ne 0) { throw "上传失败：$($_.Name)" }
           }
+          Write-Host '--- Release 现有资产 ---'
           gh release view $tag --json assets --jq '.assets[] | "\(.name)  \(.size) 字节"'

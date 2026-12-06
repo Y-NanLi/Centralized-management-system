@@ -1,6 +1,6 @@
 # CRM系统（报价 / 合同 / 送货单）
 
-> 当前版本：**v1.69.1**（2026-12-06）
+> 当前版本：**v1.69.2**（2026-12-06）
 >
 > 系统名称就是 **CRM系统**：侧栏、登录页、安装向导的默认名称都是它，装好后可在「设置 → 系统信息」里改名。
 > 仓库名、镜像名（`centralized-management-system`）、目录名和本文的历史段落仍用 `集中管理系统`，指的是同一套系统。
@@ -409,6 +409,7 @@ $env:BACKUP_HOUR = "2"                           # 每天几点跑，默认 2 �
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| v1.69.2 | 2026-12-06 | 修 `windows-installer` 挂 Release 那步：Actions 的 powershell 默认 `$ErrorActionPreference='stop'`，`gh release view` 探测 Release 时的 stderr 被当成异常直接中断；改为先设 `Continue` 再用 `$LASTEXITCODE` 判断，并处理「两个 workflow 抢建 Release」的竞态 |
 | v1.69.1 | 2026-12-06 | Windows 安装包改由 GitHub Actions 自动构建：推 `v*` 标签后 `windows-installer` 工作流在 windows-latest 上跑 `tools\installer\build.ps1`（setup-node 补 `runtime\node`、`npm ci` 补 `node_modules`），产出 exe + `.sha256` 自动挂到同一个 Release；也可在 Actions 页手动运行，填 `release_tag` 给历史版本补包。`build.ps1` 的 7-Zip / csc 查找加了 PATH 与目录兜底 |
 | v1.69.0 | 2026-12-06 | 新增 Windows 安装程序：双击选「解压位置」+「是否建桌面快捷方式」，自带 `runtime\node`、不用先装 Node，装完桌面直接双击用；同一个包也能当升级包（`data\` 不动），支持 `--dir/--shortcut/--run` 静默部署。打包脚本 `tools\installer\build.ps1`，产物在 `dist\` |
 | v1.68.0 | 2026-12-06 | 游客界面与业务员统一：侧栏不再按身份藏「文件盖章 / 应收·回款」，游客点进去给「需要登录账户才能使用该功能」的提示页（带「去登录 / 注册」「返回工作台」）；货品删除、文件「导入到章库」改成点了才提示。顺带修掉头像清理用双引号写空串导致整段清理静默失败的问题，并把库里指向已丢失头像文件的记录清空，不再每次请求 404 |
