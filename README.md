@@ -1,6 +1,6 @@
 # CRM系统（报价 / 合同 / 送货单）
 
-> 当前版本：**v1.69.3**（2026-12-06）
+> 当前版本：**v1.69.4**（2026-12-06）
 >
 > 系统名称就是 **CRM系统**：侧栏、登录页、安装向导的默认名称都是它，装好后可在「设置 → 系统信息」里改名。
 > 仓库名、镜像名（`centralized-management-system`）、目录名和本文的历史段落仍用 `集中管理系统`，指的是同一套系统。
@@ -409,6 +409,7 @@ $env:BACKUP_HOUR = "2"                           # 每天几点跑，默认 2 �
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| v1.69.4 | 2026-12-06 | Release 里的安装包改用 ASCII 文件名 `CRM-Installer-vX.exe`（GitHub 会把非 ASCII 资产名替换成 `.`），sha256 内容同步；构建产物仍叫 `CRM系统-安装程序-vX.exe`，工作流另存一份 ASCII 名用于发布 |
 | v1.69.3 | 2026-12-06 | 再修一次自动构建挂 Release：GitHub 把 `run:` 内联脚本落成无 BOM 临时文件，PowerShell 5.1 按 ANSI 解码，脚本里的中文让整步 1 秒内语法报错；该步改为纯 ASCII，并用 REST API 上传（中文文件名走 `gh` 原生命令参数会被代码页转码），同时处理「Docker workflow 抢先建 Release」的等待与同名资产替换 |
 | v1.69.2 | 2026-12-06 | 修 `windows-installer` 挂 Release 那步：Actions 的 powershell 默认 `$ErrorActionPreference='stop'`，`gh release view` 探测 Release 时的 stderr 被当成异常直接中断；改为先设 `Continue` 再用 `$LASTEXITCODE` 判断，并处理「两个 workflow 抢建 Release」的竞态 |
 | v1.69.1 | 2026-12-06 | Windows 安装包改由 GitHub Actions 自动构建：推 `v*` 标签后 `windows-installer` 工作流在 windows-latest 上跑 `tools\installer\build.ps1`（setup-node 补 `runtime\node`、`npm ci` 补 `node_modules`），产出 exe + `.sha256` 自动挂到同一个 Release；也可在 Actions 页手动运行，填 `release_tag` 给历史版本补包。`build.ps1` 的 7-Zip / csc 查找加了 PATH 与目录兜底 |

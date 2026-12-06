@@ -41,21 +41,30 @@ jobs:
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\installer\build.ps1
 
-      - name: 生成 SHA256
+      - name: 整理发布文件名
         shell: powershell
+        # 构建产物是中文名 CRM系统-安装程序-vX.exe；GitHub 会把非 ASCII 的资产名
+        # 替换成 "."，所以 Release 里统一用 ASCII 名 CRM-Installer-vX.exe。
+        # 这段同样保持纯 ASCII（见下面「挂到 Release」的说明）。
         run: |
-          $exe = Get-ChildItem dist\*.exe | Select-Object -First 1
-          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()
-          "$hash  $($exe.Name)" | Out-File -FilePath "$($exe.FullName).sha256" -Encoding ascii
-          Get-Content "$($exe.FullName).sha256"
+          $ver = (Get-Content VERSION -Raw).Trim()
+          $out = 'dist\release'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          $exe = Get-ChildItem dist\*.exe | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          Write-Host "built: $($exe.FullName)"
+          $name = "CRM-Installer-$ver.exe"
+          Copy-Item -LiteralPath $exe.FullName -Destination (Join-Path $out $name) -Force
+          $hash = (Get-FileHash (Join-Path $out $name) -Algorithm SHA256).Hash.ToLower()
+          "$hash  $name" | Out-File -FilePath (Join-Path $out "$name.sha256") -Encoding ascii
+          Get-Content (Join-Path $out "$name.sha256")
+          Get-ChildItem $out | Select-Object Name, Length
 
       - name: 上传构建产物
         uses: actions/upload-artifact@v4
         with:
           name: windows-installer
           path: |
-            dist/*.exe
-            dist/*.sha256
+            dist/release/*
           retention-days: 30
 
       - name: 挂到 Release
@@ -92,7 +101,7 @@ jobs:
             }
           }
           Write-Host "release id = $($rel.id)"
-          $files = @(Get-ChildItem dist\*.exe, dist\*.sha256)
+          $files = @(Get-ChildItem dist\release\*)
           foreach ($f in $files) {
             $name = $f.Name
             $enc = [uri]::EscapeDataString($name)
