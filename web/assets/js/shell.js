@@ -174,7 +174,12 @@ function refreshUserBox() {
 function view(html, navKey, crumb) {
   const v = document.getElementById('view');
   if (v) v.innerHTML = html;
-  setNav(navKey, crumb);
+  /* 页面里已经有自己的大标题（.page-head）时，顶栏不再重复同一句，整条也收起来；
+     单据详情这类二级页没有 page-head，仍靠顶栏显示「单据中心 / 详情」 */
+  const hasPageHead = !!(v && v.querySelector('.page-head'));
+  setNav(navKey, hasPageHead ? '' : crumb);
+  const bar = document.querySelector('.topbar');
+  if (bar) bar.hidden = hasPageHead;
   window.scrollTo({ top: 0 });
   return v;
 }

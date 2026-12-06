@@ -87,6 +87,7 @@ async function pageSettings(q, my) {
       <details class="verlog">
         <summary>版本说明（v1.8 起逐条）</summary>
         <div class="tiny" style="margin-top:8px;line-height:1.9">
+      v1.71.1 去掉重复标题：页面里已经有大标题时（工作台、客户档案、系统设置等），顶栏不再重复同一句并整条收起；单据详情这类二级页仍用顶栏显示「报价单 / 单号」。<br>
       v1.71.0 系统设置新增「版本更新」：查 GitHub Release 最新版本并与本机 VERSION 比对，有新版直接给安装包 / 离线包下载按钮；可设「下载线路」（自动 / 仅 GitHub / 仅加速代理）和「加速代理」（gh-proxy.com、gh-proxy.org、ghfast.top、自定义），只提示不自动下载安装。<br>
       v1.70.2 设置页「版本说明」按版本号从新到旧重排：之前 v1.24 以后的新条目插在列表顶部，v1.8–v1.23 那段还停在最上面升序排列，越看越乱。<br>
       v1.70.1 登录提示统一改成「该用户不存在」：管理员重复确认时不再显示「请再输一次用户名确认（第 n/m 次）」，界面与普通登录完全一致。<br>

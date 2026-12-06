@@ -52,7 +52,7 @@ async function pageDashboard(q, my) {
   const desc = state.user.role === 'guest'
     ? `${esc(d.month)} 业务概览 · 游客数据仅属于本浏览器`
     : owner
-      ? `${esc(d.month)} 业务概览 · 管理员查看成员 #${esc(owner)} 的客户、货品与单据`
+      ? `${esc(d.month)} 业务概览 · 正在看成员 #${esc(owner)}`
       : isAdmin
         ? `${esc(d.month)} 业务概览 · 全部成员汇总，可切换成员查看`
         : `${esc(d.month)} 业务概览 · 只统计你本人名下的客户、货品与单据`;

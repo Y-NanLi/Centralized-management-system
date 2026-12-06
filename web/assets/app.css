@@ -53,6 +53,8 @@ a{color:var(--brand-2);text-decoration:none}
 .topbar{display:flex;align-items:center;gap:12px;padding:14px 26px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
 .topbar .crumb{color:var(--muted);font-size:12.5px}
 .topbar .spacer{flex:1}
+/* 页面自己有大标题时顶栏整条收起，避免「工作台」上下各出现一次 */
+.topbar[hidden]{display:none!important}
 .content{padding:22px 26px 40px;min-width:0}
 
 /* ---------- 通用 ---------- */
