@@ -59,7 +59,6 @@ function renderShell() {
     if (isWh) return n.key === 'warehouse';
     return (!n.admin || state.user.role === 'admin')
       && (!n.warehouse || ['admin', 'warehouse'].includes(state.user.role))
-      && (state.user.role !== 'guest' || !['stamps', 'finance'].includes(n.key))
       && (!hideSettings || n.key !== 'settings');
   }).map((n) => {
     if (!n.children) {
@@ -89,7 +88,7 @@ function renderShell() {
       </aside>
       <div class="main">
         <div class="topbar"><div class="crumb" id="crumb">工作台</div><div class="spacer"></div>
-          <div class="tiny" id="topInfo">${isGuest ? `游客模式（${esc(state.user.name || '游客')}）：数据仅属于本浏览器，别处看不到；注册账号可长期保存，登录时会自动并入账号` : (state.user.role === 'admin' ? '管理员：默认查看全部成员工作台，可按成员切换' : (isWh ? '仓库账号：只显示交到仓库的送货单，可接收、编辑、打印、完成' : '当前只显示你自己的客户、货品、单据和文件'))}</div></div>
+          <div class="tiny" id="topInfo">${state.user.role === 'admin' ? '管理员：默认查看全部成员工作台，可按成员切换' : (isWh ? '仓库账号：只显示交到仓库的送货单，可接收、编辑、打印、完成' : '当前只显示你自己的客户、货品、单据和文件')}</div></div>
         <div class="content" id="view"></div>
       </div>
     </div>`;

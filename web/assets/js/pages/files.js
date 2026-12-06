@@ -1,5 +1,5 @@
 /* 文件库 */
-import { state, api, esc, fileUrl, confirmBox, toast, seq, rerender } from '../core.js';
+import { state, api, esc, fileUrl, confirmBox, toast, seq, rerender, needLogin } from '../core.js';
 import { view } from '../shell.js';
 import { previewFile } from '../preview.js';
 
@@ -12,7 +12,9 @@ async function pageFiles(q, my) {
   if (my !== seq) return;
   const showOwner = state.user.role === 'admin' && !owner;
   const cats = [['', '全部'], ['attachment', '单据附件'], ['contract', '合同扫描件'], ['stamped', '已盖章文件'], ['invoice', '发票'], ['receipt', '送货回单'], ['stamp', '电子章'], ['logo', 'Logo'], ['other', '其他']];
-  const canStamp = ['admin', 'sales', 'warehouse'].includes(state.user.role);
+  /* 游客也显示「导入到章库」（与业务员同一套界面），点的时候再提示要登录 */
+  const canStamp = true;
+  const isGuest = state.user.role === 'guest';
   const cards = list.map((f) => {
     const isImg = /^image\//.test(f.mime || '');
     const mine = state.user.role === 'admin' || Number(f.owner_id) === Number(state.user.id);
@@ -65,6 +67,7 @@ async function pageFiles(q, my) {
     };
   });
   v.querySelectorAll('[data-to-stamp]').forEach((b) => b.onclick = async () => {
+    if (isGuest) { needLogin('导入到章库'); return; }
     try {
       const s = await api('/stamps/from-file', { method: 'POST', body: { file_id: Number(b.dataset.toStamp) } });
       toast(`已导入章库：${s && s.name ? s.name : '电子章'}（在「文件盖章」页可见）`);

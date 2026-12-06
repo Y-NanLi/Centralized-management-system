@@ -54,7 +54,8 @@ function dropAvatar(name) {
 /* 启动时扫一遍孤儿头像：删掉没有任何账号引用的旧文件（10 分钟内的跳过，避免误删刚上传的） */
 function sweepOrphanAvatars() {
   try {
-    const used = new Set(all('SELECT avatar FROM users WHERE avatar IS NOT NULL AND avatar <> ""')
+    /* SQL 里空串必须用单引号：双引号会被当成列名，整段查询会报错（之前清理一直静默失败） */
+    const used = new Set(all("SELECT avatar FROM users WHERE avatar IS NOT NULL AND avatar <> ''")
       .map((r) => path.basename(String(r.avatar))));
     const deadline = Date.now() - 10 * 60 * 1000;
     for (const f of fs.readdirSync(AVATAR_DIR)) {
@@ -64,6 +65,11 @@ function sweepOrphanAvatars() {
         if (fs.statSync(full).mtimeMs > deadline) continue;
         fs.unlinkSync(full);
       } catch { /* 单个文件失败不影响其它 */ }
+    }
+    /* 反过来的情况：库里记着头像名、文件却已经不在（手删过目录、迁移漏拷），把记录清空，避免每次请求都 404 */
+    for (const r of all("SELECT id, avatar FROM users WHERE avatar IS NOT NULL AND avatar <> ''")) {
+      const p = avatarPath(r.avatar);
+      if (p && !fs.existsSync(p)) run("UPDATE users SET avatar='' WHERE id=?", r.id);
     }
   } catch { /* 清理失败不影响启动 */ }
 }

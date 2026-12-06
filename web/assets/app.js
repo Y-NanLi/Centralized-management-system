@@ -45,6 +45,9 @@ const routes = {
 /* 仓库账号保留仓库打单、新建送货单和送货单查看/编辑/打印，其余页面一律回到仓库打单 */
 const WAREHOUSE_ROUTES = new Set(['/warehouse', '/doc/new', '/doc', '/doc/edit', '/print', '/me']);
 const SALES_BLOCKED = new Set(['/settings', '/users', '/logs']);
+/* 游客也看得见这些入口（和业务员同一套菜单），点进去只给一句「需要登录账户」，不偷偷跳走 */
+const GUEST_BLOCKED = new Set(['/stamps', '/finance', '/settings', '/users', '/logs']);
+const GUEST_BLOCKED_LABEL = { '/stamps': '文件盖章', '/finance': '应收 · 回款', '/settings': '系统设置', '/users': '用户管理', '/logs': '系统日志' };
 /* 登录落到哪一页：仓库固定仓库打单；其他人有个人默认落地页就用它，没设就进工作台 */
 const homeHash = (role, user) => {
   if (role === 'warehouse') return '#/warehouse';
@@ -249,8 +252,20 @@ async function route() {
     location.hash = '#/dashboard';
     return;
   }
-  if (state.user.role === 'guest' && (r.path === '/stamps' || r.path === '/finance')) {
-    location.hash = '#/dashboard';
+  if (state.user.role === 'guest' && GUEST_BLOCKED.has(r.path)) {
+    if (!document.getElementById('view')) renderShell();
+    const label = GUEST_BLOCKED_LABEL[r.path] || '该功能';
+    const v = document.getElementById('view');
+    const crumb = document.getElementById('crumb');
+    if (crumb) crumb.textContent = label;
+    if (v) {
+      v.innerHTML = `<div class="page-head"><div><h2>${esc(label)}</h2><div class="desc">需要登录账户才能使用</div></div></div>
+        <div class="card"><div class="empty" style="padding:44px 16px">
+          <b style="font-size:16px">需要登录账户才能使用该功能</b>
+          <div class="tiny" style="margin:10px 0 18px;line-height:1.9;max-width:460px;margin-left:auto;margin-right:auto">「${esc(label)}」只对登录账号开放，游客身份暂时用不了。<br>注册或登录后，这台浏览器里已经开的单据、客户、货品和文件会自动并进你的账号，不会丢。</div>
+          <div style="display:flex;gap:10px;justify-content:center"><a class="btn primary" href="#/login">去登录 / 注册</a><a class="btn" href="#/dashboard">返回工作台</a></div>
+        </div></div>`;
+    }
     return;
   }
   if (r.path === '/login') {

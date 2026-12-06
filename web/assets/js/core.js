@@ -130,6 +130,19 @@ function confirmBox(text, okText = '确定') {
   });
 }
 
+/* 游客点到「登录账号才有」的功能：统一弹这个提示，不静默失败也不直接跳走 */
+function needLogin(feature) {
+  const m = modal({
+    title: '需要登录账户',
+    body: `<p style="margin:4px 0 10px"><b>${esc(feature || '该功能')}</b>只对登录账号开放，游客身份暂时用不了。</p>
+      <p style="margin:0;color:#6b7280;line-height:1.8">工作台、单据、客户、货品和文件照常能用。登录或注册后，这台浏览器里已经做的数据会自动并进你的账号，不会丢。</p>`,
+    footer: '<button class="btn" data-close>先看看别的</button><a class="btn primary" id="gotoLogin" href="#/login">去登录 / 注册</a>',
+  });
+  const go = m.root.querySelector('#gotoLogin');
+  if (go) go.addEventListener('click', () => m.close());
+  return m;
+}
+
 /* 请求序号，避免旧请求覆盖新页面 */
 export let seq = 0;
 export function nextSeq() { return ++seq; }
@@ -231,4 +244,4 @@ function quoteCard(qt) {
   return `<div class="quote-card"><div class="q-mark">“</div><div class="q-body"><div class="q-text">${esc(qt.text)}</div></div></div>`;
 }
 
-export { state, app, esc, fmt, qtyFmt, today, typeLabel, statusLabel, roleLabel, fileUrl, avatarUrl, fileDataUrl, api, toast, modal, confirmBox, cnyUpper, parseHash, rerender, dt, docFileName, withDocFileTitle, quoteCard, SKINS, applySkin, UI_FONTS, UI_DENSITIES, UI_LANDINGS, applyUi };
+export { state, app, esc, fmt, qtyFmt, today, typeLabel, statusLabel, roleLabel, fileUrl, avatarUrl, fileDataUrl, api, toast, modal, confirmBox, needLogin, cnyUpper, parseHash, rerender, dt, docFileName, withDocFileTitle, quoteCard, SKINS, applySkin, UI_FONTS, UI_DENSITIES, UI_LANDINGS, applyUi };
