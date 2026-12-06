@@ -4,8 +4,35 @@ import { view } from '../shell.js';
 
 /* ---------------- 设置 ---------------- */
 async function pageSettings(q, my) {
-  const v = view(`<div class="page-head"><div><h2>系统设置</h2><div class="desc">公司主体、账号说明、旧数据导入</div></div></div>
-    <div class="card"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+  const v = view(`<div class="page-head"><div><h2>系统设置</h2><div class="desc">系统信息、公司主体、账号说明、旧数据导入</div></div></div>
+    <div class="card"><h3>系统信息</h3>
+      <div class="card-sub">登录页、侧栏和打印抬头都取这里的名称；安装向导里填过，之后随时能改。</div>
+      <div class="grid2">
+        <div class="field"><label>系统名称</label><input class="input" id="sysName" maxlength="40" placeholder="例如 安驰集中管理系统"></div>
+        <div class="field"><label>副标题</label><input class="input" id="sysSub" maxlength="60" placeholder="例如 报价 · 合同 · 送货单"></div>
+      </div>
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:4px 0 14px">
+        <div class="sys-logo" id="sysLogoBox"></div>
+        ${state.user.role === 'admin' ? '<label class="btn" for="sysLogoFile">上传 / 更换 Logo</label><input type="file" id="sysLogoFile" accept="image/*" hidden><button class="btn" id="btnLogoClear">去掉 Logo</button>' : ''}
+      </div>
+      <div class="grid2">
+        <div class="field"><label>登录方式</label>
+          <select class="input" id="authMode" ${state.user.role === 'admin' ? '' : 'disabled'}>
+            <option value="open">免密码登录（输用户名就进）</option>
+            <option value="password">需要密码登录</option>
+          </select></div>
+        <div class="field" id="confirmField"><label>管理员连续登录次数</label>
+          <select class="input" id="authConfirm" ${state.user.role === 'admin' ? '' : 'disabled'}>
+            ${[1, 2, 3, 4, 5].map((n) => `<option value="${n}">${n} 次</option>`).join('')}
+          </select></div>
+        <div class="field" id="pwdField" hidden><label>管理员密码（改成密码登录时必填）</label>
+          <input class="input" type="password" id="authPwd" maxlength="64" autocomplete="new-password" placeholder="至少 4 位"></div>
+      </div>
+      <div class="tiny" id="authHint" style="margin-bottom:12px;line-height:1.9"></div>
+      ${state.user.role === 'admin' ? '<button class="btn primary" id="btnSaveSys">保存系统信息</button>' : ''}
+    </div>
+
+    <div class="card" style="margin-top:14px"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
         <h3 style="margin:0">公司抬头</h3>
         ${state.user.role === 'admin' ? '<button class="btn primary sm" id="btnAddCompany">新增公司抬头</button>' : ''}
       </div>
@@ -21,7 +48,7 @@ async function pageSettings(q, my) {
 
     <div class="card" style="margin-top:14px"><h3>账号</h3>
       <div class="kv"><div><div class="k">当前账号</div><div class="v">${esc(state.user.name || state.user.username)}（${esc(state.user.username)} · ${esc(roleLabel(state.user.role))}）</div></div></div>
-      <div class="tiny" style="margin-top:10px;line-height:1.9">系统已改为免密码登录，凭用户名识别身份。用户名支持中文、字母、数字、下划线、点或短横；新用户可在登录页自助注册。<br>
+      <div class="tiny" style="margin-top:10px;line-height:1.9">登录方式见上方「系统信息」，可随时在免密与密码之间切换。用户名支持中文、字母、数字、下划线、点或短横；新用户可在登录页自助注册。<br>
       普通账号只能看到自己的工作台、客户、货品、单据和文件；管理员可查看全部成员，并在工作台按成员切换。</div>
       <details class="verlog">
         <summary>版本说明（v1.8 起逐条）</summary>
@@ -66,6 +93,7 @@ async function pageSettings(q, my) {
       v1.22.2 系统内的「打印 / 另存为 PDF」也自动命名：打印页和编辑器直接打印时，PDF 默认文件名是“客户名+类型+单号”。<br>
       v1.23.0 电子章页新增“合同盖章”：上传客户合同 PDF，选章盖单章或骑缝章，生成新的已盖章 PDF，可重命名、下载；文件进上传人自己的文件库。<br>
       v1.23.1 修复业务员看不到盖章入口的问题（接口没返回上传人）。<br>
+      v1.67.0 新增安装向导：新机器第一次打开直接进 5 步向导——系统名称 / 副标题 / Logo、登录方式（免密或密码，免密时管理员连续登录 1–5 次可调）、管理员账户、数据库（内置 SQLite 或外置 MySQL 参数 + 端口测试）、公司抬头；安装时清掉内置的捷信通 / 悦智乐 / 安驰，改成向导里填的，全新部署不再预置 admin 账号。老库自动视为已安装，不弹向导。系统设置里新增「系统信息」卡，可随时改名、换 Logo、切换登录方式。<br>
       v1.66.3 两枚章的排法定死：16–30 页固定两枚「前 15 页 + 末 15 页」，重叠 / 不重叠选哪个都一样——30 页正好 1–15、16–30 各管满，26 页是 1–15、12–26 压 4 页，29 页是 1–15、15–29。超过 30 页才有重叠 / 不重叠的区别；弹窗里那个下拉 30 页及以下自动收起，页数说明直接写「相邻两枚重叠 N 页 / 不重叠」。<br>
       v1.66.2 骑缝章的阶梯改成从上往下：第 1 枚贴最高处，往后每枚降一个台阶，翻页看是往下走的阶梯（之前是第 1 枚在最低处、往后往上爬）。预览和 PDF 同步，每枚之间仍严格等距，重叠区同一页上的两条也是上一枚在上、下一枚在下。<br>
       v1.66.1 修正骑缝章的每枚页数：一枚章固定管 15 页（上一版误做成 10 页）。重叠排法下相邻两枚起页最多隔 13 页、必定压 2 页，起页在整段里均分——22 页是 2 枚（1/8 起），34 页是 3 枚（1/11/21 起），60 页是 5 枚；不重叠排法每枚各管 15 页（1/16/31 起）。三枚以上选重叠还是不重叠的下拉，34 页起出现。同时修了成品里章条的位置：现在每条都贴页边，和弹窗预览一致。<br>
@@ -167,6 +195,86 @@ async function pageSettings(q, my) {
     </div>`, 'settings', '系统设置');
 
   const isAdmin = state.user.role === 'admin';
+
+  /* ---------- 系统信息（名称 / Logo / 登录方式） ---------- */
+  const sysNameInp = v.querySelector('#sysName');
+  const sysSubInp = v.querySelector('#sysSub');
+  const authModeSel = v.querySelector('#authMode');
+  const authConfirmSel = v.querySelector('#authConfirm');
+  const pwdField = v.querySelector('#pwdField');
+  const confirmField = v.querySelector('#confirmField');
+  const authHint = v.querySelector('#authHint');
+  let sysInfo = { has_password: false };
+  const paintLogo = (url) => {
+    const box = v.querySelector('#sysLogoBox');
+    if (!box) return;
+    box.innerHTML = url ? `<img src="${esc(url)}" alt="">` : '<span>Logo</span>';
+  };
+  const paintAuth = () => {
+    const open = authModeSel.value === 'open';
+    confirmField.hidden = !open;
+    pwdField.hidden = open || !!sysInfo.has_password;
+    authHint.textContent = open
+      ? '免密登录：普通用户输 1 次用户名就进；管理员按上面的次数连续输入用户名才进得去。'
+      : '密码登录：所有人用「用户名 + 密码」登录，管理员不再重复确认。';
+  };
+  try {
+    const s = await api('/system/settings');
+    sysInfo = s || {};
+    sysNameInp.value = s.sys_name || '';
+    sysSubInp.value = s.sys_sub || '';
+    authModeSel.value = s.auth_mode === 'password' ? 'password' : 'open';
+    authConfirmSel.value = String(s.admin_confirm || 2);
+    paintLogo(s.sys_logo || '');
+    paintAuth();
+  } catch (e) {
+    if (authHint) authHint.textContent = '系统信息读取失败：' + e.message;
+  }
+  if (authModeSel) authModeSel.addEventListener('change', paintAuth);
+  const logoFile = v.querySelector('#sysLogoFile');
+  if (logoFile) logoFile.addEventListener('change', async () => {
+    if (!logoFile.files || !logoFile.files[0]) return;
+    const fd = new FormData();
+    fd.append('file', logoFile.files[0]);
+    try {
+      const r = await api('/system/logo', { method: 'POST', body: fd });
+      paintLogo(r.sys_logo || '');
+      toast('Logo 已更新，刷新后侧栏生效');
+    } catch (e) { toast(e.message, true); }
+  });
+  const logoClear = v.querySelector('#btnLogoClear');
+  if (logoClear) logoClear.addEventListener('click', async () => {
+    try {
+      await api('/system/logo', { method: 'DELETE' });
+      paintLogo('');
+      toast('已去掉 Logo');
+    } catch (e) { toast(e.message, true); }
+  });
+  const sysSave = v.querySelector('#btnSaveSys');
+  if (sysSave) sysSave.addEventListener('click', async () => {
+    const name = String(sysNameInp.value || '').trim();
+    if (!name) { toast('系统名称不能空', true); return; }
+    sysSave.disabled = true;
+    try {
+      await api('/system/brand', { method: 'PUT', body: { sys_name: name, sys_sub: String(sysSubInp.value || '').trim() } });
+      const auth = await api('/system/auth', {
+        method: 'PUT',
+        body: {
+          auth_mode: authModeSel.value,
+          admin_confirm: Number(authConfirmSel.value) || 2,
+          password: pwdField && !pwdField.hidden ? String((v.querySelector('#authPwd') || {}).value || '') : '',
+        },
+      });
+      sysInfo.has_password = auth.auth_mode === 'password' ? true : sysInfo.has_password;
+      toast('已保存，刷新页面后侧栏与登录页生效');
+      setTimeout(() => location.reload(), 700);
+    } catch (e) {
+      toast(e.message, true);
+    } finally {
+      sysSave.disabled = false;
+    }
+  });
+
   const coBox = v.querySelector('#coBox');
   const reloadCompanies = async () => { state.companies = await api('/companies'); rerender(); };
 

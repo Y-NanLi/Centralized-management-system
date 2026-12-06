@@ -9,6 +9,8 @@ import {
 } from '../auth.js';
 import { bad, unauthorized, notFound, str } from '../util.js';
 import { normalizeUsername, tidyUsernameInput } from '../username.js';
+import { hashPassword, verifyPassword } from '../password.js';
+import { isInstalled, authMode, adminConfirmTimes } from '../settings.js';
 
 const publicUser = (u) => ({
   id: u.id, username: u.username, name: u.name, role: u.role, phone: u.phone,
@@ -108,21 +110,28 @@ function finishLogin(ctx, u, note) {
 }
 
 export function register(router) {
-  /* 免密码登录：用户名就是身份。
-     管理员账号多一道保险：第一遍只发一张 5 分钟、一次性的确认票，必须再输入一遍同一个用户名才换正式 token。 */
+  /* 登录方式由安装向导决定：
+     · 免密码（默认）：用户名就是身份；管理员按「确认次数」多输几遍用户名才进，普通用户一遍进。
+     · 需要密码：用户名 + 密码照常规校验，管理员不再重复确认。 */
   router.post('/api/auth/login', (ctx) => {
+    if (!isInstalled()) throw unauthorized('系统还没完成安装，请先走一遍安装向导');
     const { user: u, empty } = findLoginUser(ctx.body.username);
     if (empty) throw bad('请输入用户名');
     if (!u) throw unauthorized('用户名不存在，请先注册');
     if (!u.active) throw unauthorized('账号已停用，请联系管理员');
-    if (u.role === 'admin') {
-      /* 页面不暴露「要输两遍」：第一遍照常返回，前端统一显示「用户名不存在」，再输一遍同一用户名才进 */
-      return { needConfirm: true, ticket: issueAdminConfirm(u) };
+    if (authMode() === 'password') {
+      if (!verifyPassword(String(ctx.body.password || ''), u.password)) throw unauthorized('用户名或密码不对');
+      return finishLogin(ctx, u);
+    }
+    const times = adminConfirmTimes();
+    if (u.role === 'admin' && times > 1) {
+      /* 页面不暴露「要输几遍」：第一遍照常返回，前端统一提示再确认一次 */
+      return { needConfirm: true, ticket: issueAdminConfirm(u, times - 1, times), total: times, step: 1 };
     }
     return finishLogin(ctx, u);
   }, { auth: false });
 
-  /* 管理员第二遍用户名：必须与票里绑定的账号一致，一致才发 token；输错一次票作废，从头再来两遍 */
+  /* 管理员重复确认：必须与票里绑定的账号一致；还差几次就在票里减一，直到 0 才发 token */
   router.post('/api/auth/login/confirm', (ctx) => {
     const ticket = String(ctx.body.ticket || '');
     const p = readAdminConfirm(ticket);
@@ -138,18 +147,28 @@ export function register(router) {
       throw unauthorized('用户名不存在，请先注册');
     }
     consumeAdminConfirm(ticket);
-    return finishLogin(ctx, u, '二次确认');
+    const left = Math.max(0, Math.round(Number(p.left) || 1) - 1);
+    const total = Math.max(1, Math.round(Number(p.total) || 1));
+    if (left > 0) return { needConfirm: true, ticket: issueAdminConfirm(u, left, total), total, step: total - left + 1 };
+    return finishLogin(ctx, u, total > 1 ? `${total} 次确认` : '');
   }, { auth: false });
 
-  /* 公开注册：默认业务员角色，注册后直接登录 */
+  /* 公开注册：默认业务员角色，注册后直接登录；需要密码的部署里注册必须带密码 */
   router.post('/api/auth/register', (ctx) => {
+    if (!isInstalled()) throw unauthorized('系统还没完成安装，请先走一遍安装向导');
     const username = normalizeUsername(ctx.body.username);
     const name = str(ctx.body.name, 40) || username;
     const phone = str(ctx.body.phone, 60);
+    const needPwd = authMode() === 'password';
+    const password = String(ctx.body.password || '');
+    if (needPwd) {
+      if (password.length < 4) throw bad('注册需要设置至少 4 位密码');
+      if (password.length > 64) throw bad('密码不要超过 64 位');
+    }
     if (get('SELECT id FROM users WHERE username=?', username)) throw bad('用户名已被占用，换一个');
     const now = new Date().toISOString();
     const id = run('INSERT INTO users (username,name,password,role,phone,active,created_at,updated_at) VALUES (?,?,?,?,?,1,?,?)',
-      username, name, '', 'sales', phone, now, now).lastId;
+      username, name, needPwd ? hashPassword(password) : '', 'sales', phone, now, now).lastId;
     const u = get('SELECT * FROM users WHERE id=?', id);
     audit(id, 'register', 'user', username, ctx.req.socket.remoteAddress);
     const merged = consumeGuest(ctx, u);
@@ -158,6 +177,7 @@ export function register(router) {
 
   /* 免登录游客：发/复用持久化 cookie，返回一个仅本浏览器可见的游客账号 */
   router.get('/api/auth/guest', (ctx) => {
+    if (!isInstalled()) throw unauthorized('系统还没完成安装，请先走一遍安装向导');
     const u = getOrCreateGuest(ctx.req, ctx.res);
     return { user: publicUser(u), guest: true };
   }, { auth: false });
@@ -278,7 +298,17 @@ export function register(router) {
     fs.createReadStream(full).pipe(ctx.res);
   });
 
-  router.put('/api/auth/password', () => {
-    throw bad('系统已改为免密码登录，不需要设置密码');
+  /* 改自己的登录密码：只有在「需要密码」的部署里才有意义，免密部署直接拒绝 */
+  router.put('/api/auth/password', (ctx) => {
+    if (authMode() !== 'password') throw bad('当前是免密码登录，不需要设置密码');
+    const oldPwd = String(ctx.body.old_password || '');
+    const next = String(ctx.body.password || '');
+    if (next.length < 4) throw bad('新密码至少 4 位');
+    if (next.length > 64) throw bad('密码不要超过 64 位');
+    const u = get('SELECT * FROM users WHERE id=?', ctx.user.id);
+    if (!verifyPassword(oldPwd, u.password)) throw bad('原密码不对');
+    run('UPDATE users SET password=?, updated_at=? WHERE id=?', hashPassword(next), new Date().toISOString(), u.id);
+    audit(u.id, 'update', 'user', '修改登录密码', ctx.req.socket.remoteAddress);
+    return { ok: true };
   });
 }

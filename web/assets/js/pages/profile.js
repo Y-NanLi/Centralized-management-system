@@ -110,6 +110,7 @@ async function pageProfile() {
   const landingOpts = UI_LANDINGS.map((l) => `<option value="${esc(l.key)}"${l.key === (u.ui_landing || '') ? ' selected' : ''}>${esc(l.label)}</option>`).join('');
 
   /* ----- 我的文件 ----- */
+  const needPwd = (((state.meta && state.meta.brand) || state.brand || {}).auth_mode) === 'password';
   const f = (stats && stats.files) || { count: 0, size: 0, biggest: [] };
   const fileList = f.biggest.length
     ? f.biggest.map((x) => `<div class="me-file"><span class="nm" title="${esc(x.name)}">${esc(x.name)}</span><b>${fmtSize(x.size)}</b></div>`).join('')
@@ -166,6 +167,14 @@ async function pageProfile() {
           <div class="ds-row"><span>表格</span>${seg('density', UI_DENSITIES, u.ui_density || 'normal')}</div>
           ${isWarehouse ? '' : `<div class="ds-row"><span>登录后</span><select class="input ds-select" id="pfLanding">${landingOpts}</select></div>`}
         </div>
+
+        ${needPwd ? `<div class="card">
+          <h3>登录密码</h3>
+          <div class="card-sub">改完下次登录就用新密码</div>
+          <div class="field"><label>原密码</label><input class="input" id="pfPwdOld" type="password" autocomplete="current-password"></div>
+          <div class="field"><label>新密码</label><input class="input" id="pfPwdNew" type="password" autocomplete="new-password" placeholder="至少 4 位"></div>
+          <button class="btn sm primary" id="pfPwdSave">保存密码</button>
+        </div>` : ''}
 
         <div class="card">
           <h3>我的文件</h3>
@@ -298,6 +307,22 @@ async function pageProfile() {
       toast('登录后默认打开：' + (UI_LANDINGS.find((l) => l.key === landing.value) || {}).label);
     } catch (err) {
       toast('没保存上：' + err.message, true);
+    }
+  };
+
+  /* ----- 改密码（只有密码登录的部署才有这张卡） ----- */
+  const pwdSave = v.querySelector('#pfPwdSave');
+  if (pwdSave) pwdSave.onclick = async () => {
+    const oldPwd = String((v.querySelector('#pfPwdOld') || {}).value || '');
+    const newPwd = String((v.querySelector('#pfPwdNew') || {}).value || '');
+    if (newPwd.length < 4) { toast('新密码至少 4 位', true); return; }
+    try {
+      await api('/auth/password', { method: 'PUT', body: { old_password: oldPwd, password: newPwd } });
+      v.querySelector('#pfPwdOld').value = '';
+      v.querySelector('#pfPwdNew').value = '';
+      toast('密码已更新，下次登录用新密码');
+    } catch (err) {
+      toast(err.message, true);
     }
   };
 

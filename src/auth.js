@@ -115,8 +115,10 @@ export function mergeGuestData(guestUserId, userId) {
 const ADMIN_CONFIRM_TTL = 5 * 60 * 1000;
 const usedConfirmTickets = new Set();
 
-export function issueAdminConfirm(user) {
-  const payload = { uid: user.id, u: String(user.username || ''), exp: Date.now() + ADMIN_CONFIRM_TTL };
+export function issueAdminConfirm(user, left = 1, total = null) {
+  const l = Math.max(1, Math.round(Number(left) || 1));
+  const t = Math.max(l, Math.round(Number(total) || l));
+  const payload = { uid: user.id, u: String(user.username || ''), left: l, total: t, exp: Date.now() + ADMIN_CONFIRM_TTL };
   const body = b64u(JSON.stringify(payload));
   const sig = crypto.createHmac('sha256', SECRET).update('admin-confirm:' + body).digest('base64url');
   return `${body}.${sig}`;

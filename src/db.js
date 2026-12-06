@@ -291,18 +291,41 @@ CREATE INDEX IF NOT EXISTS idx_alloc_payment ON payment_allocs(payment_id);
 CREATE INDEX IF NOT EXISTS idx_alloc_receivable ON payment_allocs(receivable_id);
 `);
 
+/* ---------- 安装状态：首访要不要进安装向导，全看这张表 ---------- */
+db.exec(`CREATE TABLE IF NOT EXISTS app_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL DEFAULT ''
+)`);
+const readSetting = (k) => db.prepare('SELECT value FROM app_settings WHERE key=?').get(k);
+const writeSetting = (k, v) => db.prepare('INSERT OR REPLACE INTO app_settings (key,value) VALUES (?,?)').run(k, String(v ?? ''));
+
+if (!readSetting('installed')) {
+  /* 老库升级：库里已经有账号或抬头，说明是旧版本已经在用，直接算装好，不能突然弹向导 */
+  const legacy = db.prepare('SELECT COUNT(*) AS c FROM users').get().c > 0
+    || db.prepare('SELECT COUNT(*) AS c FROM companies').get().c > 0;
+  writeSetting('installed', legacy ? '1' : '0');
+  if (legacy) {
+    writeSetting('auth_mode', 'open');
+    writeSetting('admin_confirm', '2');
+    writeSetting('sys_name', 'CRM 系统');
+    writeSetting('sys_sub', '报价 · 合同 · 送货单');
+  }
+}
+/* 全新部署（installed=0）不预置任何抬头和账号：这些都在安装向导里由用户自己配 */
+const installed = String((readSetting('installed') || {}).value || '') === '1';
+
 const seeds = [
   ['jxt', '苏州捷信通信息技术有限公司', '捷信通', '', '司婷婷', '18915588129', '0512-68138215'],
   ['yzl', '苏州悦智乐智能科技有限公司', '悦智乐', '', '', '', ''],
   ['ac', '苏州安驰电子科技有限公司', '安驰', '', '', '0512-68128072', ''],
 ];
 
-if (db.prepare('SELECT COUNT(*) AS c FROM companies').get().c === 0) {
+if (installed && db.prepare('SELECT COUNT(*) AS c FROM companies').get().c === 0) {
   const ins = db.prepare('INSERT INTO companies (code,name,short_name,addr,rep,phone,fax,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)');
   for (const s of seeds) ins.run(...s, nowISO(), nowISO());
 }
 
-if (db.prepare('SELECT COUNT(*) AS c FROM users').get().c === 0) {
+if (installed && db.prepare('SELECT COUNT(*) AS c FROM users').get().c === 0) {
   db.prepare('INSERT INTO users (username,name,password,role,phone,active,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)')
     .run('admin', '系统管理员', hashPassword('admin123'), 'admin', '', 1, nowISO(), nowISO());
 }

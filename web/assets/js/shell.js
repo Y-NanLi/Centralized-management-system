@@ -49,6 +49,12 @@ function renderShell() {
   const isWh = state.user.role === 'warehouse';
   const hideSettings = ['guest', 'sales'].includes(state.user.role);
   const ver = state.meta && state.meta.version ? 'v' + state.meta.version : '';
+  const brand = (state.meta && state.meta.brand) || state.brand || {};
+  const sysName = brand.sys_name || 'CRM 系统';
+  const sysSub = brand.sys_sub || '报价 · 合同 · 送货单';
+  const brandMark = brand.sys_logo
+    ? `<div class="brand-mark has-img"><img src="${esc(brand.sys_logo)}" alt=""></div>`
+    : `<div class="brand-mark">${esc(brand.sys_mark || String(sysName).slice(0, 2))}</div>`;
   const nav = NAV.filter((n) => {
     if (isWh) return n.key === 'warehouse';
     return (!n.admin || state.user.role === 'admin')
@@ -71,7 +77,7 @@ function renderShell() {
   app.innerHTML = `<div class="shell">
       <aside class="sidebar">
         <button class="nav-toggle" id="btnNav" type="button" aria-label="菜单" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><g class="ic-menu"><path d="M2 4.5h14M2 9h14M2 13.5h14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></g><g class="ic-x"><path d="M4.2 4.2l9.6 9.6M13.8 4.2l-9.6 9.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></g></svg></button>
-        <div class="brand"><div class="brand-mark">AC</div><div class="brand-text"><b>CRM系统</b><span>${isWh ? '仓库打单' : '报价 · 合同 · 送货单'}</span>${ver ? `<i class="brand-ver">${esc(ver)}</i>` : ''}</div></div>
+        <div class="brand">${brandMark}<div class="brand-text"><b>${esc(sysName)}</b><span>${isWh ? '仓库打单' : esc(sysSub)}</span>${ver ? `<i class="brand-ver">${esc(ver)}</i>` : ''}</div></div>
         <nav class="nav">${nav}</nav>
         <div class="userbox">
           <button class="avatar${state.user.avatar ? ' has-img' : ''}" id="btnMe" type="button" title="个人中心" aria-label="个人中心">${state.user.avatar

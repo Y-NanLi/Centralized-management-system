@@ -8,6 +8,8 @@ export const DATA_DIR = process.env.DATA_DIR || path.join(ROOT, 'data');
 export const FILES_DIR = path.join(DATA_DIR, 'files');
 /* 头像单独存：不进文件库，换头像时直接替换，不会在「文件库」里越堆越多 */
 export const AVATAR_DIR = path.join(DATA_DIR, 'avatars');
+/* 系统品牌：安装向导里设的系统 Logo 存这里，只一张，换的时候直接替换 */
+export const BRAND_DIR = path.join(DATA_DIR, 'brand');
 /* 自动备份目录：可用环境变量 BACKUP_DIR 指到 NAS 共享盘，例如 \\192.168.1.10\backup\crm */
 export const BACKUP_DIR = process.env.BACKUP_DIR || path.join(DATA_DIR, 'backup');
 /* 每天几点自动备份（0-23，默认凌晨 2 点） */
@@ -27,6 +29,7 @@ export const APP_VERSION = readVersion();
 fs.mkdirSync(FILES_DIR, { recursive: true });
 fs.mkdirSync(AVATAR_DIR, { recursive: true });
 fs.mkdirSync(BACKUP_DIR, { recursive: true });
+fs.mkdirSync(BRAND_DIR, { recursive: true });
 
 function loadSecret() {
   if (process.env.APP_SECRET) return process.env.APP_SECRET;

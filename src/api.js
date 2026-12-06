@@ -18,8 +18,10 @@ import { register as termRoutes } from './routes/terms.js';
 import { register as quoteRoutes } from './routes/quotes.js';
 import { register as backupRoutes } from './routes/backup.js';
 import { register as financeRoutes } from './routes/finance.js';
+import { register as setupRoutes } from './routes/setup.js';
 
 const router = new Router();
+setupRoutes(router);
 authRoutes(router);
 userRoutes(router);
 baseRoutes(router);

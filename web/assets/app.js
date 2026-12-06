@@ -17,6 +17,7 @@ import { pageSettings } from './js/pages/settings.js';
 import { pageCost, pageCostEdit } from './js/pages/cost.js';
 import { pageFinance } from './js/pages/finance.js';
 import { pageProfile } from './js/pages/profile.js';
+import { renderSetup } from './js/pages/setup.js';
 
 const routes = {
   '/dashboard': pageDashboard,
@@ -84,11 +85,19 @@ function renderLogin(msg, mode = 'login', confirm = null) {
   document.body.classList.remove('printing');
   const isConfirm = !!confirm;
   const reg = mode === 'register' && !isConfirm;
+  const b = state.brand || {};
+  const sysName = b.sys_name || 'CRM 系统';
+  const sysSub = b.sys_sub || '报价单 · 销售合同 · 送货单 一体化管理';
+  const needPwd = b.auth_mode === 'password';
+  const logo = b.sys_logo
+    ? `<div class="login-logo has-img"><img src="${esc(b.sys_logo)}" alt=""></div>`
+    : `<div class="login-logo">${esc(b.sys_mark || String(sysName).slice(0, 2))}</div>`;
   app.innerHTML = `<div class="login-wrap"><form class="login-card" id="loginForm">
-      <div class="login-brand"><div class="login-logo">AC</div><div><h1>CRM系统</h1></div></div>
-      <div class="sub">报价单 · 销售合同 · 送货单 一体化管理</div>
+      <div class="login-brand">${logo}<div><h1>${esc(sysName)}</h1></div></div>
+      <div class="sub">${esc(sysSub)}</div>
       ${msg ? `<div class="login-err">${esc(msg)}</div>` : ''}
       <div class="field"><label>用户名</label><input class="input" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="支持中文，2–24 位" autofocus></div>
+      ${needPwd && !isConfirm ? `<div class="field"><label>密码</label><input class="input" type="password" name="password" autocomplete="${reg ? 'new-password' : 'current-password'}" placeholder="${reg ? '至少 4 位' : '登录密码'}"></div>` : ''}
       ${reg ? `<div class="field"><label>显示名称</label><input class="input" name="name" placeholder="留空则与用户名相同"></div>
       <div class="field"><label>电话（可选）</label><input class="input" name="phone" placeholder="联系电话"></div>` : ''}
       <button class="btn primary" style="width:100%;justify-content:center;padding:10px" type="submit">${reg ? '注 册 并 登 录' : '登 录'}</button>
@@ -96,10 +105,12 @@ function renderLogin(msg, mode = 'login', confirm = null) {
         ${reg
           ? '<button class="btn" type="button" id="toLogin">返回登录</button>'
           : '<button class="btn" type="button" id="toRegister">注册新账号</button>'}
-        <button class="btn" type="button" id="toGuest">临时游客模式</button>
+        ${needPwd ? '' : '<button class="btn" type="button" id="toGuest">临时游客模式</button>'}
       </div>
-      <div class="login-note">登录不需要密码，凭用户名识别身份。用户名支持中文、字母、数字、下划线、点或短横。<br>
-      每个人只能看到自己的工作台和单据；注册后默认为业务员，没有系统设置和用户管理；仓库账号只进入仓库打单。</div>
+      ${needPwd
+        ? '<div class="login-note">用「用户名 + 密码」登录；密码忘了找管理员在用户管理里重置。<br>每个人只能看到自己的工作台和单据；新注册账号默认业务员。</div>'
+        : `<div class="login-note">登录不需要密码，凭用户名识别身份。用户名支持中文、字母、数字、下划线、点或短横。<br>
+      每个人只能看到自己的工作台和单据；注册后默认为业务员，没有系统设置和用户管理；仓库账号只进入仓库打单。</div>`}
     </form></div>`;
   const form = document.getElementById('loginForm');
   form.onsubmit = async (e) => {
@@ -109,15 +120,22 @@ function renderLogin(msg, mode = 'login', confirm = null) {
     try {
       if (isConfirm) {
         const r = await api('/auth/login/confirm', { method: 'POST', body: { ticket: confirm.ticket, username: uname } });
+        if (r && r.needConfirm) {
+          renderLogin(`请再输一次用户名确认（第 ${r.step + 1}/${r.total} 次）`, 'login', { ticket: r.ticket });
+          return;
+        }
         await enterSystem(r, false);
         return;
       }
       const path = reg ? '/auth/register' : '/auth/login';
       const body = { username: uname };
+      if (needPwd) body.password = String(fd.get('password') || '');
       if (reg) { body.name = fd.get('name'); body.phone = fd.get('phone'); }
       const r = await api(path, { method: 'POST', body });
       if (r && r.needConfirm) {
-        renderLogin('用户名不存在，请先注册', 'login', { ticket: r.ticket });
+        const total = r.total || 2;
+        const tip = total === 2 ? '用户名不存在，请先注册' : `请再输一次用户名确认（第 ${(r.step || 1) + 1}/${total} 次）`;
+        renderLogin(tip, 'login', { ticket: r.ticket });
         return;
       }
       await enterSystem(r, reg);
@@ -212,7 +230,7 @@ async function startGuest() {
     showGuestTip(r.user);
   } catch (err) {
     app.innerHTML = `<div class="login-wrap"><div class="login-card">
-      <div class="login-brand"><div class="login-logo">AC</div><div><h1>CRM系统</h1></div></div>
+      <div class="login-brand"><div class="login-logo">${esc(String((state.brand && state.brand.sys_name) || 'CRM 系统').slice(0, 2).toUpperCase())}</div><div><h1>${esc((state.brand && state.brand.sys_name) || 'CRM 系统')}</h1></div></div>
       <div class="sub">无法连接服务器</div>
       <div class="login-err">${esc(err.message)}</div>
     </div></div>`;
@@ -262,6 +280,21 @@ state.onRerender = route;
 
 /* ---------------- 启动 ---------------- */
 async function boot() {
+  /* 先问一句是不是还没装：没装就直接进安装向导，连登录页都不给 */
+  let setup = null;
+  try {
+    setup = await api('/setup/status');
+    state.brand = (setup && setup.brand) || {};
+  } catch (err) {
+    app.innerHTML = `<div class="login-wrap"><div class="login-card">
+      <div class="login-brand"><div class="login-logo">!</div><div><h1>连不上服务</h1></div></div>
+      <div class="sub">确认服务已经启动（默认 9000 端口）</div>
+      <div class="login-err">${esc(err.message)}</div>
+    </div></div>`;
+    return;
+  }
+  if (setup && setup.needed) { renderSetup(setup); return; }
+
   if (!state.token) { renderLogin(); return; }
   try {
     const r = await api('/auth/me');

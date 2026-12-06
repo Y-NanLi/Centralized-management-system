@@ -5,18 +5,21 @@ import { bad, notFound, forbidden, str, num, nowISO } from '../util.js';
 import { saveUpload, absFile, fileById, peekNextNo, STATUSES, TYPE_LABEL } from '../service.js';
 import { assertOwner, requestedOwner } from '../scope.js';
 import { APP_VERSION } from '../config.js';
+import { brandInfo } from '../settings.js';
 
 export function register(router) {
   /* ---------- 游客公开信息（不含电子章与文件） ---------- */
   router.get('/api/public/bootstrap', () => ({
     companies: all('SELECT id,code,name,short_name,addr,rep,phone,fax FROM companies ORDER BY id'),
     types: Object.entries(TYPE_LABEL).map(([key, label]) => ({ key, label })),
+    brand: brandInfo(),
   }), { auth: false });
 
   /* ---------- 元数据 ---------- */
   router.get('/api/meta', () => ({
     types: Object.entries(TYPE_LABEL).map(([key, label]) => ({ key, label })),
     version: APP_VERSION,
+    brand: brandInfo(),
     statuses: Object.fromEntries(Object.entries(STATUSES).map(([k, v]) => [k, v.map(([key, label]) => ({ key, label }))])),
     roles: [
       { key: 'admin', label: '管理员' },

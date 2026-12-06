@@ -3,6 +3,7 @@ const state = {
   token: localStorage.getItem('token') || '',
   user: null,
   meta: null,
+  brand: null,
   companies: [],
   customers: [],
   products: [],

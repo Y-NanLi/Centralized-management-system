@@ -2,8 +2,22 @@ import { all, get, run } from '../db.js';
 import { audit, mergeGuestData } from '../auth.js';
 import { bad, notFound, forbidden, str } from '../util.js';
 import { normalizeUsername } from '../username.js';
+import { hashPassword } from '../password.js';
+import { authMode } from '../settings.js';
 
 const ROLES = ['admin', 'sales', 'warehouse'];
+
+/* 密码只在「需要密码登录」的部署里管用：新建/改密码时按 4–64 位校验 */
+function passwordOf(body, required) {
+  const pwd = String((body && body.password) || '');
+  if (!pwd) {
+    if (required) throw bad('当前是需要密码登录，新增用户必须设一个密码');
+    return '';
+  }
+  if (pwd.length < 4) throw bad('密码至少 4 位');
+  if (pwd.length > 64) throw bad('密码不要超过 64 位');
+  return hashPassword(pwd);
+}
 
 export function register(router) {
   router.get('/api/users', () => all(
@@ -65,9 +79,10 @@ export function register(router) {
     const name = str(ctx.body.name, 40) || username;
     const role = ROLES.includes(ctx.body.role) ? ctx.body.role : 'sales';
     if (get('SELECT id FROM users WHERE username=?', username)) throw bad('用户名已存在');
+    const pwd = passwordOf(ctx.body, authMode() === 'password');
     const now = new Date().toISOString();
     const id = run('INSERT INTO users (username,name,password,role,phone,active,created_at,updated_at) VALUES (?,?,?,?,?,1,?,?)',
-      username, name, '', role, str(ctx.body.phone, 60), now, now).lastId;
+      username, name, pwd, role, str(ctx.body.phone, 60), now, now).lastId;
     audit(ctx.user.id, 'user.create', 'user', `${username}/${role}`, ctx.req.socket.remoteAddress);
     return get('SELECT id,username,name,role,phone,active FROM users WHERE id=?', id);
   }, { roles: ['admin'] });
@@ -83,6 +98,9 @@ export function register(router) {
     run('UPDATE users SET name=?, role=?, phone=?, active=?, updated_at=? WHERE id=?',
       str(ctx.body.name, 40) || u.name, role, str(ctx.body.phone == null ? u.phone : ctx.body.phone, 60),
       ctx.body.active == null ? u.active : (ctx.body.active ? 1 : 0), new Date().toISOString(), id);
+    /* 管理员重置别人的密码：只在有密码登录时才出现这个字段 */
+    const pwd = passwordOf(ctx.body, false);
+    if (pwd) run('UPDATE users SET password=? WHERE id=?', pwd, id);
     audit(ctx.user.id, 'user.update', 'user', String(id), ctx.req.socket.remoteAddress);
     return get('SELECT id,username,name,role,phone,active FROM users WHERE id=?', id);
   }, { roles: ['admin'] });

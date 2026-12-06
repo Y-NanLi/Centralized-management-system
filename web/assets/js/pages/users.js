@@ -85,6 +85,7 @@ function transferForm(g, users) {
 
 function userForm(u) {
   const roleOpts = state.meta.roles.filter((r) => r.key !== 'guest').map((r) => `<option value="${r.key}" ${u && u.role === r.key ? 'selected' : ''}>${r.label}</option>`).join('');
+  const needPwd = ((state.meta && state.meta.brand) || state.brand || {}).auth_mode === 'password';
   const m = modal({
     title: u ? '编辑用户' : '新增用户',
     body: `<div class="grid2">
@@ -92,7 +93,11 @@ function userForm(u) {
       <div class="field"><label>姓名</label><input class="input" id="ufName" value="${esc(u && u.name || '')}"></div>
       <div class="field"><label>角色</label><select class="input" id="ufRole">${roleOpts}</select></div>
       <div class="field"><label>电话</label><input class="input" id="ufPhone" value="${esc(u && u.phone || '')}"></div>
-      <div class="field" style="grid-column:1/-1"><div class="tiny" style="color:#6b7688">系统免密码登录，凭用户名识别身份。用户名可用中文、字母、数字、下划线、点或短横。</div></div>
+      ${needPwd ? `<div class="field" style="grid-column:1/-1"><label>${u ? '重置密码（留空则不修改）' : '登录密码 *'}</label>
+        <input class="input" id="ufPwd" type="password" maxlength="64" autocomplete="new-password" placeholder="至少 4 位"></div>` : ''}
+      <div class="field" style="grid-column:1/-1"><div class="tiny" style="color:#6b7688">${needPwd
+        ? '当前是需要密码登录：新用户必须设密码，用户自己可以在个人中心改密码；忘记密码就由管理员在这里重置。'
+        : '当前是免密码登录，凭用户名识别身份。用户名可用中文、字母、数字、下划线、点或短横。'}</div></div>
       ${u ? `<div class="field"><label>状态</label><select class="input" id="ufActive"><option value="1" ${u.active ? 'selected' : ''}>启用</option><option value="0" ${!u.active ? 'selected' : ''}>停用</option></select></div>` : ''}
     </div>`,
     footer: '<button class="btn" data-close>取消</button><button class="btn primary" id="ufSave">保存</button>',
@@ -102,6 +107,8 @@ function userForm(u) {
       username: m.root.querySelector('#ufUser').value, name: m.root.querySelector('#ufName').value,
       role: m.root.querySelector('#ufRole').value, phone: m.root.querySelector('#ufPhone').value,
     };
+    const pwdEl = m.root.querySelector('#ufPwd');
+    if (pwdEl) body.password = pwdEl.value;
     if (u && m.root.querySelector('#ufActive')) body.active = Number(m.root.querySelector('#ufActive').value);
     try {
       if (u) await api('/users/' + u.id, { method: 'PUT', body });
