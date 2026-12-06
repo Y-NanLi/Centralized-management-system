@@ -2,5 +2,6 @@
 .shots/
 node_modules/
 runtime/
+/dist/
 *.log
 .DS_Store

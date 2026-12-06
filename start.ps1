@@ -87,13 +87,13 @@ try {
   if ($r.StatusCode -eq 200) { $alreadyRunning = $true }
 } catch { }
 if ($alreadyRunning) {
-  Write-Host '  集中管理系统已经在运行：http://localhost:9000' -ForegroundColor Green
+  Write-Host '  CRM系统已经在运行：http://localhost:9000' -ForegroundColor Green
   if (-not $Hidden) { try { Start-Process 'http://localhost:9000' | Out-Null } catch { } }
   if (-not $Hidden) { Read-Host '按回车关闭窗口' }
   exit 0
 }
 
-Write-Host '  集中管理系统启动中… 打开 http://localhost:9000'
+Write-Host '  CRM系统启动中… 打开 http://localhost:9000'
 if ($Hidden) { Write-Host '  后台运行中（窗口已隐藏，日志见 data\logs）' } else { Write-Host '  关闭本窗口即停止服务' }
 Write-Host ''
 if (-not $Hidden) { try { Start-Process 'http://localhost:9000' | Out-Null } catch { } }
