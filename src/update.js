@@ -347,10 +347,18 @@ export async function applyUpdate() {
       '-From', APP_VERSION,
       '-To', newVer,
     ];
-    const child = spawn('powershell', args, { detached: true, stdio: 'ignore', windowsHide: true });
-    child.unref();
+    const child = () => {
+      try {
+        const c = spawn('powershell', args, { detached: true, stdio: 'ignore', windowsHide: true });
+        c.unref();
+      } catch (e) {
+        console.error('[update] 重启脚本没起来：', e.message);
+      }
+    };
     writeResult({ ok: null, from: APP_VERSION, to: newVer, target: newVer, backup, at: nowISO(), state: 'restarting' });
     applying = false;
+    /* 先把本次响应发出去，再起重启脚本，免得浏览器收到「连接被重置」 */
+    setTimeout(child, 1200);
     try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { /* 临时目录留着无妨 */ }
     return { ok: true, from: APP_VERSION, to: newVer, restarting: true, backup, ms: Date.now() - t0 };
   } catch (e) {

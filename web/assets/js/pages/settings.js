@@ -87,7 +87,8 @@ async function pageSettings(q, my) {
       <details class="verlog">
         <summary>版本说明（v1.8 起逐条）</summary>
         <div class="tiny" style="margin-top:8px;line-height:1.9">
-      v1.72.0 版本更新支持「直接更新」：Windows 部署发现有新版，点一下即可下载增量更新包（约 4MB，只含 server.js / src / web）覆盖代码并自动重启，不用再下 40MB 安装包；data 目录不动，旧代码备份到 data\update-backup，起不来自动回滚。<br>
+      v1.72.1 修「直接更新」两处：重启后的服务没沿用原端口（自定义端口会去抢 9000 起不来）、更新请求偶发连接被重置；重启脚本改用原端口并记录步骤日志，设置页等不到接口返回也会继续等重启。<br>
+      v1.72.0 版本更新支持「直接更新」：Windows 部署发现有新版，点一下即可下载增量更新包（约 4MB，只含 server.js / src / web）覆盖代码并自动重启，不用再下 40MB 安装包；data 目录不动，旧代码备份到 data\\update-backup，起不来自动回滚。<br>
       v1.71.1 去掉重复标题：页面里已经有大标题时（工作台、客户档案、系统设置等），顶栏不再重复同一句并整条收起；单据详情这类二级页仍用顶栏显示「报价单 / 单号」。<br>
       v1.71.0 系统设置新增「版本更新」：查 GitHub Release 最新版本并与本机 VERSION 比对，有新版直接给安装包 / 离线包下载按钮；可设「下载线路」（自动 / 仅 GitHub / 仅加速代理）和「加速代理」（gh-proxy.com、gh-proxy.org、ghfast.top、自定义），只提示不自动下载安装。<br>
       v1.70.2 设置页「版本说明」按版本号从新到旧重排：之前 v1.24 以后的新条目插在列表顶部，v1.8–v1.23 那段还停在最上面升序排列，越看越乱。<br>
@@ -481,15 +482,13 @@ async function pageSettings(q, my) {
       updState.style.color = '#c8890a';
       updNotes.innerHTML = `<div style="line-height:1.9">正在下载并校验 v${esc(updInfo.latest)} 更新包，完成后服务会自动重启，页面会自动刷新…</div>`;
       try {
-        const r = await api('/system/update/apply', { method: 'POST', timeout: 240000 });
+        const r = await api('/system/update/apply', { method: 'POST', timeout: 300000 });
         updNotes.innerHTML = `<div style="line-height:1.9">已换上 v${esc(r.to)} 的代码（${Math.round((r.ms || 0) / 1000)} 秒），正在重启服务…</div>`;
         waitRestart(r.to);
       } catch (e) {
-        btnUpdCheck.disabled = false;
-        updNotes.innerHTML = `<span style="color:#c0392b">${esc(e.message)}</span>`;
-        updState.textContent = '更新未执行';
-        updState.style.color = '#c0392b';
-        toast(e.message, true);
+        /* 连不上多半是服务正在重启（请求被掐断），不是失败，继续等它起来 */
+        updNotes.innerHTML = `<div style="line-height:1.9">服务正在重启（${esc(e.message)}），页面会在起来后自动刷新…</div>`;
+        waitRestart(updInfo.latest);
       }
     };
     updNotes.addEventListener('click', (e) => {

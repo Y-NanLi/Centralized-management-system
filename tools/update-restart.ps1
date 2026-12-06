@@ -11,6 +11,12 @@
 # 起不来就把备份的代码还原再起一次，结果写进 $ResultFile 给设置页显示。
 $ErrorActionPreference = 'Continue'
 Set-Location -LiteralPath $Root
+# 新进程必须沿用原端口，否则会去抢默认 9000
+$env:PORT = [string]$Port
+$stepLog = Join-Path (Join-Path $Root 'data\logs') ('update-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.log')
+function Log($msg) {
+  try { Add-Content -LiteralPath $stepLog -Value ("[{0}] {1}" -f (Get-Date -Format 'HH:mm:ss'), $msg) -Encoding UTF8 } catch { }
+}
 
 function Start-App {
   $node = Join-Path $Root 'runtime\node\node.exe'
@@ -19,17 +25,22 @@ function Start-App {
   New-Item -ItemType Directory -Force -Path $logDir | Out-Null
   $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
   $log = Join-Path $logDir "server-$stamp-update.log"
+  Log "start $node server.js  (PORT=$env:PORT)"
   try {
     Start-Process -FilePath $node -ArgumentList 'server.js' -WorkingDirectory $Root -WindowStyle Hidden `
       -RedirectStandardOutput $log -RedirectStandardError "$log.err" | Out-Null
-  } catch { return $false }
+  } catch {
+    Log "start failed: $($_.Exception.Message)"
+    return $false
+  }
   for ($i = 0; $i -lt 60; $i++) {
     Start-Sleep -Seconds 1
     try {
       $r = Invoke-WebRequest -Uri "http://127.0.0.1:$Port/api/public/bootstrap" -UseBasicParsing -TimeoutSec 3
-      if ($r.StatusCode -eq 200) { return $true }
+      if ($r.StatusCode -eq 200) { Log 'port up'; return $true }
     } catch { }
   }
+  Log 'port never came up'
   return $false
 }
 
@@ -51,13 +62,15 @@ function Restore-Backup {
   } catch { return $false }
 }
 
-Start-Sleep -Seconds 2
-try { Stop-Process -Id $ProcId -Force -ErrorAction Stop } catch { }
+Log "waiting 6s for old process to answer its request"
+Start-Sleep -Seconds 6
+try { Stop-Process -Id $ProcId -Force -ErrorAction Stop; Log "stopped old pid $ProcId" } catch { Log "old pid already gone" }
 Start-Sleep -Seconds 2
 
 $started = Start-App
 $rolled = $false
 if (-not $started) {
+  Log 'rollback: restoring backup'
   $rolled = Restore-Backup
   if ($rolled) { $started = Start-App }
 }
