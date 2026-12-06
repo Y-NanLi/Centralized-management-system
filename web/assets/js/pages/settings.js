@@ -93,6 +93,7 @@ async function pageSettings(q, my) {
       v1.22.2 系统内的「打印 / 另存为 PDF」也自动命名：打印页和编辑器直接打印时，PDF 默认文件名是“客户名+类型+单号”。<br>
       v1.23.0 电子章页新增“合同盖章”：上传客户合同 PDF，选章盖单章或骑缝章，生成新的已盖章 PDF，可重命名、下载；文件进上传人自己的文件库。<br>
       v1.23.1 修复业务员看不到盖章入口的问题（接口没返回上传人）。<br>
+      v1.69.5 图标统一换成 CRM：安装程序、桌面快捷方式、浏览器标签页都是红底白字 CRM。<br>
       v1.69.4 Release 里的安装包改用 ASCII 文件名 CRM-Installer-vX.exe（GitHub 会把中文资产名替换成点），下载后重命名不影响使用。<br>
       v1.69.3 自动构建挂 Release 那步改为纯 ASCII + REST API 上传（中文内联脚本被按 ANSI 解码会语法报错，中文文件名走 gh 参数会被转码），构建和上包都跑通了。<br>
       v1.69.2 修自动构建挂 Release 的那一步（Actions 的 PowerShell 默认遇错即停，探测 Release 时被中断）。<br>
