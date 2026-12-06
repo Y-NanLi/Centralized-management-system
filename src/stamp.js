@@ -50,20 +50,34 @@ export async function stampPdf(o) {
     const n = to - from + 1;
     const side = o.side === 'left' ? 'left' : 'right';
     /* 一枚章切 15 条：每条约占章宽的十五分之一，字还认得出。
-       页数超过 15 页就再加一枚章，两种排法（只有 3 枚及以上才有区别）：
-       - 重叠（默认）：相邻两枚的起页最多隔 13 页，也就是必定有 2 页同时贴上一枚和下一枚的条；
-         起页在整段范围内均分，所以每枚管的页数一样、枚与枚之间的页间距也一样：
-         22 页 -> 2 枚（1/8 起），34 页 -> 3 枚（1/11/21 起），60 页 -> 5 枚（均分）。
-       - 不重叠：每枚各管 15 页，一枚接下一枚，1/16/31 起，最后一枚拿剩下的页数。
+       页数超过 15 页就再加一枚章：
+       - 16–30 页：固定两枚「前 15 页 + 末 15 页」，选重叠还是不重叠都是这个排法，
+         30 页正好 1–15 / 16–30，26 页就是 1–15 / 12–26（压 4 页）。
+       - 30 页以上分两种排法：
+         重叠（默认）：相邻两枚起页最多隔 13 页，也就是必定有 2 页同时贴上一枚和下一枚的条，
+           起页在整段范围内均分，每枚管的页数一样、枚与枚之间的页间距也一样
+           （34 页 -> 3 枚 1/11/21 起，60 页 -> 5 枚均分）。
+         不重叠：每枚各管 15 页，一枚接下一枚，1/16/31 起，最后一枚拿剩下的页数。
        布局要点：整组一起定位，每枚之间严格等距；绝不单独夹某一枚，
        否则靠近纸张上下边的章会被单独夹住，台阶就忽大忽小。 */
     const PER_STAMP = 15;
     const MAX_STEP = 13;
     const overlap = o.overlap !== false;
-    const groups = overlap
-      ? (n <= PER_STAMP ? 1 : Math.ceil((n - PER_STAMP) / MAX_STEP) + 1)
-      : Math.ceil(n / PER_STAMP);
-    const stepPages = groups > 1 ? (overlap ? (n - PER_STAMP) / (groups - 1) : PER_STAMP) : 0;
+    let groups;
+    let stepPages;
+    if (n <= PER_STAMP) {
+      groups = 1;
+      stepPages = 0;
+    } else if (n <= PER_STAMP * 2) {
+      groups = 2;
+      stepPages = n - PER_STAMP;
+    } else if (overlap) {
+      groups = Math.ceil((n - PER_STAMP) / MAX_STEP) + 1;
+      stepPages = (n - PER_STAMP) / (groups - 1);
+    } else {
+      groups = Math.ceil(n / PER_STAMP);
+      stepPages = PER_STAMP;
+    }
     /* 多页尺寸不一致时按最矮的那页算，保证每一枚都落在纸内 */
     let pageH = Infinity;
     for (let p = from - 1; p < to; p += 1) pageH = Math.min(pageH, pages[p].getSize().height);
@@ -105,6 +119,8 @@ export async function stampPdf(o) {
     }
     info = {
       mode: 'seam', pages: n, from, to, side, stamps: groups, perStamp: PER_STAMP, overlap,
+      /* fixed：16–30 页固定两枚「前 15 + 末 15」，不看重叠 / 不重叠的选择 */
+      fixed: groups === 2 && n <= PER_STAMP * 2,
       step: Number(stepY.toFixed(2)), stepPages: Number(stepPages.toFixed(2)), groups: groupsInfo,
     };
   } else {
