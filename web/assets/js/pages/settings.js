@@ -87,7 +87,7 @@ async function pageSettings(q, my) {
       <details class="verlog">
         <summary>版本说明（v1.8 起逐条）</summary>
         <div class="tiny" style="margin-top:8px;line-height:1.9">
-      v1.72.1 修「直接更新」两处：重启后的服务没沿用原端口（自定义端口会去抢 9000 起不来）、更新请求偶发连接被重置；重启脚本改用原端口并记录步骤日志，设置页等不到接口返回也会继续等重启。<br>
+      v1.72.1 修「直接更新」的落地方式：新代码先落到 .update-staging 暂存目录，等旧进程退出后由重启器一次性覆盖再起服务，端口沿用原样；重启器会把自己换成独立进程（否则旧进程一关，它会被控制台关闭事件带走），步骤日志写在 data/logs/update-*.log；设置页等不到接口返回时也继续等重启。
       v1.72.0 版本更新支持「直接更新」：Windows 部署发现有新版，点一下即可下载增量更新包（约 4MB，只含 server.js / src / web）覆盖代码并自动重启，不用再下 40MB 安装包；data 目录不动，旧代码备份到 data\\update-backup，起不来自动回滚。<br>
       v1.71.1 去掉重复标题：页面里已经有大标题时（工作台、客户档案、系统设置等），顶栏不再重复同一句并整条收起；单据详情这类二级页仍用顶栏显示「报价单 / 单号」。<br>
       v1.71.0 系统设置新增「版本更新」：查 GitHub Release 最新版本并与本机 VERSION 比对，有新版直接给安装包 / 离线包下载按钮；可设「下载线路」（自动 / 仅 GitHub / 仅加速代理）和「加速代理」（gh-proxy.com、gh-proxy.org、ghfast.top、自定义），只提示不自动下载安装。<br>

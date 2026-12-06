@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { APP_VERSION, ROOT, PORT, DATA_DIR } from './config.js';
 import { settingOf, saveSetting } from './settings.js';
 import { bad, str, nowISO } from './util.js';
@@ -258,7 +258,28 @@ export function lastUpdateResult() {
 }
 
 /* 下载 → 校验 sha256 → 解压 → 备份 → 覆盖 → 交给 restart 脚本重启（失败自动回滚） */
-export async function applyUpdate() {
+export /* 直接更新的步骤日志，出问题好定位 */
+function applyLog(msg) {
+  try {
+    const dir = path.join(DATA_DIR, 'logs');
+    fs.mkdirSync(dir, { recursive: true });
+    const f = path.join(dir, 'update-' + new Date().toISOString().slice(0, 10) + '.log');
+    fs.appendFileSync(f, '[' + new Date().toISOString().slice(11, 19) + '] ' + msg + '\n');
+  } catch { /* 日志失败不影响更新 */ }
+}
+
+/* 逐文件复制（fs.cpSync 在这台机器上偶发把 node 直接带崩，手写一份稳的） */
+function copyTree(from, to) {
+  fs.mkdirSync(to, { recursive: true });
+  for (const ent of fs.readdirSync(from, { withFileTypes: true })) {
+    const a = path.join(from, ent.name);
+    const b = path.join(to, ent.name);
+    if (ent.isDirectory()) copyTree(a, b);
+    else fs.copyFileSync(a, b);
+  }
+}
+
+async function applyUpdate() {
   if (applying) throw bad('已经有一次更新在进行中，别重复点');
   if (!canSelfUpdate()) throw bad('只有 Windows 源码部署支持直接更新；Docker 请换镜像，或下载完整安装包');
   const info = await checkUpdate(true);
@@ -267,18 +288,37 @@ export async function applyUpdate() {
 
   applying = true;
   const t0 = Date.now();
+  /* 清掉上一次更新留下的暂存目录 */
+  try {
+    const stageRoot = path.join(ROOT, '.update-staging');
+    if (fs.existsSync(stageRoot)) {
+      for (const d of fs.readdirSync(stageRoot)) {
+        try { fs.rmSync(path.join(stageRoot, d), { recursive: true, force: true }); } catch { /* 正被占用就留着 */ }
+      }
+    }
+  } catch { /* 忽略 */ }  applyLog(`start pid=${process.pid} from=${APP_VERSION} target=${info.latest} port=${PORT}`);
   const tmpDir = path.join(os.tmpdir(), 'crm-update-' + Date.now());
   let backup = '';
   try {
     const base = `https://github.com/${REPO}/releases/download/${info.tag}/`;
     const assetName = info.update_asset.name;
+    /* 内网/离线场景可以放一份 zip 到 CRM_UPDATE_SRC 指向的目录，优先用本地文件 */
+    const localSrc = String(process.env.CRM_UPDATE_SRC || '').trim();
+    const assetBytes = async (name, ms) => {
+      if (localSrc) {
+        const f = path.join(localSrc, name);
+        if (fs.existsSync(f)) { applyLog(`local asset ${name}`); return fs.readFileSync(f); }
+      }
+      return fetchFirstBuffer(urlsFor(base + name), ms);
+    };
 
     /* 1. 拿 sha256 并校验，文件不对就不动本机 */
-    const shaText = (await fetchFirstBuffer(urlsFor(base + assetName + '.sha256'), 25000)).toString('utf8');
+    const shaText = (await assetBytes(assetName + '.sha256', 25000)).toString('utf8');
     const expect = (shaText.trim().split(/\s+/)[0] || '').toLowerCase();
     if (!/^[0-9a-f]{64}$/.test(expect)) throw bad('读不到更新包的 sha256，已中止（本机未改动）');
 
-    const buf = await fetchFirstBuffer(urlsFor(base + assetName), 180000);
+    const buf = await assetBytes(assetName, 300000);
+    applyLog(`download done ${Math.round(buf.length / 1024)}KB in ${Math.round((Date.now() - t0) / 1000)}s`);
     const got = crypto.createHash('sha256').update(buf).digest('hex');
     if (got !== expect) throw bad('更新包校验失败（sha256 不一致），已中止（本机未改动）');
 
@@ -291,10 +331,12 @@ export async function applyUpdate() {
       '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command',
       `Expand-Archive -LiteralPath '${zipFile}' -DestinationPath '${outDir}' -Force`,
     ], { windowsHide: true, timeout: 180000 });
+    applyLog(' expand exit=' + ps.status);
     if (ps.status !== 0) throw bad('解压更新包失败：' + String(ps.stderr || ps.stdout || '').slice(0, 300));
 
     /* 3. 内容自检：版本号对得上、关键文件齐 */
     const newVer = readVersionFile(outDir);
+    applyLog(' extracted ver=' + newVer);
     if (!newVer) throw bad('更新包里没有 VERSION，已中止（本机未改动）');
     if (compareVersion(newVer, info.latest) !== 0) {
       throw bad(`更新包版本 ${newVer} 和线上版本 ${info.latest} 对不上，已中止（本机未改动）`);
@@ -314,48 +356,70 @@ export async function applyUpdate() {
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     backup = path.join(DATA_DIR, 'update-backup', `${APP_VERSION}-${stamp}`);
     fs.mkdirSync(backup, { recursive: true });
+    applyLog(' backup -> ' + backup);
     for (const item of ['server.js', 'package.json', 'VERSION', 'src', 'web']) {
       const src = path.join(ROOT, item);
-      if (fs.existsSync(src)) fs.cpSync(src, path.join(backup, item), { recursive: true });
+      if (!fs.existsSync(src)) continue;
+      if (fs.statSync(src).isDirectory()) copyTree(src, path.join(backup, item));
+      else fs.copyFileSync(src, path.join(backup, item));
+      applyLog(' backed up ' + item);
     }
 
-    /* 5. 覆盖（data / runtime / node_modules 不碰） */
+    /* 5. 新代码先落到暂存目录，等本进程退出后由重启脚本一次性覆盖（不在自己运行时改自己的文件） */
+    const stage = path.join(ROOT, '.update-staging', stamp);
+    fs.mkdirSync(stage, { recursive: true });
     for (const f of ['server.js', 'package.json', 'VERSION']) {
-      fs.copyFileSync(path.join(outDir, f), path.join(ROOT, f));
+      fs.copyFileSync(path.join(outDir, f), path.join(stage, f));
     }
     for (const d of ['src', 'web']) {
-      fs.rmSync(path.join(ROOT, d), { recursive: true, force: true });
-      fs.cpSync(path.join(outDir, d), path.join(ROOT, d), { recursive: true });
+      copyTree(path.join(outDir, d), path.join(stage, d));
+      applyLog(' staged ' + d);
     }
-    /* 重启器本身也更新一份（老机器 tools 里可能没有） */
-    const newRestart = path.join(outDir, 'tools', 'update-restart.ps1');
-    if (fs.existsSync(newRestart)) {
-      fs.mkdirSync(path.join(ROOT, 'tools'), { recursive: true });
-      fs.copyFileSync(newRestart, path.join(ROOT, 'tools', 'update-restart.ps1'));
+    const stageRestart = path.join(outDir, 'tools', 'update-restart.ps1');
+    const stageScript = path.join(stage, 'tools', 'update-restart.ps1');
+    if (fs.existsSync(stageRestart)) {
+      fs.mkdirSync(path.join(stage, 'tools'), { recursive: true });
+      fs.copyFileSync(stageRestart, stageScript);
     }
+    applyLog(' staged -> ' + stage);
 
-    /* 6. 起独立的重启脚本：等本进程退出 → 起新 node → 探端口 → 失败回滚 */
+    /* 6. 起独立的重启脚本：等本进程退出 → 覆盖代码 → 起新 node → 探端口 → 失败回滚 */
     try { fs.rmSync(RESULT_FILE, { force: true }); } catch { /* 没有就算了 */ }
+    const runScript = fs.existsSync(path.join(stage, 'tools', 'update-restart.ps1'))
+      ? path.join(stage, 'tools', 'update-restart.ps1')
+      : stageScript;
     const args = [
       '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
-      '-File', path.join(ROOT, 'tools', 'update-restart.ps1'),
+      '-File', runScript,
       '-Root', ROOT,
       '-ProcId', String(process.pid),
       '-Port', String(PORT),
       '-Backup', backup,
+      '-Stage', stage,
       '-ResultFile', RESULT_FILE,
       '-From', APP_VERSION,
       '-To', newVer,
     ];
     const child = () => {
+      applyLog(' spawning update-restart.ps1');
       try {
-        const c = spawn('powershell', args, { detached: true, stdio: 'ignore', windowsHide: true });
+        /* 注意：不能用 detached:true —— 那样启出来的 powershell 会立刻退出；
+           这里把子进程输出接到日志文件，父进程退出后它照常往下跑 */
+        fs.mkdirSync(path.join(DATA_DIR, 'logs'), { recursive: true });
+        const spawnLog = path.join(DATA_DIR, 'logs', `update-spawn-${Date.now()}.log`);
+        const fd = fs.openSync(spawnLog, 'a');
+        const c = spawn('powershell', args, { windowsHide: true, stdio: ['ignore', fd, fd] });
+        c.on('error', (e) => applyLog(' spawn error: ' + e.message));
         c.unref();
+        fs.closeSync(fd);
+        applyLog(' spawn ok pid=' + c.pid);
       } catch (e) {
+        applyLog(' spawn failed: ' + e.message);
         console.error('[update] 重启脚本没起来：', e.message);
       }
     };
     writeResult({ ok: null, from: APP_VERSION, to: newVer, target: newVer, backup, at: nowISO(), state: 'restarting' });
+    applyLog(' result written, will spawn in 1.2s');
     applying = false;
     /* 先把本次响应发出去，再起重启脚本，免得浏览器收到「连接被重置」 */
     setTimeout(child, 1200);
@@ -363,6 +427,7 @@ export async function applyUpdate() {
     return { ok: true, from: APP_VERSION, to: newVer, restarting: true, backup, ms: Date.now() - t0 };
   } catch (e) {
     applying = false;
+    applyLog(' failed: ' + e.message);
     try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { /* 忽略 */ }
     throw e;
   }
