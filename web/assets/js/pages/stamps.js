@@ -684,7 +684,8 @@ function stampForm(doc, mode, stamps) {
         el.style.width = slice + 'px';
         el.style.height = hPx + 'px';
         el.style.left = (st.side === 'right' ? st.W - slice : 0) + 'px';
-        el.style.top = (blockTop + (blockH - hPx) - it.g * stepPx) + 'px';
+        /* 阶梯从上往下：第 1 枚在最高处，往下每枚降一个台阶 */
+        el.style.top = (blockTop + it.g * stepPx) + 'px';
         im.style.width = wPx + 'px';
         im.style.height = hPx + 'px';
         im.style.left = (-(st.page - it.start) * slice) + 'px';

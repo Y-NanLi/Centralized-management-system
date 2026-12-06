@@ -83,7 +83,8 @@ export async function stampPdf(o) {
       const start = from + (groups > 1 ? Math.round(g * stepPages) : 0);
       const count = Math.min(PER_STAMP, to - start + 1);
       const slice = width / count;
-      const y0 = yStart + g * stepY;
+      /* 阶梯从上往下：第 1 枚贴最高处，往下每枚降一个台阶，翻页看是往下走的阶梯 */
+      const y0 = yStart + (groups - 1 - g) * stepY;
       for (let i = 0; i < count; i += 1) {
         const page = pages[start - 1 + i];
         const { width: pw } = page.getSize();
