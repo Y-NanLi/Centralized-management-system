@@ -49,31 +49,43 @@ export async function stampPdf(o) {
     const to = clamp(o.to || total, from, total);
     const n = to - from + 1;
     const side = o.side === 'left' ? 'left' : 'right';
-    /* 一枚章最多切 15 条：再多每条就窄成一条线，字看不清。
-       超过 15 页时自动再起一枚章，垂直位置逐级错开成阶梯。
+    /* 一枚章切 10 条：每条约占章宽的十分之一，字还认得出。
+       页数超过 10 页就再加一枚章，两种排法（只有 3 枚及以上才有区别）：
+       - 重叠（默认）：相邻两枚的起页最多隔 8 页，也就是必定有 2 页同时贴上一枚和下一枚的条；
+         起页在整段范围内均分，所以每枚管的页数一样、枚与枚之间的页间距也一样：
+         22 页 -> 3 枚（1/7/13 起），26 页 -> 3 枚（1/9/17 起），34 页 -> 4 枚（1/9/17/25 起）。
+       - 不重叠：每枚各管 10 页，一枚接下一枚，1/11/21 起，最后一枚拿剩下的页数。
        布局要点：整组一起定位，每枚之间严格等距；绝不单独夹某一枚，
        否则靠近纸张上下边的章会被单独夹住，台阶就忽大忽小。 */
-    const MAX_PER_STAMP = 15;
-    const groups = Math.ceil(n / MAX_PER_STAMP);
+    const PER_STAMP = 10;
+    const MAX_STEP = 8;
+    const overlap = o.overlap !== false;
+    const groups = overlap
+      ? (n <= PER_STAMP ? 1 : Math.ceil((n - PER_STAMP) / MAX_STEP) + 1)
+      : Math.ceil(n / PER_STAMP);
+    const stepPages = groups > 1 ? (overlap ? (n - PER_STAMP) / (groups - 1) : PER_STAMP) : 0;
     /* 多页尺寸不一致时按最矮的那页算，保证每一枚都落在纸内 */
     let pageH = Infinity;
     for (let p = from - 1; p < to; p += 1) pageH = Math.min(pageH, pages[p].getSize().height);
     const span = Math.max(0, pageH - 4 - height);           // 章在页内可移动的跨度
-    const GAP_RATIO = 0.55;                                  // 台阶间距 = 章高的 55%
-    let stepY = groups > 1 ? Math.min(height * GAP_RATIO, span / (groups - 1)) : 0;
+    /* 台阶间距默认「章高 + 一点缝」：重叠排法里同一页会同时贴上一枚和下一枚的条，
+       间距必须不小于章高，否则两枚的章在共享页上会糊在一起；页数太多放不下时整体压缩。 */
+    const GAP = height * 0.06;
+    let stepY = groups > 1 ? Math.min(height + GAP, span / (groups - 1)) : 0;
     if (!(stepY > 0)) stepY = 0;
     const blockH = height + (groups - 1) * stepY;
     const yCenter = clamp(o.y == null ? 0.5 : o.y, 0, 1) * pageH;
-    const yStart = clamp(yCenter - height / 2, 2, Math.max(2, pageH - 2 - blockH));
+    /* 整组（所有枚）按中心对齐，拖到 50% 时整组落在页面正中 */
+    const yStart = clamp(yCenter - blockH / 2, 2, Math.max(2, pageH - 2 - blockH));
 
     const groupsInfo = [];
     for (let g = 0; g < groups; g += 1) {
-      const offset = g * MAX_PER_STAMP;
-      const count = Math.min(MAX_PER_STAMP, n - offset);
+      const start = from + (groups > 1 ? Math.round(g * stepPages) : 0);
+      const count = Math.min(PER_STAMP, to - start + 1);
       const slice = width / count;
       const y0 = yStart + g * stepY;
       for (let i = 0; i < count; i += 1) {
-        const page = pages[from - 1 + offset + i];
+        const page = pages[start - 1 + i];
         const { width: pw } = page.getSize();
         const x0 = side === 'right' ? pw - width : 0;
         const x1 = x0 + i * slice;
@@ -86,9 +98,12 @@ export async function stampPdf(o) {
         page.drawImage(img, { x: x0, y: y0, width, height, rotate: degrees(rotate) });
         page.pushOperators(popGraphicsState());
       }
-      groupsInfo.push({ from: from + offset, to: from + offset + count - 1, y: Number(y0.toFixed(2)) });
+      groupsInfo.push({ from: start, to: start + count - 1, pages: count, y: Number(y0.toFixed(2)) });
     }
-    info = { mode: 'seam', pages: n, from, to, side, stamps: groups, step: Number(stepY.toFixed(2)), groups: groupsInfo };
+    info = {
+      mode: 'seam', pages: n, from, to, side, stamps: groups, perStamp: PER_STAMP, overlap,
+      step: Number(stepY.toFixed(2)), stepPages: Number(stepPages.toFixed(2)), groups: groupsInfo,
+    };
   } else {
     const pageNo = clamp(o.page || total, 1, total);
     const page = pages[pageNo - 1];

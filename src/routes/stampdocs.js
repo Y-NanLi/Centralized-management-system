@@ -133,6 +133,7 @@ export function register(router) {
       x: ctx.body.x == null ? undefined : Number(ctx.body.x),
       y: ctx.body.y == null ? undefined : Number(ctx.body.y),
       side: ctx.body.side === 'left' ? 'left' : 'right',
+      overlap: ctx.body.overlap !== false,
       from: num(ctx.body.from) || 1,
       to: num(ctx.body.to) || doc.pages,
       width_mm: widthMm,

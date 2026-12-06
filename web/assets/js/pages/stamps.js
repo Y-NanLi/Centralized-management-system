@@ -570,7 +570,7 @@ function stampForm(doc, mode, stamps) {
   const st = {
     page: isSeam ? 1 : total,
     x: 0.68, y: isSeam ? 0.5 : 0.18,
-    widthMm: 40, rotate: 0, side: 'right',
+    widthMm: 40, rotate: 0, side: 'right', overlap: true,
     from: 1, to: total,
     scale: 1, W: 0, H: 0, aspect: 1,
   };
@@ -583,7 +583,9 @@ function stampForm(doc, mode, stamps) {
        <div class="field"><label>页数范围</label><select class="input" id="sfRange"><option value="all">全部 ${total} 页</option><option value="custom">指定页码</option></select></div>
        <div class="field" id="sfRangeBox" style="display:none"><label>从第几页到第几页</label>
          <div style="display:flex;gap:6px;align-items:center"><input class="input" id="sfFrom" type="number" min="1" max="${total}" value="1" style="width:70px"> 到
-         <input class="input" id="sfTo" type="number" min="1" max="${total}" value="${total}" style="width:70px"></div></div>`
+         <input class="input" id="sfTo" type="number" min="1" max="${total}" value="${total}" style="width:70px"></div></div>
+       <div class="field" id="sfOverlapField" style="display:none"><label>多枚章怎么排</label>
+         <select class="input" id="sfOverlap"><option value="1">重叠：相邻两枚必压 2 页</option><option value="0">不重叠：每枚各管 10 页</option></select></div>`
     : `<div class="field"><label>盖在第几页</label><select class="input" id="sfPage">${pageOpts(st.page)}</select></div>
        <div class="field"><label>角度</label><select class="input" id="sfRotate"><option value="0">正着盖</option><option value="15">顺时针 15°</option><option value="-15">逆时针 15°</option></select></div>`;
 
@@ -594,6 +596,7 @@ function stampForm(doc, mode, stamps) {
             <canvas id="sfCanvas"></canvas>
             <div class="sf-sheet" id="sfSheet">
               <div class="sf-stamp${isSeam ? ' seam' : ''}" id="sfStampBox"><img id="sfStampImg" alt=""></div>
+              ${isSeam ? '<div id="sfExtra"></div>' : ''}
             </div>
           </div>
         </div>
@@ -604,7 +607,7 @@ function stampForm(doc, mode, stamps) {
           <span class="spacer"></span>
           <button class="btn sm" id="sfReset" type="button">复位</button>
         </div>
-        <div class="sf-tip" id="sfTip">${isSeam ? '在预览里上下拖动可以调垂直位置；同一枚章每页贴一条，叠起来是完整圆。超过 15 页会自动再起一枚，位置逐级下移。' : '在预览里按住章拖动调整位置，也可以直接点页面上想盖的地方。'}</div>
+        <div class="sf-tip" id="sfTip">${isSeam ? '在预览里上下拖动可以调垂直位置；每枚章管 10 页，每页贴自己那一条，叠起来是完整圆。超过 10 页会自动再起一枚，位置逐级下移，枚与枚之间页间距一致。' : '在预览里按住章拖动调整位置，也可以直接点页面上想盖的地方。'}</div>
       </div>
       <div class="sf-side">
         <div class="field"><label>用哪枚章 *</label><select class="input" id="sfStamp">${opts}</select></div>
@@ -613,7 +616,7 @@ function stampForm(doc, mode, stamps) {
           <input type="range" id="sfWidth" min="10" max="120" step="1" value="40" style="width:100%"></div>
         <div class="tiny" id="sfPosText"></div>
         <div class="tiny" style="color:#6b7688">${isSeam
-          ? '每枚章最多管 15 页，超过会自动再盖一枚，位置逐级下移，翻页看是阶梯状；每页只贴自己那一条。至少 2 页才有意义。'
+          ? '每枚章管 10 页，超过就再起一枚，位置逐级下移，翻页看是阶梯状；每页贴自己那一条。三枚以上可以选重叠（相邻两枚必压 2 页）或不重叠。至少 2 页才有意义。'
           : '章图叠在 PDF 上，原文件保留；盖完可以下载，也能再盖一次（每次生成新文件）。'}</div>
       </div>
     </div>`;
@@ -635,37 +638,78 @@ function stampForm(doc, mode, stamps) {
 
   const stampAt = (v) => stamps.find((s) => String(s.id) === String(v)) || stamps[0];
 
+  /* 与后端同一套分组：每枚章管 10 页。
+     重叠：相邻两枚起页最多隔 8 页（必压 2 页），起页在整段里均分；
+     不重叠：每枚各管 10 页，1 / 11 / 21 起，最后一枚拿剩下的页数。 */
+  const PER_STAMP = 10;
+  function seamLayout() {
+    const n = Math.max(1, st.to - st.from + 1);
+    const overlap = st.overlap !== false;
+    const groups = overlap
+      ? (n <= PER_STAMP ? 1 : Math.ceil((n - PER_STAMP) / 8) + 1)
+      : Math.ceil(n / PER_STAMP);
+    const stepPages = groups > 1 ? (overlap ? (n - PER_STAMP) / (groups - 1) : PER_STAMP) : 0;
+    const list = [];
+    for (let g = 0; g < groups; g += 1) {
+      const start = st.from + (groups > 1 ? Math.round(g * stepPages) : 0);
+      const count = Math.min(PER_STAMP, st.to - start + 1);
+      list.push({ g, start, count });
+    }
+    return { n, groups, stepPages, list };
+  }
+
   function place() {
     if (!st.W) return;
     const wPx = st.widthMm * PT_PER_MM * st.scale;
     const hPx = wPx * (st.aspect || 1);
     if (isSeam) {
-      /* 与后端一致：每 15 页一枚章，超过就再起一枚并往下错开，形成阶梯 */
-      const MAX = 15;
-      const n = Math.max(1, st.to - st.from + 1);
-      const groups = Math.ceil(n / MAX);
-      const idx = Math.min(n - 1, Math.max(0, st.page - st.from));
-      const g = Math.floor(idx / MAX);
-      const localIdx = idx % MAX;
-      const count = Math.min(MAX, n - g * MAX);
-      const slice = Math.max(2, wPx / count);
+      const { n, groups, list } = seamLayout();
       /* 与后端同一套布局：整组定位、每枚严格等距；页数太多放不下时按最大可容纳间距整体压缩，
          不单独夹某一枚，避免台阶忽大忽小 */
       const span = Math.max(0, st.H - 4 - hPx);
-      const stepPx = groups > 1 ? Math.min(hPx * 0.55, span / (groups - 1)) : 0;
+      /* 台阶间距默认「章高 + 一点缝」：重叠排法里同一页会同时贴上一枚和下一枚的条，
+         间距不小于章高才不会糊在一起；页数太多放不下时整体压缩 */
+      const stepPx = groups > 1 ? Math.min(hPx * 1.06, span / (groups - 1)) : 0;
       const blockH = hPx + (groups - 1) * stepPx;
       /* 与后端同一套坐标：PDF 的 y 从页底算，这里翻成 CSS 的 top（从页顶算） */
       const yCenter = st.y * st.H;
-      const yStart = Math.min(Math.max(yCenter - hPx / 2, 2), Math.max(2, st.H - 2 - blockH));
+      /* 整组（所有枚）按中心对齐，拖到 50% 时整组落在页面正中 */
+      const yStart = Math.min(Math.max(yCenter - blockH / 2, 2), Math.max(2, st.H - 2 - blockH));
       const blockTop = st.H - (yStart + blockH);
-      stampBox.style.width = slice + 'px';
-      stampBox.style.height = hPx + 'px';
-      img.style.width = wPx + 'px';
-      img.style.height = hPx + 'px';
-      img.style.left = (-localIdx * slice) + 'px';
-      img.style.top = '0px';
-      stampBox.style.left = (st.side === 'right' ? st.W - slice : 0) + 'px';
-      stampBox.style.top = (blockTop + (blockH - hPx) - g * stepPx) + 'px';
+      /* 这一页上落着几条：不重叠时 1 条，重叠区 2 条（上一枚和下一枚各一条） */
+      const hits = list.filter((it) => st.page >= it.start && st.page <= it.start + it.count - 1);
+      if (!hits.length) hits.push(list[0]);
+      const paint = (el, im, it) => {
+        const slice = Math.max(2, wPx / it.count);
+        el.style.width = slice + 'px';
+        el.style.height = hPx + 'px';
+        el.style.left = (st.side === 'right' ? st.W - slice : 0) + 'px';
+        el.style.top = (blockTop + (blockH - hPx) - it.g * stepPx) + 'px';
+        im.style.width = wPx + 'px';
+        im.style.height = hPx + 'px';
+        im.style.left = (-(st.page - it.start) * slice) + 'px';
+        im.style.top = '0px';
+      };
+      paint(stampBox, img, hits[0]);
+      const extra = $('#sfExtra');
+      if (extra) {
+        extra.innerHTML = '';
+        hits.slice(1).forEach((it) => {
+          const d = document.createElement('div');
+          d.className = 'sf-stamp seam';
+          d.style.pointerEvents = 'none';
+          const im2 = document.createElement('img');
+          im2.alt = '';
+          im2.src = img.src;
+          d.appendChild(im2);
+          extra.appendChild(d);
+          paint(d, im2, it);
+        });
+      }
+      const ovField = $('#sfOverlapField');
+      if (ovField) ovField.style.display = groups > 2 ? '' : 'none';
+      $('#sfPosText').textContent = `贴边垂直位置 ${Math.round(st.y * 100)}% · 共 ${n} 页 · 分 ${groups} 枚章`
+        + (groups > 1 ? `（每枚 ${PER_STAMP} 页，${st.overlap === false ? '不重叠' : '相邻两枚压 2 页'}）` : '');
     } else {
       stampBox.style.width = wPx + 'px';
       stampBox.style.height = hPx + 'px';
@@ -678,12 +722,7 @@ function stampForm(doc, mode, stamps) {
     }
     stampBox.style.transform = `rotate(${-st.rotate}deg)`;
     $('#sfWidthVal').textContent = st.widthMm + ' mm';
-    if (isSeam) {
-      const n = Math.max(1, st.to - st.from + 1);
-      const gs = Math.ceil(n / 15);
-      $('#sfPosText').textContent = `贴边垂直位置 ${Math.round(st.y * 100)}% · 共 ${n} 页`
-        + (gs > 1 ? `，分 ${gs} 枚章（每枚最多 15 页）` : '');
-    } else {
+    if (!isSeam) {
       $('#sfPosText').textContent = `水平 ${Math.round(st.x * 100)}% · 垂直 ${Math.round(st.y * 100)}%（从页底算）`;
     }
     $('#sfPageNow').textContent = `第 ${st.page} / ${total} 页`;
@@ -787,6 +826,7 @@ function stampForm(doc, mode, stamps) {
     $('#sfRotate').onchange = (e) => { st.rotate = Number(e.target.value) || 0; place(); };
   } else {
     $('#sfSide').onchange = (e) => { st.side = e.target.value === 'left' ? 'left' : 'right'; place(); };
+    $('#sfOverlap').onchange = (e) => { st.overlap = e.target.value !== '0'; place(); };
     const range = $('#sfRange');
     range.onchange = () => {
       $('#sfRangeBox').style.display = range.value === 'custom' ? '' : 'none';
@@ -845,6 +885,7 @@ function stampForm(doc, mode, stamps) {
     const body2 = { stamp_id: Number(stamp.id), mode, width_mm: st.widthMm };
     if (isSeam) {
       body2.side = st.side;
+      body2.overlap = st.overlap !== false;
       body2.y = Number(st.y.toFixed(4));
       body2.from = st.from;
       body2.to = st.to;
