@@ -1,14 +1,22 @@
 /* 版本更新检测：去 GitHub Release（或加速代理 / Gitee 镜像）取最新版本号，
-   跟根目录 VERSION 比大小；结果缓存 10 分钟，避免每次打开设置页都打一次外网。 */
-import { APP_VERSION } from './config.js';
+   跟根目录 VERSION 比大小；结果缓存 10 分钟，避免每次打开设置页都打一次外网。
+   Windows 源码部署还能「直接更新」：下载增量更新包（几 MB），覆盖 code 目录后自动重启。 */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { APP_VERSION, ROOT, PORT, DATA_DIR } from './config.js';
 import { settingOf, saveSetting } from './settings.js';
-import { bad, str } from './util.js';
+import { bad, str, nowISO } from './util.js';
 
 const REPO = 'Y-NanLi/Centralized-management-system';
 const GITEE_REPO = 'nan-liGit/Centralized-management-system';
 export const PROXIES = ['gh-proxy.com', 'gh-proxy.org', 'ghfast.top'];
 const CACHE_MS = 10 * 60 * 1000;
 const FETCH_MS = 9000;
+const RESULT_FILE = path.join(DATA_DIR, 'update-result.json');
+let applying = false;
 
 /* ---------- 设置项 ---------- */
 export function updateSettings() {
@@ -127,6 +135,7 @@ function buildResult(info, source) {
   const has = compareVersion(latest, APP_VERSION) > 0;
   const installer = info.assets.find((a) => /^CRM-Installer-.*\.exe$/i.test(a.name)) || null;
   const offline = info.assets.find((a) => /^app-.*\.tar\.gz$/i.test(a.name)) || null;
+  const updateZip = info.assets.find((a) => /^CRM-Update-.*\.zip$/i.test(a.name)) || null;
   return {
     current: APP_VERSION,
     latest,
@@ -139,9 +148,21 @@ function buildResult(info, source) {
     html_url: info.html_url,
     installer,
     offline,
+    update_asset: updateZip ? { name: updateZip.name, size: updateZip.size } : null,
+    self_update: canSelfUpdate(),
     source,
     checked_at: new Date().toISOString(),
   };
+}
+
+/* Windows 源码部署（有 server.js / src / web）才能就地换代码；Docker 里换文件会被镜像覆盖 */
+export function canSelfUpdate() {
+  try {
+    return process.platform === 'win32'
+      && fs.existsSync(path.join(ROOT, 'server.js'))
+      && fs.existsSync(path.join(ROOT, 'src'))
+      && fs.existsSync(path.join(ROOT, 'web'));
+  } catch { return false; }
 }
 
 function readCache() {
@@ -185,6 +206,160 @@ export async function checkUpdate(force = false) {
   throw bad(`检查更新失败（${hint}）—— ${errors.join('；')}`);
 }
 
+/* ---------- 就地更新（Windows 源码部署） ---------- */
+function urlsFor(rawUrl) {
+  const ch = updateSettings().channel;
+  const host = proxyHost();
+  const via = (p) => `https://${p}/${rawUrl}`;
+  if (ch === 'github') return [rawUrl];
+  if (ch === 'proxy') return [host, ...PROXIES.filter((x) => x !== host)].map(via);
+  return [rawUrl, ...[host, ...PROXIES.filter((x) => x !== host)].map(via)];
+}
+
+async function fetchBuffer(url, ms) {
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), ms);
+  try {
+    const r = await fetch(url, {
+      signal: ac.signal,
+      redirect: 'follow',
+      headers: { 'User-Agent': 'crm-update-check' },
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return Buffer.from(await r.arrayBuffer());
+  } catch (e) {
+    if (e.name === 'AbortError') throw new Error(`超时（${Math.round(ms / 1000)} 秒）`);
+    throw e;
+  } finally { clearTimeout(timer); }
+}
+
+async function fetchFirstBuffer(urls, ms) {
+  const errs = [];
+  for (const u of urls) {
+    try { return await fetchBuffer(u, ms); } catch (e) { errs.push(e.message); }
+  }
+  throw bad('更新包下载失败：' + errs.join('；'));
+}
+
+function readVersionFile(dir) {
+  try { return fs.readFileSync(path.join(dir, 'VERSION'), 'utf8').trim(); } catch { return ''; }
+}
+
+function depJson(pkgPath) {
+  try { return JSON.stringify(JSON.parse(fs.readFileSync(pkgPath, 'utf8')).dependencies || {}); } catch { return ''; }
+}
+
+function writeResult(obj) {
+  try { fs.writeFileSync(RESULT_FILE, JSON.stringify(obj)); } catch { /* 下次再写 */ }
+}
+
+export function lastUpdateResult() {
+  try { return JSON.parse(fs.readFileSync(RESULT_FILE, 'utf8')); } catch { return null; }
+}
+
+/* 下载 → 校验 sha256 → 解压 → 备份 → 覆盖 → 交给 restart 脚本重启（失败自动回滚） */
+export async function applyUpdate() {
+  if (applying) throw bad('已经有一次更新在进行中，别重复点');
+  if (!canSelfUpdate()) throw bad('只有 Windows 源码部署支持直接更新；Docker 请换镜像，或下载完整安装包');
+  const info = await checkUpdate(true);
+  if (!info.has_update) throw bad(`本机已经是 v${APP_VERSION}，不用更新`);
+  if (!info.update_asset) throw bad(`v${info.latest} 没有发布增量更新包，请下载完整安装包升级`);
+
+  applying = true;
+  const t0 = Date.now();
+  const tmpDir = path.join(os.tmpdir(), 'crm-update-' + Date.now());
+  let backup = '';
+  try {
+    const base = `https://github.com/${REPO}/releases/download/${info.tag}/`;
+    const assetName = info.update_asset.name;
+
+    /* 1. 拿 sha256 并校验，文件不对就不动本机 */
+    const shaText = (await fetchFirstBuffer(urlsFor(base + assetName + '.sha256'), 25000)).toString('utf8');
+    const expect = (shaText.trim().split(/\s+/)[0] || '').toLowerCase();
+    if (!/^[0-9a-f]{64}$/.test(expect)) throw bad('读不到更新包的 sha256，已中止（本机未改动）');
+
+    const buf = await fetchFirstBuffer(urlsFor(base + assetName), 180000);
+    const got = crypto.createHash('sha256').update(buf).digest('hex');
+    if (got !== expect) throw bad('更新包校验失败（sha256 不一致），已中止（本机未改动）');
+
+    /* 2. 解压到临时目录（Windows 自带 Expand-Archive） */
+    fs.mkdirSync(tmpDir, { recursive: true });
+    const zipFile = path.join(tmpDir, 'update.zip');
+    const outDir = path.join(tmpDir, 'files');
+    fs.writeFileSync(zipFile, buf);
+    const ps = spawnSync('powershell', [
+      '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command',
+      `Expand-Archive -LiteralPath '${zipFile}' -DestinationPath '${outDir}' -Force`,
+    ], { windowsHide: true, timeout: 180000 });
+    if (ps.status !== 0) throw bad('解压更新包失败：' + String(ps.stderr || ps.stdout || '').slice(0, 300));
+
+    /* 3. 内容自检：版本号对得上、关键文件齐 */
+    const newVer = readVersionFile(outDir);
+    if (!newVer) throw bad('更新包里没有 VERSION，已中止（本机未改动）');
+    if (compareVersion(newVer, info.latest) !== 0) {
+      throw bad(`更新包版本 ${newVer} 和线上版本 ${info.latest} 对不上，已中止（本机未改动）`);
+    }
+    for (const f of ['server.js', 'package.json']) {
+      if (!fs.existsSync(path.join(outDir, f))) throw bad(`更新包缺少 ${f}，已中止（本机未改动）`);
+    }
+    for (const d of ['src', 'web']) {
+      if (!fs.existsSync(path.join(outDir, d))) throw bad(`更新包缺少 ${d}/，已中止（本机未改动）`);
+    }
+    /* 依赖变了就不能只换代码，得用完整安装包（node_modules 要重装） */
+    if (depJson(path.join(ROOT, 'package.json')) !== depJson(path.join(outDir, 'package.json'))) {
+      throw bad('这次升级改了依赖（node_modules 需要重装），请下载完整安装包覆盖安装');
+    }
+
+    /* 4. 备份当前代码，出问题由重启脚本回滚 */
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    backup = path.join(DATA_DIR, 'update-backup', `${APP_VERSION}-${stamp}`);
+    fs.mkdirSync(backup, { recursive: true });
+    for (const item of ['server.js', 'package.json', 'VERSION', 'src', 'web']) {
+      const src = path.join(ROOT, item);
+      if (fs.existsSync(src)) fs.cpSync(src, path.join(backup, item), { recursive: true });
+    }
+
+    /* 5. 覆盖（data / runtime / node_modules 不碰） */
+    for (const f of ['server.js', 'package.json', 'VERSION']) {
+      fs.copyFileSync(path.join(outDir, f), path.join(ROOT, f));
+    }
+    for (const d of ['src', 'web']) {
+      fs.rmSync(path.join(ROOT, d), { recursive: true, force: true });
+      fs.cpSync(path.join(outDir, d), path.join(ROOT, d), { recursive: true });
+    }
+    /* 重启器本身也更新一份（老机器 tools 里可能没有） */
+    const newRestart = path.join(outDir, 'tools', 'update-restart.ps1');
+    if (fs.existsSync(newRestart)) {
+      fs.mkdirSync(path.join(ROOT, 'tools'), { recursive: true });
+      fs.copyFileSync(newRestart, path.join(ROOT, 'tools', 'update-restart.ps1'));
+    }
+
+    /* 6. 起独立的重启脚本：等本进程退出 → 起新 node → 探端口 → 失败回滚 */
+    try { fs.rmSync(RESULT_FILE, { force: true }); } catch { /* 没有就算了 */ }
+    const args = [
+      '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+      '-File', path.join(ROOT, 'tools', 'update-restart.ps1'),
+      '-Root', ROOT,
+      '-ProcId', String(process.pid),
+      '-Port', String(PORT),
+      '-Backup', backup,
+      '-ResultFile', RESULT_FILE,
+      '-From', APP_VERSION,
+      '-To', newVer,
+    ];
+    const child = spawn('powershell', args, { detached: true, stdio: 'ignore', windowsHide: true });
+    child.unref();
+    writeResult({ ok: null, from: APP_VERSION, to: newVer, target: newVer, backup, at: nowISO(), state: 'restarting' });
+    applying = false;
+    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { /* 临时目录留着无妨 */ }
+    return { ok: true, from: APP_VERSION, to: newVer, restarting: true, backup, ms: Date.now() - t0 };
+  } catch (e) {
+    applying = false;
+    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { /* 忽略 */ }
+    throw e;
+  }
+}
+
 /* ---------- 接口 ---------- */
 export function register(router) {
   router.get('/api/system/update', async (ctx) => {
@@ -212,4 +387,10 @@ export function register(router) {
     saveSetting('upd_cache', '');
     return updateSettings();
   }, { roles: ['admin'] });
+
+  /* 就地更新：下载增量包、校验、覆盖、自动重启；失败由重启脚本回滚 */
+  router.post('/api/system/update/apply', async () => applyUpdate(), { roles: ['admin'] });
+
+  /* 上次自动更新的结果（成功后新进程会写成功；回滚也写在这里） */
+  router.get('/api/system/update/last', () => lastUpdateResult(), { roles: ['admin'] });
 }

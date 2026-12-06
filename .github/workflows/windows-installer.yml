@@ -39,7 +39,9 @@ jobs:
 
       - name: 生成安装包
         shell: powershell
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\installer\build.ps1
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\installer\build.ps1
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\installer\pack-update.ps1
 
       - name: 整理发布文件名
         shell: powershell
@@ -56,6 +58,14 @@ jobs:
           Copy-Item -LiteralPath $exe.FullName -Destination (Join-Path $out $name) -Force
           $hash = (Get-FileHash (Join-Path $out $name) -Algorithm SHA256).Hash.ToLower()
           "$hash  $name" | Out-File -FilePath (Join-Path $out "$name.sha256") -Encoding ascii
+          # incremental update package (server.js / src / web), used by in-app update
+          $upd = Get-ChildItem dist\*.zip -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if ($upd) {
+            Write-Host "update pkg: $($upd.FullName)"
+            Copy-Item -LiteralPath $upd.FullName -Destination (Join-Path $out $upd.Name) -Force
+            $uhash = (Get-FileHash (Join-Path $out $upd.Name) -Algorithm SHA256).Hash.ToLower()
+            "$uhash  $($upd.Name)" | Out-File -FilePath (Join-Path $out "$($upd.Name).sha256") -Encoding ascii
+          }
           Get-Content (Join-Path $out "$name.sha256")
           Get-ChildItem $out | Select-Object Name, Length
 

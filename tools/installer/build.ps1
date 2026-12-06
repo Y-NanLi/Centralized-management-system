@@ -87,3 +87,6 @@ if ($LASTEXITCODE -ne 0) { throw "编译失败，退出码 $LASTEXITCODE" }
 
 $f = Get-Item $out
 Write-Host ("完成：{0}（{1:N1} MB）" -f $f.FullName, ($f.Length / 1MB))
+
+# 同时打一份增量更新包（服务端「直接更新」用）
+powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'pack-update.ps1')

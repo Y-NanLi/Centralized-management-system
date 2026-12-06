@@ -87,6 +87,7 @@ async function pageSettings(q, my) {
       <details class="verlog">
         <summary>版本说明（v1.8 起逐条）</summary>
         <div class="tiny" style="margin-top:8px;line-height:1.9">
+      v1.72.0 版本更新支持「直接更新」：Windows 部署发现有新版，点一下即可下载增量更新包（约 4MB，只含 server.js / src / web）覆盖代码并自动重启，不用再下 40MB 安装包；data 目录不动，旧代码备份到 data\update-backup，起不来自动回滚。<br>
       v1.71.1 去掉重复标题：页面里已经有大标题时（工作台、客户档案、系统设置等），顶栏不再重复同一句并整条收起；单据详情这类二级页仍用顶栏显示「报价单 / 单号」。<br>
       v1.71.0 系统设置新增「版本更新」：查 GitHub Release 最新版本并与本机 VERSION 比对，有新版直接给安装包 / 离线包下载按钮；可设「下载线路」（自动 / 仅 GitHub / 仅加速代理）和「加速代理」（gh-proxy.com、gh-proxy.org、ghfast.top、自定义），只提示不自动下载安装。<br>
       v1.70.2 设置页「版本说明」按版本号从新到旧重排：之前 v1.24 以后的新条目插在列表顶部，v1.8–v1.23 那段还停在最上面升序排列，越看越乱。<br>
@@ -406,14 +407,22 @@ async function pageSettings(q, my) {
       const tag = r.tag || ('v' + r.latest);
       const exe = r.installer;
       const tar = r.offline;
+      const zip = r.update_asset;
       const link = (name) => downloadUrl(`https://github.com/${UPD_REPO}/releases/download/${tag}/${name}`);
       const bits = [];
       bits.push(`<div style="margin-bottom:6px">最新版本 <b>v${esc(r.latest)}</b>${r.published_at ? ` · 发布于 ${esc(String(r.published_at).slice(0, 10))}` : ''}</div>`);
-      bits.push('<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">');
-      if (exe) bits.push(`<a class="btn sm primary" href="${esc(link(exe.name))}" target="_blank" rel="noreferrer">下载 Windows 安装包（${Math.round((exe.size || 0) / 1024 / 1024)}MB）</a>`);
+      bits.push('<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;align-items:center">');
+      if (r.self_update && zip) {
+        const kb = Math.round((zip.size || 0) / 1024);
+        bits.push(`<button class="btn sm primary" data-upd-apply="1">直接更新到 v${esc(r.latest)}（${kb < 1024 ? kb + 'KB' : (kb / 1024).toFixed(1) + 'MB'}，不用安装包）</button>`);
+      }
+      if (exe) bits.push(`<a class="btn sm${r.self_update && zip ? '' : ' primary'}" href="${esc(link(exe.name))}" target="_blank" rel="noreferrer">下载 Windows 安装包（${Math.round((exe.size || 0) / 1024 / 1024)}MB）</a>`);
       if (tar) bits.push(`<a class="btn sm" href="${esc(link(tar.name))}" target="_blank" rel="noreferrer">下载离线镜像包</a>`);
       bits.push(`<a class="btn sm" href="${esc(r.html_url || '')}" target="_blank" rel="noreferrer">打开 Release 页</a>`);
       bits.push('</div>');
+      bits.push(`<div class="tiny" style="margin-bottom:6px;color:#7b889b">${r.self_update
+        ? '直接更新只换 server.js / src / web 这些代码文件，data 目录不动，旧代码备份到 data\\update-backup；更新后服务自动重启，起不来会自动回滚。'
+        : '当前部署（Docker / Linux）不支持直接更新，请下载安装包或切换镜像。'}</div>`);
       if (r.notes) {
         bits.push(`<details style="margin-top:4px"><summary style="cursor:pointer">更新内容</summary><div style="white-space:pre-wrap;margin-top:6px;color:#54637a">${esc(r.notes)}</div></details>`);
       }
@@ -440,6 +449,54 @@ async function pageSettings(q, my) {
     updProxy.addEventListener('change', () => { if (updInfo && !updInfo.has_error) paint(updInfo); });
     updProxyCustom.addEventListener('input', () => { if (updInfo && !updInfo.has_error) paint(updInfo); });
     btnUpdCheck.addEventListener('click', () => runCheck(true));
+
+    /* 直接更新：点按钮 → 二次确认 → 后端下载增量包并覆盖 → 等服务重启后刷新页面 */
+    const waitRestart = async (target) => {
+      const t0 = Date.now();
+      while (Date.now() - t0 < 180000) {
+        await new Promise((r) => setTimeout(r, 2500));
+        try {
+          const r = await fetch('/api/public/bootstrap?_=' + Date.now(), { cache: 'no-store' });
+          if (r.ok) {
+            const j = await r.json();
+            if (j && j.ok) { location.reload(); return; }
+          }
+        } catch { /* 服务还在重启，接着等 */ }
+      }
+      updNotes.innerHTML = '<span style="color:#c0392b">等了 3 分钟服务还没起来，可能已自动回滚。请刷新页面看「上次更新结果」，或到 data\\logs 看启动日志。</span>';
+    };
+    const doApply = async () => {
+      if (!updInfo || !updInfo.has_update) return;
+      const kb = Math.round(((updInfo.update_asset && updInfo.update_asset.size) || 0) / 1024);
+      const ok = await confirmBox(
+        `将从 GitHub 下载 v${updInfo.latest} 的增量更新包（约 ${kb < 1024 ? kb + 'KB' : (kb / 1024).toFixed(1) + 'MB'}），校验后覆盖 server.js / src / web，然后自动重启服务。\n`
+        + 'data 目录（数据库、附件、备份）不会动；旧代码会备份到 data\\update-backup，启动失败会自动回滚。\n'
+        + '更新期间页面会短暂打不开，不要重复点。',
+        '开始更新',
+      );
+      if (!ok) return;
+      btnUpdCheck.disabled = true;
+      updState.textContent = '正在更新…';
+      updState.className = 'pill';
+      updState.style.color = '#c8890a';
+      updNotes.innerHTML = `<div style="line-height:1.9">正在下载并校验 v${esc(updInfo.latest)} 更新包，完成后服务会自动重启，页面会自动刷新…</div>`;
+      try {
+        const r = await api('/system/update/apply', { method: 'POST', timeout: 240000 });
+        updNotes.innerHTML = `<div style="line-height:1.9">已换上 v${esc(r.to)} 的代码（${Math.round((r.ms || 0) / 1000)} 秒），正在重启服务…</div>`;
+        waitRestart(r.to);
+      } catch (e) {
+        btnUpdCheck.disabled = false;
+        updNotes.innerHTML = `<span style="color:#c0392b">${esc(e.message)}</span>`;
+        updState.textContent = '更新未执行';
+        updState.style.color = '#c0392b';
+        toast(e.message, true);
+      }
+    };
+    updNotes.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-upd-apply]');
+      if (btn) doApply();
+    });
+
     btnSaveUpd.addEventListener('click', async () => {
       btnSaveUpd.disabled = true;
       try {
@@ -470,6 +527,21 @@ async function pageSettings(q, my) {
       if (s.last) {
         paint({ current: s.current, latest: s.last.latest, has_update: s.last.has_update, checked_at: s.last.at, source: '', cached: true });
       }
+      /* 上次「直接更新」的结果：成功 / 已回滚，都给一行说明 */
+      try {
+        const lr = await api('/system/update/last');
+        if (lr && lr.ok !== null) {
+          const when = lr.at ? String(lr.at).replace('T', ' ').slice(0, 16) : '';
+          const txt = lr.ok
+            ? `上次直接更新成功：${lr.from || '?'} → v${lr.to || '?'}${when ? '（' + when + '）' : ''}`
+            : `上次直接更新失败${lr.rolled_back ? '，已自动回滚到 ' + lr.from : ''}${when ? '（' + when + '）' : ''}，可到 data\\logs 看启动日志`;
+          const line = document.createElement('div');
+          line.className = 'tiny';
+          line.style.cssText = 'margin:2px 0 8px;color:' + (lr.ok ? '#1f8a4c' : '#c0392b');
+          line.textContent = txt;
+          updNotes.parentNode.insertBefore(line, updNotes);
+        }
+      } catch { /* 没有结果文件就不显示 */ }
       if (updAuto.value === '1') runCheck(false);
     } catch (e) {
       updMeta.textContent = '更新设置读取失败：' + e.message;
