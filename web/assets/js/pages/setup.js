@@ -27,9 +27,16 @@ let step = 0;
 let busy = false;
 let dbTest = null;
 
+/* 和后台 markOf 一致的取字规则：英文名取前 3 个字母，中文名取前 2 个字 */
+const markOf = (name) => {
+  const s = String(name || '').trim();
+  const latin = s.match(/^[A-Za-z]{2,}/);
+  return latin ? latin[0].slice(0, 3).toUpperCase() : Array.from(s || 'C').slice(0, 2).join('');
+};
+
 const logoBlock = () => (draft.logo
   ? `<div class="setup-logo has-img"><img src="${draft.logo}" alt=""></div>`
-  : `<div class="setup-logo">${esc((draft.sys_name || 'C').slice(0, 2))}</div>`);
+  : `<div class="setup-logo">${esc(markOf(draft.sys_name))}</div>`);
 
 /* 上传的图先压到 256px 以内再转 dataURL，手机拍的那种几 MB 的原图也能过 */
 function pickImage(file) {
@@ -302,7 +309,7 @@ function bind() {
     const nameInp = document.getElementById('fSysName');
     if (nameInp) nameInp.addEventListener('input', () => {
       const lg = document.querySelector('.setup-logo');
-      if (lg && !draft.logo) lg.textContent = (nameInp.value.trim() || 'C').slice(0, 2);
+      if (lg && !draft.logo) lg.textContent = markOf(nameInp.value.trim());
     });
   }
 }

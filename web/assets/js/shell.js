@@ -54,7 +54,7 @@ function renderShell() {
   const sysSub = brand.sys_sub || '报价 · 合同 · 送货单';
   const brandMark = brand.sys_logo
     ? `<div class="brand-mark has-img"><img src="${esc(brand.sys_logo)}" alt=""></div>`
-    : `<div class="brand-mark">${esc(brand.sys_mark || String(sysName).slice(0, 2))}</div>`;
+    : `<div class="brand-mark">${esc(brand.sys_mark || String(sysName).slice(0, 3).toUpperCase())}</div>`;
   const nav = NAV.filter((n) => {
     if (isWh) return n.key === 'warehouse';
     return (!n.admin || state.user.role === 'admin')

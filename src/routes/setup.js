@@ -7,7 +7,7 @@ import { hashPassword } from '../password.js';
 import { normalizeUsername } from '../username.js';
 import { bad, forbidden, str, num, nowISO } from '../util.js';
 import {
-  isInstalled, saveSetting, settingOf, brandInfo, logoFile, saveLogo, clearLogo, LOGO_MAX,
+  isInstalled, saveSetting, settingOf, brandInfo, logoFile, saveLogo, clearLogo, LOGO_MAX, markOf,
 } from '../settings.js';
 
 /* 数据库配置文件：向导里选外置 MySQL 时把连接参数落盘，下一步数据层切换时直接读它 */
@@ -170,7 +170,7 @@ export function register(router) {
         username, adminName, authMode === 'password' ? hashPassword(password) : '', 'admin', '', t, t);
       saveSetting('sys_name', sysName);
       saveSetting('sys_sub', sysSub);
-      saveSetting('sys_mark', Array.from(sysName).slice(0, 2).join(''));
+      saveSetting('sys_mark', markOf(sysName));
       saveSetting('auth_mode', authMode);
       saveSetting('admin_confirm', String(confirmTimes));
       saveSetting('db_mode', dbMode);
@@ -213,8 +213,8 @@ export function register(router) {
     const oldName = settingOf('sys_name');
     const oldMark = settingOf('sys_mark');
     /* 图标文字装的时候按名称取的，之后改名就跟着变；老库定过的 AC 不动 */
-    if (!oldMark || oldMark === Array.from(oldName).slice(0, 2).join('')) {
-      saveSetting('sys_mark', Array.from(name).slice(0, 2).join(''));
+    if (!oldMark || oldMark === Array.from(oldName).slice(0, 2).join('') || oldMark === markOf(oldName)) {
+      saveSetting('sys_mark', markOf(name));
     }
     saveSetting('sys_name', name);
     saveSetting('sys_sub', str(ctx.body.sys_sub, 60).trim());

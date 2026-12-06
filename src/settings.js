@@ -9,8 +9,8 @@ export const DEFAULTS = {
   installed: '0',
   sys_name: 'CRM系统',
   sys_sub: '报价 · 合同 · 送货单',
-  /* 侧栏/登录页的方形图标文字：老库沿用原来的 AC，新装按系统名称前两个字 */
-  sys_mark: 'AC',
+  /* 侧栏/登录页的方形图标文字：默认按系统名称推（英文取前 3 个字母，中文取前 2 字） */
+  sys_mark: 'CRM',
   sys_logo: '',
   auth_mode: 'open',
   admin_confirm: '2',
@@ -77,13 +77,21 @@ export function clearLogo() {
   saveSetting('sys_logo', '');
 }
 
+/* 方形图标里的字标：英文名取前 3 个字母（CRM系统 → CRM），中文名取前 2 个字 */
+export function markOf(name) {
+  const s = String(name || '').trim();
+  const latin = s.match(/^[A-Za-z]{2,}/);
+  if (latin) return latin[0].slice(0, 3).toUpperCase();
+  return Array.from(s).slice(0, 2).join('');
+}
+
 /* 前端要的一份公开品牌信息：登录页在没登录时也要能拿到 */
 export function brandInfo() {
   const logo = logoFile();
   return {
     sys_name: settingOf('sys_name'),
     sys_sub: settingOf('sys_sub'),
-    sys_mark: settingOf('sys_mark') || String(settingOf('sys_name')).slice(0, 2),
+    sys_mark: settingOf('sys_mark') || markOf(settingOf('sys_name')),
     sys_logo: logo ? '/api/brand/logo?v=' + encodeURIComponent(logo.name) : '',
     auth_mode: authMode(),
     admin_confirm: authMode() === 'open' ? adminConfirmTimes() : 1,
