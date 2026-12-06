@@ -1,4 +1,6 @@
-﻿param([switch]$Hidden)
+﻿param([switch]$Hidden, [switch]$NoPause)
+# 启动 CRM系统：node 跑在后台，窗口只负责启动和显示状态。
+# 关掉窗口（或按回车）不会停服务；要停服务双击「停止.bat」。
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
@@ -64,6 +66,13 @@ function Install-PortableNode {
   return $nodeExe
 }
 
+function Test-Running {
+  try {
+    $r = Invoke-WebRequest -Uri 'http://127.0.0.1:9000/api/public/bootstrap' -TimeoutSec 2 -UseBasicParsing
+    return ($r.StatusCode -eq 200)
+  } catch { return $false }
+}
+
 $node = Join-Path $PSScriptRoot 'runtime\node\node.exe'
 if (-not (Test-NeededNode $node)) { $node = Find-SystemNode }
 
@@ -75,62 +84,62 @@ if (-not $node) {
     Write-Host '请手动安装 Node.js 22 LTS 后重新双击“启动.bat”：'
     Write-Host 'https://nodejs.org/zh-cn/download'
     Write-Host ''
-    if (-not $Hidden) { Read-Host '按回车关闭窗口' }
+    if (-not $NoPause) { Read-Host '按回车关闭窗口' }
     exit 1
   }
 }
 
-Write-Host ''
-$alreadyRunning = $false
-try {
-  $r = Invoke-WebRequest -Uri 'http://127.0.0.1:9000/api/public/bootstrap' -TimeoutSec 2 -UseBasicParsing
-  if ($r.StatusCode -eq 200) { $alreadyRunning = $true }
-} catch { }
-if ($alreadyRunning) {
+if (Test-Running) {
+  Write-Host ''
   Write-Host '  CRM系统已经在运行：http://localhost:9000' -ForegroundColor Green
-  if (-not $Hidden) { try { Start-Process 'http://localhost:9000' | Out-Null } catch { } }
-  if (-not $Hidden) { Read-Host '按回车关闭窗口' }
+  Write-Host '  不用再启动一次；要停服务双击「停止.bat」。'
+  Write-Host ''
+  if (-not $NoPause) {
+    try { Start-Process 'http://localhost:9000' | Out-Null } catch { }
+    Read-Host '按回车关闭本窗口（服务继续运行）'
+  }
   exit 0
 }
 
-Write-Host '  CRM系统启动中… 打开 http://localhost:9000'
-if ($Hidden) { Write-Host '  后台运行中（窗口已隐藏，日志见 data\logs）' } else { Write-Host '  关闭本窗口即停止服务' }
-Write-Host ''
-if (-not $Hidden) { try { Start-Process 'http://localhost:9000' | Out-Null } catch { } }
+$logDir = Join-Path $PSScriptRoot 'data\logs'
+New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+$stamp = Get-Date -Format 'yyyyMMdd'
+$logOut = Join-Path $logDir "server-$stamp.log"
+$logErr = Join-Path $logDir "server-$stamp.err.log"
 
-if (-not $Hidden) {
-  # 关掉控制台的「快速编辑」：否则鼠标在窗口里拖选一下，窗口进入选择模式，
-  # 服务进程会被系统挂起，浏览器随后发的请求全部卡住（现象就是一直「安装中」）
-  try {
-    $sig = @'
-[DllImport("kernel32.dll")] public static extern IntPtr GetStdHandle(int n);
-[DllImport("kernel32.dll")] public static extern bool GetConsoleMode(IntPtr h, out uint m);
-[DllImport("kernel32.dll")] public static extern bool SetConsoleMode(IntPtr h, uint m);
-'@
-    $k = Add-Type -MemberDefinition $sig -Name ConMode -Namespace Native -PassThru
-    $hIn = $k::GetStdHandle(-10)
-    $mode = [uint32]0
-    if ($k::GetConsoleMode($hIn, [ref]$mode)) {
-      # ENABLE_QUICK_EDIT_MODE = 0x40
-      [void]$k::SetConsoleMode($hIn, ($mode -band ([uint32]::MaxValue - 0x40)))
-    }
-  } catch { }
+Write-Host ''
+Write-Host '  CRM系统启动中…'
+# 关键：node 用独立隐藏进程跑，输出重定向到日志文件。
+# 这样它不挂在当前控制台上，窗口被关掉、被鼠标选中、断网都不影响服务。
+$proc = Start-Process -FilePath $node -ArgumentList 'server.js' -WorkingDirectory $PSScriptRoot `
+  -WindowStyle Hidden -RedirectStandardOutput $logOut -RedirectStandardError $logErr -PassThru
+Set-Content -LiteralPath (Join-Path $PSScriptRoot 'data\server.pid') -Value $proc.Id -Encoding ascii
+
+$ok = $false
+for ($i = 0; $i -lt 24; $i++) {
+  Start-Sleep -Milliseconds 500
+  if ($proc.HasExited) { break }
+  if (Test-Running) { $ok = $true; break }
 }
 
-if ($Hidden) {
-  # 后台模式：不弹窗口，node 独立后台运行，输出写入 data\logs 便于排查
-  $logDir = Join-Path $PSScriptRoot 'data\logs'
-  New-Item -ItemType Directory -Path $logDir -Force | Out-Null
-  $stamp = Get-Date -Format 'yyyyMMdd'
-  $logOut = Join-Path $logDir "server-$stamp.log"
-  $logErr = Join-Path $logDir "server-$stamp.err.log"
+if ($proc.HasExited) {
+  Write-Host ''
+  Write-Host "  启动失败（进程已退出）。看日志：$logErr" -ForegroundColor Red
+  if (Test-Path -LiteralPath $logErr) { Get-Content -LiteralPath $logErr -Tail 15 | ForEach-Object { Write-Host "  $_" } }
+} elseif ($ok) {
+  Write-Host ''
+  Write-Host "  CRM系统已在后台运行：http://localhost:9000" -ForegroundColor Green
+  Write-Host "  进程 PID：$($proc.Id)    日志：$logOut"
+  Write-Host '  ★ 关闭本窗口不会停止服务；要停服务双击「停止.bat」。'
+} else {
+  Write-Host ''
+  Write-Host "  已在后台启动（PID $($proc.Id)），端口还没响应，稍等几秒再刷新浏览器。" -ForegroundColor Yellow
   Write-Host "  日志：$logOut"
-  $proc = Start-Process -FilePath $node -ArgumentList 'server.js' -WorkingDirectory $PSScriptRoot -WindowStyle Hidden -RedirectStandardOutput $logOut -RedirectStandardError $logErr -PassThru
-  Write-Host "  后台进程 PID：$($proc.Id)"
-  exit 0
 }
-& $node 'server.js'
 
-Write-Host ''
-Write-Host "服务已退出（代码 $LASTEXITCODE）。" -ForegroundColor Yellow
-if (-not $Hidden) { Read-Host '按回车关闭窗口' }
+if ($Hidden) { exit 0 }
+if (-not $NoPause) {
+  try { Start-Process 'http://localhost:9000' | Out-Null } catch { }
+  Write-Host ''
+  Read-Host '按回车关闭本窗口（服务继续运行）'
+}
