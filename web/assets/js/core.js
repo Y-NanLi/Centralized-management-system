@@ -78,7 +78,20 @@ async function api(path, opts = {}) {
     headers['Content-Type'] = 'application/json';
     body = JSON.stringify(body);
   }
-  const res = await fetch('/api' + path, { method: opts.method || 'GET', headers, body });
+  /* 可选超时：服务被挂起时别让界面永远转圈 */
+  let timer = null;
+  let signal;
+  if (opts.timeout) {
+    const ctrl = new AbortController();
+    signal = ctrl.signal;
+    timer = setTimeout(() => ctrl.abort(), opts.timeout);
+  }
+  let res;
+  try {
+    res = await fetch('/api' + path, { method: opts.method || 'GET', headers, body, signal });
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
   const ct = res.headers.get('content-type') || '';
   if (!ct.includes('application/json')) {
     if (!res.ok) throw new Error('请求失败 ' + res.status);

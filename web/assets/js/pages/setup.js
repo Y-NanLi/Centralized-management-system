@@ -349,6 +349,7 @@ async function submit() {
   try {
     const r = await api('/setup', {
       method: 'POST',
+      timeout: 120000,
       body: {
         sys_name: draft.sys_name,
         sys_sub: draft.sys_sub,
@@ -366,8 +367,12 @@ async function submit() {
   } catch (e) {
     busy = false;
     if (btn) { btn.disabled = false; btn.textContent = '开始安装'; }
-    hint(e.message);
-    toast(e.message, true);
+    const timedOut = e && (e.name === 'AbortError' || /abort/i.test(e.message || ''));
+    const msg = timedOut
+      ? '服务两分钟没响应：先看启动窗口是不是被鼠标选中了（点一下窗口按 Esc），窗口关了也会这样。也可以直接刷新页面，能进登录页就说明其实已经装好了'
+      : e.message;
+    hint(msg);
+    toast(msg, true);
   }
 }
 

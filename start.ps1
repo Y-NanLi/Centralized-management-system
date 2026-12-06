@@ -98,6 +98,25 @@ if ($Hidden) { Write-Host '  后台运行中（窗口已隐藏，日志见 data\
 Write-Host ''
 if (-not $Hidden) { try { Start-Process 'http://localhost:9000' | Out-Null } catch { } }
 
+if (-not $Hidden) {
+  # 关掉控制台的「快速编辑」：否则鼠标在窗口里拖选一下，窗口进入选择模式，
+  # 服务进程会被系统挂起，浏览器随后发的请求全部卡住（现象就是一直「安装中」）
+  try {
+    $sig = @'
+[DllImport("kernel32.dll")] public static extern IntPtr GetStdHandle(int n);
+[DllImport("kernel32.dll")] public static extern bool GetConsoleMode(IntPtr h, out uint m);
+[DllImport("kernel32.dll")] public static extern bool SetConsoleMode(IntPtr h, uint m);
+'@
+    $k = Add-Type -MemberDefinition $sig -Name ConMode -Namespace Native -PassThru
+    $hIn = $k::GetStdHandle(-10)
+    $mode = [uint32]0
+    if ($k::GetConsoleMode($hIn, [ref]$mode)) {
+      # ENABLE_QUICK_EDIT_MODE = 0x40
+      [void]$k::SetConsoleMode($hIn, ($mode -band ([uint32]::MaxValue - 0x40)))
+    }
+  } catch { }
+}
+
 if ($Hidden) {
   # 后台模式：不弹窗口，node 独立后台运行，输出写入 data\logs 便于排查
   $logDir = Join-Path $PSScriptRoot 'data\logs'

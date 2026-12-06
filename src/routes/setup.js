@@ -109,6 +109,8 @@ export function register(router) {
   /* ---------- 执行安装 ---------- */
   router.post('/api/setup', async (ctx) => {
     assertNotInstalled();
+    const t0 = Date.now();
+    console.log(`[setup] 收到安装请求（${ctx.raw ? ctx.raw.length : 0} 字节）`);
     const b = ctx.body || {};
 
     const sysName = str(b.sys_name, 40).trim();
@@ -187,6 +189,7 @@ export function register(router) {
       try { fs.writeFileSync(DB_FILE, JSON.stringify(dbConf, null, 2), 'utf8'); } catch (e) { console.error('db.json 写入失败', e); }
     }
 
+    console.log(`[setup] 安装完成，用时 ${Date.now() - t0}ms`);
     return {
       ok: true,
       brand: brandInfo(),
