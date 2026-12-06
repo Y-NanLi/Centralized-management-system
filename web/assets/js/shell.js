@@ -50,7 +50,7 @@ function renderShell() {
   const hideSettings = ['guest', 'sales'].includes(state.user.role);
   const ver = state.meta && state.meta.version ? 'v' + state.meta.version : '';
   const brand = (state.meta && state.meta.brand) || state.brand || {};
-  const sysName = brand.sys_name || 'CRM 系统';
+  const sysName = brand.sys_name || 'CRM系统';
   const sysSub = brand.sys_sub || '报价 · 合同 · 送货单';
   const brandMark = brand.sys_logo
     ? `<div class="brand-mark has-img"><img src="${esc(brand.sys_logo)}" alt=""></div>`

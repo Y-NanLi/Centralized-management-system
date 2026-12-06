@@ -5,7 +5,7 @@ import { app, esc, api, toast } from '../core.js';
 const STEPS = ['系统信息', '登录方式', '管理员账户', '数据库', '公司抬头'];
 
 const draft = {
-  sys_name: 'CRM 系统',
+  sys_name: 'CRM系统',
   sys_sub: '报价 · 合同 · 送货单',
   logo: '',
   auth_mode: 'open',
@@ -367,7 +367,7 @@ async function submit() {
 export function renderSetup(status) {
   const brand = (status && status.brand) || {};
   const d = (status && status.defaults) || {};
-  draft.sys_name = brand.sys_name || d.sys_name || 'CRM 系统';
+  draft.sys_name = brand.sys_name || d.sys_name || 'CRM系统';
   draft.sys_sub = brand.sys_sub || d.sys_sub || '报价 · 合同 · 送货单';
   draft.logo = brand.sys_logo || '';
   draft.admin_username = d.admin_username || 'admin';

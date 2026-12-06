@@ -84,7 +84,7 @@ export function register(router) {
     needed: !isInstalled(),
     brand: brandInfo(),
     defaults: {
-      sys_name: 'CRM 系统',
+      sys_name: 'CRM系统',
       sys_sub: '报价 · 合同 · 送货单',
       admin_username: 'admin',
       admin_name: '系统管理员',

@@ -7,7 +7,7 @@ import { BRAND_DIR } from './config.js';
    只放「整台服务器共用」的配置；个人偏好（皮肤、字号）仍然在 users 表里。 */
 export const DEFAULTS = {
   installed: '0',
-  sys_name: 'CRM 系统',
+  sys_name: 'CRM系统',
   sys_sub: '报价 · 合同 · 送货单',
   /* 侧栏/登录页的方形图标文字：老库沿用原来的 AC，新装按系统名称前两个字 */
   sys_mark: 'AC',

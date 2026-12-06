@@ -86,7 +86,7 @@ function renderLogin(msg, mode = 'login', confirm = null) {
   const isConfirm = !!confirm;
   const reg = mode === 'register' && !isConfirm;
   const b = state.brand || {};
-  const sysName = b.sys_name || 'CRM 系统';
+  const sysName = b.sys_name || 'CRM系统';
   const sysSub = b.sys_sub || '报价单 · 销售合同 · 送货单 一体化管理';
   const needPwd = b.auth_mode === 'password';
   const logo = b.sys_logo
@@ -230,7 +230,7 @@ async function startGuest() {
     showGuestTip(r.user);
   } catch (err) {
     app.innerHTML = `<div class="login-wrap"><div class="login-card">
-      <div class="login-brand"><div class="login-logo">${esc(String((state.brand && state.brand.sys_name) || 'CRM 系统').slice(0, 2).toUpperCase())}</div><div><h1>${esc((state.brand && state.brand.sys_name) || 'CRM 系统')}</h1></div></div>
+      <div class="login-brand"><div class="login-logo">${esc(String((state.brand && state.brand.sys_name) || 'CRM系统').slice(0, 2).toUpperCase())}</div><div><h1>${esc((state.brand && state.brand.sys_name) || 'CRM系统')}</h1></div></div>
       <div class="sub">无法连接服务器</div>
       <div class="login-err">${esc(err.message)}</div>
     </div></div>`;

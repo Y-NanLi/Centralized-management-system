@@ -307,7 +307,7 @@ if (!readSetting('installed')) {
   if (legacy) {
     writeSetting('auth_mode', 'open');
     writeSetting('admin_confirm', '2');
-    writeSetting('sys_name', 'CRM 系统');
+    writeSetting('sys_name', 'CRM系统');
     writeSetting('sys_sub', '报价 · 合同 · 送货单');
   }
 }

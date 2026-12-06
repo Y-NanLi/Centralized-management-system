@@ -25,9 +25,12 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   let line = '首次部署：浏览器打开后先完成 5 步安装向导（系统名称 / 登录方式 / 管理员 / 数据库 / 公司抬头）';
+  let name = 'CRM系统';
   try {
     /* 已装好的库直接给登录提示，别让人以为还要再装一遍 */
     const row = db.prepare("SELECT value FROM app_settings WHERE key='installed'").get();
+    const brand = db.prepare("SELECT value FROM app_settings WHERE key='sys_name'").get();
+    if (brand && brand.value) name = String(brand.value);
     if (row && String(row.value) === '1') {
       const mode = db.prepare("SELECT value FROM app_settings WHERE key='auth_mode'").get();
       line = String(mode && mode.value) === 'password'
@@ -35,7 +38,7 @@ server.listen(PORT, HOST, () => {
         : '免密码登录：输用户名即可（管理员按系统设置里的次数连续确认）';
     }
   } catch { /* 表还没建就先给首次部署提示 */ }
-  console.log(`\n  集中管理系统已启动：http://localhost:${PORT}\n  ${line}\n`);
+  console.log(`\n  ${name} 已启动：http://localhost:${PORT}\n  ${line}\n`);
 });
 
 try {
