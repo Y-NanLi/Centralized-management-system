@@ -17,8 +17,8 @@ const NAV = [
   {
     key: 'docs', label: '单据中心', icon: '▤',
     children: [
-      { key: 'docs', label: '单据列表', href: '#/docs' },
       { key: 'cost', label: '配置成本表', href: '#/cost' },
+      { key: 'docs', label: '单据列表', href: '#/docs' },
     ],
   },
   { key: 'finance', label: '应收 · 回款', icon: '￥', href: '#/finance' },
