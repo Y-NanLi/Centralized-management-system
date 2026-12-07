@@ -51,9 +51,10 @@ export function register(router) {
         LEFT JOIN customers c ON c.id=d.customer_id
         WHERE d.type='quote' AND d.status<>'closed'${own} AND NOT EXISTS (SELECT 1 FROM documents x WHERE x.parent_id=d.id AND x.type='contract' AND x.deleted_at IS NULL)
         ORDER BY d.id DESC LIMIT 8`, ...p)),
+      /* 已完成的合同不再占待跟进位；已取消的也不列 */
       contract_no_delivery: withDays(all(`SELECT d.id,d.doc_no,d.doc_date,d.amount,c.name AS customer_name FROM documents d
         LEFT JOIN customers c ON c.id=d.customer_id
-        WHERE d.type='contract' AND d.status<>'canceled'${own}
+        WHERE d.type='contract' AND d.status NOT IN ('canceled','completed')${own}
         ORDER BY d.id DESC LIMIT 8`, ...p)),
     };
 

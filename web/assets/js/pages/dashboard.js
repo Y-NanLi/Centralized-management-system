@@ -73,7 +73,7 @@ async function pageDashboard(q, my) {
 
     <div class="dash-grid">
       <div class="card"><h3>近 6 个月合同金额</h3><div class="card-sub">按合同日期统计，已取消的不计</div><div class="trend">${trend}</div></div>
-      <div class="card"><h3>待跟进</h3><div class="card-sub">报价还没转合同；合同只要没取消都列在这里（草稿、已签订、交货中、已完成），方便逐个盯</div>
+      <div class="card"><h3>待跟进</h3><div class="card-sub">报价还没转合同；合同没结束的列在这里（草稿、已签订、交货中），已完成和已取消的自动收起</div>
         <div class="task-list">${taskHtml(d.tasks.quote_no_contract, '没有待转合同的报价单')}</div>
         <div class="task-list" style="margin-top:8px">${taskHtml(d.tasks.contract_no_delivery, '没有待跟进的合同')}</div>
       </div>
