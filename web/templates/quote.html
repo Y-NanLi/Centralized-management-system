@@ -87,6 +87,15 @@ table.edit td input{width:100%;border:0;padding:7px 7px;font-size:12.5px;outline
 table.edit td input:focus{background:#eef5ff}
 table.edit td.idx,table.edit td.amt{text-align:center;font-size:12px;color:#6b7280;background:#fafbfc}
 table.edit td.amt{text-align:right;padding-right:8px;color:#111827;font-variant-numeric:tabular-nums}
+/* 参考价提示：成本价格 / 参考价格 上下轮播 */
+.refHint{display:inline-block;max-width:100%;font-size:11.5px;line-height:15px;color:#8b95a7;white-space:nowrap;vertical-align:middle;font-variant-numeric:tabular-nums}
+.refHint.amber{color:#b5761a}
+.refHint.red{color:#d24a4a}
+.refHint.tick{height:15px;overflow:hidden}
+.refHint.tick .tickIn{display:block;animation:refTick 7s ease-in-out infinite}
+.refHint.tick .tickIn i{display:block;height:15px;line-height:15px;font-style:normal;overflow:hidden;text-overflow:ellipsis}
+@keyframes refTick{0%,40%{transform:translateY(0)}50%,90%{transform:translateY(-15px)}100%{transform:translateY(0)}}
+@media (prefers-reduced-motion: reduce){.refHint.tick .tickIn{animation:none}.refHint.tick .tickIn i+i{display:none}}
 table.edit td.del{width:34px;text-align:center}
 table.edit td.ops{width:74px;text-align:center;white-space:nowrap}
 table.edit td.ops .mvBtn,table.edit td.ops .delBtn{padding:3px 2px;font-size:11.5px;line-height:1;vertical-align:middle}
@@ -926,11 +935,31 @@ function refDays(it) {
   const d = Math.floor((Date.now() - Date.parse(it.ref.at)) / REF_DAY);
   return Number.isFinite(d) ? d : -1;
 }
+/* 参考价提示：成本价 / 参考价 两行轮播（货品库带出的价还没手填确认时） */
+function refMoney(v) {
+  const n = num(v);
+  return n.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+}
+function refProdRow(it) {
+  try { prodLoad(); } catch (e) { return null; }
+  const pid = it && it.ref ? num(it.ref.pid) : 0;
+  if (pid) { const hit = PRODL.find(r => num(r[4]) === pid); if (hit) return hit; }
+  const sp = prodNorm(it ? it.spec : '');
+  if (!sp) return null;
+  const i = PRODM.get(sp);
+  return i == null ? null : PRODL[i];
+}
 function refHintHtml(it) {
   const d = refDays(it);
   const cls = d >= 15 ? 'red' : d >= 7 ? 'amber' : 'grey';
-  const txt = d >= 3 ? ('此金额' + d + '日未更新') : '参考价待确认';
-  return '<span class="refHint ' + cls + '">' + txt + '</span>';
+  const stale = d >= 3 ? ('此金额' + d + '日未更新') : '参考价待确认';
+  const row = refProdRow(it);
+  const cost = row ? num(row[5]) : 0;
+  const price = row ? num(row[2]) : num(it.price);
+  const l1 = '成本价格：' + (cost > 0 ? refMoney(cost) : '未录');
+  const l2 = '参考价格：' + (price > 0 ? refMoney(price) : '未录');
+  return '<span class="refHint tick ' + cls + '" title="' + esc(stale) + ' · 手填单价才计入合计">' +
+    '<span class="tickIn"><i>' + l1 + '</i><i>' + l2 + '</i></span></span>';
 }
 function amtCellHtml(it) {
   if (isRefIt(it)) return refHintHtml(it);
@@ -1638,7 +1667,7 @@ function prodLoad() {
       if (!Array.isArray(r) || !r.length) return;
       const sp = prodNorm(r[0]);
       if (!sp) return;
-      PRODL.push([sp, String(r[1] || ''), r[2] == null ? '' : r[2], String(r[3] || ''), num(r[4]) || 0]);
+      PRODL.push([sp, String(r[1] || ''), r[2] == null ? '' : r[2], String(r[3] || ''), num(r[4]) || 0, num(r[5]) || 0]);
     });
   } catch (e) {}
   prodRebuild();

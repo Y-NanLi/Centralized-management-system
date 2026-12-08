@@ -1,5 +1,5 @@
 /* 单据列表与详情 */
-import { state, api, esc, fmt, typeLabel, statusLabel, fileUrl, toast, confirmBox, cnyUpper, modal, seq, rerender } from '../core.js';
+import { state, api, esc, fmt, typeLabel, statusLabel, fileUrl, toast, confirmBox, cnyUpper, modal, seq, rerender, refPriceTip, refPriceTipHtml } from '../core.js';
 import { view } from '../shell.js';
 
 /* ---------------- 单据列表 ---------------- */
@@ -296,19 +296,14 @@ async function pageDocDetail(q, my) {
   const p = d.payload || {};
   const items = p.items || [];
   const isRefRow = (it) => !!(it && it.ref && it.ref.at);
-  const refRowTip = (it) => {
-    const days = Math.floor((Date.now() - Date.parse(it.ref.at)) / 86400000);
-    if (!Number.isFinite(days) || days < 3) return { cls: 'grey', text: '参考价待确认' };
-    return { cls: days >= 15 ? 'red' : days >= 7 ? 'amber' : 'grey', text: `此金额${days}日未更新` };
-  };
   const amount = items.reduce((s, it) => (isRefRow(it) ? s : s + (Number(it.qty) || 0) * (Number(it.price) || 0)), 0);
 
   const itemRows = items.filter((it) => it.name || it.spec).map((it, i) => {
-    const tip = isRefRow(it) ? refRowTip(it) : null;
+    const tip = isRefRow(it) ? refPriceTipHtml(it) : null;
     return `<tr>
       <td class="c">${i + 1}</td><td>${esc(it.name)}</td><td>${esc(it.spec)}</td>
       <td class="c">${esc(it.qty)}</td>${d.type === 'delivery' ? `<td class="c">${esc(it.unit || '')}</td>` : (tip
-      ? `<td class="right stale ${tip.cls}">${tip.text}</td><td class="right stale ${tip.cls}">—</td>`
+      ? `<td class="right">${tip}</td><td class="right stale ${(refPriceTip(it) || {}).cls || 'grey'}">—</td>`
       : `<td class="right">￥${fmt(it.price)}</td><td class="right">￥${fmt((Number(it.qty) || 0) * (Number(it.price) || 0))}</td>`)}
     </tr>`;
   }).join('');

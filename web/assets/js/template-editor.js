@@ -87,9 +87,9 @@ function seedCustomersContract(payload) {
 
 function seedProducts() {
   const ps = state.products || [];
-  /* 带上参考单价与价格更新时间，生成器里带出价时按“参考价”灰显 */
-  localStorage.setItem('ac-quote-prod-v1', JSON.stringify({ v: 1, t: ps.map((p) => [p.spec || '', p.name || '', p.price == null ? '' : p.price, p.updated_at || '', p.id || 0]) }));
-  localStorage.setItem('sc-contract-prod-v1', JSON.stringify(ps.map((p) => ({ spec: p.spec || '', name: p.name || '', price: p.price == null ? '' : p.price, at: p.updated_at || '', id: p.id || 0, t: Date.now() }))));
+  /* 带上参考单价、成本价与价格更新时间，生成器里带出价时按「成本价格 / 参考价格」轮播灰显 */
+  localStorage.setItem('ac-quote-prod-v1', JSON.stringify({ v: 1, t: ps.map((p) => [p.spec || '', p.name || '', p.price == null ? '' : p.price, p.updated_at || '', p.id || 0, p.cost == null ? 0 : p.cost]) }));
+  localStorage.setItem('sc-contract-prod-v1', JSON.stringify(ps.map((p) => ({ spec: p.spec || '', name: p.name || '', price: p.price == null ? '' : p.price, cost: p.cost == null ? 0 : p.cost, at: p.updated_at || '', id: p.id || 0, t: Date.now() }))));
   localStorage.setItem('shd_prod_v1', JSON.stringify({ v: 1, t: ps.map((p) => [p.spec || '', p.name || '', p.unit || '']) }));
 }
 

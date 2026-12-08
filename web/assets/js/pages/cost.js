@@ -1,5 +1,5 @@
 ﻿/* 配置成本表：配件成本核算 → 多档加点 → 导出 Excel / 一键生成报价单 */
-import { state, api, esc, fmt, toast, modal, seq, rerender } from '../core.js';
+import { state, api, esc, fmt, toast, modal, seq, rerender, refPriceTipHtml } from '../core.js';
 import { view } from '../shell.js';
 
 const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : 0; };
@@ -274,16 +274,9 @@ async function pageCostEdit(q, my) {
   const rate = () => num(taxEl.value) / 100;
 
   /* ---------- 明细行 ---------- */
-  /* 从货品库带出的价格先当“参考价”，灰色显示；手动填过才是正式金额 */
-  const DAY = 86400000;
+  /* 从货品库带出的价格先当“参考价”，灰色显示；手动填过才是正式金额。
+     货品同时录了成本价时，这一列轮播「成本价格 / 参考价格」，hover 看时效。 */
   const isRef = (it) => !!(it && it.ref && it.ref.at);
-  function staleInfo(it) {
-    if (!isRef(it)) return null;
-    const days = Math.floor((Date.now() - Date.parse(it.ref.at)) / DAY);
-    if (!Number.isFinite(days) || days < 3) return null;
-    const cls = days >= 15 ? 'red' : days >= 7 ? 'amber' : 'grey';
-    return { days, cls, text: `此金额${days}日未更新` };
-  }
 
   const rowHtml = (it, i) => `<tr data-row="${i}">
       <td><input data-f="part" data-i="${i}" value="${esc(it.part || '')}" placeholder="配件" autocomplete="off"></td>
@@ -312,9 +305,9 @@ async function pageCostEdit(q, my) {
       const cell = tbody.querySelector(`[data-line="${i}"]`);
       if (!cell) return;
       if (isRef(it) || (it._bk && !num(it.gross) && !num(it.net))) {
-        /* 参考价还没确认（或正在改）：这一列只给时效提示，不显示金额 */
-        const s = staleInfo(isRef(it) ? it : { ref: it._bk.ref });
-        cell.innerHTML = `<span class="stale ${s ? s.cls : 'grey'}">${esc(s ? s.text : '参考价待确认')}</span>`;
+        /* 参考价还没确认（或正在改）：这一列只给参考价提示，不显示金额 */
+        const tip = refPriceTipHtml(isRef(it) ? it : { ref: it._bk && it._bk.ref });
+        cell.innerHTML = tip || '<span class="stale grey">参考价待确认</span>';
       } else {
         cell.textContent = r1(qtyOf(it) * num(it.gross));
       }

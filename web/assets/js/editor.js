@@ -1,5 +1,5 @@
 /* 单据新建 / 编辑：左表单 + 右实时 A4 预览 */
-import { state, api, esc, fmt, today, typeLabel, toast, modal, cnyUpper, seq, fileDataUrl, docFileName, withDocFileTitle } from './core.js';
+import { state, api, esc, fmt, today, typeLabel, toast, modal, cnyUpper, seq, fileDataUrl, docFileName, withDocFileTitle, refPriceTipHtml } from './core.js';
 import { view } from './shell.js';
 import { sheetHtml } from './print.js';
 import { openTemplateEditor } from './template-editor.js';
@@ -142,20 +142,12 @@ function openEditor(ed) {
     ? [['code', '存货编号'], ['name', '存货名称'], ['spec', '规格型号'], ['proj', '项目编号'], ['unit', '单位'], ['qty', '数量'], ['pin', '品号'], ['contract', '合同编号']]
     : [['name', '品名'], ['spec', '规格型号'], ['qty', '数量'], ['price', '单价']];
 
-  /* 从货品库带出的单价先算“参考价”：灰字 + 时效提示，手动填过才算确认 */
-  const DAY = 86400000;
+  /* 从货品库带出的单价先算“参考价”：灰字 + 成本/参考价轮播，手动填过才算确认 */
   const isRef = (it) => !!(it && it.ref && it.ref.at);
-  function staleInfo(it) {
-    if (!isRef(it)) return null;
-    const days = Math.floor((Date.now() - Date.parse(it.ref.at)) / DAY);
-    if (!Number.isFinite(days) || days < 3) return null;
-    const cls = days >= 15 ? 'red' : days >= 7 ? 'amber' : 'grey';
-    return { days, cls, text: `此金额${days}日未更新` };
-  }
   const amtHtml = (it) => {
     if (isRef(it)) {
-      const s = staleInfo(it);
-      return `<span class="stale ${s ? s.cls : 'grey'}">${esc(s ? s.text : '参考价待确认')}</span>`;
+      const tip = refPriceTipHtml(it);
+      if (tip) return tip;
     }
     return `￥${fmt((Number(it.qty) || 0) * (Number(it.price) || 0))}`;
   };

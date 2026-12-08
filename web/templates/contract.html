@@ -81,6 +81,15 @@ table.edit td input:focus{background:#eef5ff}
 table.edit td.amt{text-align:right;padding-right:8px;color:#111827;font-size:12px;font-variant-numeric:tabular-nums;background:#fafbfc}
 table.edit tbody tr.sel td{background:#e6f0ff}
 table.edit tbody tr.sel td.amt{background:#dbe8fb}
+/* 参考价提示：成本价格 / 参考价格 上下轮播 */
+.refHint{display:inline-block;max-width:100%;font-size:11.5px;line-height:15px;color:#8b95a7;white-space:nowrap;vertical-align:middle;font-variant-numeric:tabular-nums}
+.refHint.amber{color:#b5761a}
+.refHint.red{color:#d24a4a}
+.refHint.tick{height:15px;overflow:hidden}
+.refHint.tick .tickIn{display:block;animation:refTick 7s ease-in-out infinite}
+.refHint.tick .tickIn i{display:block;height:15px;line-height:15px;font-style:normal;overflow:hidden;text-overflow:ellipsis}
+@keyframes refTick{0%,40%{transform:translateY(0)}50%,90%{transform:translateY(-15px)}100%{transform:translateY(0)}}
+@media (prefers-reduced-motion: reduce){.refHint.tick .tickIn{animation:none}.refHint.tick .tickIn i+i{display:none}}
 .rowSum{display:flex;align-items:center;gap:16px;margin-top:10px;color:#111827;flex-wrap:wrap}
 .rowSum .k{color:#6b7280;font-size:12.5px}
 .rowSum b{color:var(--accent);font-size:16px}
@@ -686,11 +695,33 @@ function refDays(it) {
   const d = Math.floor((Date.now() - Date.parse(it.ref.at)) / REF_DAY);
   return Number.isFinite(d) ? d : -1;
 }
+/* 参考价提示：成本价 / 参考价 两行轮播（货品库带出的价还没手填确认时） */
+function refMoney(v) {
+  const n = num(v);
+  return n.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+}
+function refProdRow(it) {
+  try { prodLoad(); } catch (e) { return null; }
+  const pid = it && it.ref ? num(it.ref.pid) : 0;
+  if (pid) {
+    const hit = (prodList || []).find(p => num(p.id) === pid);
+    if (hit) return hit;
+  }
+  const sp = String(it ? it.spec : '').replace(/[\s\u3000]+/g, ' ').trim();
+  if (!sp) return null;
+  return (prodList || []).find(p => String(p.spec || '').replace(/[\s\u3000]+/g, ' ').trim() === sp) || null;
+}
 function refHintHtml(it) {
   const d = refDays(it);
   const cls = d >= 15 ? 'red' : d >= 7 ? 'amber' : 'grey';
-  const txt = d >= 3 ? ('此金额' + d + '日未更新') : '参考价待确认';
-  return '<span class="refHint ' + cls + '">' + txt + '</span>';
+  const stale = d >= 3 ? ('此金额' + d + '日未更新') : '参考价待确认';
+  const row = refProdRow(it);
+  const cost = row ? num(row.cost) : 0;
+  const price = row ? num(row.price) : num(it.price);
+  const l1 = '成本价格：' + (cost > 0 ? refMoney(cost) : '未录');
+  const l2 = '参考价格：' + (price > 0 ? refMoney(price) : '未录');
+  return '<span class="refHint tick ' + cls + '" title="' + esc(stale) + ' · 手填单价才计入合计">' +
+    '<span class="tickIn"><i>' + l1 + '</i><i>' + l2 + '</i></span></span>';
 }
 function amtCellHtml(it) {
   if (isRefIt(it)) return refHintHtml(it);

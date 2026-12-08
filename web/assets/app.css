@@ -833,6 +833,25 @@ table.tb td.right{font-variant-numeric:tabular-nums}
 td.stale.grey{color:#9aa7ba}
 td.stale.amber{color:#c8890a}
 td.stale.red{color:#d94a3d}
+/* 参考价提示轮播：上方成本价格、下方参考价格，7 秒一轮上滚 */
+.stale.tick,
+.items-table td.amt .stale.tick,
+.cost-items td.calc .stale.tick,
+td.stale.tick{display:block;height:14px;line-height:14px;overflow:hidden}
+.stale.tick .tickIn{display:block;animation:staleTick 7s ease-in-out infinite}
+.stale.tick .tickIn i{display:block;height:14px;font-style:normal;white-space:nowrap}
+@keyframes staleTick{
+  0%,40%{transform:translateY(0)}
+  50%,90%{transform:translateY(-14px)}
+  100%{transform:translateY(0)}
+}
+@media (prefers-reduced-motion: reduce){
+  .stale.tick,
+  .items-table td.amt .stale.tick,
+  .cost-items td.calc .stale.tick{height:auto;overflow:visible}
+  .stale.tick .tickIn{animation:none}
+  .stale.tick .tickIn i:nth-child(n+2){display:none}
+}
 /* 设置页「版本说明」折叠 */
 details.verlog{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
 details.verlog>summary{cursor:pointer;list-style:none;font-size:12px;color:var(--brand-2);user-select:none;
