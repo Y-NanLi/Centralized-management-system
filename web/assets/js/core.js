@@ -258,15 +258,16 @@ function quoteCard(qt) {
 }
 
 /* 单据明细里“参考价”提示：从货品库带出的价格先按参考价灰显。
-   货品同时录了成本价时，用一条轮播在「成本价格 / 参考价格」之间来回滚，
-   标题（hover）仍是原来那句「此金额 N 日未更新」的时效提示。 */
+   单价格用一条轮播在「成本价格 / 参考价格」之间来回滚，
+   金额格只留「此金额 N 日未更新」的时效提示（也就是 hover 那句）。 */
 const REF_DAY = 86400000;
 function refPriceTip(it) {
   if (!it || !it.ref || !it.ref.at) return null;
   const days = Math.floor((Date.now() - Date.parse(it.ref.at)) / REF_DAY);
   const stale = Number.isFinite(days) && days >= 3;
   const cls = !stale ? 'grey' : days >= 15 ? 'red' : days >= 7 ? 'amber' : 'grey';
-  const title = (stale ? `此金额${days}日未更新` : '参考价待确认') + ' · 手填单价才计入合计';
+  const short = stale ? `此金额${days}日未更新` : '参考价待确认';
+  const title = short + ' · 手填单价才计入合计';
   const prod = it.ref.pid ? (state.products || []).find((x) => String(x.id) === String(it.ref.pid)) : null;
   const money = (v) => Number(v).toLocaleString('zh-CN', { maximumFractionDigits: 2 });
   const cost = prod ? Number(prod.cost) : 0;
@@ -275,7 +276,7 @@ function refPriceTip(it) {
     '成本价格：' + (cost > 0 ? money(cost) : '未录'),
     '参考价格：' + (price > 0 ? money(price) : '未录'),
   ];
-  return { days, stale, cls, title, lines };
+  return { days, stale, cls, short, title, lines };
 }
 function refPriceTipHtml(it) {
   const t = refPriceTip(it);
@@ -283,5 +284,11 @@ function refPriceTipHtml(it) {
   if (t.lines.length < 2) return `<span class="stale ${t.cls}" title="${esc(t.title)}">${esc(t.lines[0])}</span>`;
   return `<span class="stale tick ${t.cls}" title="${esc(t.title)}"><span class="tickIn">${t.lines.map((l) => `<i>${esc(l)}</i>`).join('')}</span></span>`;
 }
+/* 金额格那句「N 日未更新」 */
+function refStaleTipHtml(it) {
+  const t = refPriceTip(it);
+  if (!t) return null;
+  return `<span class="stale ${t.cls}" title="${esc(t.title)}">${esc(t.short)}</span>`;
+}
 
-export { state, app, esc, fmt, qtyFmt, today, typeLabel, statusLabel, roleLabel, fileUrl, avatarUrl, fileDataUrl, api, toast, modal, confirmBox, needLogin, cnyUpper, parseHash, rerender, dt, docFileName, withDocFileTitle, quoteCard, refPriceTip, refPriceTipHtml, SKINS, applySkin, UI_FONTS, UI_DENSITIES, UI_LANDINGS, applyUi };
+export { state, app, esc, fmt, qtyFmt, today, typeLabel, statusLabel, roleLabel, fileUrl, avatarUrl, fileDataUrl, api, toast, modal, confirmBox, needLogin, cnyUpper, parseHash, rerender, dt, docFileName, withDocFileTitle, quoteCard, refPriceTip, refPriceTipHtml, refStaleTipHtml, SKINS, applySkin, UI_FONTS, UI_DENSITIES, UI_LANDINGS, applyUi };

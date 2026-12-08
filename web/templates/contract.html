@@ -81,7 +81,7 @@ table.edit td input:focus{background:#eef5ff}
 table.edit td.amt{text-align:right;padding-right:8px;color:#111827;font-size:12px;font-variant-numeric:tabular-nums;background:#fafbfc}
 table.edit tbody tr.sel td{background:#e6f0ff}
 table.edit tbody tr.sel td.amt{background:#dbe8fb}
-/* 参考价提示：成本价格 / 参考价格 上下轮播 */
+/* 参考价提示：成本价格 / 参考价格 上下轮播（放在单价里） */
 .refHint{display:inline-block;max-width:100%;font-size:11.5px;line-height:15px;color:#8b95a7;white-space:nowrap;vertical-align:middle;font-variant-numeric:tabular-nums}
 .refHint.amber{color:#b5761a}
 .refHint.red{color:#d24a4a}
@@ -90,6 +90,10 @@ table.edit tbody tr.sel td.amt{background:#dbe8fb}
 .refHint.tick .tickIn i{display:block;height:15px;line-height:15px;font-style:normal;overflow:hidden;text-overflow:ellipsis}
 @keyframes refTick{0%,40%{transform:translateY(0)}50%,90%{transform:translateY(-15px)}100%{transform:translateY(0)}}
 @media (prefers-reduced-motion: reduce){.refHint.tick .tickIn{animation:none}.refHint.tick .tickIn i+i{display:none}}
+/* 参考价状态的单价格：轮播盖在透明输入框下面，点一下变回普通输入框自己填价 */
+table.edit td.refCell{position:relative}
+table.edit td.refCell .refHint{position:absolute;left:7px;right:8px;top:50%;transform:translateY(-50%);z-index:1;display:block;pointer-events:none}
+table.edit td.refCell input.ghost,#editItems td.refCell input.ghost{position:absolute;inset:0;width:100%;height:100%;background:transparent;color:transparent;caret-color:#1f6feb;z-index:2}
 .rowSum{display:flex;align-items:center;gap:16px;margin-top:10px;color:#111827;flex-wrap:wrap}
 .rowSum .k{color:#6b7280;font-size:12.5px}
 .rowSum b{color:var(--accent);font-size:16px}
@@ -720,11 +724,42 @@ function refHintHtml(it) {
   const price = row ? num(row.price) : num(it.price);
   const l1 = '成本价格：' + (cost > 0 ? refMoney(cost) : '未录');
   const l2 = '参考价格：' + (price > 0 ? refMoney(price) : '未录');
-  return '<span class="refHint tick ' + cls + '" title="' + esc(stale) + ' · 手填单价才计入合计">' +
+  return '<span class="refHint tick ' + cls + '" title="' + esc(stale) + ' · 点一下可以自己填价">' +
     '<span class="tickIn"><i>' + l1 + '</i><i>' + l2 + '</i></span></span>';
 }
+/* 金额格只留一句时效提示：这价是从货品库带出来的，还没确认 */
+function refStaleHtml(it) {
+  const d = refDays(it);
+  const cls = d >= 15 ? 'red' : d >= 7 ? 'amber' : 'grey';
+  return '<span class="refHint stale ' + cls + '" title="参考价还没确认，手填单价才算正式金额">' +
+    (d >= 3 ? ('此金额' + d + '日未更新') : '参考价待确认') + '</span>';
+}
+/* 单价格：参考价状态先显示轮播，输入框透明盖在上面，点进来就恢复成普通数字框 */
+function priceCellHtml(it, i) {
+  const ref = isRefIt(it);
+  return '<td' + (ref ? ' class="refCell"' : '') + '>' +
+    (ref ? refHintHtml(it) : '') +
+    '<input data-i="' + i + '" data-f="price" class="' + (ref ? 'ref ghost' : '') + '" value="' + esc(it.price) + '" placeholder="" inputmode="decimal">' +
+    '</td>';
+}
+/* 单价格在“轮播 / 普通输入框”之间切换，输入框本身不重建，焦点不会丢 */
+function priceCellPlain(inp) {
+  const td = inp && inp.closest ? inp.closest('td') : null;
+  if (!td) return;
+  const sp = td.querySelector('.refHint');
+  if (sp) sp.remove();
+  td.classList.remove('refCell');
+  inp.classList.remove('ghost');
+}
+function priceCellRef(inp, it) {
+  const td = inp && inp.closest ? inp.closest('td') : null;
+  if (!td || !isRefIt(it)) return;
+  td.classList.add('refCell');
+  if (!td.querySelector('.refHint')) td.insertAdjacentHTML('afterbegin', refHintHtml(it));
+  inp.classList.add('ghost');
+}
 function amtCellHtml(it) {
-  if (isRefIt(it)) return refHintHtml(it);
+  if (isRefIt(it)) return refStaleHtml(it);
   const a = rowAmt(it);
   return a ? fmt(a) : '';
 }
@@ -941,7 +976,7 @@ function renderEdit() {
     '<td><input data-i="' + i + '" data-f="name" value="' + esc(it.name) + '" placeholder="产品名称"></td>' +
     '<td><input data-i="' + i + '" data-f="spec" value="' + esc(it.spec) + '" placeholder="型号 / 规格"></td>' +
     '<td><input data-i="' + i + '" data-f="qty" value="' + esc(it.qty) + '" placeholder="" inputmode="decimal"></td>' +
-    '<td><input data-i="' + i + '" data-f="price" class="' + (isRefIt(it) ? 'ref' : '') + '" value="' + esc(it.price) + '" placeholder="" inputmode="decimal"></td>' +
+    priceCellHtml(it, i) +
     '<td class="amt">' + amtCellHtml(it) + '</td>' +
     '</tr>').join('');
   applyCols();
@@ -1004,6 +1039,7 @@ $('#editItems').addEventListener('focusin', e => {
       it.price = '';
       inp.value = '';
       inp.classList.remove('ref');
+      priceCellPlain(inp);
       const amtTd = inp.closest('tr').querySelector('td.amt');
       if (amtTd) amtTd.innerHTML = amtCellHtml(it);
       updateSum();
@@ -1026,6 +1062,7 @@ $('#editItems').addEventListener('focusout', e => {
         delete it._bk;
         inp.value = it.price == null ? '' : it.price;
         inp.classList.add('ref');
+        priceCellRef(inp, it);
       }
       const amtTd = inp.closest('tr').querySelector('td.amt');
       if (amtTd) amtTd.innerHTML = amtCellHtml(it);

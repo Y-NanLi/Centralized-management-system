@@ -1,5 +1,5 @@
 ﻿/* 配置成本表：配件成本核算 → 多档加点 → 导出 Excel / 一键生成报价单 */
-import { state, api, esc, fmt, toast, modal, seq, rerender, refPriceTipHtml } from '../core.js';
+import { state, api, esc, fmt, toast, modal, seq, rerender } from '../core.js';
 import { view } from '../shell.js';
 
 const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : 0; };
@@ -275,15 +275,62 @@ async function pageCostEdit(q, my) {
 
   /* ---------- 明细行 ---------- */
   /* 从货品库带出的价格先当“参考价”，灰色显示；手动填过才是正式金额。
-     货品同时录了成本价时，这一列轮播「成本价格 / 参考价格」，hover 看时效。 */
+     单价列轮播「成本价格 / 参考价格」，金额列只留「N 日未更新」的时效提示。 */
   const isRef = (it) => !!(it && it.ref && it.ref.at);
+  const refMoney = (v) => num(v).toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+  const refProd = (it) => (it && it.ref && it.ref.pid)
+    ? (state.products || []).find((p) => String(p.id) === String(it.ref.pid)) || null
+    : null;
+  const refInfo = (it) => {
+    const days = Math.floor((Date.now() - Date.parse(it.ref.at)) / 86400000);
+    const stale = Number.isFinite(days) && days >= 3;
+    return {
+      cls: !stale ? 'grey' : days >= 15 ? 'red' : days >= 7 ? 'amber' : 'grey',
+      stale: stale ? '此金额' + days + '日未更新' : '参考价待确认',
+    };
+  };
+  const refTickerHtml = (it) => {
+    const r = refInfo(it);
+    const p = refProd(it);
+    const cost = p ? num(p.cost) : 0;
+    const price = p ? num(p.price) : num(it.gross);
+    const l1 = '成本价格：' + (cost > 0 ? refMoney(cost) : '未录');
+    const l2 = '参考价格：' + (price > 0 ? refMoney(price) : '未录');
+    return `<span class="stale tick ${r.cls}" title="${esc(r.stale)} · 点一下可以自己填价">` +
+      `<span class="tickIn"><i>${l1}</i><i>${l2}</i></span></span>`;
+  };
+  const refStaleHtml = (it) => {
+    const r = refInfo(it);
+    return `<span class="stale ${r.cls}" title="参考价还没确认，手填单价才算正式金额">${r.stale}</span>`;
+  };
+  /* 含税单价：参考价状态先把输入框藏起来只显示轮播，点进去就变回普通输入框 */
+  const priceCellPlain = (inp) => {
+    const td = inp && inp.closest ? inp.closest('td') : null;
+    if (!td) return;
+    const sp = td.querySelector('.stale');
+    if (sp) sp.remove();
+    td.classList.remove('refCell');
+    inp.classList.remove('ghost');
+  };
+  const priceCellRef = (inp, it) => {
+    const td = inp && inp.closest ? inp.closest('td') : null;
+    if (!td || !isRef(it)) return;
+    td.classList.add('refCell');
+    if (!td.querySelector('.stale')) td.insertAdjacentHTML('afterbegin', refTickerHtml(it));
+    inp.classList.add('ghost');
+  };
+  const grossCellHtml = (it, i) => {
+    const ref = isRef(it);
+    return `<td${ref ? ' class="refCell"' : ''}>` + (ref ? refTickerHtml(it) : '') +
+      `<input data-f="gross" data-i="${i}" type="number" min="0" step="0.01" class="${ref ? 'ref ghost' : ''}" value="${it.gross || ''}"></td>`;
+  };
 
   const rowHtml = (it, i) => `<tr data-row="${i}">
       <td><input data-f="part" data-i="${i}" value="${esc(it.part || '')}" placeholder="配件" autocomplete="off"></td>
       <td><input data-f="model" data-i="${i}" value="${esc(it.model)}" placeholder="型号 / 规格" autocomplete="off"></td>
       <td><input data-f="qty" data-i="${i}" type="number" min="0" step="1" value="${it.qty == null ? '' : it.qty}"></td>
       <td><input data-f="net" data-i="${i}" type="number" min="0" step="0.01" class="${isRef(it) ? 'ref' : ''}" value="${it.net || ''}"></td>
-      <td><input data-f="gross" data-i="${i}" type="number" min="0" step="0.01" class="${isRef(it) ? 'ref' : ''}" value="${it.gross || ''}"></td>
+      ${grossCellHtml(it, i)}
       <td class="calc" data-line="${i}">0.0</td>
       <td class="del"><button class="rowdel" data-del="${i}" type="button" title="删除本行">×</button></td>
     </tr>`;
@@ -305,9 +352,9 @@ async function pageCostEdit(q, my) {
       const cell = tbody.querySelector(`[data-line="${i}"]`);
       if (!cell) return;
       if (isRef(it) || (it._bk && !num(it.gross) && !num(it.net))) {
-        /* 参考价还没确认（或正在改）：这一列只给参考价提示，不显示金额 */
-        const tip = refPriceTipHtml(isRef(it) ? it : { ref: it._bk && it._bk.ref });
-        cell.innerHTML = tip || '<span class="stale grey">参考价待确认</span>';
+        /* 参考价还没确认（或正在改）：这一列只给时效提示，不显示金额 */
+        const src = isRef(it) ? it : { ref: it._bk && it._bk.ref };
+        cell.innerHTML = (src.ref && src.ref.at) ? refStaleHtml(src) : '<span class="stale grey">参考价待确认</span>';
       } else {
         cell.textContent = r1(qtyOf(it) * num(it.gross));
       }
@@ -389,7 +436,7 @@ async function pageCostEdit(q, my) {
     it.ref = null;
     it.net = '';
     it.gross = '';
-    priceEls(i).forEach((el) => { el.value = ''; el.classList.remove('ref'); });
+    priceEls(i).forEach((el) => { el.value = ''; el.classList.remove('ref'); priceCellPlain(el); });
     syncTotals();
   });
 
@@ -440,6 +487,7 @@ async function pageCostEdit(q, my) {
         priceEls(i).forEach((el) => {
           el.value = el.dataset.f === 'net' ? it.net : it.gross;
           el.classList.add('ref');
+          if (el.dataset.f === 'gross') priceCellRef(el, it);
         });
         syncTotals();
       }
@@ -480,7 +528,7 @@ async function pageCostEdit(q, my) {
     if ((f === 'net' || f === 'gross') && inp.value !== '') {
       if (isRef(it)) {
         it.ref = null;
-        priceEls(i).forEach((el) => el.classList.remove('ref'));
+        priceEls(i).forEach((el) => { el.classList.remove('ref'); priceCellPlain(el); });
       }
     }
 

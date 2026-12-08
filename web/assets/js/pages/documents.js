@@ -1,5 +1,5 @@
 /* 单据列表与详情 */
-import { state, api, esc, fmt, typeLabel, statusLabel, fileUrl, toast, confirmBox, cnyUpper, modal, seq, rerender, refPriceTip, refPriceTipHtml } from '../core.js';
+import { state, api, esc, fmt, typeLabel, statusLabel, fileUrl, toast, confirmBox, cnyUpper, modal, seq, rerender, refPriceTipHtml, refStaleTipHtml } from '../core.js';
 import { view } from '../shell.js';
 
 /* ---------------- 单据列表 ---------------- */
@@ -303,7 +303,7 @@ async function pageDocDetail(q, my) {
     return `<tr>
       <td class="c">${i + 1}</td><td>${esc(it.name)}</td><td>${esc(it.spec)}</td>
       <td class="c">${esc(it.qty)}</td>${d.type === 'delivery' ? `<td class="c">${esc(it.unit || '')}</td>` : (tip
-      ? `<td class="right">${tip}</td><td class="right stale ${(refPriceTip(it) || {}).cls || 'grey'}">—</td>`
+      ? `<td class="right">${tip}</td><td class="right">${refStaleTipHtml(it)}</td>`
       : `<td class="right">￥${fmt(it.price)}</td><td class="right">￥${fmt((Number(it.qty) || 0) * (Number(it.price) || 0))}</td>`)}
     </tr>`;
   }).join('');
