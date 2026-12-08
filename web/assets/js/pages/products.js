@@ -11,12 +11,12 @@ async function pageProducts(q, my) {
   if (owner) params.set('owner', owner);
   const list = await api('/products' + (params.toString() ? '?' + params.toString() : ''));
   if (my !== seq) return;
-  const cols = '<colgroup><col style="width:20%"><col style="width:14%"><col style="width:6%"><col style="width:10%"><col style="width:13%"><col style="width:16%"><col style="width:9%"><col style="width:12%"></colgroup>';
+  const cols = '<colgroup><col style="width:18%"><col style="width:13%"><col style="width:5%"><col style="width:9%"><col style="width:10%"><col style="width:13%"><col style="width:14%"><col style="width:8%"><col style="width:10%"></colgroup>';
   const isGuest = state.user.role === 'guest';
   const rows = list.map((p) => {
     return `<tr>
       <td><b>${esc(p.name)}</b></td><td class="mono">${esc(p.spec || '—')}</td><td>${esc(p.unit || '—')}</td>
-      <td class="right">￥${fmt(p.price)}</td><td class="tiny">${esc(dt(p.updated_at))}</td><td class="tiny">${esc(p.note || '')}</td>
+      <td class="right">${p.cost > 0 ? '￥' + fmt(p.cost) : '—'}</td><td class="right">￥${fmt(p.price)}</td><td class="tiny">${esc(dt(p.updated_at))}</td><td class="tiny">${esc(p.note || '')}</td>
       <td class="tiny">${esc(p.owner_name || p.owner_username || '—')}</td>
       <td class="tiny nowrap right"><a href="#" data-edit="${p.id}">编辑</a> <a href="#" data-del="${p.id}" style="color:#c0392b;margin-left:8px">删除</a></td>
     </tr>`;
@@ -30,8 +30,8 @@ async function pageProducts(q, my) {
   const v = view(`<div class="page-head"><div><h2>${owner ? '成员货品库' : '货品库'}</h2><div class="desc">共 ${list.length} 条 · ${desc}</div></div>
       ${owner ? '<div class="tiny">正在查看成员货品，新增货品请切回“全部成员”</div>' : '<div class="actions"><button class="btn primary" id="btnAddProd">+ 新增货品</button></div>'}</div>
     <div class="card"><div class="toolbar"><form id="fProd" style="display:flex;gap:8px"><div class="search"><input class="input" name="q" value="${esc(kw)}" placeholder="品名 / 规格"></div>${ownerOpts}<button class="btn">搜索</button></form></div>
-      <table class="tb" style="table-layout:fixed">${cols}<thead><tr><th>品名</th><th>规格型号</th><th>单位</th><th class="right">参考单价</th><th>价格更新时间</th><th>备注</th><th>创建人</th><th class="right">操作</th></tr></thead>
-      <tbody>${rows || `<tr><td colspan="8"><div class="empty"><b>货品库是空的</b>开单时明细填齐会自动入库，也可以在这里手动添加</div></td></tr>`}</tbody></table></div>`, 'products', '货品库');
+      <table class="tb" style="table-layout:fixed">${cols}<thead><tr><th>品名</th><th>规格型号</th><th>单位</th><th class="right">成本价</th><th class="right">参考单价</th><th>价格更新时间</th><th>备注</th><th>创建人</th><th class="right">操作</th></tr></thead>
+      <tbody>${rows || `<tr><td colspan="9"><div class="empty"><b>货品库是空的</b>开单时明细填齐会自动入库，也可以在这里手动添加</div></td></tr>`}</tbody></table></div>`, 'products', '货品库');
   v.querySelector('#fProd').onsubmit = (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
@@ -67,6 +67,7 @@ function productForm(p, after) {
       <div class="field"><label>品名 *</label><input class="input" id="pfName" value="${esc(p && p.name || '')}"></div>
       <div class="field"><label>规格型号</label><input class="input" id="pfSpec" value="${esc(p && p.spec || '')}"></div>
       <div class="field"><label>单位</label><input class="input" id="pfUnit" value="${esc(p && p.unit || '')}"></div>
+      <div class="field"><label>成本价</label><input class="input" type="number" step="0.01" id="pfCost" value="${esc(p && p.cost ? p.cost : '')}" placeholder="进价，可不填"></div>
       <div class="field"><label>参考单价</label><input class="input" type="number" step="0.01" id="pfPrice" value="${esc(p && p.price || '')}"></div>
       <div class="field" style="grid-column:1/-1"><label>备注</label><input class="input" id="pfNote" value="${esc(p && p.note || '')}"></div>
     </div>`,
@@ -76,6 +77,7 @@ function productForm(p, after) {
     const body = {
       name: m.root.querySelector('#pfName').value, spec: m.root.querySelector('#pfSpec').value,
       unit: m.root.querySelector('#pfUnit').value, price: Number(m.root.querySelector('#pfPrice').value) || 0,
+      cost: Number(m.root.querySelector('#pfCost').value) || 0,
       note: m.root.querySelector('#pfNote').value,
     };
     try {

@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS products (
   spec TEXT DEFAULT '',
   unit TEXT DEFAULT '',
   price REAL DEFAULT 0,
+  cost REAL DEFAULT 0,
   note TEXT DEFAULT '',
   owner_id INTEGER,
   created_at TEXT NOT NULL,
@@ -354,6 +355,10 @@ if (db.prepare('SELECT COUNT(*) AS c FROM quotes').get().c === 0) {
 const productCols = db.prepare('PRAGMA table_info(products)').all();
 if (!productCols.some((c) => c.name === 'owner_id')) {
   db.exec('ALTER TABLE products ADD COLUMN owner_id INTEGER');
+}
+/* v1.72.7 货品成本价：老库补列，默认 0（不填就当作没录成本） */
+if (!productCols.some((c) => c.name === 'cost')) {
+  db.exec('ALTER TABLE products ADD COLUMN cost REAL DEFAULT 0');
 }
 const fallbackOwner = db.prepare("SELECT id FROM users WHERE role='admin' ORDER BY id LIMIT 1").get();
 

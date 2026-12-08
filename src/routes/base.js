@@ -261,8 +261,8 @@ export function register(router) {
     if (!name) throw bad('品名不能为空');
     const spec = str(ctx.body.spec, 120);
     if (get('SELECT id FROM products WHERE name=? AND spec=? LIMIT 1', name, spec)) throw bad('同品名同型号已存在');
-    const id = run('INSERT INTO products (name,spec,unit,price,note,owner_id,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)',
-      name, spec, str(ctx.body.unit, 20), num(ctx.body.price), str(ctx.body.note, 200),
+    const id = run('INSERT INTO products (name,spec,unit,price,cost,note,owner_id,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)',
+      name, spec, str(ctx.body.unit, 20), num(ctx.body.price), num(ctx.body.cost), str(ctx.body.note, 200),
       ctx.user.id, new Date().toISOString(), new Date().toISOString()).lastId;
     return get('SELECT * FROM products WHERE id=?', id);
   });
@@ -279,8 +279,9 @@ export function register(router) {
     const spec = str(ctx.body.spec, 120);
     const dup = get('SELECT id FROM products WHERE name=? AND spec=? AND id<>?', name, spec, id);
     if (dup) throw bad('同品名同型号已存在');
-    run('UPDATE products SET name=?, spec=?, unit=?, price=?, note=?, updated_at=? WHERE id=?',
-      name, spec, str(ctx.body.unit, 20), num(ctx.body.price), str(ctx.body.note, 200), new Date().toISOString(), id);
+    const cost = ctx.body.cost === undefined || ctx.body.cost === null ? (p.cost || 0) : num(ctx.body.cost);
+    run('UPDATE products SET name=?, spec=?, unit=?, price=?, cost=?, note=?, updated_at=? WHERE id=?',
+      name, spec, str(ctx.body.unit, 20), num(ctx.body.price), cost, str(ctx.body.note, 200), new Date().toISOString(), id);
     return get('SELECT * FROM products WHERE id=?', id);
   });
 
