@@ -266,7 +266,7 @@ table.items td.rowSel input[type=checkbox]:focus{background:transparent}
   <div class="topbar">
     <span class="brand">送货单<span style="font-size:11px;font-weight:600;color:#93a3b5;margin-left:7px;letter-spacing:.5px">v1.33</span></span>
     <span class="tag" id="tagNo">未编号</span>
-    <span class="tag" id="tagLayout">三联纸 214.7×139.8</span>
+    <span class="tag" id="tagLayout">三联纸 214.7×138.8</span>
     <span class="spacer"></span>
     <button class="btn ghost" id="btnNew">新建</button>
     <button class="btn ghost" id="btnSave">保存</button>
@@ -355,7 +355,7 @@ table.items td.rowSel input[type=checkbox]:focus{background:transparent}
           <div class="prow">
             <label>打印版式</label>
             <select id="layout">
-              <option value="tri">三联纸 214.7×139.8mm（针式打印机）</option>
+              <option value="tri">三联纸 214.7×138.8mm（针式打印机）</option>
               <option value="a4">A4 纸（激光 / 喷墨）</option>
             </select>
             <span class="tip">三联纸用针式打印机；A4 用激光 / 喷墨</span>
@@ -387,7 +387,7 @@ table.items td.rowSel input[type=checkbox]:focus{background:transparent}
             <span class="tip" id="hintScale">预览按纸张实际比例显示</span>
           </div>
           <div class="pnote">
-            针式打印机：纸张 = <b>三联纸 214.7×139.8mm</b>（打印机表单里叫「21.47×13.98」），缩放 = <b>100%</b>（不要选「适合纸张」），边距 = <b>无</b>，取消勾选「页眉和页脚」。<br>
+            针式打印机：纸张 = <b>三联纸 214.7×138.8mm</b>（打印机表单里叫「21.47×13.88」），缩放 = <b>100%</b>（不要选「适合纸张」），边距 = <b>无</b>，取消勾选「页眉和页脚」。<br>
             存电子档：点顶栏 <b>导出 Excel</b> 得到 .xlsx（列设置与纸面一致，合计是真公式）；要 PDF 就把打印机改选 <b>Microsoft Print to PDF</b>，文件名自动是「客户+送货单+单据编号」。
           </div>
         </div>
@@ -448,17 +448,17 @@ table.items td.rowSel input[type=checkbox]:focus{background:transparent}
 /* ============ 版式参数（单位 pt，与模板实测一致） ============ */
 const PROFILES = {
   tri: {
-    key:'tri', name:'三联纸 214.7×139.8mm（针式打印机）',
-    pageW:608.4, pageH:396, x0:19.2, tableW:570,
+    key:'tri', name:'三联纸 214.7×138.8mm（针式打印机）',
+    pageW:608.4, pageH:393.45, x0:19.2, tableW:570,
     colRatios:[0.043,0.112,0.129,0.275,0.060,0.069,0.103,0.070,0.070],
     labelRatios:[0,0.315,0.615], valueRatios:[0.098,0.407,0.717],
     titleSize:15.5, titleY:34,
     infoBaselines:[54,71.5,89],
-    tableTop:101.5, hdrH:15.5, tableBottom:356, totalH:14.5,
+    tableTop:101.5, hdrH:15.5, tableBottom:353.2, totalH:14.5,
     rowMin:35, lineH:11.5, font:9, lineW:0.95,
     fill:false, maxRows:6, fillRows:false,
     sigOffset:13, sigX:[8.9,222.8,431.6], pageNo:'top',
-    cssSize:'608.4pt 396pt'
+    cssSize:'608.4pt 393.45pt'
   },
   a4: {
     key:'a4', name:'A4 纸（激光 / 喷墨）',
@@ -815,7 +815,7 @@ function updateTag(){
   tg.title = cu ? ('客户：' + cu + '　单据编号：' + (no||'未编号')) : ('单据编号：' + (no||'未编号'));
   tg.classList.toggle('hasCust', !!cu);
   const tl = $('#tagLayout');
-  if(tl) tl.textContent = UI.layout==='a4' ? 'A4 纸' : '三联纸 214.7×139.8';
+  if(tl) tl.textContent = UI.layout==='a4' ? 'A4 纸' : '三联纸 214.7×138.8';
 }
 
 /* ============ 左侧导航：录单 / 版式字号 / 选项列宽 ============ */
@@ -2879,7 +2879,7 @@ function doPrintNow(){
 
 /* 打印前确认：左下角出现 file:/// 就是边距/页眉页脚没设对 */
 function showPrintCheck(){
-  const paper = UI.layout==='a4' ? 'A4' : '三联纸 214.7×139.8（21.47×13.98cm）';
+  const paper = UI.layout==='a4' ? 'A4' : '三联纸 214.7×138.8（21.47×13.88cm）';
   const PHRASE = '我已阅读且明白';
   const WAIT_SEC = 20;
   let left = WAIT_SEC, timer = null;
@@ -3015,16 +3015,16 @@ function openModal(title, bodyHTML, buttons){
 function closeModal(){ $('#modalLayer').classList.remove('show'); }
 
 function showHelp(){
-  openModal('针式打印机打印设置（LQ-300K+/630KII + 三联纸 214.7×139.8mm）', `
+  openModal('针式打印机打印设置（LQ-300K+/630KII + 三联纸 214.7×138.8mm）', `
     <div class="helpText">
-      <b>一、先在 Windows 里建一个 241×140mm 的纸张</b><br>
+      <b>一、先在 Windows 里建一个 214.7×138.8mm 的纸张</b><br>
       1. 控制面板 → 设备和打印机 → 选中 <b>Epson LQ-630KII</b> → 上方「打印服务器属性」。<br>
-      2. 勾选「创建新表单」，名称填 <code>三联纸21.47x13.98</code>，纸张宽度 <code>21.47 cm</code>，高度 <code>13.98 cm</code>（四个边距都填 0），保存。<br>
+      2. 勾选「创建新表单」，名称填 <code>三联纸21.47x13.88</code>，纸张宽度 <code>21.47 cm</code>，高度 <code>13.88 cm</code>（四个边距都填 0），保存。<br>
       3. 打印机属性 → 首选项 → 纸张大小选这张新表单；纸张来源选「连续纸 / 拖纸器」。<br><br>
 
       <b>二、本软件打印</b><br>
-      1. 版式选「三联纸 214.7×139.8mm（针式打印机）」。<br>
-      2. 点「打印 / 导出PDF」，打印对话框里：纸张 = 21.47×13.98（或 214.7×139.8mm）；缩放 = <b>默认或 100%</b>（不要选“适合纸张”）；边距 = <b>无</b>；取消勾选「页眉和页脚」。<br>
+      1. 版式选「三联纸 214.7×138.8mm（针式打印机）」。<br>
+      2. 点「打印 / 导出PDF」，打印对话框里：纸张 = 21.47×13.88（或 214.7×138.8mm）；缩放 = <b>默认或 100%</b>（不要选“适合纸张”）；边距 = <b>无</b>；取消勾选「页眉和页脚」。<br>
       <b>若纸左下角出现 file:///D:/… 网址</b>：是打印对话框里「边距」选了“默认”，或「页眉和页脚」没取消勾选——这是浏览器自己加的，不是软件印的。改成边距=无、取消勾选后就不会再出现（Edge 一般会记住这次设置）。<br><br>
       3. 只想存 PDF 时，打印机选 <b>Microsoft Print to PDF</b> 即可；若该驱动不支持自定义纸张、存出来的 PDF 被缩放，请把版式切到「A4」再存档。<br><br>
 
