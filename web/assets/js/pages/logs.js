@@ -1,5 +1,6 @@
 /* 系统日志：只有系统管理员能进入，数据来自服务端 audit 表 */
 import { state, api, esc, dt, toast, seq, roleLabel } from '../core.js';
+import { pageHead } from '../ui.js';
 import { view } from '../shell.js';
 
 const PAGE_SIZE = 50;
@@ -56,9 +57,11 @@ async function pageLogs(q, my) {
   const actionOpts = data.actions.map((a) => `<option value="${esc(a.action)}" ${a.action === action ? 'selected' : ''}>${esc(a.label)} · ${a.count}</option>`).join('');
   const s = data.summary;
 
-  const v = view(`<div class="page-head"><div><h2>系统日志</h2>
-      <div class="desc">全系统操作轨迹：谁在什么时候新建、修改、删除或盖了什么；只有系统管理员能看到这一页</div></div>
-      <div class="actions"><button class="btn" id="btnExport">导出 CSV</button></div></div>
+  const v = view(pageHead({
+    title: '系统日志',
+    desc: '全系统操作轨迹：谁在什么时候新建、修改、删除或盖了什么；只有系统管理员能看到这一页',
+    actions: '<button class="btn" id="btnExport">导出 CSV</button>',
+  }) + `
     <div class="stat-grid">
       <div class="stat"><div class="k">全部记录</div><div class="v">${s.total}</div><div class="s">自 ${esc((s.first_at || '').slice(0, 10) || '—')} 起累计</div><div class="bar"></div></div>
       <div class="stat alt"><div class="k">今日</div><div class="v">${s.today}</div><div class="s">按服务器日期统计</div><div class="bar"></div></div>

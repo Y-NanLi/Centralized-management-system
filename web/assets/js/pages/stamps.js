@@ -1,5 +1,6 @@
 /* 电子章库：全系统共用，多张章，盖章时自行选择 */
 import { state, api, esc, fileUrl, toast, modal, confirmBox, seq, rerender } from '../core.js';
+import { pageHead } from '../ui.js';
 import { view } from '../shell.js';
 import { previewFile } from '../preview.js';
 
@@ -321,9 +322,11 @@ async function pageStamps(q, my) {
     </tr>`;
   }).join('');
 
-  const v = view(`<div class="page-head"><div><h2>文件盖章</h2>
-      <div class="desc">电子章全系统共用；客户发来的合同在这里上传后，选一枚章盖单章或骑缝章，盖完可直接下载</div></div>
-      <div class="actions"><button class="btn primary" id="btnUploadStamp">+ 上传电子章（可多选）</button></div></div>
+  const v = view(pageHead({
+    title: '文件盖章',
+    desc: '电子章全系统共用；客户发来的合同在这里上传后，选一枚章盖单章或骑缝章，盖完可直接下载',
+    actions: '<button class="btn primary" id="btnUploadStamp">+ 上传电子章（可多选）</button>',
+  }) + `
     <div class="card">
       <div class="toolbar stamp-lib-head" id="stampLibHead" title="点这里展开或收起章库">
         <span class="stamp-lib-caret" id="stampLibCaret">▾</span>

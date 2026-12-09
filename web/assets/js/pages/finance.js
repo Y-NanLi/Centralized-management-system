@@ -2,6 +2,7 @@
    应收台账：该收的钱；回款记录：实际到账，可一笔冲多张应收。
    所有金额对账都由后端算，这里只负责展示和录入。 */
 import { state, api, esc, fmt, toast, modal, seq, rerender, today } from '../core.js';
+import { pageHead } from '../ui.js';
 import { view } from '../shell.js';
 
 const METHODS = [
@@ -98,15 +99,14 @@ async function pageFinance(q, my) {
 
   const cols = 8;
   const v = view(`
-    <div class="page-head">
-      <div><h2>应收 · 回款</h2><div class="desc">${isAdmin ? (owner ? '管理员查看指定成员的应收与回款' : '全部成员应收汇总，可切换成员查看') : '只统计你名下客户的应收与回款'} · 未收金额一律由回款核销自动算出</div></div>
-      <div class="actions">
-        <button class="btn" id="btnImport">从合同导入应收</button>
+    ${pageHead({
+      title: '应收 · 回款',
+      desc: `${isAdmin ? (owner ? '管理员查看指定成员的应收与回款' : '全部成员应收汇总，可切换成员查看') : '只统计你名下客户的应收与回款'} · 未收金额一律由回款核销自动算出`,
+      actions: `<button class="btn" id="btnImport">从合同导入应收</button>
         <button class="btn" id="btnExport">导出 CSV</button>
         <button class="btn" id="btnPay">+ 记一笔回款</button>
-        <button class="btn primary" id="btnAr">+ 新增应收</button>
-      </div>
-    </div>
+        <button class="btn primary" id="btnAr">+ 新增应收</button>`,
+    })}
 
     <div class="stat-grid">
       <div class="stat"><div class="k">应收总额</div><div class="v">${money(ov.total)}</div><div class="s">共 ${ov.count} 笔 · 未回款 ${ov.open} 笔</div><div class="bar"></div></div>

@@ -1,5 +1,6 @@
 /* 文件库 */
-import { state, api, esc, fileUrl, confirmBox, toast, seq, rerender, needLogin } from '../core.js';
+import { state, api, fileUrl, seq, rerender, needLogin } from '../core.js';
+import { esc, confirmBox, toast, pageHead, toolbar, card } from '../ui.js';
 import { view } from '../shell.js';
 import { previewFile } from '../preview.js';
 
@@ -29,15 +30,16 @@ async function pageFiles(q, my) {
   }).join('');
   const ownerOpts = state.user.role === 'admin' ? `<select class="input" id="selFileOwner" style="width:150px"><option value="">全部成员</option>${state.owners.map((o) => `<option value="${o.id}" ${String(o.id) === owner ? 'selected' : ''}>${esc(o.display_name)}${o.role === 'guest' ? '（游客）' : ''}</option>`).join('')}</select>` : '';
   const catHref = (k) => '#/files?' + new URLSearchParams({ ...(k ? { cat: k } : {}), ...(owner ? { owner } : {}) }).toString();
-  const v = view(`<div class="page-head"><div><h2>${owner ? '成员文件库' : '文件库'}</h2><div class="desc">合同扫描件、发票、送货回单等；${owner ? '管理员查看指定成员的文件' : '每个账号只看自己的文件，公司 Logo 共用；电子章请到「文件盖章」页管理'}</div></div>
-      ${owner ? '<div class="tiny">正在查看成员文件，上传请切回“全部成员”</div>' : '<div class="actions"><button class="btn primary" id="btnUpload">+ 上传文件</button></div>'}</div>
-    <div class="card"><div class="toolbar">
-      ${cats.map(([k, l]) => `<a class="btn sm ${k === cat ? 'primary' : ''}" href="${catHref(k)}">${l}</a>`).join('')}
+    const v = view(pageHead({
+    title: owner ? '成员文件库' : '文件库',
+    desc: `合同扫描件、发票、送货回单等；${owner ? '管理员查看指定成员的文件' : '每个账号只看自己的文件，公司 Logo 共用；电子章请到「文件盖章」页管理'}`,
+    actions: owner ? '<div class="tiny">正在查看成员文件，上传请切回“全部成员”</div>' : '<button class="btn primary" id="btnUpload">+ 上传文件</button>',
+    raw: !!owner,
+  }) + card('', toolbar(`${cats.map(([k, l]) => `<a class="btn sm ${k === cat ? 'primary' : ''}" href="${catHref(k)}">${l}</a>`).join('')}
       <div class="spacer"></div>
       ${ownerOpts}
-      <form id="fFile" style="display:flex;gap:8px"><div class="search"><input class="input" name="q" value="${esc(kw)}" placeholder="文件名"></div><button class="btn">搜索</button></form>
-    </div></div>
-    <div style="margin-top:14px">${cards ? `<div class="file-grid">${cards}</div>` : '<div class="card"><div class="empty"><b>没有文件</b>点右上角上传，或到单据详情里添加附件</div></div>'}</div>`, 'files', '文件库');
+      <form id="fFile" style="display:flex;gap:8px"><div class="search"><input class="input" name="q" value="${esc(kw)}" placeholder="文件名"></div><button class="btn">搜索</button></form>`))
+    + `<div style="margin-top:14px">${cards ? `<div class="file-grid">${cards}</div>` : '<div class="card"><div class="empty"><b>没有文件</b>点右上角上传，或到单据详情里添加附件</div></div>'}</div>`, 'files', '文件库');
 
   const sel = v.querySelector('#selFileOwner');
   if (sel) sel.onchange = () => {

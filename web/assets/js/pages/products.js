@@ -1,5 +1,6 @@
 /* 货品库 */
-import { state, api, esc, fmt, toast, modal, seq, rerender, dt, needLogin } from '../core.js';
+import { state, api, fmt, seq, rerender, dt, needLogin } from '../core.js';
+import { esc, toast, modal, pageHead, dataTable, toolbar, card } from '../ui.js';
 import { view } from '../shell.js';
 
 /* ---------------- 货品 ---------------- */
@@ -27,11 +28,16 @@ async function pageProducts(q, my) {
     : (isGuest
       ? '全系统共享；游客可以新增和修改货品，删除需要先登录账户'
       : '全系统共享；所有人都可以修改或删除货品，开单时输规格即可带出品名与单价');
-  const v = view(`<div class="page-head"><div><h2>${owner ? '成员货品库' : '货品库'}</h2><div class="desc">共 ${list.length} 条 · ${desc}</div></div>
-      ${owner ? '<div class="tiny">正在查看成员货品，新增货品请切回“全部成员”</div>' : '<div class="actions"><button class="btn primary" id="btnAddProd">+ 新增货品</button></div>'}</div>
-    <div class="card"><div class="toolbar"><form id="fProd" style="display:flex;gap:8px"><div class="search"><input class="input" name="q" value="${esc(kw)}" placeholder="品名 / 规格"></div>${ownerOpts}<button class="btn">搜索</button></form></div>
-      <table class="tb" style="table-layout:fixed">${cols}<thead><tr><th>品名</th><th>规格型号</th><th>单位</th><th class="right">成本价</th><th class="right">参考单价</th><th>价格更新时间</th><th>备注</th><th>创建人</th><th class="right">操作</th></tr></thead>
-      <tbody>${rows || `<tr><td colspan="9"><div class="empty"><b>货品库是空的</b>开单时明细填齐会自动入库，也可以在这里手动添加</div></td></tr>`}</tbody></table></div>`, 'products', '货品库');
+    const v = view(pageHead({
+    title: owner ? '成员货品库' : '货品库',
+    desc: `共 ${list.length} 条 · ${desc}`,
+    actions: owner ? '<div class="tiny">正在查看成员货品，新增货品请切回“全部成员”</div>' : '<button class="btn primary" id="btnAddProd">+ 新增货品</button>',
+    raw: !!owner,
+  }) + card('', toolbar(`<form id="fProd" style="display:flex;gap:8px"><div class="search"><input class="input" name="q" value="${esc(kw)}" placeholder="品名 / 规格"></div>${ownerOpts}<button class="btn">搜索</button></form>`) + dataTable({
+    head: '<th>品名</th><th>规格型号</th><th>单位</th><th class="right">成本价</th><th class="right">参考单价</th><th>价格更新时间</th><th>备注</th><th>创建人</th><th class="right">操作</th>',
+    rows, colgroup: cols, style: 'table-layout:fixed', colspan: 9,
+    empty: { title: '货品库是空的', desc: '开单时明细填齐会自动入库，也可以在这里手动添加' },
+  })), 'products', '货品库');
   v.querySelector('#fProd').onsubmit = (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);

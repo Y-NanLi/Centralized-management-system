@@ -1,5 +1,6 @@
 /* 用户管理 */
 import { state, api, esc, roleLabel, toast, modal, confirmBox, seq, rerender } from '../core.js';
+import { pageHead, dataTable, card } from '../ui.js';
 import { view } from '../shell.js';
 
 /* ---------------- 用户 ---------------- */
@@ -30,10 +31,14 @@ async function pageUsers(q, my) {
     </tr>`;
   }).join('');
 
-  const v = view(`<div class="page-head"><div><h2>用户管理</h2><div class="desc">用户名支持中文，登录免密码；每个人只看自己的工作台，管理员可查看任意成员</div></div>
-      <div class="actions"><button class="btn primary" id="btnAddUser">+ 新增用户</button></div></div>
-    <div class="card"><table class="tb"><thead><tr><th>姓名 / 用户名</th><th>角色</th><th>电话</th><th>状态</th><th>创建</th><th></th></tr></thead>
-      <tbody>${rows}</tbody></table></div>
+  const v = view(pageHead({
+    title: '用户管理',
+    desc: '用户名支持中文，登录免密码；每个人只看自己的工作台，管理员可查看任意成员',
+    actions: '<button class="btn primary" id="btnAddUser">+ 新增用户</button>',
+  }) + card('', dataTable({
+    head: '<th>姓名 / 用户名</th><th>角色</th><th>电话</th><th>状态</th><th>创建</th><th></th>',
+    rows, colspan: 6,
+  })) + `
     <div class="card" style="margin-top:14px">
       <div class="card-sub" style="padding:14px 16px 0"><b>临时游客（${guests.length}）</b><div class="tiny" style="margin-top:4px">免登录身份不进账号列表；这里按最近活动排序，可看到每个游客的 ID 和数据量。游客注册或登录后，数据会自动并入账号。</div></div>
       <table class="tb"><thead><tr><th>游客 ID</th><th>状态</th><th class="right">单据</th><th class="right">客户</th><th class="right">货品</th><th class="right">文件</th><th>最近活动</th><th></th></tr></thead>

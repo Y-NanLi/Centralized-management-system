@@ -1,5 +1,6 @@
 /* 回收站 */
 import { state, api, esc, fmt, cnyUpper, statusLabel, typeLabel, toast, confirmBox, seq, rerender, dt, modal, fileUrl } from '../core.js';
+import { pageHead } from '../ui.js';
 import { view } from '../shell.js';
 
 async function previewRecycleDoc(id) {
@@ -145,8 +146,11 @@ async function pageRecycle(q, my) {
   const fileHref = '#/recycle?' + new URLSearchParams({ kind: 'file', ...(owner ? { owner } : {}) }).toString();
   const vaultHref = '#/recycle?' + new URLSearchParams({ kind: 'vault', ...(owner ? { owner } : {}) }).toString();
 
-  const v = view(`<div class="page-head"><div><h2>回收站</h2></div>
-      <div style="display:flex;gap:8px;align-items:center">${ownerOpts}</div></div>
+  const v = view(pageHead({
+    title: '回收站',
+    raw: true,
+    actions: `<div style="display:flex;gap:8px;align-items:center">${ownerOpts}</div>`,
+  }) + `
     <div class="card">
       <div class="toolbar">
         <div style="display:flex;gap:4px;background:#f3f6fb;border-radius:9px;padding:3px">
