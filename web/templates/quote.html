@@ -270,6 +270,8 @@ table.edit .mvBtn:hover{color:var(--accent)}
 .custPop .spIt{padding:5px 8px}
 .custPop .cpN{font-weight:600;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:230px}
 .custPop .cpS{flex:1 1 auto;color:#6b7280;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+.custPop .cpX{flex:0 0 auto;margin-left:8px;color:#b3bcc9;font-size:11px;line-height:1;cursor:pointer}
+.custPop .cpX:hover{color:#e5484d}
 .custPop .cpHead{padding:4px 8px 6px;color:#94a3b8;font-size:11.5px}
 
 /* 底部撤销条 */
@@ -2074,6 +2076,7 @@ function custPopRender() {
       '<div class="spIt' + (i === cpIdx ? ' on' : '') + '" data-ci="' + i + '">' +
         '<span class="cpN">' + esc(x.n) + '</span>' +
         '<span class="cpS">' + esc(clientSummary(x)) + '</span>' +
+        '<span class="cpX" data-cdel="' + i + '" title="从客户档案删掉这家">✕</span>' +
       '</div>').join('');
   }
 }
