@@ -225,8 +225,8 @@ async function pageCostEdit(q, my) {
         <div style="width:250px"><label class="tiny">客户</label>
           <div class="combo"><input class="input" id="custInput" autocomplete="off" placeholder="输入客户名会联想，也可直接填" value="${esc(data.customer_name)}"><span class="caret">▼</span></div>
         </div>
-        <div style="flex:1;min-width:180px"><label class="tiny">品名（报价单名称列）</label><input class="input" id="prodName" value="${esc(data.product_name)}" placeholder="如 工控机整机 / 鹿鸣机器人主机"></div>
-        <div style="flex:1.3;min-width:240px"><label class="tiny">配置名称（导出与报价单型号列）</label><input class="input" id="costName" value="${esc(data.name)}" placeholder="如 I5-12500/DDR4 16G/RTX3060"></div>
+        <div style="flex:1;min-width:180px"><label class="tiny">品名（报价单名称列）</label><input class="input" id="prodName" name="costProdName" autocomplete="off" value="${esc(data.product_name)}" placeholder="如 工控机整机 / 鹿鸣机器人主机"></div>
+        <div style="flex:1.3;min-width:240px"><label class="tiny">配置名称（导出与报价单型号列）</label><input class="input" id="costName" name="costCfgName" autocomplete="off" value="${esc(data.name)}" placeholder="如 I5-12500/DDR4 16G/RTX3060"></div>
         <div style="width:104px"><label class="tiny">税点（%）</label><input class="input" id="costTax" type="number" min="0" step="0.01" value="${data.tax_rate}"></div>
         ${data.quote_no ? `<div><a class="cost-chip" href="#/doc?id=${data.quote_id}">已生成 ${esc(data.quote_no)}</a></div>` : ''}
       </div>
@@ -266,6 +266,8 @@ async function pageCostEdit(q, my) {
   const taxEl = v.querySelector('#costTax');
   const custInput = v.querySelector('#custInput');
   const nameInput = v.querySelector('#costName');
+  /* 关掉浏览器自带的「填过的值」下拉（Chrome 会把以前填过的配置名称当表单历史弹在输入框下面） */
+  v.querySelectorAll('input').forEach((el) => el.setAttribute('autocomplete', 'off'));
   const prodInput = v.querySelector('#prodName');
   const sumNet = v.querySelector('#sumNet');
   const sumGross = v.querySelector('#sumGross');
@@ -322,14 +324,14 @@ async function pageCostEdit(q, my) {
   const grossCellHtml = (it, i) => {
     const ref = isRef(it);
     return `<td${ref ? ' class="refCell"' : ''}>` + (ref ? refTickerHtml(it) : '') +
-      `<input data-f="gross" data-i="${i}" type="number" min="0" step="0.01" class="${ref ? 'ref ghost' : ''}" value="${it.gross || ''}"></td>`;
+      `<input data-f="gross" data-i="${i}" type="number" min="0" step="0.01" autocomplete="off" class="${ref ? 'ref ghost' : ''}" value="${it.gross || ''}"></td>`;
   };
 
   const rowHtml = (it, i) => `<tr data-row="${i}">
       <td><input data-f="part" data-i="${i}" value="${esc(it.part || '')}" placeholder="配件" autocomplete="off"></td>
       <td><input data-f="model" data-i="${i}" value="${esc(it.model)}" placeholder="型号 / 规格" autocomplete="off"></td>
-      <td><input data-f="qty" data-i="${i}" type="number" min="0" step="1" value="${it.qty == null ? '' : it.qty}"></td>
-      <td><input data-f="net" data-i="${i}" type="number" min="0" step="0.01" class="${isRef(it) ? 'ref' : ''}" value="${it.net || ''}"></td>
+      <td><input data-f="qty" data-i="${i}" type="number" min="0" step="1" autocomplete="off" value="${it.qty == null ? '' : it.qty}"></td>
+      <td><input data-f="net" data-i="${i}" type="number" min="0" step="0.01" autocomplete="off" class="${isRef(it) ? 'ref' : ''}" value="${it.net || ''}"></td>
       ${grossCellHtml(it, i)}
       <td class="calc" data-line="${i}">0.0</td>
       <td class="del"><button class="rowdel" data-del="${i}" type="button" title="删除本行">×</button></td>
@@ -376,7 +378,7 @@ async function pageCostEdit(q, my) {
 
   function renderPlans() {
     planBox.innerHTML = data.plans.map((p, i) => `<div class="plan-card" data-plan="${i}">
-        <div class="pct">加点 <input class="input" type="number" min="0" step="0.1" data-p="${i}" value="${p}"> %</div>
+        <div class="pct">加点 <input class="input" type="number" min="0" step="0.1" autocomplete="off" data-p="${i}" value="${p}"> %</div>
         <div class="amt">未税<b data-pnet="${i}">0.0</b></div>
         <div class="amt">含税<b data-pgross="${i}">0.0</b></div>
         <span class="spacer"></span>
