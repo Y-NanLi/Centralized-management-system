@@ -389,3 +389,6 @@ export async function openTemplateEditor(ed, opts = {}) {
     setTimeout(() => { if (loading)
         loading.classList.add('hide'); }, 12000);
 }
+/* Svelte 版编辑器外壳（DocEditor.svelte）复用这些：草稿读写、给生成器喂数据、恢复草稿确认。
+   两边跑在同一个页面里，动态 import 拿到的就是这一份模块，state / api / localStorage 都是同一份。 */
+export { seedCompanies, seed, readDraft, saveDraft, removeDraft, cleanupDrafts, autoSaveOn, draftSummary, askRecoverDraft };

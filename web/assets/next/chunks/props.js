@@ -1,5 +1,5 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { W as block, X as EFFECT_TRANSPARENT, Y as get_descriptor, Z as props_invalid_value, _ as PROPS_IS_UPDATED, g as get, v as active_effect, a0 as DESTROYED, a1 as PROPS_IS_BINDABLE, u as untrack, a2 as PROPS_IS_IMMUTABLE, a3 as derived, a4 as derived_safe_equal, a5 as PROPS_IS_LAZY_INITIAL, a6 as is_destroying_effect, S as STATE_SYMBOL, a7 as LEGACY_PROPS } from "./mount.js";
+import { L as block, M as EFFECT_TRANSPARENT, N as get_descriptor, O as props_invalid_value, P as PROPS_IS_UPDATED, g as get, v as active_effect, Q as DESTROYED, R as PROPS_IS_BINDABLE, u as untrack, T as PROPS_IS_IMMUTABLE, U as derived, V as derived_safe_equal, W as PROPS_IS_LAZY_INITIAL, X as is_destroying_effect, S as STATE_SYMBOL, Y as LEGACY_PROPS } from "./mount.js";
 import { B as BranchManager, p as proxy, b as set } from "./disclose-version.js";
 function snippet(node, get_snippet, ...args) {
   var branches = new BranchManager(node);

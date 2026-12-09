@@ -1,0 +1,222 @@
+<script lang="ts">
+  /* 单据编辑器外壳 · Svelte 5
+     三套生成器（web/templates/*.html）原样跑在 iframe 里，通信仍走 postMessage 桥；
+     这里负责：新建/编辑的前置检查、草稿恢复、给生成器喂数据（localStorage）、加载态、草稿角标、保存后跳转。 */
+  import { onMount } from 'svelte';
+  import type { Ctx } from '../lib/types';
+
+  let { ctx, params, onReady }: { ctx: Ctx; params?: URLSearchParams; onReady?: () => void } = $props();
+
+  let label = $state('单据');
+  let frameSrc = $state('');
+  let loading = $state(true);
+  let badge = $state('');
+  let badgeCls = $state('');
+  let failed = $state('');
+
+  let alive = true;
+  let currentId = 0;
+  let currentTitle = '';
+
+  let tplCache: any = null;
+  let editorCache: any = null;
+  async function legacyTpl() {
+    if (!tplCache) tplCache = await import(/* @vite-ignore */ '/assets/' + 'js/template-editor.js');
+    return tplCache;
+  }
+  async function legacyEditor() {
+    if (!editorCache) editorCache = await import(/* @vite-ignore */ '/assets/' + 'js/editor.js');
+    return editorCache;
+  }
+
+  /* ---------------- 组装 ed（新建 / 编辑） ---------------- */
+  async function buildEd(): Promise<any> {
+    const m = await legacyEditor();
+    const id = params?.get('id');
+    if (id) {
+      const d = await ctx.api('/documents/' + id);
+      if (d.locked && params?.get('print') !== '1') {
+        ctx.toast('该单据已生成下游单据，金额和明细已锁定；请在详情页修改状态或备注', true);
+        ctx.nav('#/doc?id=' + d.id);
+        return null;
+      }
+      const w = d.warehouse_status || 'none';
+      if (d.type === 'delivery') {
+        if (w === 'pending') {
+          ctx.toast(ctx.state.user?.role === 'warehouse' ? '请先在仓库打单页接收这张送货单' : '已提交仓库，接收前只能撤回，不能编辑', true);
+          ctx.nav('#/doc?id=' + d.id);
+          return null;
+        }
+        if ((w === 'received' || w === 'done') && ctx.state.user?.role !== 'warehouse') {
+          ctx.toast('仓库流程中的送货单只能由仓库账号编辑', true);
+          ctx.nav('#/doc?id=' + d.id);
+          return null;
+        }
+      }
+      return {
+        id: d.id, type: d.type, payload: d.payload, status: d.status, doc_date: d.doc_date,
+        doc_no: d.doc_no, title: d.title, remark: d.remark, company_id: d.company_id, owner_name: d.owner_name,
+        updated_at: d.updated_at, locked: !!d.locked,
+      };
+    }
+
+    const me = ctx.state.user || {};
+    const type = me.role === 'warehouse' ? 'delivery' : (params?.get('type') || 'quote');
+    const defCo = me.def_company ? (ctx.state.companies || []).find((c: any) => c.id === Number(me.def_company)) : null;
+    const company = defCo || (ctx.state.companies || [])[0];
+    if (!company) throw new Error('还没有公司主体，请先在基础资料里添加公司');
+    const payload = m.blankPayload(type, company);
+    const noPreview = await ctx.api(`/number/next?type=${type}&company_id=${company.id}`);
+    payload.no = noPreview.doc_no;
+    if (type === 'delivery') {
+      payload.maker = me.name || me.username || '';
+      payload.agent = me.def_agent || '';
+    }
+    if (payload.cust) {
+      if (type === 'contract' && me.def_addr) payload.cust.addr = me.def_addr;
+      if (me.phone) payload.cust.phone = me.phone;
+      payload._def_addr = me.def_addr || '';
+      payload._def_phone = me.phone || '';
+    }
+    return {
+      id: 0, type, payload, status: 'draft', doc_date: ctx.today(), doc_no: noPreview.doc_no,
+      title: '', remark: '', company_id: company.id,
+    };
+  }
+
+  /* ---------------- 桥：生成器 → 集中系统 ---------------- */
+  function onMessage(ev: MessageEvent) {
+    if (!alive) return;
+    if (ev.origin !== location.origin) return;
+    const d = (ev.data || {}) as any;
+    if (d.source !== 'central-template') return;
+    const tpl = tplCache;
+    if (!tpl) return;
+    const type = edType;
+    if (d.docType && d.docType !== type) return;
+
+    if (d.type === 'ready') {
+      loading = false;
+      return;
+    }
+    if (d.type === 'draft') {
+      if (!tpl.autoSaveOn()) return;
+      if (!edLocked) tpl.saveDraft(type, d.id || currentId, d.state, d.savedAt);
+      if (d.savedAt) {
+        badge = '本地草稿已暂存 ' + new Date(d.savedAt).toLocaleTimeString('zh-CN', { hour12: false });
+        badgeCls = '';
+      }
+      return;
+    }
+    if (d.type === 'saved') {
+      const oldId = currentId;
+      currentId = Number(d.id) || currentId;
+      if (d.title) currentTitle = d.title;
+      tpl.removeDraft(type, oldId);
+      tpl.removeDraft(type, currentId);
+      badge = '已保存到系统';
+      badgeCls = 'saved';
+      try {
+        const meta = JSON.parse(localStorage.getItem('__central_template_meta') || '{}') || {};
+        meta.docId = currentId;
+        if (currentTitle != null) meta.title = currentTitle;
+        localStorage.setItem('__central_template_meta', JSON.stringify(meta));
+      } catch { /* meta 只用于刷新恢复 */ }
+      if (currentId) history.replaceState(null, '', `#/doc?id=${currentId}`);
+      return;
+    }
+    if (d.type === 'close') {
+      if (Number(d.id)) currentId = Number(d.id);
+      alive = false;
+      ctx.nav(currentId ? `#/doc?id=${currentId}&t=${Date.now()}` : '#/docs');
+    }
+  }
+
+  let edType = 'quote';
+  let edLocked = false;
+
+  function onFrameLoad() {
+    setTimeout(() => { if (alive) loading = false; }, 900);
+  }
+
+  onMount(async () => {
+    const tpl = await legacyTpl();
+    let ed: any = null;
+    try {
+      ed = await buildEd();
+    } catch (e: any) {
+      failed = e.message || String(e);
+      ctx.toast(failed, true);
+      loading = false;
+      return;
+    }
+    if (!ed) { loading = false; return; }
+
+    edType = ed.type;
+    edLocked = !!ed.locked;
+    currentId = Number(ed.id) || 0;
+    currentTitle = ed.title || '';
+    label = ctx.typeLabel(ed.type);
+    const autoPrint = params?.get('print') === '1';
+
+    /* 草稿：先清过期，再看有没有更晚的未保存内容 */
+    let recovered = null;
+    tpl.cleanupDrafts();
+    if (ed.locked) tpl.removeDraft(ed.type, ed.id);
+    const localDraft = ed.locked ? null : tpl.readDraft(ed.type, ed.id);
+    if (localDraft) {
+      if (ed.id && ed.updated_at && Number(localDraft.savedAt) <= Date.parse(ed.updated_at)) {
+        tpl.removeDraft(ed.type, ed.id);
+      } else {
+        const action = await tpl.askRecoverDraft(ed, localDraft);
+        if (action === 'restore') recovered = localDraft.state;
+        else if (action === 'discard') tpl.removeDraft(ed.type, ed.id);
+      }
+    }
+
+    try {
+      await tpl.seedCompanies();
+      tpl.seed(ed, autoPrint, recovered);
+    } catch (e: any) {
+      failed = e.message || String(e);
+      ctx.toast(failed, true);
+      loading = false;
+      return;
+    }
+
+    badge = tpl.autoSaveOn() ? '本地草稿自动保存已开启' : '本地草稿自动保存已关闭';
+    if (recovered) { badge = '已恢复本地草稿，保存后写入系统'; badgeCls = 'restored'; }
+
+    frameSrc = `/templates/${ed.type}.html?central=1&doc=${Number(ed.id) || 0}&company_id=${Number(ed.company_id) || 0}&_=${Date.now()}`;
+    window.addEventListener('message', onMessage);
+    setTimeout(() => { if (alive) loading = false; }, 12000);
+    onReady?.();
+  });
+
+  $effect(() => () => {
+    alive = false;
+    window.removeEventListener('message', onMessage);
+  });
+</script>
+
+{#if failed}
+  <div class="card"><div class="tiny" style="color:#c0392b">编辑器打不开：{failed}</div></div>
+{:else}
+  <div class="tpl-overlay">
+    {#if frameSrc}
+      <iframe
+        class="tpl-frame"
+        title={`${label}生成器`}
+        allow="clipboard-write; clipboard-read"
+        src={frameSrc}
+        onload={onFrameLoad}
+      ></iframe>
+    {/if}
+    <div class="tpl-loading" class:hide={!loading}>
+      <span class="tpl-spin"></span><span>正在打开{label}生成器…</span>
+    </div>
+    {#if badge}
+      <div class="draft-badge" class:restored={badgeCls === 'restored'} class:saved={badgeCls === 'saved'}>{badge}</div>
+    {/if}
+  </div>
+{/if}

@@ -23,9 +23,13 @@ import { renderSetup } from './pages/setup.js';
 const routes = {
     '/dashboard': nextPage('dashboard', { nav: 'dashboard', fallback: pageDashboard }),
     '/docs': nextPage('docs', { nav: 'docs', fallback: pageDocs }),
-    '/doc/new': pageDocNew,
+    '/doc/new': (q, my) => (q.get('classic')
+        ? pageDocNew(q, my)
+        : nextPage('docEditor', { nav: 'docs', crumb: '生成器', head: false, fallback: pageDocNew })(q, my)),
     '/doc': nextPage('doc', { nav: 'docs', crumb: '单据详情', head: false, fallback: pageDocDetail }),
-    '/doc/edit': pageDocEdit,
+    '/doc/edit': (q, my) => (q.get('classic')
+        ? pageDocEdit(q, my)
+        : nextPage('docEditor', { nav: 'docs', crumb: '生成器', head: false, fallback: pageDocEdit })(q, my)),
     '/print': nextPage('print', { nav: 'docs', crumb: '打印', head: false, fallback: pagePrint }),
     '/customers': nextPage('customers', { nav: 'customers', fallback: pageCustomers }),
     '/customer': nextPage('customer', { nav: 'customers', crumb: '客户详情', fallback: pageCustomer }),

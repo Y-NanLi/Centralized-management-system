@@ -1,5 +1,5 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { E as remove_attribute, C as set_attribute$1, N as ATTRIBUTES_CACHE, O as NAMESPACE_HTML, P as node_name, Q as get_attribute, R as get_prototype_of, T as get_descriptors, U as set_element_checked, V as set_element_value } from "./mount.js";
+import { E as remove_attribute, C as set_attribute$1, av as ATTRIBUTES_CACHE, aw as NAMESPACE_HTML, ax as node_name, ay as get_attribute, az as get_prototype_of, aA as get_descriptors, aB as set_element_checked, aC as set_element_value } from "./mount.js";
 const IS_CUSTOM_ELEMENT = /* @__PURE__ */ Symbol("is custom element");
 const IS_HTML = /* @__PURE__ */ Symbol("is html");
 function set_value(element, value) {
