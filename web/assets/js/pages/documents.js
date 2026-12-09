@@ -296,15 +296,17 @@ async function pageDocDetail(q, my) {
   const p = d.payload || {};
   const items = p.items || [];
   const isRefRow = (it) => !!(it && it.ref && it.ref.at);
-  const amount = items.reduce((s, it) => (isRefRow(it) ? s : s + (Number(it.qty) || 0) * (Number(it.price) || 0)), 0);
+  /* 详情页不再显示「参考价格 / 参考价待确认」这类提示：
+     只有手填确认过的价才算钱，没填（含只有参考价）一律按 0 元 */
+  const rowPrice = (it) => (isRefRow(it) ? 0 : Number(it.price) || 0);
+  const amount = items.reduce((s, it) => s + (Number(it.qty) || 0) * rowPrice(it), 0);
 
   const itemRows = items.filter((it) => it.name || it.spec).map((it, i) => {
-    const tip = isRefRow(it) ? refPriceTipHtml(it) : null;
+    const price = rowPrice(it);
     return `<tr>
       <td class="c">${i + 1}</td><td>${esc(it.name)}</td><td>${esc(it.spec)}</td>
-      <td class="c">${esc(it.qty)}</td>${d.type === 'delivery' ? `<td class="c">${esc(it.unit || '')}</td>` : (tip
-      ? `<td class="right">${tip}</td><td class="right">${refStaleTipHtml(it)}</td>`
-      : `<td class="right">￥${fmt(it.price)}</td><td class="right">￥${fmt((Number(it.qty) || 0) * (Number(it.price) || 0))}</td>`)}
+      <td class="c">${esc(it.qty)}</td>${d.type === 'delivery' ? `<td class="c">${esc(it.unit || '')}</td>`
+      : `<td class="right">￥${fmt(price)}</td><td class="right">￥${fmt((Number(it.qty) || 0) * price)}</td>`}
     </tr>`;
   }).join('');
 
