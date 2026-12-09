@@ -1,6 +1,6 @@
 # CRM系统（报价 / 合同 / 送货单）
 
-> 当前版本：**v1.79.2**（2026-12-09）
+> 当前版本：**v1.80.0**（2026-12-09）
 >
 > 系统名称就是 **CRM系统**：侧栏、登录页、安装向导的默认名称都是它，装好后可在「设置 → 系统信息」里改名。
 > 仓库名、镜像名（`centralized-management-system`）、目录名和本文的历史段落仍用 `集中管理系统`，指的是同一套系统。
@@ -251,13 +251,17 @@ $env:BACKUP_HOUR = "2"                           # 每天几点跑，默认 2 �
 │   └── assets/
 │       ├── app.css
 │       ├── ts/                 前端源码（TypeScript）：app / core / shell / editor / print / pages/*
-│       └── js/                 编译产物（原生 ES Module，随仓库提交，部署不用编译）
+│       ├── js/                 编译产物（原生 ES Module，随仓库提交，部署不用编译）
+│       └── next/               Svelte 试点包产物（dashboard.js，同样入库、部署不用构建）
 ├── data/                  运行时数据（不入库）
 ├── .github/
 │   └── workflows/
 │       └── docker-release.yml 推送版本 tag 自动构建 GHCR 镜像
+├── web-next/               Svelte 5 + Vite 试点包（源码 + vite / svelte / tsconfig 配置）
+│   └── src/                 mount.ts（出口）+ pages/*.svelte + lib/types.ts
 ├── tsconfig.web.json       前端 TS 编译配置（web/assets/ts → web/assets/js）
 ├── tools/build-web.mjs     前端构建脚本：tsc 编译 + 给产物加「勿手改」头注释
+├── tools/build-next.mjs    试点包构建脚本：vite build + 加同样的头注释
 ├── Dockerfile
 ├── docker-compose.yml      源码本地构建版
 ├── docker-compose.ghcr.yml GHCR 拉取 + Watchtower 自动更新版
@@ -273,12 +277,17 @@ $env:BACKUP_HOUR = "2"                           # 每天几点跑，默认 2 �
 **前端是 TypeScript 写的。** 源码在 `web/assets/ts`（`.ts`），编译产物在 `web/assets/js`（`.js`，跟源码一起入库——客户机和 NAS 上都不需要装 TypeScript，也不需要编译）。改前端请改 `.ts`，然后：
 
 ```bash
-npm install          # 只在第一次，装 typescript（devDependency，Docker 镜像不装）
-npm run build:web    # 编译到 web/assets/js，并给每个产物加「编译生成、勿手改」的注释
-npm run typecheck    # 只做类型检查，不写文件
+npm install          # 只在第一次，装 typescript / vite / svelte（devDependency，Docker 镜像不装）
+npm run build:web    # 两套都编：tsc → web/assets/js，vite → web/assets/next，产物统一加「勿手改」注释
+npm run build:ts     # 只编老的 ES Module 那套
+npm run build:next   # 只编 Svelte 试点包
+npm run typecheck    # 两套一起做类型检查（tsc + svelte-check），不写文件
+npm run dev:next     # 试点包的 vite dev server（改 .svelte 热更新，调样式时用）
 ```
 
 `web/assets/js` 里的文件头部都有提示，直接改会在下次构建时被覆盖。三个单据模板（`web/templates/*.html`）是经典脚本，不是 ES module，它们共用的打印工具在 `web/assets/ts/print-kit.ts`（编译成 `print-kit.js`，挂 `window.PrintKit`）。全部源文件（`core` / `ui` / `shell` / `editor` / `print` / `print-kit` / `preview` / `template-bridge` / `template-editor` 和 `pages/*` 十七个页面）都已纳入类型检查，没有一个文件再挂 `// @ts-nocheck`——`npm run typecheck` 全绿才算改完。
+
+**工作台已经换成 Svelte 5 + Vite 试点。** `web-next/` 是独立的构建单元：`src/pages/Dashboard.svelte` 用 runes（`$state` / `$derived` / `$effect`）写，`src/mount.ts` 只导出一个 `mountDashboard(target, ctx, params, onReady)`，`ctx` 由老的 `app.js` 注入（`api` / `state` / 格式化函数 / 跳转），两套代码共用同一份登录态和同一个 HTTP 封装，不重复拉配置。老路由发现 `#/dashboard` 就动态 `import('/assets/next/dashboard.js')`，加载失败（产物没编、文件坏了、浏览器太老）自动退回原来的 `pageDashboard`，功能不会挂。切页时老路由会调用试点页返回的卸载函数，`$effect` 的清理和事件监听都能正常收尾。样式全部复用 `app.css` 里现成的类名，没有另起一套设计系统。
 
 ---
 
@@ -424,6 +433,7 @@ npm run typecheck    # 只做类型检查，不写文件
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| v1.80.0 | 2026-12-09 | 引入 Svelte 5 + Vite + TypeScript 试点：工作台改由 web-next 构建，runes 写法、编译产物入库、部署仍然零构建；老路由动态挂载并带失败回退，视觉与 v1.79.2 完全一致 |
 | v1.79.2 | 2026-12-09 | 前端全部源文件摘掉 @ts-nocheck：print / template-editor / settings / profile / warehouse / editor / template-bridge / cost / setup / stamps 逐个补类型（事件目标按 El 断言、弹层与载荷对象标 any、Image/canvas 与 XLSX 补齐声明），tsc 零错误，运行行为不变 |
 | v1.79.1 | 2026-12-09 | 单据模板的打印工具收进 print-kit.js（文件名 / 打印时改标题 / 纸内边距 / 打印根节点），报价、合同、送货单共用一套 |
 | v1.79.0 | 2026-12-09 | 前端迁到 TypeScript：源码 web/assets/ts，tsc 编译到 web/assets/js（产物入库，部署不用编译），新增 build:web / typecheck；core、ui、shell 与八个列表页带类型 |

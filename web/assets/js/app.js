@@ -1,7 +1,7 @@
 /* 由 web/assets/ts 编译生成，请改 .ts 源码后执行 npm run build:web，不要直接改本文件 */
 /* 集中管理系统 前端入口（零构建，原生 ES Module） */
-import { app, state, api, esc, toast, modal, parseHash, nextSeq, applySkin, applyUi } from './core.js';
-import { loadBase, renderShell } from './shell.js';
+import { app, state, api, esc, fmt, typeLabel, statusLabel, toast, modal, parseHash, nextSeq, seq, applySkin, applyUi } from './core.js';
+import { loadBase, renderShell, setNav } from './shell.js';
 import { pageDashboard } from './pages/dashboard.js';
 import { pageDocs, pageDocDetail } from './pages/documents.js';
 import { pageDocNew, pageDocEdit } from './editor.js';
@@ -20,7 +20,7 @@ import { pageFinance } from './pages/finance.js';
 import { pageProfile } from './pages/profile.js';
 import { renderSetup } from './pages/setup.js';
 const routes = {
-    '/dashboard': pageDashboard,
+    '/dashboard': pageDashboardNext,
     '/docs': pageDocs,
     '/doc/new': pageDocNew,
     '/doc': pageDocDetail,
@@ -256,10 +256,81 @@ async function startGuest() {
     </div></div>`;
     }
 }
+/* ---------------- 工作台（Svelte 5 + Vite 试点包） ---------------- */
+/* 试点包产物在 /assets/next/dashboard.js，由 vite 构建、入库，部署时不需要 node 构建链。
+   加载失败（没构建、文件坏了、浏览器太老）就退回老的 pageDashboard，功能不受影响。 */
+const nextMods = {};
+function loadNext(name) {
+    if (!nextMods[name]) {
+        const url = '/assets/next/' + name + '.js';
+        nextMods[name] = import(/* @vite-ignore */ url).catch((e) => { delete nextMods[name]; throw e; });
+    }
+    return nextMods[name];
+}
+async function pageDashboardNext(q, my) {
+    const host = document.getElementById('view');
+    if (!host) {
+        await pageDashboard(q, my);
+        return;
+    }
+    const mod = await loadNext('dashboard').catch(() => null);
+    if (my !== seq)
+        return;
+    if (!mod || typeof mod.mountDashboard !== 'function') {
+        await pageDashboard(q, my);
+        return;
+    }
+    setNav('dashboard', '');
+    const bar = document.querySelector('.topbar');
+    if (bar)
+        bar.hidden = true;
+    /* 老的 DOM 先留在原位只是藏起来，新页面渲染完再撤掉，切换过程不闪白 */
+    const old = [];
+    Array.from(host.children).forEach((c) => {
+        const h = c;
+        if (h.style.display !== 'none') {
+            h.style.display = 'none';
+            old.push(h);
+        }
+    });
+    const box = document.createElement('div');
+    box.className = 'next-host';
+    host.appendChild(box);
+    window.scrollTo({ top: 0 });
+    const dispose = mod.mountDashboard(box, {
+        api, state, fmt, typeLabel, statusLabel,
+        nav: (h) => { location.hash = h; },
+    }, q, () => {
+        /* 新页面已经在 DOM 上了：把上一页留下的节点真删掉，别让隐藏的旧 id 干扰全局选择器 */
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+            old.forEach((h) => h.remove());
+            old.length = 0;
+        }));
+    });
+    return () => {
+        try {
+            dispose();
+        }
+        catch { /* 组件已经卸载过 */ }
+        if (document.body.contains(box)) {
+            box.remove();
+            old.forEach((h) => { h.style.display = ''; });
+        }
+    };
+}
 /* ---------------- 路由 ---------------- */
+/* 页面自己的收尾函数（目前只有 Svelte 试点页需要）：切走之前先卸载组件、监听都解掉 */
+let disposeView = null;
 async function route() {
     if (!state.user)
         return;
+    if (disposeView) {
+        try {
+            disposeView();
+        }
+        catch { /* 页面已经被换掉，忽略 */ }
+        disposeView = null;
+    }
     const r = parseHash();
     if (state.user.role === 'warehouse' && !WAREHOUSE_ROUTES.has(r.path)) {
         if (location.hash !== '#/warehouse')
@@ -301,7 +372,9 @@ async function route() {
     const my = nextSeq();
     try {
         const fn = routes[r.path] || pageDashboard;
-        await fn(r.q, my);
+        const ret = await fn(r.q, my);
+        if (typeof ret === 'function')
+            disposeView = ret;
     }
     catch (err) {
         const v = document.getElementById('view');
