@@ -566,6 +566,7 @@ table.edit .mvBtn:hover{color:var(--accent)}
 <datalist id="dlPhone"></datalist>
 <style id="pageStyle">@page{size:A4 portrait;margin:0}</style>
 
+<script src="/assets/js/print-kit.js"></script>
 <script>
 /* ==================== 工具函数 ==================== */
 const $  = (s, r = document) => r.querySelector(s);
@@ -2589,39 +2590,24 @@ function exportWord() {
 /* ==================== 打印 ==================== */
 /* 纸内上下内边距（mm）：「上下偏移」让上边距加、下边距减，总高不变 */
 function printPadMM() {
-  const ofs = Math.min(10, Math.max(-10, num(st.meta.ofs)));
-  return { top: 12 + ofs, bot: 12 - ofs };
+  return PrintKit.padOffset(12, num(st.meta.ofs), 10);
 }
 /* 另存 PDF / 导出 Word 的默认文件名：客户名 + 报价单 + 单据编号，如「新安电器报价单JXT-20261130001」 */
 function printFileName() {
-  const raw = ((String(st.cust.name || '').trim() + '报价单' + String(st.no || '').trim()) || '报价单').trim();
-  const safe = raw.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100);
-  return safe || '报价单';
+  return PrintKit.fileName(String(st.cust.name || '').trim() + '报价单' + String(st.no || '').trim(), '报价单');
 }
 function buildPrintRoot() {
-  const src = $('#doc');
-  const padMM = printPadMM();
-  $('#printRoot').innerHTML = '<div class="doc" data-co="' + esc(st.company) + '" style="' + esc(src.getAttribute('style') || '') +
-    ';padding-top:' + padMM.top + 'mm;padding-bottom:' + padMM.bot + 'mm">' + src.innerHTML + '</div>';
+  $('#printRoot').innerHTML = PrintKit.frameDoc($('#doc'), {
+    attrs: ' data-co="' + esc(st.company) + '"',
+    pad: printPadMM(),
+  });
 }
 function doPrintNow(mode) {
   buildPrintRoot();
-  const name = printFileName();
-  /* 模板在 iframe 里跑，window.print() 打的是最外层文档，PDF 文件名取最外层 title */
-  const docs = [document];
-  try { if (window.top && window.top.document && window.top.document !== document) docs.push(window.top.document); } catch (e) {}
-  const olds = docs.map(d => { try { return d.title; } catch (e) { return ''; } });
-  let timer = null;
-  const restore = () => {
-    docs.forEach((d, i) => { try { d.title = olds[i]; } catch (e) {} });
-    window.removeEventListener('afterprint', restore);
-    if (timer) { clearTimeout(timer); timer = null; }
-  };
-  timer = setTimeout(restore, 120000);
-  window.addEventListener('afterprint', restore);
-  docs.forEach(d => { try { d.title = name; } catch (e) {} });
-  /* 打印前不再冒提示条：提示条会被一起打进纸里／PDF，说明放在打印确认弹窗里就够了 */
-  try { window.print(); } catch (e) { restore(); toast('调不出打印面板，请用浏览器菜单里的「打印」'); }
+  /* 打印面板里的文件名就是临时标题，打完（或取消）自动恢复 */
+  PrintKit.printWithTitle(printFileName(), {
+    onFail: () => toast('调不出打印面板，请用浏览器菜单里的「打印」'),
+  });
 }
 function startPrint(mode) {
   const itemsIn = st.items.filter(it => String(it.name).trim() !== '' || String(it.price).trim() !== '');

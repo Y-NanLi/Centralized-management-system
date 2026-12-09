@@ -1,6 +1,6 @@
 # CRM系统（报价 / 合同 / 送货单）
 
-> 当前版本：**v1.79.0**（2026-12-09）
+> 当前版本：**v1.79.1**（2026-12-09）
 >
 > 系统名称就是 **CRM系统**：侧栏、登录页、安装向导的默认名称都是它，装好后可在「设置 → 系统信息」里改名。
 > 仓库名、镜像名（`centralized-management-system`）、目录名和本文的历史段落仍用 `集中管理系统`，指的是同一套系统。
@@ -278,7 +278,7 @@ npm run build:web    # 编译到 web/assets/js，并给每个产物加「编译�
 npm run typecheck    # 只做类型检查，不写文件
 ```
 
-`web/assets/js` 里的文件头部都有提示，直接改会在下次构建时被覆盖。当前 `core` / `ui` / `shell` 和客户档案、货品库、文件库、单据列表、用户管理、系统日志、回收站、应收回款这些列表页已经带类型；`editor` / `print` / `template-bridge` / `template-editor` / `cost` / `settings` / `stamps` / `profile` / `setup` / `warehouse` 十个文件暂时挂 `// @ts-nocheck`，只做转译不做检查，后续逐个摘掉。
+`web/assets/js` 里的文件头部都有提示，直接改会在下次构建时被覆盖。三个单据模板（`web/templates/*.html`）是经典脚本，不是 ES module，它们共用的打印工具在 `web/assets/ts/print-kit.ts`（编译成 `print-kit.js`，挂 `window.PrintKit`）。当前 `core` / `ui` / `shell` 和客户档案、货品库、文件库、单据列表、用户管理、系统日志、回收站、应收回款这些列表页已经带类型；`editor` / `print` / `template-bridge` / `template-editor` / `cost` / `settings` / `stamps` / `profile` / `setup` / `warehouse` 十个文件暂时挂 `// @ts-nocheck`，只做转译不做检查，后续逐个摘掉。
 
 ---
 
@@ -424,6 +424,7 @@ npm run typecheck    # 只做类型检查，不写文件
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| v1.79.1 | 2026-12-09 | 单据模板的打印工具收进 print-kit.js（文件名 / 打印时改标题 / 纸内边距 / 打印根节点），报价、合同、送货单共用一套 |
 | v1.79.0 | 2026-12-09 | 前端迁到 TypeScript：源码 web/assets/ts，tsc 编译到 web/assets/js（产物入库，部署不用编译），新增 build:web / typecheck；core、ui、shell 与八个列表页带类型 |
 | v1.78.0 | 2026-12-09 | 前端抽公共组件 ui.js（页面头 / 数据表 / 空态 / 工具条 / 卡片），九个列表页改为调用组件，样式不变 |
 | v1.77.0 | 2026-12-09 | 单据顶栏加「自动保存」开关（报价 / 合同 / 送货单共用，默认关；关＝不存草稿、刷新即新单） |

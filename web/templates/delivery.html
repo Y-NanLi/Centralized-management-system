@@ -446,6 +446,7 @@ table.items td.rowSel input[type=checkbox]:focus{background:transparent}
 <div id="undoBar"><span id="undoText"></span><button class="btn sm" id="undoBtn">撤销</button></div>
 <div id="toast"></div>
 
+<script src="/assets/js/print-kit.js"></script>
 <script>
 "use strict";
 
@@ -2697,9 +2698,7 @@ function doPrint(){
 
 /* 另存 PDF / 导出 Excel 的默认文件名：客户名 + 送货单 + 单据编号，如「新安电器送货单JXT-20261130001」 */
 function printFileName(){
-  const raw = (String(model.customer||'').trim() + '送货单' + String(model.no||'').trim()).trim();
-  const safe = raw.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim().slice(0,100);
-  return safe || '送货单';
+  return PrintKit.fileName(String(model.customer||'').trim() + '送货单' + String(model.no||'').trim(), '送货单');
 }
 /* ============ 导出 Excel：真正的 .xlsx（手写 zip，零依赖） ============ */
 /* 结构和纸面一模一样：标题 / 三行单据信息 / 表头 / 明细 / 合计 / 签字栏。
@@ -2902,9 +2901,7 @@ function buildXlsxBlob(data){ return makeZip(xlsxParts(data)); }
 
 /* Excel 文件名保持原规则：客户 + 单据编号 */
 function xlsxFileName(){
-  const raw = (String(model.customer||'').trim() + ' ' + String(model.no||'').trim()).trim();
-  const safe = raw.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim().slice(0,100);
-  return safe || '送货单';
+  return PrintKit.fileName(String(model.customer||'').trim() + ' ' + String(model.no||'').trim(), '送货单');
 }
 
 function exportExcel(){
@@ -2922,29 +2919,13 @@ function exportExcel(){
   toast('已导出 Excel：' + name + '.xlsx（列设置、隐藏列与纸面一致）');
 }
 
-/* 真正调起浏览器打印：把「客户+送货单+编号」临时当作页面标题，
-   打印面板里的默认文件名就是这个标题；打完立刻恢复原标题（顶栏/版本号不受影响）。
-   注意：模板跑在系统里的 iframe 中，window.print() 打印的是最外层文档，
-   Chrome 取的文件名也来自最外层 title，所以顶层标题得一起换。 */
+/* 真正调起浏览器打印：文件名与顶层标题的处理在 print-kit.js 里，三个模板共用一套 */
 function doPrintNow(){
   ensureNo(); renderPrint();
-  const name = printFileName();
-  const docs = [document];
-  try{ if(window.top && window.top.document && window.top.document !== document) docs.push(window.top.document); }catch(e){}
-  const olds = docs.map(d=>{ try{ return d.title; }catch(e){ return ''; } });
-  let timer = null;
-  const restore = ()=>{
-    docs.forEach((d,i)=>{ try{ d.title = olds[i]; }catch(e){} });
-    window.removeEventListener('afterprint', restore);
-    if(timer){ clearTimeout(timer); timer = null; }
-  };
-  timer = setTimeout(restore, 120000);
-  window.addEventListener('afterprint', restore);
-  docs.forEach(d=>{ try{ d.title = name; }catch(e){} });
-  try{ window.print(); }
-  catch(e){ restore(); toast('调不出打印面板，请点浏览器菜单里的「打印」'); }
+  PrintKit.printWithTitle(printFileName(), {
+    onFail: () => toast('调不出打印面板，请点浏览器菜单里的「打印」'),
+  });
 }
-
 /* 打印前确认：左下角出现 file:/// 就是边距/页眉页脚没设对 */
 function showPrintCheck(){
   const paper = UI.layout==='a4' ? 'A4' : '三联纸 214.7×138.8（21.47×13.88cm）';

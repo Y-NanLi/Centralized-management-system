@@ -507,6 +507,7 @@ table.edit td.refCell input.ghost,#editItems td.refCell input.ghost{position:abs
 <div class="specPop custPop" id="custPop"></div>
 <style id="pageStyle">@page{size:A4 portrait;margin:0}</style>
 
+<script src="/assets/js/print-kit.js"></script>
 <script>
 /* ==================== 基础 ==================== */
 const $ = (s, r) => (r || document).querySelector(s);
@@ -1719,40 +1720,18 @@ function stampProcess(img) {
 
 /* ==================== 打印 ==================== */
 function printPadding() {
-  const ofs = Math.min(8, Math.max(-8, num(st.meta.ofs) || 0));
-  return { top: 12.7 + ofs, bot: 12.7 - ofs };
+  return PrintKit.padOffset(12.7, num(st.meta.ofs) || 0, 8);
 }
 /* 另存 PDF / 导出 Word 的默认文件名：客户名 + 合同 + 单据编号，如「新安电器合同JXT-20261130001」 */
 function printFileName() {
-  const raw = ((String(st.cust.name || '').trim() + '合同' + String(st.no || '').trim()) || '合同').trim();
-  const safe = raw.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100);
-  return safe || '合同';
+  return PrintKit.fileName(String(st.cust.name || '').trim() + '合同' + String(st.no || '').trim(), '合同');
 }
 function buildPrintRoot() {
-  const src = $('#doc');
-  const p = printPadding();
-  $('#printRoot').innerHTML = '<div class="doc" style="' + esc(src.getAttribute('style') || '') +
-    ';padding-top:' + p.top + 'mm;padding-bottom:' + p.bot + 'mm">' + src.innerHTML + '</div>';
+  $('#printRoot').innerHTML = PrintKit.frameDoc($('#doc'), { pad: printPadding() });
 }
 function doPrintNow() {
   buildPrintRoot();
-  const name = printFileName();
-  /* 模板在 iframe 里跑，window.print() 打的是最外层文档，PDF 文件名取最外层 title */
-  const docs = [document];
-  try { if (window.top && window.top.document && window.top.document !== document) docs.push(window.top.document); } catch (e) {}
-  const olds = docs.map(d => { try { return d.title; } catch (e) { return ''; } });
-  let timer = null;
-  const restore = () => {
-    docs.forEach((d, i) => { try { d.title = olds[i]; } catch (e) {} });
-    window.removeEventListener('afterprint', restore);
-    if (timer) { clearTimeout(timer); timer = null; }
-  };
-  timer = setTimeout(restore, 120000);
-  window.addEventListener('afterprint', restore);
-  docs.forEach(d => { try { d.title = name; } catch (e) {} });
-  setTimeout(() => {
-    window.print();
-  }, 80);
+  PrintKit.printWithTitle(printFileName(), { delay: 80 });
 }
 function startPrint() {
   if (st.meta.printHint) { showPrintCheck(); return; }
