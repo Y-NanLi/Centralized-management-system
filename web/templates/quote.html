@@ -1975,16 +1975,19 @@ function rememberCust() {
   const ch1 = rememberOpt('cust', st.cust.name);
   const ch2 = rememberOpt('contact', st.cust.contact);
   const ch3 = rememberOpt('phone', st.cust.phone);
-  clientUpsert(st.cust.name, st.cust.contact, st.cust.phone, st.cust.fax, st.cust.about);
+  /* 客户库只认「客户档案」：这里不再回写，免得单据里又长出档案里没有的名字 */
   if (ch1 || ch2 || ch3) { optsSave(); renderDatalists(); }
 }
 function renderDatalists() {
-  const map = { dlCust: 'cust', dlContact: 'contact', dlPhone: 'phone' };
+  const map = { dlContact: 'contact', dlPhone: 'phone' };
   Object.keys(map).forEach(id => {
     const dl = $('#' + id);
     if (!dl) return;
     dl.innerHTML = OPTS[map[id]].map(v => '<option value="' + esc(v) + '">').join('');
   });
+  /* 客户名只建议「客户档案」里的：输入历史里那些打了一半的名字不再冒出来 */
+  const dlc = $('#dlCust');
+  if (dlc) dlc.innerHTML = CLIENTS.map(x => '<option value="' + esc(x.n) + '">').join('');
 }
 
 /* ==================== 客户档案：购货方下拉 + 联系方式联动 ==================== */
@@ -2029,18 +2032,9 @@ function clientUpsert(name, contact, phone, fax, about) {
   clientsSave();
   return true;
 }
-/* 首次运行：把老的输入历史与单据记录里的客户补成档案，用户不用重新录一遍 */
+/* 客户库只从「客户档案」来的：不再把老的输入历史灌进来（那些半截名字就是从这里冒出来的） */
 function clientsMigrate() {
   clientsLoad();
-  const seen = new Set(CLIENTS.map(x => x.n));
-  const pick = [];
-  (OPTS.cust || []).forEach(nm => {
-    const n = String(nm || '').trim();
-    if (!n || seen.has(n)) return;
-    seen.add(n);
-    pick.push({ n: n, c: '', p: '', f: '', a: '', t: 0 });
-  });
-  if (pick.length) { CLIENTS = CLIENTS.concat(pick).slice(0, 200); clientsSave(); }
 }
 function clientSummary(x) {
   const bits = [];
@@ -2773,6 +2767,7 @@ pruneBlankTail();
 prodLoad();
 optsLoad();
 try { clientsMigrate(); } catch (e) {}
+renderDatalists();
 renderFs();
 try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {}
 syncForm();
