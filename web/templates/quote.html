@@ -144,10 +144,10 @@ table.edit .mvBtn:hover{color:var(--accent)}
 .doc table.meta td{border-bottom:1px solid #000;height:8mm;padding:0 5px;font-size:calc(12.5px * var(--ki));vertical-align:middle;
   white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 .doc table.meta tr:last-child td{border-bottom:0}
-/* 四列：标签只占「刚好放下最长字段名」的宽度（跟着字号缩放），值列各占剩下的一半，竖线落在正中 */
-.doc table.meta td.l1{width:5.7em;padding-left:4px;white-space:nowrap}
+/* 字段名右对齐：不管几个字，冒号都贴在同一条竖线上，后面的值从同一位置开始 */
+.doc table.meta td.l1{width:5.7em;padding-left:4px;padding-right:5px;white-space:nowrap;text-align:right}
 .doc table.meta td.v1{width:calc(50% - 5.7em)}
-.doc table.meta td.l2{width:5.9em;border-left:1px solid #000;white-space:nowrap}
+.doc table.meta td.l2{width:5.9em;border-left:1px solid #000;white-space:nowrap;text-align:right;padding-right:5px}
 .doc table.meta td.v2{width:calc(50% - 5.9em)}
 /* 字段名加粗：宋体没有真粗体，统一用黑体，打印/另存 PDF 也是粗的 */
 .doc table.meta td.lb{font-weight:700;font-family:"SimHei","黑体",sans-serif}
@@ -2396,9 +2396,9 @@ function buildDocx() {
   const metaGrid = [dxTw(19), dxTw(67), dxTw(21), dxTw(65)];
   const metaRow = (l1, v1, l2, v2, bold2, bold1) =>
     dxRow(
-      dxCell(dxPara(dxRun(l1, { sz: I_SZ, b: 1 })), metaGrid[0]) +
+      dxCell(dxPara(dxRun(l1, { sz: I_SZ, b: 1 }), { jc: 'right' }), metaGrid[0]) +
       dxCell(dxPara(dxRun(v1 || ' ', { sz: I_SZ, b: !!bold1 })), metaGrid[1]) +
-      dxCell(dxPara(dxRun(l2, { sz: I_SZ, b: 1 })), metaGrid[2]) +
+      dxCell(dxPara(dxRun(l2, { sz: I_SZ, b: 1 }), { jc: 'right' }), metaGrid[2]) +
       dxCell(dxPara(dxRun(v2 || ' ', { sz: I_SZ, b: !!bold2 })), metaGrid[3]),
       dxTw(8) * ki);
   body += dxTable(metaGrid,
