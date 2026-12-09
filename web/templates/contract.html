@@ -1324,10 +1324,13 @@ function custPopPlace() {
   const inp = custInputEl(), pop = custPopEl();
   if (!inp || !pop) return;
   const r = inp.getBoundingClientRect();
-  const w = Math.round(Math.max(320, Math.min(r.width + 160, window.innerWidth - 24)));
+  /* 下拉框宽度跟输入框一致：之前多加了 160px，右边会戳出输入框外 */
+  const w = Math.round(Math.max(320, Math.min(r.width, window.innerWidth - 24)));
   pop.style.width = w + 'px';
   pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 12)) + 'px';
-  pop.style.top = Math.round(r.bottom + 4) + 'px';
+  /* 下面放不下（输入框贴着窗口底部）时翻到输入框上方，别跑到屏幕外 */
+  const below = r.bottom + 4 + 288;
+  pop.style.top = (below > window.innerHeight && r.top > 300 ? Math.round(r.top - 288 - 4) : Math.round(r.bottom + 4)) + 'px';
 }
 function custPopShow() {
   const inp = custInputEl(), pop = custPopEl();
