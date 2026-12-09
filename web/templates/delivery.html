@@ -273,6 +273,7 @@ table.items td.rowSel input[type=checkbox]:focus{background:transparent}
     <span class="spacer"></span>
     <button class="btn ghost" id="btnNew">新建</button>
     <button class="btn ghost" id="btnSave">保存</button>
+    <button class="btn ghost" id="btnClearAll" title="清空这张送货单的客户、摘要与明细">清空</button>
     <button class="btn ghost" id="btnClone">复制本单</button>
     <button class="btn ghost" id="btnXls" title="按当前列设置导出真正的 .xlsx，文件名同另存 PDF">导出 Excel</button>
     <button class="btn primary" id="btnPrint">打印 / 导出PDF</button>
@@ -693,6 +694,7 @@ function bind(){
 
   $('#btnNew').onclick = newDoc;
   $('#btnSave').onclick = saveDoc;
+  $('#btnClearAll').onclick = clearDoc;
   $('#btnClone').onclick = cloneDoc;
   $('#btnPrint').onclick = doPrint;
   $('#btnXls').onclick = exportExcel;
@@ -2517,6 +2519,17 @@ function newDoc(){
   };
   renderForm(); renderItems(); renderPrint();
   toast('已新建单据（单据信息已清空，编号保存或打印时自动生成）');
+}
+
+/* 清空本单：只清「这张单的内容」——客户、摘要、货物明细；
+   公司抬头、单据类型、制单人 / 部门 / 仓库这些长期设置保留，日期和编号也不动 */
+function clearDoc(){
+  if(!confirm('清空这张送货单的客户、摘要与明细？公司抬头、单据类型、制单人 / 部门 / 仓库会保留。')) return;
+  model.customer = '';
+  model.summary = '';
+  model.items = [blankItem()];
+  renderForm(); renderItems(); renderPrint();
+  toast('已清空本单');
 }
 
 function cloneDoc(){

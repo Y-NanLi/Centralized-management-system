@@ -273,8 +273,8 @@ table.edit td.refCell input.ghost,#editItems td.refCell input.ghost{position:abs
     <span class="tag" id="tagCust">未选客户</span>
     <span class="spacer"></span>
     <button class="btn ghost" id="btnNew">新建</button>
-    <button class="btn ghost" id="btnClearAll" title="清空当前合同的客户与明细">清空</button>
     <button class="btn ghost" id="btnSave">保存</button>
+    <button class="btn ghost" id="btnClearAll" title="清空这张合同的购货方、明细与备注">清空</button>
     <button class="btn ghost" id="btnHelp">说明</button>
     <button class="btn ghost" id="btnWord" title="导出可以直接编辑的 Word 文档">导出 Word</button>
     <button class="btn" id="btnPdf" title="导出 PDF（在打印面板里选「另存为 PDF」，文件名已自动填好）">导出 PDF</button>
@@ -2102,17 +2102,23 @@ $('#btnNew').onclick = () => {
   const keep = { self: st.self, terms: st.terms, termNumbered: st.termNumbered, taxRate: st.taxRate, stamp: st.stamp, cols: st.cols, meta: st.meta, company: st.company, logoOn: st.logoOn, showSign: st.showSign };
   st = defState();
   Object.assign(st, keep);
-  st.items = [blankItem(), blankItem(), blankItem()];
+  st.items = [blankItem()];
   st.no = genNo();
   boot(true);
   toast('已新建，编号 ' + st.no);
 };
 $('#btnClearAll').onclick = () => {
-  if (!confirm('清空当前这张合同的客户与明细？')) return;
+  if (!confirm('清空这张合同的购货方、明细与备注？供货方、条款、电子章会保留。')) return;
+  st.no = genNo();
+  st.date = dateStr(new Date());
+  st.signDate = '';
   st.cust = { name: '', addr: '', rep: '', phone: '' };
-  st.items = [blankItem(), blankItem(), blankItem()];
+  st.items = [blankItem()];
   st.remark = '';
-  boot(true); toast('已清空本单');
+  selRow = -1;
+  boot(true);
+  saveNow(true);
+  toast('已清空本单，编号 ' + st.no);
 };
 $('#btnHelp').onclick = () => {
   modal('使用说明',
