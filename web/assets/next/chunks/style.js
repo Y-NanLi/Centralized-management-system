@@ -1,6 +1,6 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
 import { h as to_style } from "./disclose-version.js";
-import { S as STYLE_CACHE, l as custom_renderers_flag, r as remove_attribute, m as set_css_text } from "./mount.js";
+import { v as STYLE_CACHE, w as custom_renderers_flag, x as remove_attribute, y as set_css_text } from "./mount.js";
 function set_style(dom, value, prev_styles, next_styles) {
   var prev = (
     /** @type {any} */

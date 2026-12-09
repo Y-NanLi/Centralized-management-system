@@ -1,8 +1,8 @@
 /* 由 web/assets/ts 编译生成，请改 .ts 源码后执行 npm run build:web，不要直接改本文件 */
 /* 集中管理系统 前端入口（零构建，原生 ES Module） */
-import { app, state, api, esc, fmt, qtyFmt, typeLabel, statusLabel, roleLabel, dt, fileUrl, avatarUrl, toast, modal, confirmBox, needLogin, rerender, cnyUpper, quoteCard, parseHash, nextSeq, seq, applySkin, applyUi } from './core.js';
+import { app, state, api, esc, fmt, qtyFmt, typeLabel, statusLabel, roleLabel, dt, fileUrl, avatarUrl, toast, modal, confirmBox, needLogin, rerender, cnyUpper, quoteCard, today, SKINS, applySkin, applyUi, UI_FONTS, UI_DENSITIES, UI_LANDINGS, parseHash, nextSeq, seq } from './core.js';
+import { loadBase, renderShell, setNav, refreshUserBox } from './shell.js';
 import { previewFile } from './preview.js';
-import { loadBase, renderShell, setNav } from './shell.js';
 import { pageDashboard } from './pages/dashboard.js';
 import { pageDocs, pageDocDetail } from './pages/documents.js';
 import { pageDocNew, pageDocEdit } from './editor.js';
@@ -39,8 +39,8 @@ const routes = {
     '/settings': pageSettings,
     '/cost': pageCost,
     '/cost/edit': pageCostEdit,
-    '/finance': pageFinance,
-    '/me': pageProfile,
+    '/finance': nextPage('finance', { nav: 'finance', fallback: pageFinance }),
+    '/me': nextPage('me', { nav: 'me', fallback: pageProfile }),
 };
 /* 仓库账号保留仓库打单、新建送货单和送货单查看/编辑/打印，其余页面一律回到仓库打单 */
 const WAREHOUSE_ROUTES = new Set(['/warehouse', '/doc/new', '/doc', '/doc/edit', '/print', '/me']);
@@ -278,6 +278,16 @@ function nextCtx() {
         previewFile,
         cnyUpper,
         quoteCard,
+        today,
+        skins: SKINS,
+        applySkin,
+        applyUi,
+        uiFonts: UI_FONTS,
+        uiDensities: UI_DENSITIES,
+        uiLandings: UI_LANDINGS,
+        refreshUserBox,
+        logout: () => { if (state.onLogout)
+            state.onLogout(); },
         nav: (h) => { location.hash = h; },
     };
 }

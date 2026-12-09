@@ -1,6 +1,6 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
 import { k as to_class } from "./disclose-version.js";
-import { J as CLASS_CACHE, l as custom_renderers_flag, r as remove_attribute, K as class_list_toggle } from "./mount.js";
+import { J as CLASS_CACHE, w as custom_renderers_flag, x as remove_attribute, K as class_list_toggle } from "./mount.js";
 function set_class(dom, is_html, value, hash, prev_classes, next_classes) {
   var prev = (
     /** @type {any} */

@@ -16,6 +16,8 @@ const loaders: Record<string, () => Promise<any>> = {
   doc: () => import('./pages/Doc.svelte'),
   customers: () => import('./pages/Customers.svelte'),
   customer: () => import('./pages/Customer.svelte'),
+  me: () => import('./pages/Profile.svelte'),
+  finance: () => import('./pages/Finance.svelte'),
 };
 
 export function hasPage(name: string): boolean {

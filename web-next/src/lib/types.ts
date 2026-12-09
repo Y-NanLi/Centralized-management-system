@@ -38,6 +38,19 @@ export interface Ctx {
   cnyUpper: (n: unknown) => string;
   /** 毒鸡汤卡片 HTML（仓库页/工作台用，返回整段 HTML） */
   quoteCard: (q: any) => string;
+  /** 今天（YYYY-MM-DD，服务器本地时区） */
+  today: () => string;
+  /** 皮肤列表 / 应用皮肤 / 应用界面偏好（字号、密度） */
+  skins: any[];
+  applySkin: (skin: string) => void;
+  applyUi: (user: any) => void;
+  uiFonts: any[];
+  uiDensities: any[];
+  uiLandings: any[];
+  /** 侧栏底部用户信息重画（改头像 / 改名字之后用） */
+  refreshUserBox: () => void;
+  /** 退出登录 */
+  logout: () => void;
 }
 
 export interface AppUser {
