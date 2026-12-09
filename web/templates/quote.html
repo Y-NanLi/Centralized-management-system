@@ -1995,6 +1995,16 @@ function clientsLoad() {
     CLIENTS = (Array.isArray(d) ? d : []).filter(x => x && String(x.n || '').trim());
   } catch (e) { CLIENTS = []; }
   CLIENTS.forEach(x => { x.n = String(x.n).trim(); x.c = x.c || ''; x.p = x.p || ''; x.f = x.f || ''; x.a = x.a || ''; x.t = +x.t || 0; });
+  clientsPrune();
+}
+/* 清理历史遗留的「打字半截」：名字是另一家客户的开头、又一条联系方式都没有的，直接丢掉 */
+function clientsPrune() {
+  const names = CLIENTS.map(x => x.n);
+  const keep = CLIENTS.filter(x => {
+    if (x.c || x.p || x.f || x.a) return true;
+    return !names.some(n => n !== x.n && n.startsWith(x.n));
+  });
+  if (keep.length !== CLIENTS.length) { CLIENTS = keep; clientsSave(); }
 }
 function clientsSave() {
   try { localStorage.setItem(KEY_CLIENTS, JSON.stringify(CLIENTS.slice(0, 200))); } catch (e) {}
@@ -2169,8 +2179,9 @@ function saveNow(silent) {
     if (!silent) toast('已保存到本机');
     const tag = $('#tagNo'); if (tag) tag.title = '已保存 ' + new Date().toLocaleTimeString();
   } catch (e) { if (!silent) toast('保存失败：浏览器禁用了本地存储'); }
-  rememberCust();
-  prodRememberAll();
+  /* 客户档案、货品库只在显式保存 / 打印 / 导出时归档；
+     输入过程中的自动暂存（silent）不写档案，避免打字打一半的「x」「xin」被存成客户 */
+  if (!silent) { rememberCust(); prodRememberAll(); }
 }
 
 $('#btnSave').addEventListener('click', () => saveNow(false));
