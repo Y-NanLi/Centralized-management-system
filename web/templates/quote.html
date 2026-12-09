@@ -145,10 +145,13 @@ table.edit .mvBtn:hover{color:var(--accent)}
   white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 .doc table.meta tr:last-child td{border-bottom:0}
 /* 字段名右对齐：不管几个字，冒号都贴在同一条竖线上，后面的值从同一位置开始 */
-.doc table.meta td.l1{width:5.7em;padding-left:4px;padding-right:5px;white-space:nowrap;text-align:right}
+.doc table.meta td.l1{width:5.7em;padding-left:4px;padding-right:5px;white-space:nowrap}
 .doc table.meta td.v1{width:calc(50% - 5.7em)}
-.doc table.meta td.l2{width:5.9em;border-left:1px solid #000;white-space:nowrap;text-align:right;padding-right:5px}
+.doc table.meta td.l2{width:5.9em;border-left:1px solid #000;white-space:nowrap;padding-right:5px}
 .doc table.meta td.v2{width:calc(50% - 5.9em)}
+/* 字段名「分散对齐」：2 个字（电话）也撑满整列，冒号统一落在右边界上，跟 Word 的分散对齐一样 */
+.doc table.meta td.lb .mk{display:flex;justify-content:space-between;align-items:center;width:100%}
+.doc table.meta td.lb .mk i{font-style:normal}
 /* 字段名加粗：宋体没有真粗体，统一用黑体，打印/另存 PDF 也是粗的 */
 .doc table.meta td.lb{font-weight:700;font-family:"SimHei","黑体",sans-serif}
 /* 甲乙方名称：宋体没有真正的粗体字重，打印/另存 PDF 时合成的假粗体常常看不出，改用黑体保证导出也是粗的 */
@@ -1123,10 +1126,11 @@ function docCols() {
 }
 
 function metaRow(l1, v1, l2, v2, bold2) {
+  const mk = (t) => '<span class="mk">' + String(t).split('').map(c => '<i>' + c + '</i>').join('') + '</span>';
   return '<tr>' +
-    '<td class="l1 lb">' + l1 + '</td>' +
+    '<td class="l1 lb">' + mk(l1) + '</td>' +
     '<td class="v1 bold">' + (v1 ? esc(v1) : '&nbsp;') + '</td>' +
-    '<td class="l2 lb">' + l2 + '</td>' +
+    '<td class="l2 lb">' + mk(l2) + '</td>' +
     '<td class="v2' + (bold2 ? ' bold' : '') + '">' + (v2 ? esc(v2) : '&nbsp;') + '</td>' +
     '</tr>';
 }
@@ -2396,9 +2400,9 @@ function buildDocx() {
   const metaGrid = [dxTw(19), dxTw(67), dxTw(21), dxTw(65)];
   const metaRow = (l1, v1, l2, v2, bold2, bold1) =>
     dxRow(
-      dxCell(dxPara(dxRun(l1, { sz: I_SZ, b: 1 }), { jc: 'right' }), metaGrid[0]) +
+      dxCell(dxPara(dxRun(l1, { sz: I_SZ, b: 1 }), { jc: 'distribute' }), metaGrid[0]) +
       dxCell(dxPara(dxRun(v1 || ' ', { sz: I_SZ, b: !!bold1 })), metaGrid[1]) +
-      dxCell(dxPara(dxRun(l2, { sz: I_SZ, b: 1 }), { jc: 'right' }), metaGrid[2]) +
+      dxCell(dxPara(dxRun(l2, { sz: I_SZ, b: 1 }), { jc: 'distribute' }), metaGrid[2]) +
       dxCell(dxPara(dxRun(v2 || ' ', { sz: I_SZ, b: !!bold2 })), metaGrid[3]),
       dxTw(8) * ki);
   body += dxTable(metaGrid,
