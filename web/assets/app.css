@@ -1,4 +1,4 @@
-:root{
+﻿:root{
   --bg:#f4f6fa; --panel:#ffffff; --ink:#1b2431; --muted:#6b7688; --line:#e2e7f0;
   --brand:#1e4b8f; --brand-2:#2f6fd0; --brand-soft:#eaf1fb; --accent:#c8892a;
   --ok:#1e8e5a; --warn:#b26a00; --danger:#c0392b; --radius:10px;
@@ -842,12 +842,12 @@ table.tb td.right{font-variant-numeric:tabular-nums}
 td.stale.grey{color:#9aa7ba}
 td.stale.amber{color:#c8890a}
 td.stale.red{color:#d94a3d}
-/* 参考价提示轮播：上方成本价格、下方参考价格，7 秒一轮上滚 */
+/* 参考价提示轮播：上方成本价格、下方参考价格，3 秒一轮上滚 */
 .stale.tick,
 .items-table td.amt .stale.tick,
 .cost-items td.calc .stale.tick,
 td.stale.tick{display:block;height:14px;line-height:14px;overflow:hidden}
-.stale.tick .tickIn{display:block;animation:staleTick 7s ease-in-out infinite}
+.stale.tick .tickIn{display:block;animation:staleTick 3s ease-in-out infinite}
 .stale.tick .tickIn i{display:block;height:14px;font-style:normal;white-space:nowrap}
 @keyframes staleTick{
   0%,40%{transform:translateY(0)}
