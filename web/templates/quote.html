@@ -1179,8 +1179,8 @@ function render() {
     const ref = isRefIt(it);
     rows += '<tr>' +
       '<td>' + (has ? seq : '') + '</td>' +
-      '<td class="l">' + (it ? esc(it.name) : '') + '</td>' +
-      '<td class="l">' + (it ? esc(it.spec) : '') + '</td>' +
+      '<td>' + (it ? esc(it.name) : '') + '</td>' +
+      '<td>' + (it ? esc(it.spec) : '') + '</td>' +
       '<td>' + (has ? esc(it.qty) : '') + '</td>' +
       '<td class="r">' + (has && !ref && String(it.price) !== '' ? fmt(it.price) : '') + '</td>' +
       '<td class="r">' + (has && !ref && String(it.price) !== '' && String(it.qty) !== '' ? fmt(amt) : '') + '</td>' +
@@ -1271,7 +1271,7 @@ function render() {
       const addBlank = n => {
         for (let k = 0; k < n; k++) {
           const tr = document.createElement('tr');
-          tr.innerHTML = '<td></td><td class="l"></td><td class="l"></td><td></td><td class="r"></td><td class="r"></td>';
+          tr.innerHTML = '<td></td><td></td><td></td><td></td><td class="r"></td><td class="r"></td>';
           tb2.appendChild(tr);
         }
       };
@@ -2430,8 +2430,8 @@ function buildDocx() {
     const amt = num(it.qty) * num(it.price);
     const cells = [
       { t: String(i + 1), jc: 'center' },
-      { t: it.name || '', jc: 'left' },
-      { t: it.spec || '', jc: 'left' },
+      { t: it.name || '', jc: 'center' },
+      { t: it.spec || '', jc: 'center' },
       { t: price ? (it.qty || '') : '', jc: 'center' },
       { t: price !== '' ? fmt(it.price) : '', jc: 'right' },
       { t: (price !== '' && String(it.qty || '') !== '') ? fmt(amt) : '', jc: 'right' }
