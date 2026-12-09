@@ -2,7 +2,7 @@
    这样 web-next 不 import 老的编译产物，也不复制一份 state，两套代码共用同一个数据源。 */
 
 export interface Ctx {
-  api: (path: string, opts?: { method?: string; body?: unknown; headers?: Record<string, string> }) => Promise<any>;
+  api: (path: string, opts?: { method?: string; body?: unknown; headers?: Record<string, string>; timeout?: number }) => Promise<any>;
   state: {
     user: AppUser | null;
     token: string;

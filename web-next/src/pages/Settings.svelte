@@ -1,0 +1,886 @@
+<script lang="ts">
+  /* 系统设置 · Svelte 5 */
+  import { onMount } from 'svelte';
+  import type { Ctx } from '../lib/types';
+  import PageHead from '../lib/PageHead.svelte';
+  import Modal from '../lib/Modal.svelte';
+  import { CHANGELOG_HTML } from '../lib/changelog';
+
+  let { ctx, onReady }: { ctx: Ctx; params?: URLSearchParams; onReady?: () => void } = $props();
+
+  const isAdmin = $derived(ctx.state.user?.role === 'admin');
+  const version = $derived((ctx.state.meta && ctx.state.meta.version) || '1.48.1');
+
+  /* ---------------- 系统信息 ---------------- */
+  let sysName = $state('');
+  let sysSub = $state('');
+  let sysLogo = $state('');
+  let authMode = $state<'open' | 'password'>('open');
+  let adminConfirm = $state('2');
+  let authPwd = $state('');
+  let hasPassword = $state(false);
+  let authError = $state('');
+  let savingSys = $state(false);
+
+  const openMode = $derived(authMode === 'open');
+
+  /* ---------------- 版本更新 ---------------- */
+  const UPD_REPO = 'Y-NanLi/Centralized-management-system';
+  const UPD_PROXIES = ['gh-proxy.com', 'gh-proxy.org', 'ghfast.top'];
+
+  let updInfo = $state<any>(null);
+  let updBusy = $state(false);
+  let updChannel = $state('auto');
+  let updProxy = $state(UPD_PROXIES[0]);
+  let updProxyCustom = $state('');
+  let updAuto = $state('1');
+  let updLastLine = $state('');
+  let updLastOk = $state(true);
+  let updApplying = $state('');
+  let updCheckLabel = $state('检查更新');
+
+  const proxyNow = $derived(
+    (updProxy === '__custom' ? String(updProxyCustom || '').trim() : updProxy || UPD_PROXIES[0])
+      .replace(/^https?:\/\//i, '').replace(/\/+$/, '')
+  );
+
+  function whenText(iso: any) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '—';
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+
+  function downloadUrl(rawUrl: string) {
+    if (!rawUrl) return '';
+    return updChannel === 'github' ? rawUrl : `https://${proxyNow}/${rawUrl}`;
+  }
+  function assetLink(name: string) {
+    const tag = (updInfo && updInfo.tag) || ('v' + (updInfo && updInfo.latest));
+    return downloadUrl(`https://github.com/${UPD_REPO}/releases/download/${tag}/${name}`);
+  }
+
+  const updStateText = $derived.by(() => {
+    if (!updInfo) return '未检查';
+    if (updInfo.has_error) return '检查失败';
+    if (updInfo.has_update) return `有新版本 v${updInfo.latest}`;
+    return `已是最新 v${updInfo.current}`;
+  });
+  const updStateColor = $derived.by(() => {
+    if (!updInfo) return '';
+    if (updInfo.has_error || updInfo.has_update) return '#c0392b';
+    return '#1f8a4c';
+  });
+  const updMetaText = $derived.by(() => {
+    if (!updInfo) return '上次检查：—';
+    return `上次检查：${whenText(updInfo.checked_at)}${updInfo.source ? ' · ' + updInfo.source : ''}${updInfo.cached ? ' · 缓存' : ''}`;
+  });
+  const updNoUpdateText = $derived.by(() => {
+    if (!updInfo || updInfo.has_error || updInfo.has_update) return '';
+    const cmp = (() => {
+      const a = String(updInfo.current || '').split('.').map((x: string) => parseInt(x, 10) || 0);
+      const b = String(updInfo.latest || '').split('.').map((x: string) => parseInt(x, 10) || 0);
+      for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
+        if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0) ? 1 : -1;
+      }
+      return 0;
+    })();
+    if (!updInfo.latest) return '';
+    return cmp > 0
+      ? `线上最新 v${updInfo.latest}，本机 v${updInfo.current} 比它新（开发版或预发布），不用升级。`
+      : `最新版本 v${updInfo.latest}，和当前版本一致，不用升级。`;
+  });
+  const zipKb = $derived(updInfo && updInfo.update_asset ? Math.round((updInfo.update_asset.size || 0) / 1024) : 0);
+  const zipText = $derived(zipKb < 1024 ? zipKb + 'KB' : (zipKb / 1024).toFixed(1) + 'MB');
+
+  async function runCheck(force: boolean) {
+    updBusy = true;
+    updCheckLabel = '检查中…';
+    try {
+      const r = await ctx.api('/system/update' + (force ? '?force=1' : ''), { timeout: 40000 });
+      updInfo = r;
+      if (force) ctx.toast(r.has_update ? `发现新版本 v${r.latest}` : '已是最新版本');
+    } catch (e: any) {
+      updInfo = { has_error: true, error: e.message, current: version, checked_at: new Date().toISOString() };
+      if (force) ctx.toast(e.message, true);
+    } finally {
+      updBusy = false;
+      updCheckLabel = '检查更新';
+    }
+  }
+
+  async function waitRestart() {
+    const t0 = Date.now();
+    while (Date.now() - t0 < 180000) {
+      await new Promise((r) => setTimeout(r, 2500));
+      try {
+        const r = await fetch('/api/public/bootstrap?_=' + Date.now(), { cache: 'no-store' });
+        if (r.ok) {
+          const j = await r.json();
+          if (j && j.ok) { location.reload(); return; }
+        }
+      } catch { /* 服务还在重启 */ }
+    }
+    updApplying = '等了 3 分钟服务还没起来，可能已自动回滚。请刷新页面看「上次更新结果」，或到 data\\logs 看启动日志。';
+  }
+
+  async function doApply() {
+    if (!updInfo || !updInfo.has_update) return;
+    const ok = await ctx.confirmBox(
+      `将从 GitHub 下载 v${updInfo.latest} 的增量更新包（约 ${zipText}），校验后覆盖 server.js / src / web，然后自动重启服务。\n`
+      + 'data 目录（数据库、附件、备份）不会动；旧代码会备份到 data\\update-backup，启动失败会自动回滚。\n'
+      + '更新期间页面会短暂打不开，不要重复点。',
+      '开始更新',
+    );
+    if (!ok) return;
+    updApplying = `正在下载并校验 v${updInfo.latest} 更新包，完成后服务会自动重启，页面会自动刷新…`;
+    try {
+      const r = await ctx.api('/system/update/apply', { method: 'POST', timeout: 300000 });
+      updApplying = `已换上 v${r.to} 的代码（${Math.round((r.ms || 0) / 1000)} 秒），正在重启服务…`;
+      waitRestart();
+    } catch (e: any) {
+      updApplying = `服务正在重启（${e.message}），页面会在起来后自动刷新…`;
+      waitRestart();
+    }
+  }
+
+  async function saveUpdSettings() {
+    try {
+      await ctx.api('/system/update/settings', {
+        method: 'PUT',
+        body: { channel: updChannel, proxy: proxyNow, auto: updAuto },
+      });
+      ctx.toast('更新设置已保存');
+    } catch (e: any) {
+      ctx.toast(e.message, true);
+    }
+  }
+
+  /* ---------------- 公司抬头 ---------------- */
+  let companies = $state<any[]>([]);
+  let stampList = $state<any[]>([]);
+  let pickFor = $state<any>(null);
+  let addOpen = $state(false);
+  let nc = $state({ code: '', short_name: '', name: '', rep: '', phone: '', fax: '', addr: '' });
+  let logoInput: any = null;
+  let logoPickFor = $state(0);
+
+  async function reloadCompanies() {
+    companies = await ctx.api('/companies');
+    ctx.state.companies = companies;
+  }
+
+  function stampBoxHeight() { return '68px'; }
+
+  function processStampFile(file: File): Promise<Blob> {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const im = new Image();
+      im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('这张图打不开，换 PNG 或 JPG')); };
+      im.onload = () => {
+        try {
+          const W = im.naturalWidth, H = im.naturalHeight;
+          const c1 = document.createElement('canvas'); c1.width = W; c1.height = H;
+          const g1 = c1.getContext('2d') as CanvasRenderingContext2D;
+          g1.drawImage(im, 0, 0, W, H);
+          const d = g1.getImageData(0, 0, W, H); const px = d.data;
+          let minX = W, minY = H, maxX = -1, maxY = -1;
+          for (let i = 0; i < px.length; i += 4) {
+            const mn = Math.min(px[i], px[i + 1], px[i + 2]);
+            const a = Math.round(px[i + 3] * Math.min(255, (255 - mn) * 1.35) / 255);
+            px[i + 3] = a;
+            if (a > 16) {
+              const p = i >> 2, x = p % W, y = (p - x) / W;
+              if (x < minX) minX = x; if (x > maxX) maxX = x;
+              if (y < minY) minY = y; if (y > maxY) maxY = y;
+            }
+          }
+          URL.revokeObjectURL(url);
+          if (maxX < minX || maxY < minY) { reject(new Error('图里没找到章，整张是白的？')); return; }
+          g1.putImageData(d, 0, 0);
+          const side = Math.max(maxX - minX + 1, maxY - minY + 1);
+          const cx = (minX + maxX + 1) / 2, cy = (minY + maxY + 1) / 2;
+          const outW = Math.min(1024, Math.round(side));
+          const c2 = document.createElement('canvas'); c2.width = outW; c2.height = outW;
+          const g2 = c2.getContext('2d') as CanvasRenderingContext2D;
+          g2.imageSmoothingQuality = 'high';
+          g2.drawImage(c1, cx - side / 2, cy - side / 2, side, side, 0, 0, outW, outW);
+          c2.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('章图处理失败'))), 'image/png');
+        } catch (e) { URL.revokeObjectURL(url); reject(e); }
+      };
+      im.src = url;
+    });
+  }
+
+  async function onPickCompanyFile(e: Event, id: number, kind: 'logo' | 'stamp') {
+    const input = e.currentTarget as HTMLInputElement;
+    const f = input.files && input.files[0];
+    input.value = '';
+    if (!f) return;
+    try {
+      let blob: any = f;
+      if (kind === 'stamp') {
+        try { blob = await processStampFile(f); }
+        catch (err: any) { ctx.toast(err.message, true); return; }
+      }
+      const fd: any = new FormData();
+      fd.append('file', blob, kind === 'stamp' ? 'stamp.png' : (f.name || 'logo.png'));
+      await ctx.api(`/companies/${id}/${kind}`, { method: 'POST', body: fd });
+      ctx.toast(kind === 'stamp' ? '电子章已上传，制单时会自动套用' : 'Logo 已上传');
+      await reloadCompanies();
+    } catch (err: any) {
+      ctx.toast(err.message, true);
+    }
+  }
+
+  async function openPicker(c: any) {
+    try {
+      const list = await ctx.api('/stamps');
+      if (!Array.isArray(list) || !list.length) { ctx.toast('章库还没有电子章，可以直接上传一张'); return; }
+      stampList = list;
+      pickFor = c;
+    } catch (e: any) {
+      ctx.toast(e.message, true);
+    }
+  }
+
+  async function chooseStamp(s: any) {
+    if (!pickFor) return;
+    try {
+      await ctx.api(`/companies/${pickFor.id}/stamp-pick`, { method: 'POST', body: { file_id: Number(s.file_id) } });
+      pickFor = null;
+      ctx.toast('已设为内置电子章');
+      await reloadCompanies();
+    } catch (e: any) {
+      ctx.toast(e.message, true);
+    }
+  }
+
+  async function saveCompany(c: any) {
+    try {
+      await ctx.api('/companies/' + c.id, {
+        method: 'PUT',
+        body: { name: c.name, short_name: c.short_name, rep: c.rep, phone: c.phone, fax: c.fax, addr: c.addr },
+      });
+      ctx.toast('已保存');
+      await reloadCompanies();
+    } catch (e: any) {
+      ctx.toast(e.message, true);
+    }
+  }
+
+  async function clearStamp(c: any) {
+    try {
+      await ctx.api(`/companies/${c.id}/stamp`, { method: 'DELETE' });
+      ctx.toast('已清除内置电子章');
+      await reloadCompanies();
+    } catch (e: any) {
+      ctx.toast(e.message, true);
+    }
+  }
+
+  async function delCompany(c: any) {
+    if (!(await ctx.confirmBox(`删除「${c.short_name || c.name}」这家抬头？有单据或成本表在用就不能删。`, '删除'))) return;
+    try {
+      await ctx.api('/companies/' + c.id, { method: 'DELETE' });
+      ctx.toast('已删除');
+      await reloadCompanies();
+    } catch (e: any) {
+      ctx.toast(e.message, true);
+    }
+  }
+
+  async function createCompany() {
+    const body = { ...nc };
+    if (!body.code || !body.name) { ctx.toast('公司代码和全称要填', true); return; }
+    try {
+      await ctx.api('/companies', { method: 'POST', body });
+      addOpen = false;
+      nc = { code: '', short_name: '', name: '', rep: '', phone: '', fax: '', addr: '' };
+      ctx.toast('已创建，接着传 Logo 和电子章');
+      await reloadCompanies();
+    } catch (e: any) {
+      ctx.toast(e.message, true);
+    }
+  }
+
+  /* ---------------- 旧数据导入 ---------------- */
+  let impText = $state('');
+  let impInput: any = null;
+
+  async function onImport(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const f = input.files && input.files[0];
+    input.value = '';
+    if (!f) return;
+    const fd: any = new FormData();
+    fd.append('file', f);
+    impText = '正在导入…';
+    try {
+      const r = await ctx.api('/import/legacy', { method: 'POST', body: fd });
+      impText = `导入完成：客户 ${r.customers} 家，货品 ${r.products} 条，单据 ${r.documents} 张，跳过 ${r.skipped} 张。`
+        + (r.errors && r.errors.length ? ' 提示：' + r.errors.slice(0, 5).join('；') : '');
+      ctx.state.customers = await ctx.api('/customers');
+      ctx.state.products = await ctx.api('/products');
+      ctx.toast('导入完成');
+    } catch (e: any) {
+      impText = '';
+      ctx.toast(e.message, true);
+    }
+  }
+
+  /* ---------------- 数据备份 ---------------- */
+  let bk = $state<any>(null);
+  let bkError = $state('');
+  let bkBusy = $state(false);
+  let bkListOpen = $state(false);
+  let bkItems = $state<any[]>([]);
+
+  function bytes(b: any) {
+    const n = Number(b) || 0;
+    if (n >= 1073741824) return (n / 1073741824).toFixed(2) + ' GB';
+    if (n >= 1048576) return (n / 1048576).toFixed(2) + ' MB';
+    if (n >= 1024) return Math.round(n / 1024) + ' KB';
+    return n + ' B';
+  }
+  function dtFromName(n: string) {
+    const m = /^app-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/.exec(String(n || ''));
+    return m ? `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}` : String(n || '');
+  }
+
+  async function loadBk() {
+    if (!isAdmin) return;
+    try {
+      bk = await ctx.api('/backup/status');
+      bkError = '';
+    } catch (e: any) {
+      bkError = e.message;
+    }
+  }
+
+  function bkDownload(name: string) {
+    if (!name) { ctx.toast('还没有可下载的备份', true); return; }
+    window.open(`/api/backup/download?name=${encodeURIComponent(name)}&token=${encodeURIComponent(ctx.state.token || '')}`, '_blank');
+  }
+
+  async function runBackup() {
+    bkBusy = true;
+    try {
+      const r = await ctx.api('/backup/run', { method: 'POST', body: {} });
+      ctx.toast(`备份完成：数据库 ${bytes(r.db.gzBytes)}，附件新增 ${r.files.copied} 个`);
+      await loadBk();
+    } catch (e: any) {
+      ctx.toast(e.message, true);
+    } finally {
+      bkBusy = false;
+    }
+  }
+
+  async function downloadLatest() {
+    try {
+      const s = await ctx.api('/backup/status');
+      bkDownload(s.db.newest && s.db.newest.name);
+    } catch (e: any) {
+      ctx.toast(e.message, true);
+    }
+  }
+
+  async function openBkList() {
+    try {
+      const data = await ctx.api('/backup/list');
+      bkItems = data.items || [];
+      bkListOpen = true;
+    } catch (e: any) {
+      ctx.toast(e.message, true);
+    }
+  }
+
+  async function restoreFrom(name: string) {
+    if (!(await ctx.confirmBox(`恢复会用这份 ${dtFromName(name)} 的备份覆盖当前数据库。恢复前系统会先自动保存一份当前数据的快照，恢复完成后页面会刷新。`, '确认恢复'))) return;
+    if (!(await ctx.confirmBox('再确认一次：这份备份之后录入的单据、客户和文件记录将不再显示（原库快照仍保留在备份目录里，可以再换回来）。', '我确认恢复'))) return;
+    try {
+      const r = await ctx.api('/backup/restore', { method: 'POST', body: { name } });
+      bkListOpen = false;
+      ctx.toast(`已恢复，附件补回 ${r.files.restored} 个，正在刷新…`);
+      setTimeout(() => location.reload(), 1200);
+    } catch (e: any) {
+      ctx.toast(e.message, true);
+    }
+  }
+
+  async function exportJson() {
+    try {
+      const data = await ctx.api('/export/backup');
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'CRM系统备份_' + ctx.today() + '.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      ctx.toast('已导出备份');
+    } catch (e: any) {
+      ctx.toast(e.message, true);
+    }
+  }
+
+  /* ---------------- 初始化 ---------------- */
+  async function saveSystem() {
+    const name = String(sysName || '').trim();
+    if (!name) { ctx.toast('系统名称不能空', true); return; }
+    savingSys = true;
+    try {
+      await ctx.api('/system/brand', { method: 'PUT', body: { sys_name: name, sys_sub: String(sysSub || '').trim() } });
+      const auth = await ctx.api('/system/auth', {
+        method: 'PUT',
+        body: {
+          auth_mode: authMode,
+          admin_confirm: Number(adminConfirm) || 2,
+          password: !openMode && !hasPassword ? String(authPwd || '') : '',
+        },
+      });
+      hasPassword = auth.auth_mode === 'password' ? true : hasPassword;
+      ctx.toast('已保存，刷新页面后侧栏与登录页生效');
+      setTimeout(() => location.reload(), 700);
+    } catch (e: any) {
+      ctx.toast(e.message, true);
+    } finally {
+      savingSys = false;
+    }
+  }
+
+  async function uploadSysLogo(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const f = input.files && input.files[0];
+    input.value = '';
+    if (!f) return;
+    const fd: any = new FormData();
+    fd.append('file', f);
+    try {
+      const r = await ctx.api('/system/logo', { method: 'POST', body: fd });
+      sysLogo = r.sys_logo || '';
+      ctx.toast('Logo 已更新，刷新后侧栏生效');
+    } catch (err: any) {
+      ctx.toast(err.message, true);
+    }
+  }
+
+  async function clearSysLogo() {
+    try {
+      await ctx.api('/system/logo', { method: 'DELETE' });
+      sysLogo = '';
+      ctx.toast('已去掉 Logo');
+    } catch (e: any) {
+      ctx.toast(e.message, true);
+    }
+  }
+
+  onMount(async () => {
+    try {
+      const s = await ctx.api('/system/settings');
+      sysName = s.sys_name || '';
+      sysSub = s.sys_sub || '';
+      authMode = s.auth_mode === 'password' ? 'password' : 'open';
+      adminConfirm = String(s.admin_confirm || 2);
+      sysLogo = s.sys_logo || '';
+      hasPassword = !!s.has_password;
+    } catch (e: any) {
+      authError = '系统信息读取失败：' + e.message;
+    }
+    try {
+      companies = await ctx.api('/companies');
+      ctx.state.companies = companies;
+    } catch { /* 抬头读不到不影响其它卡 */ }
+    onReady?.();
+
+    if (isAdmin) {
+      loadBk();
+      /* 更新设置 + 上次直接更新结果 */
+      try {
+        const s = await ctx.api('/system/update/settings');
+        updChannel = s.channel || 'auto';
+        if (UPD_PROXIES.includes(s.proxy)) {
+          updProxy = s.proxy;
+        } else {
+          updProxy = '__custom';
+          updProxyCustom = s.proxy || '';
+        }
+        updAuto = s.auto === '0' ? '0' : '1';
+        if (s.last) {
+          updInfo = { current: s.current, latest: s.last.latest, has_update: s.last.has_update, checked_at: s.last.at, source: '', cached: true };
+        }
+        try {
+          const lr = await ctx.api('/system/update/last');
+          if (lr && lr.ok !== null) {
+            const when = lr.at ? String(lr.at).replace('T', ' ').slice(0, 16) : '';
+            updLastOk = !!lr.ok;
+            updLastLine = lr.ok
+              ? `上次直接更新成功：${lr.from || '?'} → v${lr.to || '?'}${when ? '（' + when + '）' : ''}`
+              : `上次直接更新失败${lr.rolled_back ? '，已自动回滚到 ' + lr.from : ''}${when ? '（' + when + '）' : ''}，可到 data\\logs 看启动日志`;
+          }
+        } catch { /* 没有结果文件就不显示 */ }
+        if (updAuto === '1') runCheck(false);
+      } catch (e: any) {
+        updInfo = { has_error: true, error: '更新设置读取失败：' + e.message, current: version, checked_at: '' };
+      }
+    }
+  });
+</script>
+
+<PageHead title="系统设置" desc="系统信息、公司主体、账号说明、旧数据导入" />
+
+<div class="card">
+  <h3>系统信息</h3>
+  <div class="card-sub">登录页、侧栏和打印抬头都取这里的名称；安装向导里填过，之后随时能改。</div>
+  <div class="grid2">
+    <div class="field"><label>系统名称</label><input class="input" maxlength="40" placeholder="例如 安驰集中管理系统" bind:value={sysName} /></div>
+    <div class="field"><label>副标题</label><input class="input" maxlength="60" placeholder="例如 报价 · 合同 · 送货单" bind:value={sysSub} /></div>
+  </div>
+  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:4px 0 14px">
+    <div class="sys-logo">
+      {#if sysLogo}<img src={sysLogo} alt="" />{:else}<span>Logo</span>{/if}
+    </div>
+    {#if isAdmin}
+      <label class="btn" for="sysLogoFile">上传 / 更换 Logo</label>
+      <input type="file" id="sysLogoFile" accept="image/*" hidden onchange={uploadSysLogo} />
+      <button class="btn" onclick={clearSysLogo}>去掉 Logo</button>
+    {/if}
+  </div>
+  <div class="grid2">
+    <div class="field">
+      <label>登录方式</label>
+      <select class="input" disabled={!isAdmin} bind:value={authMode}>
+        <option value="open">免密码登录（输用户名就进）</option>
+        <option value="password">需要密码登录</option>
+      </select>
+    </div>
+    {#if openMode}
+      <div class="field">
+        <label>管理员连续登录次数</label>
+        <select class="input" disabled={!isAdmin} bind:value={adminConfirm}>
+          {#each [1, 2, 3, 4, 5] as n (n)}<option value={String(n)}>{n} 次</option>{/each}
+        </select>
+      </div>
+    {:else if !hasPassword}
+      <div class="field">
+        <label>管理员密码（改成密码登录时必填）</label>
+        <input class="input" type="password" maxlength="64" autocomplete="new-password" placeholder="至少 4 位" bind:value={authPwd} />
+      </div>
+    {/if}
+  </div>
+  <div class="tiny" style="margin-bottom:12px;line-height:1.9">
+    {#if authError}
+      <span style="color:#c0392b">{authError}</span>
+    {:else if openMode}
+      免密登录：普通用户输 1 次用户名就进；管理员按上面的次数连续输入用户名才进得去。
+    {:else}
+      密码登录：所有人用「用户名 + 密码」登录，管理员不再重复确认。
+    {/if}
+  </div>
+  {#if isAdmin}
+    <button class="btn primary" disabled={savingSys} onclick={saveSystem}>保存系统信息</button>
+  {/if}
+</div>
+
+{#if isAdmin}
+  <div class="card" style="margin-top:14px">
+    <h3>版本更新</h3>
+    <div class="card-sub">当前版本 <b>v{version}</b>，去 GitHub Release 取最新版本号比对。只做提示，不会自动下载或安装。</div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+      <span class="pill" style:color={updStateColor}>{updStateText}</span>
+      <span class="tiny">{updMetaText}</span>
+      <button class="btn primary sm" disabled={updBusy} onclick={() => runCheck(true)}>{updCheckLabel}</button>
+    </div>
+    {#if updLastLine}
+      <div class="tiny" style="margin:2px 0 8px;color:{updLastOk ? '#1f8a4c' : '#c0392b'}">{updLastLine}</div>
+    {/if}
+    <div class="tiny" style="line-height:1.9;margin-bottom:10px">
+      {#if updApplying}
+        <div style="line-height:1.9">{updApplying}</div>
+      {:else if updInfo && updInfo.has_error}
+        <span style="color:#c0392b">{updInfo.error || '检查失败'}</span>
+      {:else if updInfo && updInfo.has_update}
+        <div style="margin-bottom:6px">
+          最新版本 <b>v{updInfo.latest}</b>{updInfo.published_at ? ` · 发布于 ${String(updInfo.published_at).slice(0, 10)}` : ''}
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;align-items:center">
+          {#if updInfo.self_update && updInfo.update_asset}
+            <button class="btn sm primary" onclick={doApply}>直接更新到 v{updInfo.latest}（{zipText}，不用安装包）</button>
+          {/if}
+          {#if updInfo.installer}
+            <a class="btn sm" class:primary={!updInfo.self_update || !updInfo.update_asset} href={assetLink(updInfo.installer.name)} target="_blank" rel="noreferrer">
+              下载 Windows 安装包（{Math.round((updInfo.installer.size || 0) / 1024 / 1024)}MB）
+            </a>
+          {/if}
+          {#if updInfo.offline}
+            <a class="btn sm" href={assetLink(updInfo.offline.name)} target="_blank" rel="noreferrer">下载离线镜像包</a>
+          {/if}
+          <a class="btn sm" href={updInfo.html_url || ''} target="_blank" rel="noreferrer">打开 Release 页</a>
+        </div>
+        <div style="margin-bottom:6px;color:#7b889b">
+          {updInfo.self_update
+            ? '直接更新只换 server.js / src / web 这些代码文件，data 目录不动，旧代码备份到 data\\update-backup；更新后服务自动重启，起不来会自动回滚。'
+            : '当前部署（Docker / Linux）不支持直接更新，请下载安装包或切换镜像。'}
+        </div>
+        {#if updInfo.notes}
+          <details style="margin-top:4px">
+            <summary style="cursor:pointer">更新内容</summary>
+            <div style="white-space:pre-wrap;margin-top:6px;color:#54637a">{updInfo.notes}</div>
+          </details>
+        {/if}
+      {:else if updNoUpdateText}
+        {updNoUpdateText}
+      {/if}
+    </div>
+    <div class="grid2">
+      <div class="field">
+        <label>下载线路</label>
+        <select class="input" bind:value={updChannel}>
+          <option value="auto">自动（GitHub、官方镜像、加速代理）</option>
+          <option value="github">仅连接 GitHub</option>
+          <option value="proxy">仅使用加速代理</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>加速代理</label>
+        <select class="input" bind:value={updProxy}>
+          {#each UPD_PROXIES as p (p)}<option value={p}>{p}</option>{/each}
+          <option value="__custom">自定义…</option>
+        </select>
+      </div>
+      {#if updProxy === '__custom'}
+        <div class="field"><label>自定义代理域名</label><input class="input" placeholder="例如 gh-proxy.com" bind:value={updProxyCustom} /></div>
+      {/if}
+      <div class="field">
+        <label>自动检查</label>
+        <select class="input" bind:value={updAuto}>
+          <option value="1">打开设置页时自动检查（10 分钟缓存）</option>
+          <option value="0">只在我点「检查更新」时检查</option>
+        </select>
+      </div>
+    </div>
+    <div class="tiny" style="margin-bottom:10px;line-height:1.9">
+      加速代理由第三方提供，可获知本机 IP 地址及所下载的文件；GitHub 和官方镜像均连接失败时才会依次尝试。安装包请核对版本号与 sha256。
+    </div>
+    <button class="btn primary" onclick={saveUpdSettings}>保存更新设置</button>
+  </div>
+{/if}
+
+<div class="card" style="margin-top:14px">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+    <h3 style="margin:0">公司抬头</h3>
+    {#if isAdmin}<button class="btn primary sm" onclick={() => { addOpen = true; }}>新增公司抬头</button>{/if}
+  </div>
+  <div class="card-sub">
+    报价单、合同、送货单可分别选择主体；编号前缀取公司代码。每家抬头可单独上传 Logo，并设置「内置电子章」——既可以从共享章库挑一枚，也可以直接上传新图，制单时自动套用。
+  </div>
+  <div class="grid2">
+    {#if !companies.length}
+      <div class="tiny">还没有公司抬头</div>
+    {/if}
+    {#each companies as c (c.id)}
+      <div class="card" style="box-shadow:none">
+        <div style="display:flex;gap:12px;align-items:center">
+          <div style="width:46px;height:46px;border-radius:9px;background:#eef4ff;display:flex;align-items:center;justify-content:center;font-weight:700;color:#1e4b8f">
+            {String(c.code || '').toUpperCase()}
+          </div>
+          <div style="flex:1"><b>{c.short_name || c.name}</b><div class="tiny">{c.name}</div></div>
+        </div>
+        <div class="field" style="margin-top:12px">
+          <label>公司全称</label>
+          <input class="input" disabled={!isAdmin} bind:value={c.name} />
+        </div>
+        <div class="grid2">
+          <div class="field"><label>简称</label><input class="input" disabled={!isAdmin} bind:value={c.short_name} /></div>
+          <div class="field"><label>代表人</label><input class="input" disabled={!isAdmin} bind:value={c.rep} /></div>
+          <div class="field"><label>电话</label><input class="input" disabled={!isAdmin} bind:value={c.phone} /></div>
+          <div class="field"><label>传真</label><input class="input" disabled={!isAdmin} bind:value={c.fax} /></div>
+          <div class="field" style="grid-column:1/-1"><label>地址</label><input class="input" disabled={!isAdmin} bind:value={c.addr} /></div>
+        </div>
+        <div style="display:flex;gap:22px;margin-top:12px;flex-wrap:wrap;align-items:flex-start">
+          <div>
+            <div class="tiny">抬头 Logo</div>
+            <div style="height:44px;display:flex;align-items:center;margin-top:4px">
+              {#if c.logo_file_id}
+                <img src={ctx.fileUrl(c.logo_file_id)} style="height:38px;max-width:120px;object-fit:contain" alt="" />
+              {:else}
+                <span class="tiny">未上传</span>
+              {/if}
+            </div>
+            {#if isAdmin}
+              <label class="btn sm" for={`coLogo${c.id}`} style="margin-top:6px">上传 Logo</label>
+              <input type="file" id={`coLogo${c.id}`} accept="image/*" hidden onchange={(e) => onPickCompanyFile(e, c.id, 'logo')} />
+            {/if}
+          </div>
+          <div>
+            <div class="tiny">内置电子章</div>
+            <div style="height:{stampBoxHeight()};display:flex;align-items:center;margin-top:4px">
+              {#if c.stamp_file_id}
+                <img src={ctx.fileUrl(c.stamp_file_id)} style="height:64px;width:64px;object-fit:contain;border:1px solid #e5ebf3;border-radius:8px;background:#fff" alt="" />
+              {:else}
+                <span class="tiny" style="color:#c8890a">未设置</span>
+              {/if}
+            </div>
+            {#if isAdmin}
+              <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">
+                <button class="btn sm" onclick={() => openPicker(c)}>从章库选择</button>
+                <label class="btn sm" for={`coStamp${c.id}`}>上传新章</label>
+                <input type="file" id={`coStamp${c.id}`} accept="image/*" hidden onchange={(e) => onPickCompanyFile(e, c.id, 'stamp')} />
+                {#if c.stamp_file_id}<button class="btn sm" onclick={() => clearStamp(c)}>清除</button>{/if}
+              </div>
+            {/if}
+          </div>
+        </div>
+        {#if isAdmin}
+          <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+            <button class="btn sm primary" onclick={() => saveCompany(c)}>保存</button>
+            <button class="btn sm" style="color:#d94a3d" onclick={() => delCompany(c)}>删除这家抬头</button>
+          </div>
+        {/if}
+      </div>
+    {/each}
+  </div>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <h3>从旧工具导入数据</h3>
+  <div class="card-sub">
+    支持三个单文件工具「导出全部 / 导出备份」的 JSON：报价单（ac-quote-all）、合同（sale-contract）、送货单（records + products）。导入的客户、货品、单据归当前登录账号。
+  </div>
+  <label class="drop" for="impInput" style="display:block;cursor:pointer">点击选择备份 JSON 文件</label>
+  <input type="file" id="impInput" accept=".json,application/json" hidden onchange={onImport} />
+  {#if impText}
+    <div class="tiny" style="margin-top:10px">{impText}</div>
+  {/if}
+</div>
+
+<div class="card" style="margin-top:14px">
+  <h3>账号</h3>
+  <div class="kv">
+    <div>
+      <div class="k">当前账号</div>
+      <div class="v">{ctx.state.user?.name || ctx.state.user?.username}（{ctx.state.user?.username} · {ctx.roleLabel(String(ctx.state.user?.role || ''))}）</div>
+    </div>
+  </div>
+  <div class="tiny" style="margin-top:10px;line-height:1.9">
+    登录方式见上方「系统信息」，可随时在免密与密码之间切换。用户名支持中文、字母、数字、下划线、点或短横；新用户可在登录页自助注册。<br />
+    普通账号只能看到自己的工作台、客户、货品、单据和文件；管理员可查看全部成员，并在工作台按成员切换。
+  </div>
+  <details class="verlog">
+    <summary>版本说明（v1.8 起逐条）</summary>
+    <div class="tiny" style="margin-top:8px;line-height:1.9">{@html CHANGELOG_HTML}</div>
+  </details>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <h3>数据备份</h3>
+  <div class="card-sub">
+    数据库每天凌晨检查一次，只有单据、客户、货品、文件等业务数据有新增或修改时才生成新备份；当天没有任何改动就跳过，不占空间。上传的附件做增量镜像（同名同大小不重复复制）。数据库保留最近 14 天每天一份、12 个周份、12 个月份，附件只存一份。
+  </div>
+  <div class="tiny" style="line-height:2;margin:10px 0;min-height:22px">
+    {#if !isAdmin}
+      自动备份由管理员在服务器端统一执行；普通账号可以用下方「导出数据 JSON」保存自己的数据。
+    {:else if bkError}
+      <span style="color:#d94a3d">读取备份状态失败：{bkError}</span>
+    {:else if !bk}
+      读取中…
+    {:else}
+      <div>
+        上次备份：{bk.last && bk.last.lastAt ? ctx.dt(bk.last.lastAt) : '—'} ·
+        {#if bk.last && bk.last.lastAt}
+          <span style="color:{bk.last.lastOk ? '#1c8a5a' : '#d94a3d'}">{bk.last.lastOk ? '成功' : '失败：' + (bk.last.error || '未知原因')}</span>
+          {#if bk.last.lastOk && bk.last.ms} · 用时 {(bk.last.ms / 1000).toFixed(1)} 秒{/if}
+          {#if bk.last.lastOk && bk.last.trigger} · {bk.last.trigger === 'auto' ? '自动' : '手动'}{/if}
+        {:else}
+          <span style="color:#c8890a">还没有备份记录</span>
+        {/if}
+      </div>
+      {#if bk.last && bk.last.lastCheck === 'skipped' && bk.last.lastCheckAt}
+        <div>上次检查：{ctx.dt(bk.last.lastCheckAt)} · <span style="color:#7b8a9d">数据没有变化，未生成新备份</span></div>
+      {:else if bk.last && bk.last.lastCheck === 'failed' && bk.last.lastCheckAt}
+        <div>上次检查：{ctx.dt(bk.last.lastCheckAt)} · <span style="color:#d94a3d">检查失败</span></div>
+      {/if}
+      <div>数据库备份：<b>{bk.db.count}</b> 份 / {bytes(bk.db.bytes)}{bk.db.newest ? `（最新 ${bk.db.newest.name}）` : ''}</div>
+      <div>
+        附件镜像：<b>{bk.mirror.count}</b> 个 / {bytes(bk.mirror.bytes)}{bk.pre && bk.pre.count ? ` · 恢复前快照 ${bk.pre.count} 份 / ${bytes(bk.pre.bytes)}` : ''}
+      </div>
+      <div>下次自动检查：{ctx.dt(bk.nextRun)}（每天 {String(bk.hour).padStart(2, '0')}:00，有变化才生成备份）</div>
+      <div style="color:#7b8a9d">备份目录：{bk.dir}</div>
+    {/if}
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    {#if isAdmin}
+      <button class="btn primary" disabled={bkBusy} onclick={runBackup}>{bkBusy ? '备份中…' : '立即备份'}</button>
+      <button class="btn" onclick={openBkList}>备份记录</button>
+      <button class="btn" onclick={downloadLatest}>下载最新备份</button>
+    {/if}
+    <button class="btn" onclick={exportJson}>导出数据 JSON</button>
+  </div>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <h3>关于</h3>
+  <div class="tiny" style="line-height:2">
+    CRM系统 v{version} · Node.js 22 + SQLite · 数据目录 data/（app.db 与 files/）<br />
+    建议每天备份 data 目录；部署到 NAS 用 Docker 挂载 /app/data 即可。
+  </div>
+</div>
+
+{#if pickFor}
+  <Modal title="从章库选择电子章" wide={true} onclose={() => { pickFor = null; }}>
+    <div class="tiny" style="margin-bottom:10px">
+      点一枚章，设为「{pickFor.short_name || pickFor.name}」的内置电子章；报表/合同生成器会自动用它。
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;max-height:420px;overflow:auto">
+      {#each stampList as s (s.id)}
+        <div
+          style="border:1px solid #e2e8f2;border-radius:10px;padding:8px;text-align:center;cursor:pointer;background:#fff"
+          onclick={() => chooseStamp(s)}
+        >
+          <img src={ctx.fileUrl(s.file_id)} style="width:72px;height:72px;object-fit:contain" alt="" />
+          <div class="tiny" style="margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{s.name || '电子章'}</div>
+        </div>
+      {/each}
+    </div>
+    {#snippet footer()}
+      <button class="btn" onclick={() => { pickFor = null; }}>取消</button>
+    {/snippet}
+  </Modal>
+{/if}
+
+{#if addOpen}
+  <Modal title="新增公司抬头" onclose={() => { addOpen = false; }}>
+    <div class="grid2">
+      <div class="field"><label>公司代码（2–6 位大写字母）</label><input class="input" placeholder="如 AC" bind:value={nc.code} /></div>
+      <div class="field"><label>简称</label><input class="input" placeholder="如 安驰" bind:value={nc.short_name} /></div>
+      <div class="field" style="grid-column:1/-1"><label>公司全称</label><input class="input" placeholder="如 苏州安驰电子科技有限公司" bind:value={nc.name} /></div>
+      <div class="field"><label>代表人</label><input class="input" bind:value={nc.rep} /></div>
+      <div class="field"><label>电话</label><input class="input" bind:value={nc.phone} /></div>
+      <div class="field"><label>传真</label><input class="input" bind:value={nc.fax} /></div>
+      <div class="field" style="grid-column:1/-1"><label>地址</label><input class="input" bind:value={nc.addr} /></div>
+    </div>
+    <div class="tiny" style="margin-top:10px">创建后在卡片里上传 Logo、设置内置电子章。</div>
+    {#snippet footer()}
+      <button class="btn" onclick={() => { addOpen = false; }}>取消</button>
+      <button class="btn primary" onclick={createCompany}>创建</button>
+    {/snippet}
+  </Modal>
+{/if}
+
+{#if bkListOpen}
+  <Modal title="备份记录" wide={true} onclose={() => { bkListOpen = false; }}>
+    <div class="tiny" style="margin-bottom:6px">数据库保留 14 天每天一份 + 12 周 + 12 月；附件镜像是全量一份，恢复时自动补回缺失文件。</div>
+    {#each bkItems as it (it.name)}
+      <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #eef1f5">
+        <div style="flex:1"><b>{ctx.dt(it.at)}</b><div class="tiny">{it.name} · {bytes(it.size)}</div></div>
+        <button class="btn sm" onclick={() => bkDownload(it.name)}>下载</button>
+        <button class="btn sm" onclick={() => restoreFrom(it.name)}>恢复</button>
+      </div>
+    {:else}
+      <div class="tiny">还没有备份</div>
+    {/each}
+    {#snippet footer()}
+      <button class="btn" onclick={() => { bkListOpen = false; }}>关闭</button>
+    {/snippet}
+  </Modal>
+{/if}

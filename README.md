@@ -1,6 +1,6 @@
 # CRM系统（报价 / 合同 / 送货单）
 
-> 当前版本：**v1.83.0**（2026-12-09）
+> 当前版本：**v1.84.0**（2026-12-09）
 >
 > 系统名称就是 **CRM系统**：侧栏、登录页、安装向导的默认名称都是它，装好后可在「设置 → 系统信息」里改名。
 > 仓库名、镜像名（`centralized-management-system`）、目录名和本文的历史段落仍用 `集中管理系统`，指的是同一套系统。
@@ -287,13 +287,13 @@ npm run dev:next     # 试点包的 vite dev server（改 .svelte 热更新，�
 
 `web/assets/js` 里的文件头部都有提示，直接改会在下次构建时被覆盖。三个单据模板（`web/templates/*.html`）是经典脚本，不是 ES module，它们共用的打印工具在 `web/assets/ts/print-kit.ts`（编译成 `print-kit.js`，挂 `window.PrintKit`）。全部源文件（`core` / `ui` / `shell` / `editor` / `print` / `print-kit` / `preview` / `template-bridge` / `template-editor` 和 `pages/*` 十七个页面）都已纳入类型检查，没有一个文件再挂 `// @ts-nocheck`——`npm run typecheck` 全绿才算改完。
 
-**15 个路由已经换成 Svelte 5 + Vite。** `web-next/` 是独立的构建单元：页面用 runes（`$state` / `$derived` / `$effect`）写，`src/mount.ts` 导出 `mountPage(name, target, ctx, params, onReady)`，`ctx` 由老的 `app.js` 注入（`api` / `state` / 格式化 / 弹窗 / 跳转），两套代码共用同一份登录态和同一个 HTTP 封装，不重复拉配置。
+**17 个路由已经换成 Svelte 5 + Vite。** `web-next/` 是独立的构建单元：页面用 runes（`$state` / `$derived` / `$effect`）写，`src/mount.ts` 导出 `mountPage(name, target, ctx, params, onReady)`，`ctx` 由老的 `app.js` 注入（`api` / `state` / 格式化 / 弹窗 / 跳转），两套代码共用同一份登录态和同一个 HTTP 封装，不重复拉配置。
 
-已迁移：工作台、单据中心、单据详情、客户档案、客户详情、货品库、文件库、仓库打单、回收站、用户管理、系统日志、个人中心、应收回款、成本表列表、成本表编辑。
+已迁移：工作台、单据中心、单据详情、客户档案、客户详情、货品库、文件库、仓库打单、回收站、用户管理、系统日志、个人中心、应收回款、成本表列表、成本表编辑、系统设置、文件盖章。
 
 产物分两块：`/assets/next/pages.js` 是入口（几百字节，只导出 `hasPage` / `mountPage`），每页一个动态 `import`，编译成 `/assets/next/chunks/<页面>.js`，进哪页只下那一页的代码，公共的 Svelte runtime 也被单独拆成 chunk 复用。老路由按页名调用 `mountPage`，加载失败（产物没编、文件坏了、这页还没迁、浏览器太老）自动退回原来的老页面，功能不会挂。切页时老路由调用试点页返回的卸载函数，`$effect` 清理和事件监听都能正常收尾。样式全部复用 `app.css` 里现成的类名，没有另起一套设计系统。
 
-还没迁的：新建 / 编辑单据、打印页、文件盖章、系统设置、安装向导（这几页都在 390–930 行，交互最重，按同样的方式逐页搬）。
+还没迁的：新建 / 编辑单据、打印页、安装向导（这三页交互最重，按同样的方式逐页搬）。文件盖章的章图处理与盖章弹窗不重写，Svelte 页通过动态 import 直接调用老模块，两边共用同一个 `state` 与 `api`。
 
 ---
 
@@ -440,6 +440,7 @@ npm run dev:next     # 试点包的 vite dev server（改 .svelte 热更新，�
 | 版本 | 日期 | 内容 |
 |---|---|---|
 | v1.80.0 | 2026-12-09 | 引入 Svelte 5 + Vite + TypeScript 试点：工作台改由 web-next 构建，runes 写法、编译产物入库、部署仍然零构建；老路由动态挂载并带失败回退，视觉与 v1.79.2 完全一致 |
+| v1.84.0 | 2026-12-09 | Svelte 迁到 17 个路由：系统设置与文件盖章。设置页七张卡（系统信息 / 版本更新 / 公司抬头 / 旧数据导入 / 账号与版本说明 / 数据备份 / 关于）逐项还原——Logo 上传与清除、免密与密码切换、管理员确认次数、GitHub 更新检查与直接更新（轮询重启后自动刷新）、公司抬头增删改与内置电子章（章图前端去白底裁正方形）、旧工具 JSON 导入、备份状态 / 立即备份 / 备份记录 / 恢复双重确认 / 导出 JSON；版本说明抽成 `lib/changelog.ts` 用 `@html` 渲染。盖章页章库折叠记忆、合同表、重命名、裁剪、换图、单章与骑缝章全部保留，章图处理与盖章弹窗（pdf.js 实时预览 + 拖拽摆章）不重写，Svelte 页动态 import 老模块共用同一 `state` / `api` |
 | v1.83.0 | 2026-12-09 | Svelte 迁到 15 个路由：成本表列表与编辑页。编辑页把老版自绘的联想下拉改写成组件内 fixed 浮层（型号与客户共用，键盘上下 / 回车 / Esc + 滚动关闭），参考价轮播、税点联动、加点方案、货品库回写、导出 Excel、生成报价单逐步还原；表格输入全部走 runes，不再手工 renderRows |
 | v1.82.0 | 2026-12-09 | Svelte 迁到 13 个页面：新增个人中心（头像上传 / 编辑资料 / 开单默认值 / 字号密度 / 登录落地页 / 皮肤配色 / 我的文件）与应收·回款（四张统计卡、应收台账与回款记录双 tab、新增应收 / 记回款 / 从合同导入三个弹窗、回款自动与手动冲抵）；老 ctx 扩出 today / skins / applySkin / applyUi / uiFonts / uiDensities / uiLandings / refreshUserBox / logout，弹窗走公共 Modal |
 | v1.81.0 | 2026-12-09 | Svelte 试点铺开到 11 个页面（单据中心 / 单据详情 / 客户档案 / 客户详情 / 货品库 / 文件库 / 仓库打单 / 回收站 / 用户管理 / 系统日志 + 工作台）：`mountPage` 按名字动态挂载、每页拆独立 chunk，新增公共 `PageHead.svelte` / `Modal.svelte`；视觉与 v1.80.0 逐页比对一致，失败仍自动回退老页面 |

@@ -930,4 +930,6 @@ function stampForm(doc, mode, stamps) {
   };
 }
 
-export { pageStamps };
+/* Svelte 版文件盖章页复用这里的重活：章图去白底、裁剪弹窗、盖章弹窗（pdf.js 实时预览 + 拖拽摆章）。
+   两边跑在同一个页面里，动态 import 拿到的就是这一份模块，state / api 也是同一个。 */
+export { pageStamps, cropForm, stampForm, prepareStamp, uploadStamps };
