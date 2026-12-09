@@ -190,6 +190,8 @@ table.items td.rowSel input[type=checkbox]:focus{background:transparent}
 .page .ttl{position:absolute;white-space:nowrap;font-weight:700}
 .pgShift{position:absolute;left:0;top:0;width:100%;height:100%}
 .page .kv{position:absolute;white-space:nowrap}
+/* 表头字段名（制单人 / 录单日期 / 单据编号 …）统一加粗，黑体保证打印出来也是粗的 */
+.page .kv.kvl{font-weight:700;font-family:"SimHei","黑体",sans-serif}
 .page .sig{position:absolute;white-space:nowrap}
 .page table{border-collapse:collapse;table-layout:fixed;position:absolute}
 .page table th,.page table td{border:1px solid #000;padding:0;overflow:hidden}
@@ -2275,7 +2277,7 @@ function pageHTML(page, idx, total, P){
       else if(ci===1) maxW = lx[2]-vl-3;
       else maxW = xs[xs.length-1]-vl-3;
       const f = val? fitText(val,maxW,fInfo):null;
-      headHTML += `<div class="kv" style="left:${lx[ci]}pt;top:${P.infoBaselines[ri]-fInfo*0.86}pt;font-size:${fInfo}pt;line-height:1;white-space:pre">${esc(label)}</div>`;
+      headHTML += `<div class="kv kvl" style="left:${lx[ci]}pt;top:${P.infoBaselines[ri]-fInfo*0.86}pt;font-size:${fInfo}pt;line-height:1;white-space:pre">${esc(label)}</div>`;
       if(f) headHTML += `<div class="kv" style="left:${vl}pt;top:${P.infoBaselines[ri]-f.size*0.86}pt;font-size:${f.size}pt;line-height:1;${f.clipped?'max-width:'+maxW+'pt;overflow:hidden':''}">${esc(f.text)}</div>`;
     });
   });
