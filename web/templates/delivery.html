@@ -2894,19 +2894,24 @@ function exportExcel(){
 }
 
 /* 真正调起浏览器打印：把「客户+送货单+编号」临时当作页面标题，
-   打印面板里的默认文件名就是这个标题；打完立刻恢复原标题（顶栏/版本号不受影响） */
+   打印面板里的默认文件名就是这个标题；打完立刻恢复原标题（顶栏/版本号不受影响）。
+   注意：模板跑在系统里的 iframe 中，window.print() 打印的是最外层文档，
+   Chrome 取的文件名也来自最外层 title，所以顶层标题得一起换。 */
 function doPrintNow(){
   ensureNo(); renderPrint();
-  const oldTitle = document.title;
+  const name = printFileName();
+  const docs = [document];
+  try{ if(window.top && window.top.document && window.top.document !== document) docs.push(window.top.document); }catch(e){}
+  const olds = docs.map(d=>{ try{ return d.title; }catch(e){ return ''; } });
   let timer = null;
   const restore = ()=>{
-    document.title = oldTitle;
+    docs.forEach((d,i)=>{ try{ d.title = olds[i]; }catch(e){} });
     window.removeEventListener('afterprint', restore);
     if(timer){ clearTimeout(timer); timer = null; }
   };
-  timer = setTimeout(restore, 30000);
+  timer = setTimeout(restore, 120000);
   window.addEventListener('afterprint', restore);
-  document.title = printFileName();
+  docs.forEach(d=>{ try{ d.title = name; }catch(e){} });
   try{ window.print(); }
   catch(e){ restore(); toast('调不出打印面板，请点浏览器菜单里的「打印」'); }
 }

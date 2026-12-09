@@ -1714,11 +1714,22 @@ function buildPrintRoot() {
 }
 function doPrintNow() {
   buildPrintRoot();
-  const old = document.title;
-  document.title = printFileName();
+  const name = printFileName();
+  /* 模板在 iframe 里跑，window.print() 打的是最外层文档，PDF 文件名取最外层 title */
+  const docs = [document];
+  try { if (window.top && window.top.document && window.top.document !== document) docs.push(window.top.document); } catch (e) {}
+  const olds = docs.map(d => { try { return d.title; } catch (e) { return ''; } });
+  let timer = null;
+  const restore = () => {
+    docs.forEach((d, i) => { try { d.title = olds[i]; } catch (e) {} });
+    window.removeEventListener('afterprint', restore);
+    if (timer) { clearTimeout(timer); timer = null; }
+  };
+  timer = setTimeout(restore, 120000);
+  window.addEventListener('afterprint', restore);
+  docs.forEach(d => { try { d.title = name; } catch (e) {} });
   setTimeout(() => {
     window.print();
-    setTimeout(() => { document.title = old; }, 500);
   }, 80);
 }
 function startPrint() {
