@@ -2309,7 +2309,6 @@ function pageHTML(page, idx, total, P){
       }
       let align='center';
       if(k==='code') align='left';
-      if(k==='qty') align='right';
       const txt = it[k]||'';
       const f = txt? fitText(txt, cw-4.8, fItem):null;
       tds += `<td style="height:${r.h}pt;padding:0 2.4pt;text-align:${align};font-size:${f?f.size:fItem}pt"><span class="c" style="text-align:${align}">${f?esc(f.text):''}</span></td>`;
