@@ -612,7 +612,7 @@ function defState() {
     taxRate: 13,
     cust: { name: '', addr: '', rep: '', phone: '' },
     self: { name: (COMPANIES[CO_DEFAULT] || {}).name || '', addr: (COMPANIES[CO_DEFAULT] || {}).addr || '', rep: (COMPANIES[CO_DEFAULT] || {}).rep || '', phone: (COMPANIES[CO_DEFAULT] || {}).phone || '' },
-    items: [blankItem(), blankItem(), blankItem()],
+    items: [blankItem()],
     terms: JSON.parse(JSON.stringify(DEFAULT_TERMS)),
     termNumbered: false,
     remark: '',
@@ -653,7 +653,7 @@ function normalizeState(raw) {
   s.stamp = Object.assign({}, d.stamp, (raw && raw.stamp) || {});
   s.meta = Object.assign({}, d.meta, (raw && raw.meta) || {});
   if (!Array.isArray(s.terms) || !s.terms.length) s.terms = JSON.parse(JSON.stringify(DEFAULT_TERMS));
-  if (!Array.isArray(s.items) || !s.items.length) s.items = [blankItem(), blankItem(), blankItem()];
+  if (!Array.isArray(s.items) || !s.items.length) s.items = [blankItem()];
   if (!Array.isArray(s.cols) || s.cols.length !== 5) s.cols = d.cols.slice();
   /* 旧主体键（anch）与已删除的公司抬头，回落到当前第一家 */
   if (s.company === 'anch') s.company = 'ac';
@@ -1007,7 +1007,10 @@ function pruneTail() {
 }
 function focusCell(i, f) {
   const el = $('#editItems input[data-i="' + i + '"][data-f="' + f + '"]');
-  if (el) { el.focus(); el.select && el.select(); }
+  if (!el) return;
+  el.focus();
+  /* 光标放到末尾，别整格全选——自动补行重绘后还要接着打字 */
+  try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) {}
 }
 
 $('#editItems').addEventListener('input', e => {
@@ -1025,6 +1028,19 @@ $('#editItems').addEventListener('input', e => {
   const tr = inp.closest('tr');
   const amtTd = tr.querySelector('td.amt');
   if (amtTd) amtTd.innerHTML = amtCellHtml(st.items[i]);
+  /* 填到最后一行（编辑区末尾那一行空白）时自动再补一行空白，接着往下填 */
+  if (i === st.items.length - 1 && String(inp.value).trim() !== '') {
+    st.items.push(blankItem());
+    renderEdit();
+    focusCell(i, f);
+    updateSum(); render(); autoSave();
+    /* 重绘后原输入框已换掉，型号联想要重新挂到新格子上 */
+    if (f === 'spec') {
+      const again = $('#editItems input[data-i="' + i + '"][data-f="spec"]');
+      if (again) specShow(again);
+    }
+    return;
+  }
   updateSum(); render(); autoSave();
   if (f === 'spec') specShow(inp);
 });
@@ -1114,14 +1130,21 @@ $('#editItems').addEventListener('paste', e => {
   const lines = txt.split(/\r?\n/).filter(r => r.trim() !== '');
   const rows = lines.map(r => (r.indexOf('\t') >= 0 ? r.split('\t') : r.split(',')));
   const start = +inp.dataset.i;
+  /* 从光标所在那一列开始往右套，粘到「数量」格就只填数量往后的列 */
+  const cols = ['name', 'spec', 'qty', 'price'];
+  const c0 = Math.max(0, cols.indexOf(inp.dataset.f));
   rows.forEach((r, k) => {
     const idx = start + k;
     while (idx >= st.items.length) st.items.push(blankItem());
     const it = st.items[idx];
-    if (r[0] != null) it.name = String(r[0]).trim();
-    if (r[1] != null) it.spec = String(r[1]).trim();
-    if (r[2] != null) it.qty = String(r[2]).trim();
-    if (r[3] != null) it.price = String(r[3]).trim();
+    r.forEach((v, c) => {
+      const col = cols[c0 + c];
+      if (!col) return;
+      let val = String(v).replace(/^["']|["']$/g, '').trim();
+      if (col === 'qty' || col === 'price') val = val.replace(/[￥¥,\s]/g, '');
+      it[col] = val;
+      if (col === 'price' && val !== '' && it.ref) delete it.ref;
+    });
   });
   pruneTail(); renderEdit(); render(); autoSave();
   toast('已批量填入 ' + rows.length + ' 行');

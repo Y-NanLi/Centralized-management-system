@@ -1031,6 +1031,8 @@ function showOpts(){
 function visibleCols(){ return UI.cols.filter(c=>c.on); }
 
 function renderItems(){
+  /* 编辑区末尾始终留 1 行空白：方便接着往下填；这行没有内容，打印时会被过滤掉 */
+  if(!model.items.length || itemHasData(model.items[model.items.length-1])) model.items.push(blankItem());
   const vis = visibleCols();
   // 编辑区把「规格型号」适当加宽，方便看清长规格；打印仍按列设置的比例
   const sw = c => c.k==='spec'? c.w*1.8 : c.w;
@@ -1069,6 +1071,13 @@ function renderItems(){
       if(k==='qty') updateTotal();
       if(k==='spec') specPopShow(e.target);   // 只有规格型号格给推荐
       refresh();
+      /* 填到编辑区最后一行：自动再补一行空白，接着往下一行填 */
+      if(i === model.items.length-1 && String(e.target.value).trim() !== ''){
+        model.items.push(blankItem());
+        renderItems(); refresh();
+        const again=document.querySelector(`.cellInput[data-i="${i}"][data-k="${k}"]`);
+        if(again){ again.focus(); try{ again.setSelectionRange(again.value.length,again.value.length); }catch(_){} }
+      }
     });
     inp.addEventListener('focus', e=>{
       if(e.target.dataset.k === 'spec') specPopShow(e.target);
@@ -1177,15 +1186,13 @@ function commitColWidths(){
   renderItems(); refresh(); saveSettings();
   toast('列宽已更新，打印预览同步调整');
 }
+/* 回车：往下跳一行同一列（和报价单一致）；已在末行就自动补一行再跳 */
 function focusNext(el){
   const i=+el.dataset.i, k=el.dataset.k;
-  const keys = visibleCols().filter(c=>c.k!=='seq').map(c=>c.k);
-  const ki=keys.indexOf(k);
-  let target;
-  if(ki<keys.length-1) target=$(`.cellInput[data-i="${i}"][data-k="${keys[ki+1]}"]`);
-  else if(model.items[i+1]) target=$(`.cellInput[data-i="${i+1}"][data-k="${keys[0]}"]`);
-  else { addRow(); target=$(`.cellInput[data-i="${model.items.length-1}"][data-k="${keys[0]}"]`); }
-  if(target){ target.focus(); target.select&&target.select(); }
+  if(!model.items[i+1]){ model.items.push(blankItem()); renderItems(); refresh(); }
+  const target=$(`.cellInput[data-i="${i+1}"][data-k="${k}"]`)
+            || $(`.cellInput[data-i="${i+1}"][data-k="${firstKey()}"]`);
+  if(target){ target.focus(); try{ target.setSelectionRange(target.value.length,target.value.length); }catch(e){} }
 }
 
 /* ============ 货物明细记忆库：按「规格型号」带出名称/单位 ============ */
@@ -2091,16 +2098,25 @@ function onPaste(e){
   const text = (e.clipboardData||window.clipboardData).getData('text');
   if(!text || !/\t|\n/.test(text)) return;
   e.preventDefault();
-  const rows = parseTSV(text);
+  const rows = parseTSV(text, ae.dataset ? ae.dataset.k : null);
   if(!rows.length){ toast('没有识别到有效明细'); return; }
   if(model.items.length===1 && !Object.values(model.items[0]).some(v=>String(v).trim())) model.items=[];
-  rows.forEach(r=>model.items.push(r));
+  const at = ae.dataset ? Math.min(+ae.dataset.i, model.items.length) : model.items.length;
+  /* 从光标所在那一行开始填入，替换原有行、不够再往后加 */
+  rows.forEach((r, n) => {
+    const idx = at + n;
+    if(idx < model.items.length) model.items[idx] = r;
+    else model.items.push(r);
+  });
+  if(!model.items.length || itemHasData(model.items[model.items.length-1])) model.items.push(blankItem());
   renderItems(); refresh();
   checkPaste(rows);
 }
-function parseTSV(raw){
+function parseTSV(raw, startKey){
   const lines = String(raw).replace(/\r\n|\r/g,'\n').split('\n').filter(l=>l.trim());
   const out=[];
+  const cols = tsvCols();
+  const c0 = Math.max(0, cols.indexOf(startKey || cols[0]));
   for(const ln of lines){
     let cells = ln.includes('\t') ? ln.split('\t') : ln.split(/\s{2,}/);
     cells = cells.map(c=>c.trim());
@@ -2108,9 +2124,9 @@ function parseTSV(raw){
     if(ln.includes('存货编号') || cells[0]==='序号') continue;
     /* 带序号粘贴：首格是 1~3 位纯数字且下一格像存货编号，就剔掉序号列 */
     if(cells.length>=2 && /^\d{1,3}$/.test(cells[0]) && /^[A-Za-z0-9\-]{4,}$/.test(cells[1])) cells=cells.slice(1);
-    /* 按表格当前显示的列顺序对号入座（以前是固定 8 列顺序，列数和表格不一致就整体错位） */
+    /* 从光标所在那一列开始往右套，列数和表格一致就整行对号入座 */
     const it = blankItem();
-    tsvCols().forEach((k,i2)=>{ it[k] = cells[i2]==null? '': cells[i2]; });
+    cols.slice(c0).forEach((k,i2)=>{ it[k] = cells[i2]==null? '': cells[i2]; });
     if(Object.values(it).some(v=>v)) out.push(it);
   }
   return out;
