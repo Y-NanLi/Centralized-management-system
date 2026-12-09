@@ -144,11 +144,11 @@ table.edit .mvBtn:hover{color:var(--accent)}
 .doc table.meta td{border-bottom:1px solid #000;height:8mm;padding:0 5px;font-size:calc(12.5px * var(--ki));vertical-align:middle;
   white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 .doc table.meta tr:last-child td{border-bottom:0}
-/* 四列固定宽度：左右两半各占 50%，中间竖线正好在正中，标签和内容各自对齐 */
-.doc table.meta td.l1{width:17%;padding-left:4px;white-space:nowrap}
-.doc table.meta td.v1{width:33%}
-.doc table.meta td.l2{width:19%;border-left:1px solid #000;white-space:nowrap}
-.doc table.meta td.v2{width:31%}
+/* 四列：标签只占「刚好放下最长字段名」的宽度（跟着字号缩放），值列各占剩下的一半，竖线落在正中 */
+.doc table.meta td.l1{width:5.7em;padding-left:4px;white-space:nowrap}
+.doc table.meta td.v1{width:calc(50% - 5.7em)}
+.doc table.meta td.l2{width:5.9em;border-left:1px solid #000;white-space:nowrap}
+.doc table.meta td.v2{width:calc(50% - 5.9em)}
 /* 字段名加粗：宋体没有真粗体，统一用黑体，打印/另存 PDF 也是粗的 */
 .doc table.meta td.lb{font-weight:700;font-family:"SimHei","黑体",sans-serif}
 /* 甲乙方名称：宋体没有真正的粗体字重，打印/另存 PDF 时合成的假粗体常常看不出，改用黑体保证导出也是粗的 */
@@ -2392,8 +2392,8 @@ function buildDocx() {
   /* 标题 */
   body += dxPara(dxRun('报 价 单', { hei: 1, b: 1, sz: TITLE_SZ, sp: 120 }), { jc: 'center', before: dxTw(3), after: dxTw(4) });
 
-  /* 信息表：4 列，label 24mm / 值 62mm，合计 172mm */
-  const metaGrid = [dxTw(24), dxTw(62), dxTw(24), dxTw(62)];
+  /* 信息表：4 列，标签只占刚好放下最长字段名的宽度（19/21mm），左右两半各 86mm，导出与预览对齐 */
+  const metaGrid = [dxTw(19), dxTw(67), dxTw(21), dxTw(65)];
   const metaRow = (l1, v1, l2, v2, bold2, bold1) =>
     dxRow(
       dxCell(dxPara(dxRun(l1, { sz: I_SZ, b: 1 })), metaGrid[0]) +
