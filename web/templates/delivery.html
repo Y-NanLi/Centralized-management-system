@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -299,25 +299,25 @@ table.items td.rowSel input[type=checkbox]:focus{background:transparent}
         </div>
         <div class="grid">
           <div class="lbl">公司名称</div>
-          <input class="field span3" id="f_company" placeholder="单位抬头">
+          <input class="field span3" id="f_company" name="shdCompany" autocomplete="off" placeholder="单位抬头">
           <div class="lbl">单据编号</div>
-          <input class="field" id="f_no" placeholder="不填则保存/打印时自动编号">
+          <input class="field" id="f_no" name="shdNo" autocomplete="off" placeholder="不填则保存/打印时自动编号">
           <div class="lbl">录单日期</div>
-          <input class="field" id="f_date" type="date">
+          <input class="field" id="f_date" name="shdDate" autocomplete="off" type="date">
           <div class="lbl">制单人</div>
-          <div class="fw"><input class="field" id="f_maker"  placeholder="点右边＋可存成选项"><button class="optMenu" data-key="maker" title="展开全部候选">▾</button><button class="optAdd" data-key="maker" title="把这一格填的内容存成一个选项">＋</button></div>
+          <div class="fw"><input class="field" id="f_maker" name="shdMaker" autocomplete="off" placeholder="点右边＋可存成选项"><button class="optMenu" data-key="maker" title="展开全部候选">▾</button><button class="optAdd" data-key="maker" title="把这一格填的内容存成一个选项">＋</button></div>
           <div class="lbl">经办人</div>
-          <div class="fw"><input class="field" id="f_agent"  placeholder="点右边＋可存成选项"><button class="optMenu" data-key="agent" title="展开全部候选">▾</button><button class="optAdd" data-key="agent" title="把这一格填的内容存成一个选项">＋</button></div>
+          <div class="fw"><input class="field" id="f_agent" name="shdAgent" autocomplete="off" placeholder="点右边＋可存成选项"><button class="optMenu" data-key="agent" title="展开全部候选">▾</button><button class="optAdd" data-key="agent" title="把这一格填的内容存成一个选项">＋</button></div>
           <div class="lbl">送货人</div>
-          <div class="fw"><input class="field" id="f_shipper"  placeholder="送货人姓名，打印在单据底部"><button class="optMenu" data-key="shipper" title="展开全部候选">▾</button><button class="optAdd" data-key="shipper" title="把这一格填的内容存成一个选项">＋</button></div>
+          <div class="fw"><input class="field" id="f_shipper" name="shdShipper" autocomplete="off" placeholder="送货人姓名，打印在单据底部"><button class="optMenu" data-key="shipper" title="展开全部候选">▾</button><button class="optAdd" data-key="shipper" title="把这一格填的内容存成一个选项">＋</button></div>
           <div class="lbl">部门</div>
-          <div class="fw"><input class="field" id="f_dept"  placeholder="点右边＋可存成选项"><button class="optMenu" data-key="dept" title="展开全部候选">▾</button><button class="optAdd" data-key="dept" title="把这一格填的内容存成一个选项">＋</button></div>
+          <div class="fw"><input class="field" id="f_dept" name="shdDept" autocomplete="off" placeholder="点右边＋可存成选项"><button class="optMenu" data-key="dept" title="展开全部候选">▾</button><button class="optAdd" data-key="dept" title="把这一格填的内容存成一个选项">＋</button></div>
           <div class="lbl">发货仓库</div>
-          <div class="fw"><input class="field" id="f_warehouse"  placeholder="点右边＋可存成选项"><button class="optMenu" data-key="warehouse" title="展开全部候选">▾</button><button class="optAdd" data-key="warehouse" title="把这一格填的内容存成一个选项">＋</button></div>
+          <div class="fw"><input class="field" id="f_warehouse" name="shdWarehouse" autocomplete="off" placeholder="点右边＋可存成选项"><button class="optMenu" data-key="warehouse" title="展开全部候选">▾</button><button class="optAdd" data-key="warehouse" title="把这一格填的内容存成一个选项">＋</button></div>
           <div class="lbl">客户</div>
-          <div class="fw"><input class="field" id="f_customer"  placeholder="点右边＋可存成选项"><button class="optMenu" data-key="customer" title="展开全部候选">▾</button><button class="optAdd" data-key="customer" title="把这一格填的内容存成一个选项">＋</button></div>
+          <div class="fw"><input class="field" id="f_customer" name="shdCustomer" autocomplete="off" placeholder="点右边＋可存成选项"><button class="optMenu" data-key="customer" title="展开全部候选">▾</button><button class="optAdd" data-key="customer" title="把这一格填的内容存成一个选项">＋</button></div>
           <div class="lbl">摘要</div>
-          <input class="field span3" id="f_summary">
+          <input class="field span3" id="f_summary" name="shdSummary" autocomplete="off">
         </div>
         <datalist id="dlMaker"></datalist>
         <datalist id="dlAgent"></datalist>
@@ -656,9 +656,10 @@ function bind(){
   document.querySelectorAll('.optMenu').forEach(b=>{
     b.onclick = (e)=>{ e.stopPropagation(); toggleOptPanel(b.dataset.key, document.getElementById(OPT_FIELD[b.dataset.key])); };
   });
-  /* 候选面板不再跟着光标自动弹出（点一下客户 / 制单人框就弹出来，很挡录入），
-     要看候选时点框右边的「−」按钮手动打开 */
-
+  OPT_KEYS.forEach(k=>{
+    const el = document.getElementById(OPT_FIELD[k]);
+    el.addEventListener('focus', ()=>{ if(optNoFocusOpen) return; openOptPanel(k, el); });
+  });
   document.addEventListener('mousedown', e=>{
     if(!optPanelEl || optPanelEl.style.display !== 'block') return;
     if(optPanelEl.contains(e.target) || e.target.closest('.optMenu') || e.target.closest('.optAdd')) return;
@@ -1059,7 +1060,7 @@ function renderItems(){
       <td class="rowSel"><input type="checkbox" class="rowCheck"></td>
       ${vis.map(c=> c.k==='seq'
         ? `<td class="num">${i+1}</td>`
-        : `<td><input class="cellInput${c.k==='spec'?' specInput':''}" data-i="${i}" data-k="${c.k}"
+        : `<td><input class="cellInput${c.k==='spec'?' specInput':''}" data-i="${i}" data-k="${c.k}" autocomplete="off"
              value="${esc(it[c.k])}" title="${esc(it[c.k])}" ${c.k==='qty'?'style="text-align:right"':''}></td>`).join('')}
     </tr>`).join('');
 
