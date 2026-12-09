@@ -1,6 +1,6 @@
-﻿# CRM系统（报价 / 合同 / 送货单）
+# CRM系统（报价 / 合同 / 送货单）
 
-> 当前版本：**v1.78.0**（2026-12-09）
+> 当前版本：**v1.79.0**（2026-12-09）
 >
 > 系统名称就是 **CRM系统**：侧栏、登录页、安装向导的默认名称都是它，装好后可在「设置 → 系统信息」里改名。
 > 仓库名、镜像名（`centralized-management-system`）、目录名和本文的历史段落仍用 `集中管理系统`，指的是同一套系统。
@@ -250,12 +250,14 @@ $env:BACKUP_HOUR = "2"                           # 每天几点跑，默认 2 �
 │   ├── index.html
 │   └── assets/
 │       ├── app.css
-│       ├── app.js              入口：登录、游客身份、路由表
-│       └── js/                 core / shell / editor / print / pages/*
+│       ├── ts/                 前端源码（TypeScript）：app / core / shell / editor / print / pages/*
+│       └── js/                 编译产物（原生 ES Module，随仓库提交，部署不用编译）
 ├── data/                  运行时数据（不入库）
 ├── .github/
 │   └── workflows/
 │       └── docker-release.yml 推送版本 tag 自动构建 GHCR 镜像
+├── tsconfig.web.json       前端 TS 编译配置（web/assets/ts → web/assets/js）
+├── tools/build-web.mjs     前端构建脚本：tsc 编译 + 给产物加「勿手改」头注释
 ├── Dockerfile
 ├── docker-compose.yml      源码本地构建版
 ├── docker-compose.ghcr.yml GHCR 拉取 + Watchtower 自动更新版
@@ -265,6 +267,18 @@ $env:BACKUP_HOUR = "2"                           # 每天几点跑，默认 2 �
 ├── docs/系统设计.md        三个旧项目的分析、架构与数据模型说明
 └── docs/部署说明.md        Windows / Docker 部署、更新、迁移与备份
 ```
+
+---
+
+**前端是 TypeScript 写的。** 源码在 `web/assets/ts`（`.ts`），编译产物在 `web/assets/js`（`.js`，跟源码一起入库——客户机和 NAS 上都不需要装 TypeScript，也不需要编译）。改前端请改 `.ts`，然后：
+
+```bash
+npm install          # 只在第一次，装 typescript（devDependency，Docker 镜像不装）
+npm run build:web    # 编译到 web/assets/js，并给每个产物加「编译生成、勿手改」的注释
+npm run typecheck    # 只做类型检查，不写文件
+```
+
+`web/assets/js` 里的文件头部都有提示，直接改会在下次构建时被覆盖。当前 `core` / `ui` / `shell` 和客户档案、货品库、文件库、单据列表、用户管理、系统日志、回收站、应收回款这些列表页已经带类型；`editor` / `print` / `template-bridge` / `template-editor` / `cost` / `settings` / `stamps` / `profile` / `setup` / `warehouse` 十个文件暂时挂 `// @ts-nocheck`，只做转译不做检查，后续逐个摘掉。
 
 ---
 
@@ -410,6 +424,7 @@ $env:BACKUP_HOUR = "2"                           # 每天几点跑，默认 2 �
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| v1.79.0 | 2026-12-09 | 前端迁到 TypeScript：源码 web/assets/ts，tsc 编译到 web/assets/js（产物入库，部署不用编译），新增 build:web / typecheck；core、ui、shell 与八个列表页带类型 |
 | v1.78.0 | 2026-12-09 | 前端抽公共组件 ui.js（页面头 / 数据表 / 空态 / 工具条 / 卡片），九个列表页改为调用组件，样式不变 |
 | v1.77.0 | 2026-12-09 | 单据顶栏加「自动保存」开关（报价 / 合同 / 送货单共用，默认关；关＝不存草稿、刷新即新单） |
 | v1.76.9 | 2026-12-09 | 修另存 PDF 文件名不自动：打印时连最外层页面标题一起换成「客户+类型+编号」，打完恢复（报价 / 合同 / 送货单） |

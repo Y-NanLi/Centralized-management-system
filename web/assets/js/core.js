@@ -1,294 +1,319 @@
+/* 由 web/assets/ts 编译生成，请改 .ts 源码后执行 npm run build:web，不要直接改本文件 */
 /* 集中管理系统 · 核心状态与工具 */
 const state = {
-  token: localStorage.getItem('token') || '',
-  user: null,
-  meta: null,
-  brand: null,
-  companies: [],
-  customers: [],
-  products: [],
-  stamps: [],
-  onUnauthorized: null,
-  onLogout: null,
-  onRerender: null,
-  owners: [],
+    token: localStorage.getItem('token') || '',
+    user: null,
+    meta: null,
+    brand: null,
+    companies: [],
+    customers: [],
+    products: [],
+    stamps: [],
+    onUnauthorized: null,
+    onLogout: null,
+    onRerender: null,
+    owners: [],
 };
-
 const app = document.getElementById('app');
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n) => (Number(n) || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const qtyFmt = (n) => (Number.isFinite(Number(n)) ? Number(n).toLocaleString('zh-CN') : esc(n));
 const today = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 const typeLabel = (t) => ({ quote: '报价单', contract: '销售合同', delivery: '送货单' }[t] || t);
 const statusLabel = (t, s) => {
-  const list = (state.meta && state.meta.statuses && state.meta.statuses[t]) || [];
-  return (list.find((x) => x.key === s) || {}).label || s;
+    const list = (state.meta && state.meta.statuses && state.meta.statuses[t]) || [];
+    return (list.find((x) => x.key === s) || {}).label || s;
 };
 const roleLabel = (r) => ({ admin: '管理员', sales: '业务员', warehouse: '仓库', guest: '游客' }[r] || r);
-
 /* 打印 / 另存 PDF 的默认文件名：客户名 + 类型 + 单号，如「新安电器合同JXT-20261130001」 */
 const docFileShort = { quote: '报价单', contract: '合同', delivery: '送货单' };
 function docFileName(type, customer, no) {
-  const raw = String(customer || '').trim() + (docFileShort[type] || '') + String(no || '').trim();
-  const safe = raw.replace(/[\\/:*?"<>|]/g, '').trim().slice(0, 100);
-  return safe || (docFileShort[type] || '单据');
+    const raw = String(customer || '').trim() + (docFileShort[type] || '') + String(no || '').trim();
+    const safe = raw.replace(/[\\/:*?"<>|]/g, '').trim().slice(0, 100);
+    return safe || (docFileShort[type] || '单据');
 }
 /* 临时把页面标题换成单据文件名，打印面板的「另存为 PDF」就会默认用这个名字 */
 function withDocFileTitle(name, fn) {
-  const old = document.title;
-  const restore = () => { setTimeout(() => { document.title = old; }, 800); };
-  document.title = name || old;
-  window.addEventListener('afterprint', restore, { once: true });
-  try { fn(); } finally { setTimeout(restore, 8000); }
+    const old = document.title;
+    const restore = () => { setTimeout(() => { document.title = old; }, 800); };
+    document.title = name || old;
+    window.addEventListener('afterprint', restore, { once: true });
+    try {
+        fn();
+    }
+    finally {
+        setTimeout(restore, 8000);
+    }
 }
-
 function fileUrl(id) {
-  return `/api/files/${id}/raw${state.token ? '?token=' + encodeURIComponent(state.token) : ''}`;
+    return `/api/files/${id}/raw${state.token ? '?token=' + encodeURIComponent(state.token) : ''}`;
 }
-
 /* 头像地址：带 token（<img> 发不出 Authorization 头）+ 头像文件名做版本号，换图立刻生效 */
 function avatarUrl(id, ver) {
-  if (!id) return '';
-  const q = new URLSearchParams();
-  if (state.token) q.set('token', state.token);
-  if (ver) q.set('v', String(ver));
-  return `/api/users/${id}/avatar${q.toString() ? '?' + q.toString() : ''}`;
+    if (!id)
+        return '';
+    const q = new URLSearchParams();
+    if (state.token)
+        q.set('token', state.token);
+    if (ver)
+        q.set('v', String(ver));
+    return `/api/users/${id}/avatar${q.toString() ? '?' + q.toString() : ''}`;
 }
-
 async function fileDataUrl(id) {
-  const res = await fetch(fileUrl(id));
-  if (!res.ok) throw new Error('章图读取失败');
-  const blob = await res.blob();
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result || ''));
-    r.onerror = () => reject(new Error('章图读取失败'));
-    r.readAsDataURL(blob);
-  });
+    const res = await fetch(fileUrl(id));
+    if (!res.ok)
+        throw new Error('章图读取失败');
+    const blob = await res.blob();
+    return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result || ''));
+        r.onerror = () => reject(new Error('章图读取失败'));
+        r.readAsDataURL(blob);
+    });
 }
-
 async function api(path, opts = {}) {
-  const headers = { ...(opts.headers || {}) };
-  if (state.token) headers.Authorization = 'Bearer ' + state.token;
-  let body = opts.body;
-  if (body && !(body instanceof FormData)) {
-    headers['Content-Type'] = 'application/json';
-    body = JSON.stringify(body);
-  }
-  /* 可选超时：服务被挂起时别让界面永远转圈 */
-  let timer = null;
-  let signal;
-  if (opts.timeout) {
-    const ctrl = new AbortController();
-    signal = ctrl.signal;
-    timer = setTimeout(() => ctrl.abort(), opts.timeout);
-  }
-  let res;
-  try {
-    res = await fetch('/api' + path, { method: opts.method || 'GET', headers, body, signal });
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
-  const ct = res.headers.get('content-type') || '';
-  if (!ct.includes('application/json')) {
-    if (!res.ok) throw new Error('请求失败 ' + res.status);
-    return res;
-  }
-  const j = await res.json();
-  if (!j.ok) {
-    if (res.status === 401 && !['/auth/me', '/auth/login', '/auth/login/confirm', '/auth/register', '/auth/guest'].includes(path) && state.onUnauthorized) state.onUnauthorized();
-    throw new Error(j.error || '请求失败');
-  }
-  return j.data;
+    const headers = { ...(opts.headers || {}) };
+    if (state.token)
+        headers.Authorization = 'Bearer ' + state.token;
+    let body = opts.body;
+    if (body && !(body instanceof FormData)) {
+        headers['Content-Type'] = 'application/json';
+        body = JSON.stringify(body);
+    }
+    /* 可选超时：服务被挂起时别让界面永远转圈 */
+    let timer = null;
+    let signal;
+    if (opts.timeout) {
+        const ctrl = new AbortController();
+        signal = ctrl.signal;
+        timer = setTimeout(() => ctrl.abort(), opts.timeout);
+    }
+    let res;
+    try {
+        res = await fetch('/api' + path, { method: opts.method || 'GET', headers, body, signal });
+    }
+    finally {
+        if (timer)
+            clearTimeout(timer);
+    }
+    const ct = res.headers.get('content-type') || '';
+    if (!ct.includes('application/json')) {
+        if (!res.ok)
+            throw new Error('请求失败 ' + res.status);
+        return res;
+    }
+    const j = await res.json();
+    if (!j.ok) {
+        if (res.status === 401 && !['/auth/me', '/auth/login', '/auth/login/confirm', '/auth/register', '/auth/guest'].includes(path) && state.onUnauthorized)
+            state.onUnauthorized();
+        throw new Error(j.error || '请求失败');
+    }
+    return j.data;
 }
-
 /* ---------------- 基础 UI ---------------- */
 let toastTimer = null;
-function toast(msg, isErr) {
-  let el = document.querySelector('.toast');
-  if (!el) { el = document.createElement('div'); el.className = 'toast'; document.body.appendChild(el); }
-  el.textContent = msg;
-  el.classList.toggle('err', !!isErr);
-  el.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+function toast(msg, isErr = false) {
+    let el = document.querySelector('.toast');
+    if (!el) {
+        el = document.createElement('div');
+        el.className = 'toast';
+        document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.classList.toggle('err', !!isErr);
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
 }
-
-function modal({ title, body, footer, wide }) {
-  const ov = document.createElement('div');
-  ov.className = 'overlay';
-  ov.innerHTML = `<div class="modal ${wide ? 'wide' : ''}">
+function modal({ title = '', body = '', footer = '', wide = false }) {
+    const ov = document.createElement('div');
+    ov.className = 'overlay';
+    ov.innerHTML = `<div class="modal ${wide ? 'wide' : ''}">
       <div class="m-head"><h3>${esc(title)}</h3><div class="x" data-close>×</div></div>
       <div class="m-body">${body}</div>
       <div class="m-foot">${footer || '<button class="btn" data-close>关闭</button>'}</div>
     </div>`;
-  document.body.appendChild(ov);
-  const close = () => ov.remove();
-  ov.addEventListener('click', (e) => { if (e.target === ov || e.target.hasAttribute('data-close')) close(); });
-  return { root: ov, close };
+    document.body.appendChild(ov);
+    const close = () => ov.remove();
+    ov.addEventListener('click', (e) => { if (e.target === ov || e.target.hasAttribute('data-close'))
+        close(); });
+    return { root: ov, close };
 }
-
 function confirmBox(text, okText = '确定') {
-  return new Promise((resolve) => {
-    const m = modal({
-      title: '请确认',
-      body: `<p style="margin:6px 0 10px">${esc(text)}</p>`,
-      footer: `<button class="btn" data-close>取消</button><button class="btn danger" id="okBtn">${esc(okText)}</button>`,
+    return new Promise((resolve) => {
+        const m = modal({
+            title: '请确认',
+            body: `<p style="margin:6px 0 10px">${esc(text)}</p>`,
+            footer: `<button class="btn" data-close>取消</button><button class="btn danger" id="okBtn">${esc(okText)}</button>`,
+        });
+        m.root.querySelector('#okBtn').onclick = () => { m.close(); resolve(true); };
+        m.root.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => resolve(false)));
     });
-    m.root.querySelector('#okBtn').onclick = () => { m.close(); resolve(true); };
-    m.root.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => resolve(false)));
-  });
 }
-
 /* 游客点到「登录账号才有」的功能：统一弹这个提示，不静默失败也不直接跳走 */
 function needLogin(feature) {
-  const m = modal({
-    title: '需要登录账户',
-    body: `<p style="margin:4px 0 10px"><b>${esc(feature || '该功能')}</b>只对登录账号开放，游客身份暂时用不了。</p>
+    const m = modal({
+        title: '需要登录账户',
+        body: `<p style="margin:4px 0 10px"><b>${esc(feature || '该功能')}</b>只对登录账号开放，游客身份暂时用不了。</p>
       <p style="margin:0;color:#6b7280;line-height:1.8">工作台、单据、客户、货品和文件照常能用。登录或注册后，这台浏览器里已经做的数据会自动并进你的账号，不会丢。</p>`,
-    footer: '<button class="btn" data-close>先看看别的</button><a class="btn primary" id="gotoLogin" href="#/login">去登录 / 注册</a>',
-  });
-  const go = m.root.querySelector('#gotoLogin');
-  if (go) go.addEventListener('click', () => m.close());
-  return m;
+        footer: '<button class="btn" data-close>先看看别的</button><a class="btn primary" id="gotoLogin" href="#/login">去登录 / 注册</a>',
+    });
+    const go = m.root.querySelector('#gotoLogin');
+    if (go)
+        go.addEventListener('click', () => m.close());
+    return m;
 }
-
 /* 请求序号，避免旧请求覆盖新页面 */
 export let seq = 0;
 export function nextSeq() { return ++seq; }
-
 /* ---------------- 人民币大写 ---------------- */
 function cnyUpper(n) {
-  const amount = Math.round((Number(n) || 0) * 100) / 100;
-  if (!amount) return '零元整';
-  const negative = amount < 0;
-  let abs = Math.abs(amount);
-  const fraction = ['角', '分'];
-  const digit = ['零', '壹', '贰', '叁', '肆', '伍', '陆', '柒', '捌', '玖'];
-  const unit = [['元', '万', '亿', '兆'], ['', '拾', '佰', '仟']];
-  let s = '';
-  for (let i = 0; i < fraction.length; i++) s += (digit[Math.floor(abs * 10 * Math.pow(10, i)) % 10] + fraction[i]).replace(/零./, '');
-  s = s || '整';
-  abs = Math.floor(abs);
-  for (let i = 0; i < unit[0].length && abs > 0; i++) {
-    let p = '';
-    for (let j = 0; j < unit[1].length && abs > 0; j++) { p = digit[abs % 10] + unit[1][j] + p; abs = Math.floor(abs / 10); }
-    s = p.replace(/(零.)*零$/, '').replace(/^$/, '零') + unit[0][i] + s;
-  }
-  return (negative ? '负' : '') + s.replace(/(零.)*零元/, '元').replace(/(零.)+/g, '零').replace(/^整$/, '零元整');
+    const amount = Math.round((Number(n) || 0) * 100) / 100;
+    if (!amount)
+        return '零元整';
+    const negative = amount < 0;
+    let abs = Math.abs(amount);
+    const fraction = ['角', '分'];
+    const digit = ['零', '壹', '贰', '叁', '肆', '伍', '陆', '柒', '捌', '玖'];
+    const unit = [['元', '万', '亿', '兆'], ['', '拾', '佰', '仟']];
+    let s = '';
+    for (let i = 0; i < fraction.length; i++)
+        s += (digit[Math.floor(abs * 10 * Math.pow(10, i)) % 10] + fraction[i]).replace(/零./, '');
+    s = s || '整';
+    abs = Math.floor(abs);
+    for (let i = 0; i < unit[0].length && abs > 0; i++) {
+        let p = '';
+        for (let j = 0; j < unit[1].length && abs > 0; j++) {
+            p = digit[abs % 10] + unit[1][j] + p;
+            abs = Math.floor(abs / 10);
+        }
+        s = p.replace(/(零.)*零$/, '').replace(/^$/, '零') + unit[0][i] + s;
+    }
+    return (negative ? '负' : '') + s.replace(/(零.)*零元/, '元').replace(/(零.)+/g, '零').replace(/^整$/, '零元整');
 }
-
-
 /* ---------------- 皮肤配色 ---------------- */
 /* 5 套皮肤，只换「点缀色」：主按钮、导航选中、链接、卡片标题竖条、KPI 色条、背景光斑。
    颜色值定义在 app.css 的 html[data-skin="xxx"] 里，这里只管切换和记本地缓存。 */
 const SKINS = [
-  { key: 'blue', label: '静谧蓝', dot: '#2f6fd0', desc: '默认，偏冷静的商务蓝' },
-  { key: 'pink', label: '樱花粉', dot: '#e04b86', desc: '柔和一点的粉，适合日常录单' },
-  { key: 'yellow', label: '暖阳金', dot: '#d99a10', desc: '偏暖的金黄，白天看屏幕更松弛' },
-  { key: 'green', label: '竹青绿', dot: '#1f9c6a', desc: '清爽的绿，长时间核单不累眼' },
-  { key: 'purple', label: '暮光紫', dot: '#8b5cf6', desc: '稳重的紫，偏设计感' },
+    { key: 'blue', label: '静谧蓝', dot: '#2f6fd0', desc: '默认，偏冷静的商务蓝' },
+    { key: 'pink', label: '樱花粉', dot: '#e04b86', desc: '柔和一点的粉，适合日常录单' },
+    { key: 'yellow', label: '暖阳金', dot: '#d99a10', desc: '偏暖的金黄，白天看屏幕更松弛' },
+    { key: 'green', label: '竹青绿', dot: '#1f9c6a', desc: '清爽的绿，长时间核单不累眼' },
+    { key: 'purple', label: '暮光紫', dot: '#8b5cf6', desc: '稳重的紫，偏设计感' },
 ];
 const SKIN_KEY = 'crm_skin';
 const isSkin = (v) => SKINS.some((s) => s.key === v);
 /* 切皮肤：只改根节点属性，CSS 变量会跟着变；同时写 localStorage，刷新瞬间不会先闪一下蓝 */
 function applySkin(skin) {
-  const k = isSkin(skin) ? skin : 'blue';
-  document.documentElement.setAttribute('data-skin', k);
-  try { localStorage.setItem(SKIN_KEY, k); } catch { /* 隐私模式忽略 */ }
-  return k;
+    const k = isSkin(skin) ? skin : 'blue';
+    document.documentElement.setAttribute('data-skin', k);
+    try {
+        localStorage.setItem(SKIN_KEY, k);
+    }
+    catch { /* 隐私模式忽略 */ }
+    return k;
 }
 applySkin(localStorage.getItem(SKIN_KEY));
-
 /* ---------------- 界面偏好：字号 / 表格密度 / 默认落地页 ---------------- */
 const UI_FONTS = [
-  { key: 'normal', label: '标准', desc: '默认大小' },
-  { key: 'large', label: '大字', desc: '整体放大一档，投影和远看更清楚' },
+    { key: 'normal', label: '标准', desc: '默认大小' },
+    { key: 'large', label: '大字', desc: '整体放大一档，投影和远看更清楚' },
 ];
 const UI_DENSITIES = [
-  { key: 'normal', label: '舒适', desc: '默认行高' },
-  { key: 'compact', label: '紧凑', desc: '表格更密，一屏多看几行' },
+    { key: 'normal', label: '舒适', desc: '默认行高' },
+    { key: 'compact', label: '紧凑', desc: '表格更密，一屏多看几行' },
 ];
 const UI_LANDINGS = [
-  { key: '', label: '按身份默认', desc: '仓库落仓库打单，其他落工作台' },
-  { key: '/dashboard', label: '工作台', desc: '先看数据和待跟进' },
-  { key: '/docs', label: '单据列表', desc: '直接进单据中心' },
-  { key: '/customers', label: '客户档案', desc: '常维护客户就用这个' },
-  { key: '/files', label: '文件库', desc: '常传附件就用这个' },
+    { key: '', label: '按身份默认', desc: '仓库落仓库打单，其他落工作台' },
+    { key: '/dashboard', label: '工作台', desc: '先看数据和待跟进' },
+    { key: '/docs', label: '单据列表', desc: '直接进单据中心' },
+    { key: '/customers', label: '客户档案', desc: '常维护客户就用这个' },
+    { key: '/files', label: '文件库', desc: '常传附件就用这个' },
 ];
 const UI_KEY = 'crm_ui';
 /* 只改根节点属性，CSS 里按属性给规则；写 localStorage 让刷新瞬间就是用户选的字号 */
 function applyUi(prefs) {
-  const p = prefs || {};
-  const font = p.ui_font === 'large' ? 'large' : 'normal';
-  const density = p.ui_density === 'compact' ? 'compact' : 'normal';
-  document.documentElement.setAttribute('data-font', font);
-  document.documentElement.setAttribute('data-density', density);
-  try { localStorage.setItem(UI_KEY, JSON.stringify({ font, density })); } catch { /* 隐私模式忽略 */ }
-  return { font, density };
+    const p = prefs || {};
+    const font = p.ui_font === 'large' ? 'large' : 'normal';
+    const density = p.ui_density === 'compact' ? 'compact' : 'normal';
+    document.documentElement.setAttribute('data-font', font);
+    document.documentElement.setAttribute('data-density', density);
+    try {
+        localStorage.setItem(UI_KEY, JSON.stringify({ font, density }));
+    }
+    catch { /* 隐私模式忽略 */ }
+    return { font, density };
 }
-try { applyUi(JSON.parse(localStorage.getItem(UI_KEY) || '{}')); } catch { applyUi({}); }
-
+try {
+    applyUi(JSON.parse(localStorage.getItem(UI_KEY) || '{}'));
+}
+catch {
+    applyUi({});
+}
 /* ---------------- 路由解析 ---------------- */
 function parseHash() {
-  const raw = location.hash.replace(/^#/, '') || '/dashboard';
-  const [path, qs] = raw.split('?');
-  return { path, q: new URLSearchParams(qs || '') };
+    const raw = location.hash.replace(/^#/, '') || '/dashboard';
+    const [path, qs] = raw.split('?');
+    return { path, q: new URLSearchParams(qs || '') };
 }
-
 function rerender() {
-  if (state.onRerender) state.onRerender();
-  else location.reload();
+    if (state.onRerender)
+        state.onRerender();
+    else
+        location.reload();
 }
-
 function dt(iso, fallback = '—') {
-  if (!iso) return fallback;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return fallback;
-  return d.toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-');
+    if (!iso)
+        return fallback;
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime()))
+        return fallback;
+    return d.toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-');
 }
-
 /* 今日毒鸡汤卡片：工作台与仓库打单页共用，取不到句子时返回空串 */
 function quoteCard(qt) {
-  if (!qt || !qt.text) return '';
-  return `<div class="quote-card"><div class="q-mark">“</div><div class="q-body"><div class="q-text">${esc(qt.text)}</div></div></div>`;
+    if (!qt || !qt.text)
+        return '';
+    return `<div class="quote-card"><div class="q-mark">“</div><div class="q-body"><div class="q-text">${esc(qt.text)}</div></div></div>`;
 }
-
 /* 单据明细里“参考价”提示：从货品库带出的价格先按参考价灰显。
    单价格用一条轮播在「成本价格 / 参考价格」之间来回滚，
    金额格只留「此金额 N 日未更新」的时效提示（也就是 hover 那句）。 */
 const REF_DAY = 86400000;
 function refPriceTip(it) {
-  if (!it || !it.ref || !it.ref.at) return null;
-  const days = Math.floor((Date.now() - Date.parse(it.ref.at)) / REF_DAY);
-  const stale = Number.isFinite(days) && days >= 3;
-  const cls = !stale ? 'grey' : days >= 15 ? 'red' : days >= 7 ? 'amber' : 'grey';
-  const short = stale ? `此金额${days}日未更新` : '参考价待确认';
-  const title = short + ' · 手填单价才计入合计';
-  const prod = it.ref.pid ? (state.products || []).find((x) => String(x.id) === String(it.ref.pid)) : null;
-  const money = (v) => Number(v).toLocaleString('zh-CN', { maximumFractionDigits: 2 });
-  const cost = prod ? Number(prod.cost) : 0;
-  const price = prod ? Number(prod.price) : Number(it.price);
-  const lines = [
-    '成本价格：' + (cost > 0 ? money(cost) : '未录'),
-    '参考价格：' + (price > 0 ? money(price) : '未录'),
-  ];
-  return { days, stale, cls, short, title, lines };
+    if (!it || !it.ref || !it.ref.at)
+        return null;
+    const days = Math.floor((Date.now() - Date.parse(it.ref.at)) / REF_DAY);
+    const stale = Number.isFinite(days) && days >= 3;
+    const cls = !stale ? 'grey' : days >= 15 ? 'red' : days >= 7 ? 'amber' : 'grey';
+    const short = stale ? `此金额${days}日未更新` : '参考价待确认';
+    const title = short + ' · 手填单价才计入合计';
+    const prod = it.ref.pid ? (state.products || []).find((x) => String(x.id) === String(it.ref.pid)) : null;
+    const money = (v) => Number(v).toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+    const cost = prod ? Number(prod.cost) : 0;
+    const price = prod ? Number(prod.price) : Number(it.price);
+    const lines = [
+        '成本价格：' + (cost > 0 ? money(cost) : '未录'),
+        '参考价格：' + (price > 0 ? money(price) : '未录'),
+    ];
+    return { days, stale, cls, short, title, lines };
 }
 function refPriceTipHtml(it) {
-  const t = refPriceTip(it);
-  if (!t) return null;
-  if (t.lines.length < 2) return `<span class="stale ${t.cls}" title="${esc(t.title)}">${esc(t.lines[0])}</span>`;
-  return `<span class="stale tick ${t.cls}" title="${esc(t.title)}"><span class="tickIn">${t.lines.map((l) => `<i>${esc(l)}</i>`).join('')}</span></span>`;
+    const t = refPriceTip(it);
+    if (!t)
+        return null;
+    if (t.lines.length < 2)
+        return `<span class="stale ${t.cls}" title="${esc(t.title)}">${esc(t.lines[0])}</span>`;
+    return `<span class="stale tick ${t.cls}" title="${esc(t.title)}"><span class="tickIn">${t.lines.map((l) => `<i>${esc(l)}</i>`).join('')}</span></span>`;
 }
 /* 金额格那句「N 日未更新」 */
 function refStaleTipHtml(it) {
-  const t = refPriceTip(it);
-  if (!t) return null;
-  return `<span class="stale ${t.cls}" title="${esc(t.title)}">${esc(t.short)}</span>`;
+    const t = refPriceTip(it);
+    if (!t)
+        return null;
+    return `<span class="stale ${t.cls}" title="${esc(t.title)}">${esc(t.short)}</span>`;
 }
-
 export { state, app, esc, fmt, qtyFmt, today, typeLabel, statusLabel, roleLabel, fileUrl, avatarUrl, fileDataUrl, api, toast, modal, confirmBox, needLogin, cnyUpper, parseHash, rerender, dt, docFileName, withDocFileTitle, quoteCard, refPriceTip, refPriceTipHtml, refStaleTipHtml, SKINS, applySkin, UI_FONTS, UI_DENSITIES, UI_LANDINGS, applyUi };

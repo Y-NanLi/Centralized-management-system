@@ -1,10 +1,11 @@
-﻿/* 系统设置 */
-import { state, api, esc, today, roleLabel, fileUrl, toast, modal, confirmBox, cnyUpper, seq, rerender, dt } from '../core.js';
+/* 由 web/assets/ts 编译生成，请改 .ts 源码后执行 npm run build:web，不要直接改本文件 */
+// @ts-nocheck — 待类型化（本文件仍是原生写法，仅做转译）
+/* 系统设置 */
+import { state, api, esc, today, roleLabel, fileUrl, toast, modal, confirmBox, rerender, dt } from '../core.js';
 import { view } from '../shell.js';
-
 /* ---------------- 设置 ---------------- */
 async function pageSettings(q, my) {
-  const v = view(`<div class="page-head"><div><h2>系统设置</h2><div class="desc">系统信息、公司主体、账号说明、旧数据导入</div></div></div>
+    const v = view(`<div class="page-head"><div><h2>系统设置</h2><div class="desc">系统信息、公司主体、账号说明、旧数据导入</div></div></div>
     <div class="card"><h3>系统信息</h3>
       <div class="card-sub">登录页、侧栏和打印抬头都取这里的名称；安装向导里填过，之后随时能改。</div>
       <div class="grid2">
@@ -87,6 +88,7 @@ async function pageSettings(q, my) {
       <details class="verlog">
         <summary>版本说明（v1.8 起逐条）</summary>
         <div class="tiny" style="margin-top:8px;line-height:1.9">
+      v1.79.0 前端迁到 TypeScript：源码挪到 web/assets/ts，用 tsc 编译成原来的 web/assets/js（产物一起入库，装好后照旧零构建，客户机不用装任何东西）；core / ui / shell 和客户、货品、文件、单据、用户、日志、回收站、应收这些列表页现在有类型检查，改错了编译就报；editor / print / 几个模板脚本和成本表、设置、盖章、个人中心、安装向导暂时只做转译，后续再逐个补类型。
       v1.78.0 前端抽公共组件：页面头、数据表、空态行、工具条、卡片统一放进 web/assets/js/ui.js，客户档案、货品库、文件库、单据列表、用户管理、文件盖章、系统日志、回收站、应收回款九页改成调用组件，页面里重复的 HTML 少了一千多行，样式和交互不变；以后调版式只改一处就全站生效。<br>
       v1.76.0 送货单加了「清空」按钮：只清这张单的客户、摘要和明细，公司抬头、单据类型、制单人 / 部门 / 仓库都保留，日期和编号不动。合同的「清空」挪到「保存」后面，清空范围改成购货方 + 明细 + 备注（供货方、条款、电子章保留），同时换个新编号和当天日期、清掉签章日期，清空后直接保存。新建或清空后明细默认只留 1 行，原来是 3 行。<br>
       v1.77.0 单据顶栏加「自动保存：开 / 关」开关（报价单 / 合同 / 送货单都有，三处共用一个设置）：默认关，关着时不往浏览器存草稿、刷新就是一张新单，也不会弹「恢复草稿」；点开变绿，改动即暂存，刷新或关掉页面后能接着改。手动「保存」不受开关影响。<br>
@@ -285,319 +287,356 @@ async function pageSettings(q, my) {
       <div class="tiny" style="line-height:2">CRM系统 v${esc((state.meta && state.meta.version) || '1.48.1')} · Node.js 22 + SQLite · 数据目录 data/（app.db 与 files/）<br>
       建议每天备份 data 目录；部署到 NAS 用 Docker 挂载 /app/data 即可。</div>
     </div>`, 'settings', '系统设置');
-
-  const isAdmin = state.user.role === 'admin';
-
-  /* ---------- 系统信息（名称 / Logo / 登录方式） ---------- */
-  const sysNameInp = v.querySelector('#sysName');
-  const sysSubInp = v.querySelector('#sysSub');
-  const authModeSel = v.querySelector('#authMode');
-  const authConfirmSel = v.querySelector('#authConfirm');
-  const pwdField = v.querySelector('#pwdField');
-  const confirmField = v.querySelector('#confirmField');
-  const authHint = v.querySelector('#authHint');
-  let sysInfo = { has_password: false };
-  const paintLogo = (url) => {
-    const box = v.querySelector('#sysLogoBox');
-    if (!box) return;
-    box.innerHTML = url ? `<img src="${esc(url)}" alt="">` : '<span>Logo</span>';
-  };
-  const paintAuth = () => {
-    const open = authModeSel.value === 'open';
-    confirmField.hidden = !open;
-    pwdField.hidden = open || !!sysInfo.has_password;
-    authHint.textContent = open
-      ? '免密登录：普通用户输 1 次用户名就进；管理员按上面的次数连续输入用户名才进得去。'
-      : '密码登录：所有人用「用户名 + 密码」登录，管理员不再重复确认。';
-  };
-  try {
-    const s = await api('/system/settings');
-    sysInfo = s || {};
-    sysNameInp.value = s.sys_name || '';
-    sysSubInp.value = s.sys_sub || '';
-    authModeSel.value = s.auth_mode === 'password' ? 'password' : 'open';
-    authConfirmSel.value = String(s.admin_confirm || 2);
-    paintLogo(s.sys_logo || '');
-    paintAuth();
-  } catch (e) {
-    if (authHint) authHint.textContent = '系统信息读取失败：' + e.message;
-  }
-  if (authModeSel) authModeSel.addEventListener('change', paintAuth);
-  const logoFile = v.querySelector('#sysLogoFile');
-  if (logoFile) logoFile.addEventListener('change', async () => {
-    if (!logoFile.files || !logoFile.files[0]) return;
-    const fd = new FormData();
-    fd.append('file', logoFile.files[0]);
+    const isAdmin = state.user.role === 'admin';
+    /* ---------- 系统信息（名称 / Logo / 登录方式） ---------- */
+    const sysNameInp = v.querySelector('#sysName');
+    const sysSubInp = v.querySelector('#sysSub');
+    const authModeSel = v.querySelector('#authMode');
+    const authConfirmSel = v.querySelector('#authConfirm');
+    const pwdField = v.querySelector('#pwdField');
+    const confirmField = v.querySelector('#confirmField');
+    const authHint = v.querySelector('#authHint');
+    let sysInfo = { has_password: false };
+    const paintLogo = (url) => {
+        const box = v.querySelector('#sysLogoBox');
+        if (!box)
+            return;
+        box.innerHTML = url ? `<img src="${esc(url)}" alt="">` : '<span>Logo</span>';
+    };
+    const paintAuth = () => {
+        const open = authModeSel.value === 'open';
+        confirmField.hidden = !open;
+        pwdField.hidden = open || !!sysInfo.has_password;
+        authHint.textContent = open
+            ? '免密登录：普通用户输 1 次用户名就进；管理员按上面的次数连续输入用户名才进得去。'
+            : '密码登录：所有人用「用户名 + 密码」登录，管理员不再重复确认。';
+    };
     try {
-      const r = await api('/system/logo', { method: 'POST', body: fd });
-      paintLogo(r.sys_logo || '');
-      toast('Logo 已更新，刷新后侧栏生效');
-    } catch (e) { toast(e.message, true); }
-  });
-  const logoClear = v.querySelector('#btnLogoClear');
-  if (logoClear) logoClear.addEventListener('click', async () => {
-    try {
-      await api('/system/logo', { method: 'DELETE' });
-      paintLogo('');
-      toast('已去掉 Logo');
-    } catch (e) { toast(e.message, true); }
-  });
-  const sysSave = v.querySelector('#btnSaveSys');
-  if (sysSave) sysSave.addEventListener('click', async () => {
-    const name = String(sysNameInp.value || '').trim();
-    if (!name) { toast('系统名称不能空', true); return; }
-    sysSave.disabled = true;
-    try {
-      await api('/system/brand', { method: 'PUT', body: { sys_name: name, sys_sub: String(sysSubInp.value || '').trim() } });
-      const auth = await api('/system/auth', {
-        method: 'PUT',
-        body: {
-          auth_mode: authModeSel.value,
-          admin_confirm: Number(authConfirmSel.value) || 2,
-          password: pwdField && !pwdField.hidden ? String((v.querySelector('#authPwd') || {}).value || '') : '',
-        },
-      });
-      sysInfo.has_password = auth.auth_mode === 'password' ? true : sysInfo.has_password;
-      toast('已保存，刷新页面后侧栏与登录页生效');
-      setTimeout(() => location.reload(), 700);
-    } catch (e) {
-      toast(e.message, true);
-    } finally {
-      sysSave.disabled = false;
+        const s = await api('/system/settings');
+        sysInfo = s || {};
+        sysNameInp.value = s.sys_name || '';
+        sysSubInp.value = s.sys_sub || '';
+        authModeSel.value = s.auth_mode === 'password' ? 'password' : 'open';
+        authConfirmSel.value = String(s.admin_confirm || 2);
+        paintLogo(s.sys_logo || '');
+        paintAuth();
     }
-  });
-
-  /* ---------- 版本更新：检查 + 下载线路设置 ---------- */
-  const UPD_REPO = 'Y-NanLi/Centralized-management-system';
-  const UPD_PROXIES = ['gh-proxy.com', 'gh-proxy.org', 'ghfast.top'];
-  const updState = v.querySelector('#updState');
-  const updMeta = v.querySelector('#updMeta');
-  const updNotes = v.querySelector('#updNotes');
-  const updChannel = v.querySelector('#updChannel');
-  const updProxy = v.querySelector('#updProxy');
-  const updCustomField = v.querySelector('#updCustomField');
-  const updProxyCustom = v.querySelector('#updProxyCustom');
-  const updAuto = v.querySelector('#updAuto');
-  const btnUpdCheck = v.querySelector('#btnUpdCheck');
-  const btnSaveUpd = v.querySelector('#btnSaveUpd');
-  let updInfo = null;
-
-  if (updState) {
-    const when = (iso) => {
-      if (!iso) return '—';
-      const d = new Date(iso);
-      if (Number.isNaN(d.getTime())) return '—';
-      const p = (n) => String(n).padStart(2, '0');
-      return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
-    };
-    const proxyNow = () => {
-      const sel = updProxy.value;
-      const host = sel === '__custom' ? String(updProxyCustom.value || '').trim() : sel;
-      return String(host || UPD_PROXIES[0]).replace(/^https?:\/\//i, '').replace(/\/+$/, '');
-    };
-    const paintProxyField = () => {
-      updCustomField.hidden = updProxy.value !== '__custom';
-    };
-    /* 下载链接按当前线路拼：仅 GitHub 用原地址，其余走加速代理前缀 */
-    const downloadUrl = (rawUrl) => {
-      if (!rawUrl) return '';
-      return updChannel.value === 'github' ? rawUrl : `https://${proxyNow()}/${rawUrl}`;
-    };
-    const paint = (r) => {
-      updInfo = r;
-      if (!r) {
-        updState.textContent = '未检查';
-        updState.className = 'pill';
-        return;
-      }
-      if (r.has_error) {
-        updState.textContent = '检查失败';
-        updState.className = 'pill';
-        updState.style.color = '#c0392b';
-      } else if (r.has_update) {
-        updState.textContent = `有新版本 v${r.latest}`;
-        updState.className = 'pill';
-        updState.style.color = '#c0392b';
-      } else {
-        updState.textContent = `已是最新 v${r.current}`;
-        updState.className = 'pill';
-        updState.style.color = '#1f8a4c';
-      }
-      updMeta.textContent = `上次检查：${when(r.checked_at)}${r.source ? ' · ' + r.source : ''}${r.cached ? ' · 缓存' : ''}`;
-
-      if (r.has_error) {
-        updNotes.innerHTML = `<span style="color:#c0392b">${esc(r.error || '检查失败')}</span>`;
-        return;
-      }
-      if (!r.has_update) {
-        const cmp = (() => {
-          const a = String(r.current || '').split('.').map((x) => parseInt(x, 10) || 0);
-          const b = String(r.latest || '').split('.').map((x) => parseInt(x, 10) || 0);
-          for (let i = 0; i < Math.max(a.length, b.length); i++) {
-            if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0) ? 1 : -1;
-          }
-          return 0;
-        })();
-        updNotes.textContent = !r.latest
-          ? ''
-          : cmp > 0
-            ? `线上最新 v${r.latest}，本机 v${r.current} 比它新（开发版或预发布），不用升级。`
-            : `最新版本 v${r.latest}，和当前版本一致，不用升级。`;
-        return;
-      }
-      const tag = r.tag || ('v' + r.latest);
-      const exe = r.installer;
-      const tar = r.offline;
-      const zip = r.update_asset;
-      const link = (name) => downloadUrl(`https://github.com/${UPD_REPO}/releases/download/${tag}/${name}`);
-      const bits = [];
-      bits.push(`<div style="margin-bottom:6px">最新版本 <b>v${esc(r.latest)}</b>${r.published_at ? ` · 发布于 ${esc(String(r.published_at).slice(0, 10))}` : ''}</div>`);
-      bits.push('<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;align-items:center">');
-      if (r.self_update && zip) {
-        const kb = Math.round((zip.size || 0) / 1024);
-        bits.push(`<button class="btn sm primary" data-upd-apply="1">直接更新到 v${esc(r.latest)}（${kb < 1024 ? kb + 'KB' : (kb / 1024).toFixed(1) + 'MB'}，不用安装包）</button>`);
-      }
-      if (exe) bits.push(`<a class="btn sm${r.self_update && zip ? '' : ' primary'}" href="${esc(link(exe.name))}" target="_blank" rel="noreferrer">下载 Windows 安装包（${Math.round((exe.size || 0) / 1024 / 1024)}MB）</a>`);
-      if (tar) bits.push(`<a class="btn sm" href="${esc(link(tar.name))}" target="_blank" rel="noreferrer">下载离线镜像包</a>`);
-      bits.push(`<a class="btn sm" href="${esc(r.html_url || '')}" target="_blank" rel="noreferrer">打开 Release 页</a>`);
-      bits.push('</div>');
-      bits.push(`<div class="tiny" style="margin-bottom:6px;color:#7b889b">${r.self_update
-        ? '直接更新只换 server.js / src / web 这些代码文件，data 目录不动，旧代码备份到 data\\update-backup；更新后服务自动重启，起不来会自动回滚。'
-        : '当前部署（Docker / Linux）不支持直接更新，请下载安装包或切换镜像。'}</div>`);
-      if (r.notes) {
-        bits.push(`<details style="margin-top:4px"><summary style="cursor:pointer">更新内容</summary><div style="white-space:pre-wrap;margin-top:6px;color:#54637a">${esc(r.notes)}</div></details>`);
-      }
-      updNotes.innerHTML = bits.join('');
-    };
-    const runCheck = async (force) => {
-      btnUpdCheck.disabled = true;
-      const old = btnUpdCheck.textContent;
-      btnUpdCheck.textContent = '检查中…';
-      try {
-        const r = await api('/system/update' + (force ? '?force=1' : ''), { timeout: 40000 });
-        paint(r);
-        if (force) toast(r.has_update ? `发现新版本 v${r.latest}` : '已是最新版本');
-      } catch (e) {
-        paint({ has_error: true, error: e.message, current: (state.meta && state.meta.version) || '', checked_at: new Date().toISOString() });
-        if (force) toast(e.message, true);
-      } finally {
-        btnUpdCheck.disabled = false;
-        btnUpdCheck.textContent = old;
-      }
-    };
-    updProxy.addEventListener('change', paintProxyField);
-    updChannel.addEventListener('change', () => { if (updInfo && !updInfo.has_error) paint(updInfo); });
-    updProxy.addEventListener('change', () => { if (updInfo && !updInfo.has_error) paint(updInfo); });
-    updProxyCustom.addEventListener('input', () => { if (updInfo && !updInfo.has_error) paint(updInfo); });
-    btnUpdCheck.addEventListener('click', () => runCheck(true));
-
-    /* 直接更新：点按钮 → 二次确认 → 后端下载增量包并覆盖 → 等服务重启后刷新页面 */
-    const waitRestart = async (target) => {
-      const t0 = Date.now();
-      while (Date.now() - t0 < 180000) {
-        await new Promise((r) => setTimeout(r, 2500));
-        try {
-          const r = await fetch('/api/public/bootstrap?_=' + Date.now(), { cache: 'no-store' });
-          if (r.ok) {
-            const j = await r.json();
-            if (j && j.ok) { location.reload(); return; }
-          }
-        } catch { /* 服务还在重启，接着等 */ }
-      }
-      updNotes.innerHTML = '<span style="color:#c0392b">等了 3 分钟服务还没起来，可能已自动回滚。请刷新页面看「上次更新结果」，或到 data\\logs 看启动日志。</span>';
-    };
-    const doApply = async () => {
-      if (!updInfo || !updInfo.has_update) return;
-      const kb = Math.round(((updInfo.update_asset && updInfo.update_asset.size) || 0) / 1024);
-      const ok = await confirmBox(
-        `将从 GitHub 下载 v${updInfo.latest} 的增量更新包（约 ${kb < 1024 ? kb + 'KB' : (kb / 1024).toFixed(1) + 'MB'}），校验后覆盖 server.js / src / web，然后自动重启服务。\n`
-        + 'data 目录（数据库、附件、备份）不会动；旧代码会备份到 data\\update-backup，启动失败会自动回滚。\n'
-        + '更新期间页面会短暂打不开，不要重复点。',
-        '开始更新',
-      );
-      if (!ok) return;
-      btnUpdCheck.disabled = true;
-      updState.textContent = '正在更新…';
-      updState.className = 'pill';
-      updState.style.color = '#c8890a';
-      updNotes.innerHTML = `<div style="line-height:1.9">正在下载并校验 v${esc(updInfo.latest)} 更新包，完成后服务会自动重启，页面会自动刷新…</div>`;
-      try {
-        const r = await api('/system/update/apply', { method: 'POST', timeout: 300000 });
-        updNotes.innerHTML = `<div style="line-height:1.9">已换上 v${esc(r.to)} 的代码（${Math.round((r.ms || 0) / 1000)} 秒），正在重启服务…</div>`;
-        waitRestart(r.to);
-      } catch (e) {
-        /* 连不上多半是服务正在重启（请求被掐断），不是失败，继续等它起来 */
-        updNotes.innerHTML = `<div style="line-height:1.9">服务正在重启（${esc(e.message)}），页面会在起来后自动刷新…</div>`;
-        waitRestart(updInfo.latest);
-      }
-    };
-    updNotes.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-upd-apply]');
-      if (btn) doApply();
-    });
-
-    btnSaveUpd.addEventListener('click', async () => {
-      btnSaveUpd.disabled = true;
-      try {
-        await api('/system/update/settings', {
-          method: 'PUT',
-          body: { channel: updChannel.value, proxy: proxyNow(), auto: updAuto.value },
+    catch (e) {
+        if (authHint)
+            authHint.textContent = '系统信息读取失败：' + e.message;
+    }
+    if (authModeSel)
+        authModeSel.addEventListener('change', paintAuth);
+    const logoFile = v.querySelector('#sysLogoFile');
+    if (logoFile)
+        logoFile.addEventListener('change', async () => {
+            if (!logoFile.files || !logoFile.files[0])
+                return;
+            const fd = new FormData();
+            fd.append('file', logoFile.files[0]);
+            try {
+                const r = await api('/system/logo', { method: 'POST', body: fd });
+                paintLogo(r.sys_logo || '');
+                toast('Logo 已更新，刷新后侧栏生效');
+            }
+            catch (e) {
+                toast(e.message, true);
+            }
         });
-        toast('更新设置已保存');
-        if (updInfo && !updInfo.has_error) paint(updInfo);
-      } catch (e) {
-        toast(e.message, true);
-      } finally {
-        btnSaveUpd.disabled = false;
-      }
-    });
-
-    try {
-      const s = await api('/system/update/settings');
-      updChannel.value = s.channel || 'auto';
-      if (UPD_PROXIES.includes(s.proxy)) {
-        updProxy.value = s.proxy;
-      } else {
-        updProxy.value = '__custom';
-        updProxyCustom.value = s.proxy || '';
-      }
-      updAuto.value = s.auto === '0' ? '0' : '1';
-      paintProxyField();
-      if (s.last) {
-        paint({ current: s.current, latest: s.last.latest, has_update: s.last.has_update, checked_at: s.last.at, source: '', cached: true });
-      }
-      /* 上次「直接更新」的结果：成功 / 已回滚，都给一行说明 */
-      try {
-        const lr = await api('/system/update/last');
-        if (lr && lr.ok !== null) {
-          const when = lr.at ? String(lr.at).replace('T', ' ').slice(0, 16) : '';
-          const txt = lr.ok
-            ? `上次直接更新成功：${lr.from || '?'} → v${lr.to || '?'}${when ? '（' + when + '）' : ''}`
-            : `上次直接更新失败${lr.rolled_back ? '，已自动回滚到 ' + lr.from : ''}${when ? '（' + when + '）' : ''}，可到 data\\logs 看启动日志`;
-          const line = document.createElement('div');
-          line.className = 'tiny';
-          line.style.cssText = 'margin:2px 0 8px;color:' + (lr.ok ? '#1f8a4c' : '#c0392b');
-          line.textContent = txt;
-          updNotes.parentNode.insertBefore(line, updNotes);
+    const logoClear = v.querySelector('#btnLogoClear');
+    if (logoClear)
+        logoClear.addEventListener('click', async () => {
+            try {
+                await api('/system/logo', { method: 'DELETE' });
+                paintLogo('');
+                toast('已去掉 Logo');
+            }
+            catch (e) {
+                toast(e.message, true);
+            }
+        });
+    const sysSave = v.querySelector('#btnSaveSys');
+    if (sysSave)
+        sysSave.addEventListener('click', async () => {
+            const name = String(sysNameInp.value || '').trim();
+            if (!name) {
+                toast('系统名称不能空', true);
+                return;
+            }
+            sysSave.disabled = true;
+            try {
+                await api('/system/brand', { method: 'PUT', body: { sys_name: name, sys_sub: String(sysSubInp.value || '').trim() } });
+                const auth = await api('/system/auth', {
+                    method: 'PUT',
+                    body: {
+                        auth_mode: authModeSel.value,
+                        admin_confirm: Number(authConfirmSel.value) || 2,
+                        password: pwdField && !pwdField.hidden ? String((v.querySelector('#authPwd') || {}).value || '') : '',
+                    },
+                });
+                sysInfo.has_password = auth.auth_mode === 'password' ? true : sysInfo.has_password;
+                toast('已保存，刷新页面后侧栏与登录页生效');
+                setTimeout(() => location.reload(), 700);
+            }
+            catch (e) {
+                toast(e.message, true);
+            }
+            finally {
+                sysSave.disabled = false;
+            }
+        });
+    /* ---------- 版本更新：检查 + 下载线路设置 ---------- */
+    const UPD_REPO = 'Y-NanLi/Centralized-management-system';
+    const UPD_PROXIES = ['gh-proxy.com', 'gh-proxy.org', 'ghfast.top'];
+    const updState = v.querySelector('#updState');
+    const updMeta = v.querySelector('#updMeta');
+    const updNotes = v.querySelector('#updNotes');
+    const updChannel = v.querySelector('#updChannel');
+    const updProxy = v.querySelector('#updProxy');
+    const updCustomField = v.querySelector('#updCustomField');
+    const updProxyCustom = v.querySelector('#updProxyCustom');
+    const updAuto = v.querySelector('#updAuto');
+    const btnUpdCheck = v.querySelector('#btnUpdCheck');
+    const btnSaveUpd = v.querySelector('#btnSaveUpd');
+    let updInfo = null;
+    if (updState) {
+        const when = (iso) => {
+            if (!iso)
+                return '—';
+            const d = new Date(iso);
+            if (Number.isNaN(d.getTime()))
+                return '—';
+            const p = (n) => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+        };
+        const proxyNow = () => {
+            const sel = updProxy.value;
+            const host = sel === '__custom' ? String(updProxyCustom.value || '').trim() : sel;
+            return String(host || UPD_PROXIES[0]).replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+        };
+        const paintProxyField = () => {
+            updCustomField.hidden = updProxy.value !== '__custom';
+        };
+        /* 下载链接按当前线路拼：仅 GitHub 用原地址，其余走加速代理前缀 */
+        const downloadUrl = (rawUrl) => {
+            if (!rawUrl)
+                return '';
+            return updChannel.value === 'github' ? rawUrl : `https://${proxyNow()}/${rawUrl}`;
+        };
+        const paint = (r) => {
+            updInfo = r;
+            if (!r) {
+                updState.textContent = '未检查';
+                updState.className = 'pill';
+                return;
+            }
+            if (r.has_error) {
+                updState.textContent = '检查失败';
+                updState.className = 'pill';
+                updState.style.color = '#c0392b';
+            }
+            else if (r.has_update) {
+                updState.textContent = `有新版本 v${r.latest}`;
+                updState.className = 'pill';
+                updState.style.color = '#c0392b';
+            }
+            else {
+                updState.textContent = `已是最新 v${r.current}`;
+                updState.className = 'pill';
+                updState.style.color = '#1f8a4c';
+            }
+            updMeta.textContent = `上次检查：${when(r.checked_at)}${r.source ? ' · ' + r.source : ''}${r.cached ? ' · 缓存' : ''}`;
+            if (r.has_error) {
+                updNotes.innerHTML = `<span style="color:#c0392b">${esc(r.error || '检查失败')}</span>`;
+                return;
+            }
+            if (!r.has_update) {
+                const cmp = (() => {
+                    const a = String(r.current || '').split('.').map((x) => parseInt(x, 10) || 0);
+                    const b = String(r.latest || '').split('.').map((x) => parseInt(x, 10) || 0);
+                    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+                        if ((a[i] || 0) !== (b[i] || 0))
+                            return (a[i] || 0) > (b[i] || 0) ? 1 : -1;
+                    }
+                    return 0;
+                })();
+                updNotes.textContent = !r.latest
+                    ? ''
+                    : cmp > 0
+                        ? `线上最新 v${r.latest}，本机 v${r.current} 比它新（开发版或预发布），不用升级。`
+                        : `最新版本 v${r.latest}，和当前版本一致，不用升级。`;
+                return;
+            }
+            const tag = r.tag || ('v' + r.latest);
+            const exe = r.installer;
+            const tar = r.offline;
+            const zip = r.update_asset;
+            const link = (name) => downloadUrl(`https://github.com/${UPD_REPO}/releases/download/${tag}/${name}`);
+            const bits = [];
+            bits.push(`<div style="margin-bottom:6px">最新版本 <b>v${esc(r.latest)}</b>${r.published_at ? ` · 发布于 ${esc(String(r.published_at).slice(0, 10))}` : ''}</div>`);
+            bits.push('<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;align-items:center">');
+            if (r.self_update && zip) {
+                const kb = Math.round((zip.size || 0) / 1024);
+                bits.push(`<button class="btn sm primary" data-upd-apply="1">直接更新到 v${esc(r.latest)}（${kb < 1024 ? kb + 'KB' : (kb / 1024).toFixed(1) + 'MB'}，不用安装包）</button>`);
+            }
+            if (exe)
+                bits.push(`<a class="btn sm${r.self_update && zip ? '' : ' primary'}" href="${esc(link(exe.name))}" target="_blank" rel="noreferrer">下载 Windows 安装包（${Math.round((exe.size || 0) / 1024 / 1024)}MB）</a>`);
+            if (tar)
+                bits.push(`<a class="btn sm" href="${esc(link(tar.name))}" target="_blank" rel="noreferrer">下载离线镜像包</a>`);
+            bits.push(`<a class="btn sm" href="${esc(r.html_url || '')}" target="_blank" rel="noreferrer">打开 Release 页</a>`);
+            bits.push('</div>');
+            bits.push(`<div class="tiny" style="margin-bottom:6px;color:#7b889b">${r.self_update
+                ? '直接更新只换 server.js / src / web 这些代码文件，data 目录不动，旧代码备份到 data\\update-backup；更新后服务自动重启，起不来会自动回滚。'
+                : '当前部署（Docker / Linux）不支持直接更新，请下载安装包或切换镜像。'}</div>`);
+            if (r.notes) {
+                bits.push(`<details style="margin-top:4px"><summary style="cursor:pointer">更新内容</summary><div style="white-space:pre-wrap;margin-top:6px;color:#54637a">${esc(r.notes)}</div></details>`);
+            }
+            updNotes.innerHTML = bits.join('');
+        };
+        const runCheck = async (force) => {
+            btnUpdCheck.disabled = true;
+            const old = btnUpdCheck.textContent;
+            btnUpdCheck.textContent = '检查中…';
+            try {
+                const r = await api('/system/update' + (force ? '?force=1' : ''), { timeout: 40000 });
+                paint(r);
+                if (force)
+                    toast(r.has_update ? `发现新版本 v${r.latest}` : '已是最新版本');
+            }
+            catch (e) {
+                paint({ has_error: true, error: e.message, current: (state.meta && state.meta.version) || '', checked_at: new Date().toISOString() });
+                if (force)
+                    toast(e.message, true);
+            }
+            finally {
+                btnUpdCheck.disabled = false;
+                btnUpdCheck.textContent = old;
+            }
+        };
+        updProxy.addEventListener('change', paintProxyField);
+        updChannel.addEventListener('change', () => { if (updInfo && !updInfo.has_error)
+            paint(updInfo); });
+        updProxy.addEventListener('change', () => { if (updInfo && !updInfo.has_error)
+            paint(updInfo); });
+        updProxyCustom.addEventListener('input', () => { if (updInfo && !updInfo.has_error)
+            paint(updInfo); });
+        btnUpdCheck.addEventListener('click', () => runCheck(true));
+        /* 直接更新：点按钮 → 二次确认 → 后端下载增量包并覆盖 → 等服务重启后刷新页面 */
+        const waitRestart = async (target) => {
+            const t0 = Date.now();
+            while (Date.now() - t0 < 180000) {
+                await new Promise((r) => setTimeout(r, 2500));
+                try {
+                    const r = await fetch('/api/public/bootstrap?_=' + Date.now(), { cache: 'no-store' });
+                    if (r.ok) {
+                        const j = await r.json();
+                        if (j && j.ok) {
+                            location.reload();
+                            return;
+                        }
+                    }
+                }
+                catch { /* 服务还在重启，接着等 */ }
+            }
+            updNotes.innerHTML = '<span style="color:#c0392b">等了 3 分钟服务还没起来，可能已自动回滚。请刷新页面看「上次更新结果」，或到 data\\logs 看启动日志。</span>';
+        };
+        const doApply = async () => {
+            if (!updInfo || !updInfo.has_update)
+                return;
+            const kb = Math.round(((updInfo.update_asset && updInfo.update_asset.size) || 0) / 1024);
+            const ok = await confirmBox(`将从 GitHub 下载 v${updInfo.latest} 的增量更新包（约 ${kb < 1024 ? kb + 'KB' : (kb / 1024).toFixed(1) + 'MB'}），校验后覆盖 server.js / src / web，然后自动重启服务。\n`
+                + 'data 目录（数据库、附件、备份）不会动；旧代码会备份到 data\\update-backup，启动失败会自动回滚。\n'
+                + '更新期间页面会短暂打不开，不要重复点。', '开始更新');
+            if (!ok)
+                return;
+            btnUpdCheck.disabled = true;
+            updState.textContent = '正在更新…';
+            updState.className = 'pill';
+            updState.style.color = '#c8890a';
+            updNotes.innerHTML = `<div style="line-height:1.9">正在下载并校验 v${esc(updInfo.latest)} 更新包，完成后服务会自动重启，页面会自动刷新…</div>`;
+            try {
+                const r = await api('/system/update/apply', { method: 'POST', timeout: 300000 });
+                updNotes.innerHTML = `<div style="line-height:1.9">已换上 v${esc(r.to)} 的代码（${Math.round((r.ms || 0) / 1000)} 秒），正在重启服务…</div>`;
+                waitRestart(r.to);
+            }
+            catch (e) {
+                /* 连不上多半是服务正在重启（请求被掐断），不是失败，继续等它起来 */
+                updNotes.innerHTML = `<div style="line-height:1.9">服务正在重启（${esc(e.message)}），页面会在起来后自动刷新…</div>`;
+                waitRestart(updInfo.latest);
+            }
+        };
+        updNotes.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-upd-apply]');
+            if (btn)
+                doApply();
+        });
+        btnSaveUpd.addEventListener('click', async () => {
+            btnSaveUpd.disabled = true;
+            try {
+                await api('/system/update/settings', {
+                    method: 'PUT',
+                    body: { channel: updChannel.value, proxy: proxyNow(), auto: updAuto.value },
+                });
+                toast('更新设置已保存');
+                if (updInfo && !updInfo.has_error)
+                    paint(updInfo);
+            }
+            catch (e) {
+                toast(e.message, true);
+            }
+            finally {
+                btnSaveUpd.disabled = false;
+            }
+        });
+        try {
+            const s = await api('/system/update/settings');
+            updChannel.value = s.channel || 'auto';
+            if (UPD_PROXIES.includes(s.proxy)) {
+                updProxy.value = s.proxy;
+            }
+            else {
+                updProxy.value = '__custom';
+                updProxyCustom.value = s.proxy || '';
+            }
+            updAuto.value = s.auto === '0' ? '0' : '1';
+            paintProxyField();
+            if (s.last) {
+                paint({ current: s.current, latest: s.last.latest, has_update: s.last.has_update, checked_at: s.last.at, source: '', cached: true });
+            }
+            /* 上次「直接更新」的结果：成功 / 已回滚，都给一行说明 */
+            try {
+                const lr = await api('/system/update/last');
+                if (lr && lr.ok !== null) {
+                    const when = lr.at ? String(lr.at).replace('T', ' ').slice(0, 16) : '';
+                    const txt = lr.ok
+                        ? `上次直接更新成功：${lr.from || '?'} → v${lr.to || '?'}${when ? '（' + when + '）' : ''}`
+                        : `上次直接更新失败${lr.rolled_back ? '，已自动回滚到 ' + lr.from : ''}${when ? '（' + when + '）' : ''}，可到 data\\logs 看启动日志`;
+                    const line = document.createElement('div');
+                    line.className = 'tiny';
+                    line.style.cssText = 'margin:2px 0 8px;color:' + (lr.ok ? '#1f8a4c' : '#c0392b');
+                    line.textContent = txt;
+                    updNotes.parentNode.insertBefore(line, updNotes);
+                }
+            }
+            catch { /* 没有结果文件就不显示 */ }
+            if (updAuto.value === '1')
+                runCheck(false);
         }
-      } catch { /* 没有结果文件就不显示 */ }
-      if (updAuto.value === '1') runCheck(false);
-    } catch (e) {
-      updMeta.textContent = '更新设置读取失败：' + e.message;
+        catch (e) {
+            updMeta.textContent = '更新设置读取失败：' + e.message;
+        }
     }
-  }
-
-  const coBox = v.querySelector('#coBox');
-  const reloadCompanies = async () => { state.companies = await api('/companies'); rerender(); };
-  const coCard = (c) => {
-    const logo = c.logo_file_id
-      ? `<img src="${fileUrl(c.logo_file_id)}" style="height:38px;max-width:120px;object-fit:contain">`
-      : '<span class="tiny">未上传</span>';
-    const stamp = c.stamp_file_id
-      ? `<img src="${fileUrl(c.stamp_file_id)}" style="height:64px;width:64px;object-fit:contain;border:1px solid #e5ebf3;border-radius:8px;background:#fff">`
-      : '<span class="tiny" style="color:#c8890a">未设置</span>';
-    const dis = isAdmin ? '' : 'disabled';
-    return `<div class="card" style="box-shadow:none" data-cid="${c.id}">
+    const coBox = v.querySelector('#coBox');
+    const reloadCompanies = async () => { state.companies = await api('/companies'); rerender(); };
+    const coCard = (c) => {
+        const logo = c.logo_file_id
+            ? `<img src="${fileUrl(c.logo_file_id)}" style="height:38px;max-width:120px;object-fit:contain">`
+            : '<span class="tiny">未上传</span>';
+        const stamp = c.stamp_file_id
+            ? `<img src="${fileUrl(c.stamp_file_id)}" style="height:64px;width:64px;object-fit:contain;border:1px solid #e5ebf3;border-radius:8px;background:#fff">`
+            : '<span class="tiny" style="color:#c8890a">未设置</span>';
+        const dis = isAdmin ? '' : 'disabled';
+        return `<div class="card" style="box-shadow:none" data-cid="${c.id}">
       <div style="display:flex;gap:12px;align-items:center">
         <div style="width:46px;height:46px;border-radius:9px;background:#eef4ff;display:flex;align-items:center;justify-content:center;font-weight:700;color:#1e4b8f">${esc(String(c.code || '').toUpperCase())}</div>
         <div style="flex:1"><b>${esc(c.short_name || c.name)}</b><div class="tiny">${esc(c.name)}</div></div>
@@ -625,128 +664,198 @@ async function pageSettings(q, my) {
         <button class="btn sm" data-act="del" data-id="${c.id}" style="color:#d94a3d">删除这家抬头</button>
       </div>` : ''}
     </div>`;
-  };
-
-  const renderCompanies = () => {
-    coBox.innerHTML = (state.companies || []).map(coCard).join('') || '<div class="tiny">还没有公司抬头</div>';
-  };
-  renderCompanies();
-
-  /* 上传的章图先在前端去白底、裁成正方形，再按 PNG 上传，盖出来和章库一致 */
-  const processStampFile = (file) => new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const im = new Image();
-    im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('这张图打不开，换 PNG 或 JPG')); };
-    im.onload = () => {
-      try {
-        const W = im.naturalWidth, H = im.naturalHeight;
-        const c1 = document.createElement('canvas'); c1.width = W; c1.height = H;
-        const g1 = c1.getContext('2d'); g1.drawImage(im, 0, 0, W, H);
-        const d = g1.getImageData(0, 0, W, H); const px = d.data;
-        let minX = W, minY = H, maxX = -1, maxY = -1;
-        for (let i = 0; i < px.length; i += 4) {
-          const mn = Math.min(px[i], px[i + 1], px[i + 2]);
-          const a = Math.round(px[i + 3] * Math.min(255, (255 - mn) * 1.35) / 255);
-          px[i + 3] = a;
-          if (a > 16) {
-            const p = i >> 2, x = p % W, y = (p - x) / W;
-            if (x < minX) minX = x; if (x > maxX) maxX = x;
-            if (y < minY) minY = y; if (y > maxY) maxY = y;
-          }
-        }
-        URL.revokeObjectURL(url);
-        if (maxX < minX || maxY < minY) { reject(new Error('图里没找到章，整张是白的？')); return; }
-        g1.putImageData(d, 0, 0);
-        const side = Math.max(maxX - minX + 1, maxY - minY + 1);
-        const cx = (minX + maxX + 1) / 2, cy = (minY + maxY + 1) / 2;
-        const outW = Math.min(1024, Math.round(side));
-        const c2 = document.createElement('canvas'); c2.width = outW; c2.height = outW;
-        const g2 = c2.getContext('2d');
-        g2.imageSmoothingQuality = 'high';
-        g2.drawImage(c1, cx - side / 2, cy - side / 2, side, side, 0, 0, outW, outW);
-        c2.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('章图处理失败'))), 'image/png');
-      } catch (e) { URL.revokeObjectURL(url); reject(e); }
     };
-    im.src = url;
-  });
-
-  const uploadCompanyAsset = (id, kind) => {
-    const input = document.createElement('input');
-    input.type = 'file'; input.accept = 'image/*';
-    document.body.appendChild(input);
-    input.onchange = async () => {
-      const f = input.files && input.files[0];
-      if (!f) { input.remove(); return; }
-      try {
-        let blob = f;
-        if (kind === 'stamp') {
-          try { blob = await processStampFile(f); }
-          catch (e) { toast(e.message, true); input.remove(); return; }
-        }
-        const fd = new FormData();
-        fd.append('file', blob, kind === 'stamp' ? 'stamp.png' : (f.name || 'logo.png'));
-        await api(`/companies/${id}/${kind}`, { method: 'POST', body: fd });
-        toast(kind === 'stamp' ? '电子章已上传，制单时会自动套用' : 'Logo 已上传');
-        await reloadCompanies();
-      } catch (e) { toast(e.message, true); }
-      input.remove();
+    const renderCompanies = () => {
+        coBox.innerHTML = (state.companies || []).map(coCard).join('') || '<div class="tiny">还没有公司抬头</div>';
     };
-    input.click();
-  };
-
-  const pickStampFor = async (c) => {
-    let list = [];
-    try { list = await api('/stamps'); } catch (e) { toast(e.message, true); return; }
-    if (!Array.isArray(list) || !list.length) { toast('章库还没有电子章，可以直接上传一张'); return; }
-    const body = `<div class="tiny" style="margin-bottom:10px">点一枚章，设为「${esc(c.short_name || c.name)}」的内置电子章；报表/合同生成器会自动用它。</div>
+    renderCompanies();
+    /* 上传的章图先在前端去白底、裁成正方形，再按 PNG 上传，盖出来和章库一致 */
+    const processStampFile = (file) => new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const im = new Image();
+        im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('这张图打不开，换 PNG 或 JPG')); };
+        im.onload = () => {
+            try {
+                const W = im.naturalWidth, H = im.naturalHeight;
+                const c1 = document.createElement('canvas');
+                c1.width = W;
+                c1.height = H;
+                const g1 = c1.getContext('2d');
+                g1.drawImage(im, 0, 0, W, H);
+                const d = g1.getImageData(0, 0, W, H);
+                const px = d.data;
+                let minX = W, minY = H, maxX = -1, maxY = -1;
+                for (let i = 0; i < px.length; i += 4) {
+                    const mn = Math.min(px[i], px[i + 1], px[i + 2]);
+                    const a = Math.round(px[i + 3] * Math.min(255, (255 - mn) * 1.35) / 255);
+                    px[i + 3] = a;
+                    if (a > 16) {
+                        const p = i >> 2, x = p % W, y = (p - x) / W;
+                        if (x < minX)
+                            minX = x;
+                        if (x > maxX)
+                            maxX = x;
+                        if (y < minY)
+                            minY = y;
+                        if (y > maxY)
+                            maxY = y;
+                    }
+                }
+                URL.revokeObjectURL(url);
+                if (maxX < minX || maxY < minY) {
+                    reject(new Error('图里没找到章，整张是白的？'));
+                    return;
+                }
+                g1.putImageData(d, 0, 0);
+                const side = Math.max(maxX - minX + 1, maxY - minY + 1);
+                const cx = (minX + maxX + 1) / 2, cy = (minY + maxY + 1) / 2;
+                const outW = Math.min(1024, Math.round(side));
+                const c2 = document.createElement('canvas');
+                c2.width = outW;
+                c2.height = outW;
+                const g2 = c2.getContext('2d');
+                g2.imageSmoothingQuality = 'high';
+                g2.drawImage(c1, cx - side / 2, cy - side / 2, side, side, 0, 0, outW, outW);
+                c2.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('章图处理失败'))), 'image/png');
+            }
+            catch (e) {
+                URL.revokeObjectURL(url);
+                reject(e);
+            }
+        };
+        im.src = url;
+    });
+    const uploadCompanyAsset = (id, kind) => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/*';
+        document.body.appendChild(input);
+        input.onchange = async () => {
+            const f = input.files && input.files[0];
+            if (!f) {
+                input.remove();
+                return;
+            }
+            try {
+                let blob = f;
+                if (kind === 'stamp') {
+                    try {
+                        blob = await processStampFile(f);
+                    }
+                    catch (e) {
+                        toast(e.message, true);
+                        input.remove();
+                        return;
+                    }
+                }
+                const fd = new FormData();
+                fd.append('file', blob, kind === 'stamp' ? 'stamp.png' : (f.name || 'logo.png'));
+                await api(`/companies/${id}/${kind}`, { method: 'POST', body: fd });
+                toast(kind === 'stamp' ? '电子章已上传，制单时会自动套用' : 'Logo 已上传');
+                await reloadCompanies();
+            }
+            catch (e) {
+                toast(e.message, true);
+            }
+            input.remove();
+        };
+        input.click();
+    };
+    const pickStampFor = async (c) => {
+        let list = [];
+        try {
+            list = await api('/stamps');
+        }
+        catch (e) {
+            toast(e.message, true);
+            return;
+        }
+        if (!Array.isArray(list) || !list.length) {
+            toast('章库还没有电子章，可以直接上传一张');
+            return;
+        }
+        const body = `<div class="tiny" style="margin-bottom:10px">点一枚章，设为「${esc(c.short_name || c.name)}」的内置电子章；报表/合同生成器会自动用它。</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;max-height:420px;overflow:auto">
       ${list.map((s) => `<div class="stampPick" data-fid="${s.file_id}" style="border:1px solid #e2e8f2;border-radius:10px;padding:8px;text-align:center;cursor:pointer;background:#fff">
         <img src="${fileUrl(s.file_id)}" style="width:72px;height:72px;object-fit:contain">
         <div class="tiny" style="margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(s.name || '电子章')}</div>
       </div>`).join('')}</div>`;
-    const m = modal({ title: '从章库选择电子章', body, wide: true, footer: '<button class="btn" data-close>取消</button>' });
-    m.root.querySelectorAll('.stampPick').forEach((el) => {
-      el.onclick = async () => {
-        try {
-          await api(`/companies/${c.id}/stamp-pick`, { method: 'POST', body: { file_id: Number(el.dataset.fid) } });
-          m.close(); toast('已设为内置电子章');
-          await reloadCompanies();
-        } catch (e) { toast(e.message, true); }
-      };
+        const m = modal({ title: '从章库选择电子章', body, wide: true, footer: '<button class="btn" data-close>取消</button>' });
+        m.root.querySelectorAll('.stampPick').forEach((el) => {
+            el.onclick = async () => {
+                try {
+                    await api(`/companies/${c.id}/stamp-pick`, { method: 'POST', body: { file_id: Number(el.dataset.fid) } });
+                    m.close();
+                    toast('已设为内置电子章');
+                    await reloadCompanies();
+                }
+                catch (e) {
+                    toast(e.message, true);
+                }
+            };
+        });
+    };
+    coBox.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-act]');
+        if (!b)
+            return;
+        const id = Number(b.dataset.id);
+        const c = (state.companies || []).find((x) => Number(x.id) === id);
+        const act = b.dataset.act;
+        if (!c)
+            return;
+        if (act === 'logo' || act === 'stampUp') {
+            uploadCompanyAsset(id, act === 'logo' ? 'logo' : 'stamp');
+            return;
+        }
+        if (act === 'pick') {
+            pickStampFor(c);
+            return;
+        }
+        if (act === 'stampClear') {
+            try {
+                await api(`/companies/${id}/stamp`, { method: 'DELETE' });
+                toast('已清除内置电子章');
+                await reloadCompanies();
+            }
+            catch (err) {
+                toast(err.message, true);
+            }
+            return;
+        }
+        if (act === 'save') {
+            const body = {};
+            coBox.querySelectorAll(`[data-co="${id}"]`).forEach((inp) => { body[inp.dataset.k] = inp.value; });
+            try {
+                await api('/companies/' + id, { method: 'PUT', body });
+                toast('已保存');
+                await reloadCompanies();
+            }
+            catch (err) {
+                toast(err.message, true);
+            }
+            return;
+        }
+        if (act === 'del') {
+            const ok = await confirmBox(`删除「${c.short_name || c.name}」这家抬头？有单据或成本表在用就不能删。`, '删除');
+            if (!ok)
+                return;
+            try {
+                await api('/companies/' + id, { method: 'DELETE' });
+                toast('已删除');
+                await reloadCompanies();
+            }
+            catch (err) {
+                toast(err.message, true);
+            }
+        }
     });
-  };
-
-  coBox.addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-act]');
-    if (!b) return;
-    const id = Number(b.dataset.id);
-    const c = (state.companies || []).find((x) => Number(x.id) === id);
-    const act = b.dataset.act;
-    if (!c) return;
-    if (act === 'logo' || act === 'stampUp') { uploadCompanyAsset(id, act === 'logo' ? 'logo' : 'stamp'); return; }
-    if (act === 'pick') { pickStampFor(c); return; }
-    if (act === 'stampClear') {
-      try { await api(`/companies/${id}/stamp`, { method: 'DELETE' }); toast('已清除内置电子章'); await reloadCompanies(); } catch (err) { toast(err.message, true); }
-      return;
-    }
-    if (act === 'save') {
-      const body = {};
-      coBox.querySelectorAll(`[data-co="${id}"]`).forEach((inp) => { body[inp.dataset.k] = inp.value; });
-      try { await api('/companies/' + id, { method: 'PUT', body }); toast('已保存'); await reloadCompanies(); } catch (err) { toast(err.message, true); }
-      return;
-    }
-    if (act === 'del') {
-      const ok = await confirmBox(`删除「${c.short_name || c.name}」这家抬头？有单据或成本表在用就不能删。`, '删除');
-      if (!ok) return;
-      try { await api('/companies/' + id, { method: 'DELETE' }); toast('已删除'); await reloadCompanies(); } catch (err) { toast(err.message, true); }
-    }
-  });
-
-  const addBtn = v.querySelector('#btnAddCompany');
-  if (addBtn) addBtn.onclick = () => {
-    const m = modal({
-      title: '新增公司抬头',
-      body: `<div class="grid2">
+    const addBtn = v.querySelector('#btnAddCompany');
+    if (addBtn)
+        addBtn.onclick = () => {
+            const m = modal({
+                title: '新增公司抬头',
+                body: `<div class="grid2">
         <div class="field"><label>公司代码（2–6 位大写字母）</label><input class="input" id="ncCode" placeholder="如 AC"></div>
         <div class="field"><label>简称</label><input class="input" id="ncShort" placeholder="如 安驰"></div>
         <div class="field" style="grid-column:1/-1"><label>公司全称</label><input class="input" id="ncName" placeholder="如 苏州安驰电子科技有限公司"></div>
@@ -756,162 +865,193 @@ async function pageSettings(q, my) {
         <div class="field" style="grid-column:1/-1"><label>地址</label><input class="input" id="ncAddr"></div>
       </div>
       <div class="tiny" style="margin-top:10px">创建后在卡片里上传 Logo、设置内置电子章。</div>`,
-      footer: '<button class="btn" data-close>取消</button><button class="btn primary" id="ncSave">创建</button>',
-    });
-    m.root.querySelector('#ncSave').onclick = async () => {
-      const val = (sel) => { const el = m.root.querySelector(sel); return el ? el.value.trim() : ''; };
-      const body = {
-        code: val('#ncCode'), short_name: val('#ncShort'), name: val('#ncName'),
-        rep: val('#ncRep'), phone: val('#ncPhone'), fax: val('#ncFax'), addr: val('#ncAddr'),
-      };
-      if (!body.code || !body.name) { toast('公司代码和全称要填', true); return; }
-      try {
-        await api('/companies', { method: 'POST', body });
-        m.close(); toast('已创建，接着传 Logo 和电子章');
-        await reloadCompanies();
-      } catch (e) { toast(e.message, true); }
-    };
-  };
-
-  const impInput = v.querySelector('#impInput');
-  v.querySelector('#impBox').onclick = () => impInput.click();
-  impInput.onchange = async () => {
-    if (!impInput.files[0]) return;
-    const fd = new FormData(); fd.append('file', impInput.files[0]);
-    const box = v.querySelector('#impResult');
-    box.textContent = '正在导入…';
-    try {
-      const r = await api('/import/legacy', { method: 'POST', body: fd });
-      box.innerHTML = `<b>导入完成</b>：客户 ${r.customers} 家，货品 ${r.products} 条，单据 ${r.documents} 张，跳过 ${r.skipped} 张。
+                footer: '<button class="btn" data-close>取消</button><button class="btn primary" id="ncSave">创建</button>',
+            });
+            m.root.querySelector('#ncSave').onclick = async () => {
+                const val = (sel) => { const el = m.root.querySelector(sel); return el ? el.value.trim() : ''; };
+                const body = {
+                    code: val('#ncCode'), short_name: val('#ncShort'), name: val('#ncName'),
+                    rep: val('#ncRep'), phone: val('#ncPhone'), fax: val('#ncFax'), addr: val('#ncAddr'),
+                };
+                if (!body.code || !body.name) {
+                    toast('公司代码和全称要填', true);
+                    return;
+                }
+                try {
+                    await api('/companies', { method: 'POST', body });
+                    m.close();
+                    toast('已创建，接着传 Logo 和电子章');
+                    await reloadCompanies();
+                }
+                catch (e) {
+                    toast(e.message, true);
+                }
+            };
+        };
+    const impInput = v.querySelector('#impInput');
+    v.querySelector('#impBox').onclick = () => impInput.click();
+    impInput.onchange = async () => {
+        if (!impInput.files[0])
+            return;
+        const fd = new FormData();
+        fd.append('file', impInput.files[0]);
+        const box = v.querySelector('#impResult');
+        box.textContent = '正在导入…';
+        try {
+            const r = await api('/import/legacy', { method: 'POST', body: fd });
+            box.innerHTML = `<b>导入完成</b>：客户 ${r.customers} 家，货品 ${r.products} 条，单据 ${r.documents} 张，跳过 ${r.skipped} 张。
         ${r.errors && r.errors.length ? '<br>提示：' + r.errors.slice(0, 5).map(esc).join('；') : ''}`;
-      state.customers = await api('/customers'); state.products = await api('/products');
-      toast('导入完成');
-    } catch (e) { box.textContent = ''; toast(e.message, true); }
-  };
-
-  /* ---------------- 数据备份 ---------------- */
-  const bkBox = v.querySelector('#bkBox');
-  const bkBytes = (b) => {
-    b = Number(b) || 0;
-    if (b >= 1073741824) return (b / 1073741824).toFixed(2) + ' GB';
-    if (b >= 1048576) return (b / 1048576).toFixed(2) + ' MB';
-    if (b >= 1024) return Math.round(b / 1024) + ' KB';
-    return b + ' B';
-  };
-  const dtFromName = (n) => {
-    const m = /^app-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/.exec(String(n || ''));
-    return m ? `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}` : String(n || '');
-  };
-  const loadBk = async () => {
-    if (!bkBox) return;
-    if (state.user.role !== 'admin') {
-      bkBox.textContent = '自动备份由管理员在服务器端统一执行；普通账号可以用下方「导出数据 JSON」保存自己的数据。';
-      return;
-    }
-    try {
-      const s = await api('/backup/status');
-      const last = s.last || {};
-      const okText = last.lastAt
-        ? `<span style="color:${last.lastOk ? '#1c8a5a' : '#d94a3d'}">${last.lastOk ? '成功' : '失败：' + esc(last.error || '未知原因')}</span>`
-        : '<span style="color:#c8890a">还没有备份记录</span>';
-      const cost = last.lastOk && last.ms ? ` · 用时 ${(last.ms / 1000).toFixed(1)} 秒` : '';
-      const trg = last.lastOk && last.trigger ? ` · ${last.trigger === 'auto' ? '自动' : '手动'}` : '';
-      const checkLine = last.lastCheck === 'skipped' && last.lastCheckAt
-        ? `<div>上次检查：${esc(dt(last.lastCheckAt))} · <span style="color:#7b8a9d">数据没有变化，未生成新备份</span></div>`
-        : (last.lastCheck === 'failed' && last.lastCheckAt
-          ? `<div>上次检查：${esc(dt(last.lastCheckAt))} · <span style="color:#d94a3d">检查失败</span></div>`
-          : '');
-      bkBox.innerHTML = `
+            state.customers = await api('/customers');
+            state.products = await api('/products');
+            toast('导入完成');
+        }
+        catch (e) {
+            box.textContent = '';
+            toast(e.message, true);
+        }
+    };
+    /* ---------------- 数据备份 ---------------- */
+    const bkBox = v.querySelector('#bkBox');
+    const bkBytes = (b) => {
+        b = Number(b) || 0;
+        if (b >= 1073741824)
+            return (b / 1073741824).toFixed(2) + ' GB';
+        if (b >= 1048576)
+            return (b / 1048576).toFixed(2) + ' MB';
+        if (b >= 1024)
+            return Math.round(b / 1024) + ' KB';
+        return b + ' B';
+    };
+    const dtFromName = (n) => {
+        const m = /^app-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/.exec(String(n || ''));
+        return m ? `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}` : String(n || '');
+    };
+    const loadBk = async () => {
+        if (!bkBox)
+            return;
+        if (state.user.role !== 'admin') {
+            bkBox.textContent = '自动备份由管理员在服务器端统一执行；普通账号可以用下方「导出数据 JSON」保存自己的数据。';
+            return;
+        }
+        try {
+            const s = await api('/backup/status');
+            const last = s.last || {};
+            const okText = last.lastAt
+                ? `<span style="color:${last.lastOk ? '#1c8a5a' : '#d94a3d'}">${last.lastOk ? '成功' : '失败：' + esc(last.error || '未知原因')}</span>`
+                : '<span style="color:#c8890a">还没有备份记录</span>';
+            const cost = last.lastOk && last.ms ? ` · 用时 ${(last.ms / 1000).toFixed(1)} 秒` : '';
+            const trg = last.lastOk && last.trigger ? ` · ${last.trigger === 'auto' ? '自动' : '手动'}` : '';
+            const checkLine = last.lastCheck === 'skipped' && last.lastCheckAt
+                ? `<div>上次检查：${esc(dt(last.lastCheckAt))} · <span style="color:#7b8a9d">数据没有变化，未生成新备份</span></div>`
+                : (last.lastCheck === 'failed' && last.lastCheckAt
+                    ? `<div>上次检查：${esc(dt(last.lastCheckAt))} · <span style="color:#d94a3d">检查失败</span></div>`
+                    : '');
+            bkBox.innerHTML = `
         <div>上次备份：${last.lastAt ? esc(dt(last.lastAt)) : '—'} · ${okText}${cost}${trg}</div>
         ${checkLine}
         <div>数据库备份：<b>${s.db.count}</b> 份 / ${bkBytes(s.db.bytes)}${s.db.newest ? `（最新 ${esc(s.db.newest.name)}）` : ''}</div>
         <div>附件镜像：<b>${s.mirror.count}</b> 个 / ${bkBytes(s.mirror.bytes)}${s.pre && s.pre.count ? ` · 恢复前快照 ${s.pre.count} 份 / ${bkBytes(s.pre.bytes)}` : ''}</div>
         <div>下次自动检查：${esc(dt(s.nextRun))}（每天 ${String(s.hour).padStart(2, '0')}:00，有变化才生成备份）</div>
         <div style="color:#7b8a9d">备份目录：${esc(s.dir)}</div>`;
-    } catch (e) {
-      bkBox.innerHTML = `<span style="color:#d94a3d">读取备份状态失败：${esc(e.message)}</span>`;
+        }
+        catch (e) {
+            bkBox.innerHTML = `<span style="color:#d94a3d">读取备份状态失败：${esc(e.message)}</span>`;
+        }
+    };
+    loadBk();
+    const bkDownload = (name) => {
+        if (!name)
+            return toast('还没有可下载的备份', true);
+        window.open(`/api/backup/download?name=${encodeURIComponent(name)}&token=${encodeURIComponent(state.token)}`, '_blank');
+    };
+    const bkRunBtn = v.querySelector('#btnBkRun');
+    if (bkRunBtn) {
+        bkRunBtn.onclick = async () => {
+            const oldText = bkRunBtn.textContent;
+            bkRunBtn.disabled = true;
+            bkRunBtn.textContent = '备份中…';
+            try {
+                const r = await api('/backup/run', { method: 'POST', body: {} });
+                toast(`备份完成：数据库 ${bkBytes(r.db.gzBytes)}，附件新增 ${r.files.copied} 个`);
+                await loadBk();
+            }
+            catch (e) {
+                toast(e.message, true);
+            }
+            bkRunBtn.disabled = false;
+            bkRunBtn.textContent = oldText;
+        };
     }
-  };
-  loadBk();
-
-  const bkDownload = (name) => {
-    if (!name) return toast('还没有可下载的备份', true);
-    window.open(`/api/backup/download?name=${encodeURIComponent(name)}&token=${encodeURIComponent(state.token)}`, '_blank');
-  };
-
-  const bkRunBtn = v.querySelector('#btnBkRun');
-  if (bkRunBtn) {
-    bkRunBtn.onclick = async () => {
-      const oldText = bkRunBtn.textContent;
-      bkRunBtn.disabled = true;
-      bkRunBtn.textContent = '备份中…';
-      try {
-        const r = await api('/backup/run', { method: 'POST', body: {} });
-        toast(`备份完成：数据库 ${bkBytes(r.db.gzBytes)}，附件新增 ${r.files.copied} 个`);
-        await loadBk();
-      } catch (e) { toast(e.message, true); }
-      bkRunBtn.disabled = false;
-      bkRunBtn.textContent = oldText;
-    };
-  }
-
-  const bkDlBtn = v.querySelector('#btnBkDownload');
-  if (bkDlBtn) {
-    bkDlBtn.onclick = async () => {
-      try {
-        const s = await api('/backup/status');
-        bkDownload(s.db.newest && s.db.newest.name);
-      } catch (e) { toast(e.message, true); }
-    };
-  }
-
-  const bkListBtn = v.querySelector('#btnBkList');
-  if (bkListBtn) {
-    bkListBtn.onclick = async () => {
-      let data;
-      try { data = await api('/backup/list'); } catch (e) { return toast(e.message, true); }
-      const rows = (data.items || []).map((it) => `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #eef1f5">
+    const bkDlBtn = v.querySelector('#btnBkDownload');
+    if (bkDlBtn) {
+        bkDlBtn.onclick = async () => {
+            try {
+                const s = await api('/backup/status');
+                bkDownload(s.db.newest && s.db.newest.name);
+            }
+            catch (e) {
+                toast(e.message, true);
+            }
+        };
+    }
+    const bkListBtn = v.querySelector('#btnBkList');
+    if (bkListBtn) {
+        bkListBtn.onclick = async () => {
+            let data;
+            try {
+                data = await api('/backup/list');
+            }
+            catch (e) {
+                return toast(e.message, true);
+            }
+            const rows = (data.items || []).map((it) => `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #eef1f5">
         <div style="flex:1"><b>${esc(dt(it.at))}</b><div class="tiny">${esc(it.name)} · ${bkBytes(it.size)}</div></div>
         <button class="btn sm" data-dl="${esc(it.name)}">下载</button>
         <button class="btn sm" data-rs="${esc(it.name)}">恢复</button>
       </div>`).join('');
-      const m = modal({
-        title: '备份记录',
-        wide: true,
-        body: `<div class="tiny" style="margin-bottom:6px">数据库保留 14 天每天一份 + 12 周 + 12 月；附件镜像是全量一份，恢复时自动补回缺失文件。</div>
+            const m = modal({
+                title: '备份记录',
+                wide: true,
+                body: `<div class="tiny" style="margin-bottom:6px">数据库保留 14 天每天一份 + 12 周 + 12 月；附件镜像是全量一份，恢复时自动补回缺失文件。</div>
           ${rows || '<div class="tiny">还没有备份</div>'}`,
-        footer: '<button class="btn" data-close>关闭</button>',
-      });
-      m.root.querySelectorAll('[data-dl]').forEach((b) => { b.onclick = () => bkDownload(b.dataset.dl); });
-      m.root.querySelectorAll('[data-rs]').forEach((b) => {
-        b.onclick = async () => {
-          const ok = await confirmBox(`恢复会用这份 ${dtFromName(b.dataset.rs)} 的备份覆盖当前数据库。恢复前系统会先自动保存一份当前数据的快照，恢复完成后页面会刷新。`, '确认恢复');
-          if (!ok) return;
-          const ok2 = await confirmBox('再确认一次：这份备份之后录入的单据、客户和文件记录将不再显示（原库快照仍保留在备份目录里，可以再换回来）。', '我确认恢复');
-          if (!ok2) return;
-          try {
-            const r = await api('/backup/restore', { method: 'POST', body: { name: b.dataset.rs } });
-            m.close();
-            toast(`已恢复，附件补回 ${r.files.restored} 个，正在刷新…`);
-            setTimeout(() => location.reload(), 1200);
-          } catch (e) { toast(e.message, true); }
+                footer: '<button class="btn" data-close>关闭</button>',
+            });
+            m.root.querySelectorAll('[data-dl]').forEach((b) => { b.onclick = () => bkDownload(b.dataset.dl); });
+            m.root.querySelectorAll('[data-rs]').forEach((b) => {
+                b.onclick = async () => {
+                    const ok = await confirmBox(`恢复会用这份 ${dtFromName(b.dataset.rs)} 的备份覆盖当前数据库。恢复前系统会先自动保存一份当前数据的快照，恢复完成后页面会刷新。`, '确认恢复');
+                    if (!ok)
+                        return;
+                    const ok2 = await confirmBox('再确认一次：这份备份之后录入的单据、客户和文件记录将不再显示（原库快照仍保留在备份目录里，可以再换回来）。', '我确认恢复');
+                    if (!ok2)
+                        return;
+                    try {
+                        const r = await api('/backup/restore', { method: 'POST', body: { name: b.dataset.rs } });
+                        m.close();
+                        toast(`已恢复，附件补回 ${r.files.restored} 个，正在刷新…`);
+                        setTimeout(() => location.reload(), 1200);
+                    }
+                    catch (e) {
+                        toast(e.message, true);
+                    }
+                };
+            });
         };
-      });
+    }
+    v.querySelector('#btnExportData').onclick = async () => {
+        try {
+            const data = await api('/export/backup');
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'CRM系统备份_' + today() + '.json';
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+            toast('已导出备份');
+        }
+        catch (e) {
+            toast(e.message, true);
+        }
     };
-  }
-
-  v.querySelector('#btnExportData').onclick = async () => {
-    try {
-      const data = await api('/export/backup');
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'CRM系统备份_' + today() + '.json';
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-      toast('已导出备份');
-    } catch (e) { toast(e.message, true); }
-  };
 }
-
 export { pageSettings };

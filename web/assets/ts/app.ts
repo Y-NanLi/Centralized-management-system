@@ -1,23 +1,23 @@
 /* 集中管理系统 前端入口（零构建，原生 ES Module） */
-import { app, state, api, esc, toast, modal, parseHash, nextSeq, applySkin, applyUi } from './js/core.js';
-import { loadBase, renderShell } from './js/shell.js';
-import { pageDashboard } from './js/pages/dashboard.js';
-import { pageDocs, pageDocDetail } from './js/pages/documents.js';
-import { pageDocNew, pageDocEdit } from './js/editor.js';
-import { pagePrint } from './js/print.js';
-import { pageCustomers, pageCustomer } from './js/pages/customers.js';
-import { pageProducts } from './js/pages/products.js';
-import { pageStamps } from './js/pages/stamps.js';
-import { pageFiles } from './js/pages/files.js';
-import { pageWarehouse } from './js/pages/warehouse.js';
-import { pageRecycle } from './js/pages/recycle.js';
-import { pageUsers } from './js/pages/users.js';
-import { pageLogs } from './js/pages/logs.js';
-import { pageSettings } from './js/pages/settings.js';
-import { pageCost, pageCostEdit } from './js/pages/cost.js';
-import { pageFinance } from './js/pages/finance.js';
-import { pageProfile } from './js/pages/profile.js';
-import { renderSetup } from './js/pages/setup.js';
+import { app, state, api, esc, toast, modal, parseHash, nextSeq, applySkin, applyUi } from './core.js';
+import { loadBase, renderShell } from './shell.js';
+import { pageDashboard } from './pages/dashboard.js';
+import { pageDocs, pageDocDetail } from './pages/documents.js';
+import { pageDocNew, pageDocEdit } from './editor.js';
+import { pagePrint } from './print.js';
+import { pageCustomers, pageCustomer } from './pages/customers.js';
+import { pageProducts } from './pages/products.js';
+import { pageStamps } from './pages/stamps.js';
+import { pageFiles } from './pages/files.js';
+import { pageWarehouse } from './pages/warehouse.js';
+import { pageRecycle } from './pages/recycle.js';
+import { pageUsers } from './pages/users.js';
+import { pageLogs } from './pages/logs.js';
+import { pageSettings } from './pages/settings.js';
+import { pageCost, pageCostEdit } from './pages/cost.js';
+import { pageFinance } from './pages/finance.js';
+import { pageProfile } from './pages/profile.js';
+import { renderSetup } from './pages/setup.js';
 
 const routes = {
   '/dashboard': pageDashboard,
@@ -84,7 +84,7 @@ async function enterSystem(r, reg) {
 
 /* 管理员账号二次确认：界面和普通登录完全一样，第一遍通过后只回「该用户不存在」，
    再输入一遍同一个管理员用户名才真正进系统；换别的名字或超时都要从头输两遍。 */
-function renderLogin(msg, mode = 'login', confirm = null) {
+function renderLogin(msg = '', mode = 'login', confirm = null) {
   document.body.classList.remove('printing');
   const isConfirm = !!confirm;
   const reg = mode === 'register' && !isConfirm;
@@ -118,7 +118,7 @@ function renderLogin(msg, mode = 'login', confirm = null) {
   const form = document.getElementById('loginForm');
   form.onsubmit = async (e) => {
     e.preventDefault();
-    const fd = new FormData(form);
+    const fd: any = new FormData(form as HTMLFormElement);
     const uname = String(fd.get('username') || '').trim();
     try {
       if (isConfirm) {
@@ -131,7 +131,7 @@ function renderLogin(msg, mode = 'login', confirm = null) {
         return;
       }
       const path = reg ? '/auth/register' : '/auth/login';
-      const body = { username: uname };
+      const body: any = { username: uname };
       if (needPwd) body.password = String(fd.get('password') || '');
       if (reg) { body.name = fd.get('name'); body.phone = fd.get('phone'); }
       const r = await api(path, { method: 'POST', body });
@@ -150,7 +150,7 @@ function renderLogin(msg, mode = 'login', confirm = null) {
   if (toLogin) toLogin.onclick = (e) => { e.preventDefault(); renderLogin(); };
   const toGuest = document.getElementById('toGuest');
   if (toGuest) toGuest.onclick = (e) => { e.preventDefault(); startGuest(); };
-  form.username && form.username.focus();
+  (form as any).username && (form as any).username.focus();
 }
 
 /* ---------------- 游客身份 ---------------- */
@@ -196,15 +196,15 @@ function showGuestTip(user) {
   const stop = () => { clearTimeout(holdTimer); holdTimer = null; if (timer) { clearTimeout(timer); timer = null; } };
   arm();
   /* 鼠标停在卡片上暂停，移到卡片外（含灰色遮罩）接着倒数；手机上按住也暂停 */
-  const card = m.root.querySelector('.modal');
+  const card = m.root.querySelector<El>('.modal');
   if (card) {
     card.addEventListener('mouseenter', pause);
     card.addEventListener('mouseleave', resume);
     card.addEventListener('touchstart', pause, { passive: true });
     card.addEventListener('touchend', resume);
   }
-  m.root.querySelectorAll('[data-close]').forEach((btn) => btn.addEventListener('click', stop));
-  const go = m.root.querySelector('#tipRegister');
+  m.root.querySelectorAll<El>('[data-close]').forEach((btn) => btn.addEventListener('click', stop));
+  const go = m.root.querySelector<El>('#tipRegister');
   if (go) go.onclick = () => {
     stop();
     m.close();
