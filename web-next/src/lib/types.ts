@@ -1,27 +1,53 @@
-/* 试点页与老前端之间的契约：只声明用得到的那几个函数，老 core.js 的实现原样传进来。
+/* 试点页与老前端之间的契约：只声明用得到的那几个函数，老 core.js / ui.js 的实现原样传进来。
    这样 web-next 不 import 老的编译产物，也不复制一份 state，两套代码共用同一个数据源。 */
 
 export interface Ctx {
   api: (path: string, opts?: { method?: string; body?: unknown; headers?: Record<string, string> }) => Promise<any>;
   state: {
     user: AppUser | null;
+    token: string;
     owners: Owner[];
     meta: any;
+    customers: any[];
+    products: any[];
+    stamps: any[];
+    brand: any;
+    [k: string]: any;
   };
   /** 金额：两位小数 + 千分位，和全站一致 */
   fmt: (n: unknown) => string;
+  /** 数量：整数千分位，空值原样返回 */
+  qtyFmt: (n: unknown) => string;
   typeLabel: (t: string) => string;
   statusLabel: (t: string, s: string) => string;
+  roleLabel: (r: string) => string;
+  /** 时间：把 2026-12-09T10:20:30 压成 2026-12-09 10:20 */
+  dt: (v: unknown) => string;
+  /** 带 token 的文件地址（<img> 发不出 Authorization 头） */
+  fileUrl: (id: unknown) => string;
+  avatarUrl: (id: unknown, ver?: unknown) => string;
   /** 跳转：直接改 hash，交给老路由处理，保证浏览器前进后退照常工作 */
   nav: (hash: string) => void;
+  toast: (msg: string, isErr?: boolean) => void;
+  confirmBox: (text: string, okText?: string) => Promise<boolean>;
+  needLogin: (feature?: string) => any;
+  /** 让老路由重跑当前页（必须整页重算时用） */
+  rerender: () => void;
+  previewFile: (f: any) => void;
+  /** 金额转人民币大写 */
+  cnyUpper: (n: unknown) => string;
+  /** 毒鸡汤卡片 HTML（仓库页/工作台用，返回整段 HTML） */
+  quoteCard: (q: any) => string;
 }
 
 export interface AppUser {
   id?: number;
   username?: string;
   name?: string;
+  display_name?: string;
   role?: string;
   role_label?: string;
+  avatar?: string;
   [k: string]: any;
 }
 
@@ -68,4 +94,13 @@ export interface DashboardData {
   trend: TrendPoint[];
   tasks: { quote_no_contract: TaskItem[]; contract_no_delivery: TaskItem[] };
   recent: RecentDoc[];
+}
+
+/** 列表页通用的接口返回形状（客户、货品、文件、日志、回收站等） */
+export interface PagedList<T = any> {
+  items?: T[];
+  total?: number;
+  page?: number;
+  pages?: number;
+  [k: string]: any;
 }

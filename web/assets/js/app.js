@@ -1,6 +1,7 @@
 /* 由 web/assets/ts 编译生成，请改 .ts 源码后执行 npm run build:web，不要直接改本文件 */
 /* 集中管理系统 前端入口（零构建，原生 ES Module） */
-import { app, state, api, esc, fmt, typeLabel, statusLabel, toast, modal, parseHash, nextSeq, seq, applySkin, applyUi } from './core.js';
+import { app, state, api, esc, fmt, qtyFmt, typeLabel, statusLabel, roleLabel, dt, fileUrl, avatarUrl, toast, modal, confirmBox, needLogin, rerender, cnyUpper, quoteCard, parseHash, nextSeq, seq, applySkin, applyUi } from './core.js';
+import { previewFile } from './preview.js';
 import { loadBase, renderShell, setNav } from './shell.js';
 import { pageDashboard } from './pages/dashboard.js';
 import { pageDocs, pageDocDetail } from './pages/documents.js';
@@ -20,21 +21,21 @@ import { pageFinance } from './pages/finance.js';
 import { pageProfile } from './pages/profile.js';
 import { renderSetup } from './pages/setup.js';
 const routes = {
-    '/dashboard': pageDashboardNext,
-    '/docs': pageDocs,
+    '/dashboard': nextPage('dashboard', { nav: 'dashboard', fallback: pageDashboard }),
+    '/docs': nextPage('docs', { nav: 'docs', fallback: pageDocs }),
     '/doc/new': pageDocNew,
-    '/doc': pageDocDetail,
+    '/doc': nextPage('doc', { nav: 'docs', crumb: '单据详情', head: false, fallback: pageDocDetail }),
     '/doc/edit': pageDocEdit,
     '/print': pagePrint,
-    '/customers': pageCustomers,
-    '/customer': pageCustomer,
-    '/products': pageProducts,
+    '/customers': nextPage('customers', { nav: 'customers', fallback: pageCustomers }),
+    '/customer': nextPage('customer', { nav: 'customers', crumb: '客户详情', fallback: pageCustomer }),
+    '/products': nextPage('products', { nav: 'products', fallback: pageProducts }),
     '/stamps': pageStamps,
-    '/files': pageFiles,
-    '/warehouse': pageWarehouse,
-    '/recycle': pageRecycle,
-    '/users': pageUsers,
-    '/logs': pageLogs,
+    '/files': nextPage('files', { nav: 'files', fallback: pageFiles }),
+    '/warehouse': nextPage('warehouse', { nav: 'warehouse', fallback: pageWarehouse }),
+    '/recycle': nextPage('recycle', { nav: 'recycle', fallback: pageRecycle }),
+    '/users': nextPage('users', { nav: 'users', fallback: pageUsers }),
+    '/logs': nextPage('logs', { nav: 'logs', fallback: pageLogs }),
     '/settings': pageSettings,
     '/cost': pageCost,
     '/cost/edit': pageCostEdit,
@@ -256,9 +257,10 @@ async function startGuest() {
     </div></div>`;
     }
 }
-/* ---------------- 工作台（Svelte 5 + Vite 试点包） ---------------- */
-/* 试点包产物在 /assets/next/dashboard.js，由 vite 构建、入库，部署时不需要 node 构建链。
-   加载失败（没构建、文件坏了、浏览器太老）就退回老的 pageDashboard，功能不受影响。 */
+/* ---------------- Svelte 试点包（按页动态挂载） ---------------- */
+/* 产物在 /assets/next/pages.js（入口）+ /assets/next/chunks/*.js（每页一块），
+   由 vite 构建、入库，部署时不需要 node 构建链。
+   任一环失败（没构建、文件坏了、这页没迁、浏览器太老）就退回老页面，功能不受影响。 */
 const nextMods = {};
 function loadNext(name) {
     if (!nextMods[name]) {
@@ -267,55 +269,78 @@ function loadNext(name) {
     }
     return nextMods[name];
 }
-async function pageDashboardNext(q, my) {
-    const host = document.getElementById('view');
-    if (!host) {
-        await pageDashboard(q, my);
-        return;
-    }
-    const mod = await loadNext('dashboard').catch(() => null);
-    if (my !== seq)
-        return;
-    if (!mod || typeof mod.mountDashboard !== 'function') {
-        await pageDashboard(q, my);
-        return;
-    }
-    setNav('dashboard', '');
-    const bar = document.querySelector('.topbar');
-    if (bar)
-        bar.hidden = true;
-    /* 老的 DOM 先留在原位只是藏起来，新页面渲染完再撤掉，切换过程不闪白 */
-    const old = [];
-    Array.from(host.children).forEach((c) => {
-        const h = c;
-        if (h.style.display !== 'none') {
-            h.style.display = 'none';
-            old.push(h);
-        }
-    });
-    const box = document.createElement('div');
-    box.className = 'next-host';
-    host.appendChild(box);
-    window.scrollTo({ top: 0 });
-    const dispose = mod.mountDashboard(box, {
-        api, state, fmt, typeLabel, statusLabel,
+/* 试点页共用的 ctx：老前端的函数原样传进去，Svelte 侧不重复实现 */
+function nextCtx() {
+    return {
+        api, state, fmt, qtyFmt, typeLabel, statusLabel, roleLabel, dt,
+        fileUrl, avatarUrl, toast, confirmBox, needLogin,
+        rerender,
+        previewFile,
+        cnyUpper,
+        quoteCard,
         nav: (h) => { location.hash = h; },
-    }, q, () => {
-        /* 新页面已经在 DOM 上了：把上一页留下的节点真删掉，别让隐藏的旧 id 干扰全局选择器 */
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-            old.forEach((h) => h.remove());
-            old.length = 0;
-        }));
-    });
-    return () => {
-        try {
-            dispose();
+    };
+}
+/* 把任意一页包成「Svelte 版优先、失败回退老页面」的路由处理函数 */
+function nextPage(name, opt) {
+    return async function (q, my) {
+        const host = document.getElementById('view');
+        if (!host) {
+            await opt.fallback(q, my);
+            return;
         }
-        catch { /* 组件已经卸载过 */ }
-        if (document.body.contains(box)) {
+        const mod = await loadNext('pages').catch(() => null);
+        if (my !== seq)
+            return;
+        if (!mod || typeof mod.mountPage !== 'function' || !mod.hasPage(name)) {
+            await opt.fallback(q, my);
+            return;
+        }
+        setNav(opt.nav || name, opt.crumb || '');
+        const bar = document.querySelector('.topbar');
+        if (bar)
+            bar.hidden = opt.head !== false;
+        /* 老的 DOM 先留在原位只是藏起来，新页面渲染完再撤掉，切换过程不闪白 */
+        const old = [];
+        Array.from(host.children).forEach((c) => {
+            const h = c;
+            if (h.style.display !== 'none') {
+                h.style.display = 'none';
+                old.push(h);
+            }
+        });
+        const box = document.createElement('div');
+        box.className = 'next-host';
+        host.appendChild(box);
+        window.scrollTo({ top: 0 });
+        let dispose = null;
+        try {
+            dispose = await mod.mountPage(name, box, nextCtx(), q, () => {
+                /* 新页面已经在 DOM 上了：把上一页留下的节点真删掉，别让隐藏的旧 id 干扰全局选择器 */
+                requestAnimationFrame(() => requestAnimationFrame(() => {
+                    old.forEach((h) => h.remove());
+                    old.length = 0;
+                }));
+            });
+        }
+        catch (err) {
+            console.error('[next] 挂载失败，回退老页面', name, err);
             box.remove();
             old.forEach((h) => { h.style.display = ''; });
+            await opt.fallback(q, my);
+            return;
         }
+        return () => {
+            try {
+                if (dispose)
+                    dispose();
+            }
+            catch { /* 组件已经卸载过 */ }
+            if (document.body.contains(box)) {
+                box.remove();
+                old.forEach((h) => { h.style.display = ''; });
+            }
+        };
     };
 }
 /* ---------------- 路由 ---------------- */

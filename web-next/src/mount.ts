@@ -1,16 +1,46 @@
-/* 试点包的出口：老 app.js 动态 import 这个文件，只拿 mountDashboard 一个函数。
-   props 里的 ctx 由老前端注入（api / state / 格式化 / 跳转），Svelte 侧不自己 fetch 配置、不自己存 token。 */
+/* 试点包的出口：老 app.js 先加载这个很小的入口，再按页面名动态加载对应组件的 chunk。
+   props 里的 ctx 由老前端注入（api / state / 格式化 / 弹窗 / 跳转），组件不自己拿 token、不自己拉基础数据。 */
 import { mount, unmount } from 'svelte';
-import Dashboard from './pages/Dashboard.svelte';
 import type { Ctx } from './lib/types';
 
-export function mountDashboard(
+/* 每个页面一个动态 import：vite 会拆成独立 chunk，进哪页只下那一页的代码 */
+const loaders: Record<string, () => Promise<any>> = {
+  dashboard: () => import('./pages/Dashboard.svelte'),
+  products: () => import('./pages/Products.svelte'),
+  files: () => import('./pages/Files.svelte'),
+  users: () => import('./pages/Users.svelte'),
+  logs: () => import('./pages/Logs.svelte'),
+  recycle: () => import('./pages/Recycle.svelte'),
+  warehouse: () => import('./pages/Warehouse.svelte'),
+  docs: () => import('./pages/Docs.svelte'),
+  doc: () => import('./pages/Doc.svelte'),
+  customers: () => import('./pages/Customers.svelte'),
+  customer: () => import('./pages/Customer.svelte'),
+};
+
+export function hasPage(name: string): boolean {
+  return Object.prototype.hasOwnProperty.call(loaders, name);
+}
+
+export function pageNames(): string[] {
+  return Object.keys(loaders);
+}
+
+/**
+ * 挂载一个试点页。
+ * @returns 卸载函数：路由切走时由老路由调用，$effect 清理与事件监听都会正常收尾。
+ */
+export async function mountPage(
+  name: string,
   target: HTMLElement,
   ctx: Ctx,
   params: URLSearchParams,
   onReady?: () => void,
-): () => void {
-  const app = mount(Dashboard, { target, props: { ctx, params, onReady } });
-  /* 返回卸载函数：路由切走时由老路由调用，$effect 的清理和事件监听都能正常收尾 */
+): Promise<() => void> {
+  const loader = loaders[name];
+  if (!loader) throw new Error('试点包没有这个页面：' + name);
+  const mod = await loader();
+  const Comp = mod.default;
+  const app = mount(Comp, { target, props: { ctx, params, onReady } });
   return () => { unmount(app); };
 }

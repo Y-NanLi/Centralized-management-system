@@ -2,15 +2,23 @@ import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { fileURLToPath } from 'node:url';
 
-/* 试点包：Svelte 5 + Vite + TS，产出挂到 /assets/next/ 下，由老的 app.js 按需动态 import。
-   用 library 模式打包（入口 src/mount.ts，ES 输出），保证 mountDashboard 这个导出不会被摇掉；
-   不压缩、不拆 chunk：产物入库后要能直接读懂，和 web/assets/js 里的风格保持一致。 */
+/* 试点包：Svelte 5 + Vite + TS，产出挂到 /assets/next/ 下，由老的 app.js 按名字动态 import。
+   用 library 模式打包（入口 src/mount.ts，ES 输出），保证 mountPage 这个导出不会被摇掉；
+   每页一个动态 import → 拆成 chunks/<页面名>.js，进哪页只下那一页；
+   不压缩：产物入库后要能直接读懂，和 web/assets/js 里的风格保持一致。 */
 const here = fileURLToPath(new URL('.', import.meta.url));
 
 export default defineConfig({
   root: here,
   base: '/assets/next/',
-  plugins: [svelte()],
+  /* .field > label + input 是本项目既有的表单结构（label 不带 for，靠视觉分组），
+     a11y 的 label/href 两类提示在这里必然刷屏，构建时过滤掉，其余警告照常输出 */
+  plugins: [svelte({
+    onwarn(w, handler) {
+      if (String(w.code || '').startsWith('a11y')) return;
+      handler(w);
+    },
+  })],
   build: {
     outDir: fileURLToPath(new URL('../web/assets/next', import.meta.url)),
     emptyOutDir: true,
@@ -21,11 +29,14 @@ export default defineConfig({
     lib: {
       entry: fileURLToPath(new URL('./src/mount.ts', import.meta.url)),
       formats: ['es'],
-      fileName: () => 'dashboard.js',
+      fileName: () => 'pages.js',
     },
     rollupOptions: {
       output: {
-        inlineDynamicImports: true,
+        inlineDynamicImports: false,
+        /* 入口固定叫 pages.js；页面块放 chunks/ 下，都不带 hash（产物入库，服务端 .js 走 no-cache） */
+        entryFileNames: 'pages.js',
+        chunkFileNames: 'chunks/[name].js',
         assetFileNames: 'assets/[name][extname]',
       },
     },

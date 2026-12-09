@@ -27,6 +27,32 @@ function deferred() {
   });
   return { promise, resolve, reject };
 }
+function to_array(value, n) {
+  if (Array.isArray(value)) {
+    return value;
+  }
+  if (!(Symbol.iterator in Object(value))) {
+    const length = Math.min(
+      n,
+      /** @type {ArrayLike<T>} */
+      value.length
+    );
+    return Array.from({ length }, (_, i) => (
+      /** @type {ArrayLike<T>} */
+      value[i]
+    ));
+  }
+  const array = [];
+  for (
+    const element of
+    /** @type {Iterable<T>} */
+    value
+  ) {
+    array.push(element);
+    if (array.length === n) break;
+  }
+  return array;
+}
 const DERIVED = 1 << 1;
 const EFFECT = 1 << 2;
 const RENDER_EFFECT = 1 << 3;
@@ -57,6 +83,7 @@ const HAS_ABORT_CONTROLLER = 1 << 27;
 const ASSIGNED = 1 << 26;
 const STATE_SYMBOL = /* @__PURE__ */ Symbol("$state");
 const COMPONENT_SYMBOL = /* @__PURE__ */ Symbol("component");
+const LEGACY_PROPS = /* @__PURE__ */ Symbol("legacy props");
 const ATTRIBUTES_CACHE = /* @__PURE__ */ Symbol("attributes");
 const CLASS_CACHE = /* @__PURE__ */ Symbol("class");
 const STYLE_CACHE = /* @__PURE__ */ Symbol("style");
@@ -68,10 +95,16 @@ const EACH_INDEX_REACTIVE = 1 << 1;
 const EACH_IS_CONTROLLED = 1 << 2;
 const EACH_IS_ANIMATED = 1 << 3;
 const EACH_ITEM_IMMUTABLE = 1 << 4;
+const PROPS_IS_IMMUTABLE = 1;
+const PROPS_IS_UPDATED = 1 << 2;
+const PROPS_IS_BINDABLE = 1 << 3;
+const PROPS_IS_LAZY_INITIAL = 1 << 4;
 const TEMPLATE_FRAGMENT = 1;
 const HYDRATION_ERROR = {};
 const UNINITIALIZED = /* @__PURE__ */ Symbol("uninitialized");
 const NAMESPACE_HTML = "http://www.w3.org/1999/xhtml";
+const NAMESPACE_SVG = "http://www.w3.org/2000/svg";
+const NAMESPACE_MATHML = "http://www.w3.org/1998/Math/MathML";
 function derived_inert() {
   {
     console.warn(`https://svelte.dev/e/derived_inert`);
@@ -126,6 +159,11 @@ function invalid_bundler_config() {
     throw new Error(`https://svelte.dev/e/invalid_bundler_config`);
   }
 }
+function props_invalid_value(key) {
+  {
+    throw new Error(`https://svelte.dev/e/props_invalid_value`);
+  }
+}
 function state_descriptors_fixed() {
   {
     throw new Error(`https://svelte.dev/e/state_descriptors_fixed`);
@@ -156,13 +194,18 @@ function run_micro_tasks() {
   run_all(tasks);
 }
 function queue_micro_task(fn) {
-  if (micro_tasks.length === 0 && true) {
+  if (micro_tasks.length === 0 && !is_flushing_sync) {
     var tasks = micro_tasks;
     queueMicrotask(() => {
       if (tasks === micro_tasks) run_micro_tasks();
     });
   }
   micro_tasks.push(fn);
+}
+function flush_tasks() {
+  while (micro_tasks.length > 0) {
+    run_micro_tasks();
+  }
 }
 const STATUS_MASK = -7169;
 function set_signal_status(signal, status) {
@@ -390,12 +433,12 @@ function push_teardown_context(values) {
     derived_cache: /* @__PURE__ */ new Map(),
     parent: teardown_context
   };
-  for (const [source2, value] of values ?? []) context.reverted_values.set(source2, value);
+  for (const [source, value] of values ?? []) context.reverted_values.set(source, value);
   return context;
 }
-function teardown_write(source2) {
+function teardown_write(source) {
   for (var context = teardown_context; context !== null; context = context.parent) {
-    context.reverted_values.delete(source2);
+    context.reverted_values.delete(source);
     context.derived_cache.clear();
   }
 }
@@ -405,6 +448,7 @@ let view_batch = null;
 let last_scheduled_effect = null;
 var rebases = /* @__PURE__ */ new Set();
 const pending_boundaries = /* @__PURE__ */ new Set();
+let is_flushing_sync = false;
 let collected_effects = null;
 let legacy_updates = null;
 var flush_count = 0;
@@ -573,14 +617,14 @@ class Batch {
    * @param {Effect} effect
    * @param {Effect | null} [root]
    */
-  is_blocked_by(effect2, root2 = null) {
+  is_blocked_by(effect2, root = null) {
     return false;
   }
   /**
    * Whether `root` (a boundary's `#main_effect`) exists and has no blocking pending async work in this batch's view
    * @param {Effect} root
    */
-  is_boundary_ready(root2) {
+  is_boundary_ready(root) {
     return true;
   }
   /**
@@ -695,11 +739,11 @@ class Batch {
         this.#unlink();
         infinite_loop_guard();
       }
-      for (const root2 of this.#resolve()) {
+      for (const root of this.#resolve()) {
         try {
-          this.#traverse(root2, effects, render_effects);
+          this.#traverse(root, effects, render_effects);
         } catch (e) {
-          reset_branch(root2, true);
+          reset_branch(root, true);
           if (!this.#is_deferred()) this.discard();
           throw e;
         }
@@ -783,9 +827,9 @@ class Batch {
     }
     if (next_batch !== null) {
       if (teardown_context !== null) {
-        for (const [source2, snapshot] of teardown_context.reverted_values) {
-          if (next_batch.previous.get(source2)?.wv !== snapshot.wv) {
-            teardown_context.reverted_values.delete(source2);
+        for (const [source, snapshot] of teardown_context.reverted_values) {
+          if (next_batch.previous.get(source)?.wv !== snapshot.wv) {
+            teardown_context.reverted_values.delete(source);
           }
         }
       }
@@ -808,9 +852,9 @@ class Batch {
    * @param {Effect[]} effects
    * @param {Effect[]} render_effects
    */
-  #traverse(root2, effects, render_effects) {
-    root2.f ^= CLEAN;
-    var effect2 = root2.first;
+  #traverse(root, effects, render_effects) {
+    root.f ^= CLEAN;
+    var effect2 = root.first;
     while (effect2 !== null) {
       var flags2 = effect2.f;
       var is_branch = (flags2 & (BRANCH_EFFECT | ROOT_EFFECT)) !== 0;
@@ -848,8 +892,8 @@ class Batch {
   }
   /** @param {Batch} batch */
   #intersects(batch) {
-    for (const source2 of this.current.keys()) {
-      if (batch.current.has(source2)) return true;
+    for (const source of this.current.keys()) {
+      if (batch.current.has(source)) return true;
     }
     return false;
   }
@@ -863,12 +907,12 @@ class Batch {
   #merge(batch) {
     for (const target of batch.merge_requests) this.merge_requests.add(target);
     batch.merge_requests.clear();
-    for (const [source2, entry] of batch.current) {
-      if (!this.previous.has(source2)) {
-        const previous = batch.previous.get(source2);
-        if (previous) this.previous.set(source2, previous);
+    for (const [source, entry] of batch.current) {
+      if (!this.previous.has(source)) {
+        const previous = batch.previous.get(source);
+        if (previous) this.previous.set(source, previous);
       }
-      this.current.set(source2, entry);
+      this.current.set(source, entry);
     }
     for (const [effect2, deferred2] of batch.async_deriveds) {
       const d = this.async_deriveds.get(effect2);
@@ -943,53 +987,53 @@ class Batch {
    * @param {boolean} [error] whether the value is an error (thrown when read, see `runtime.js#get`)
    * @param {Effect[] | null} [updated_during_traversal]
    */
-  capture(source2, value, same, error = false, updated_during_traversal = null) {
-    var previous = this.previous.get(source2);
-    var later = later_writer(this, source2);
+  capture(source, value, same, error = false, updated_during_traversal = null) {
+    var previous = this.previous.get(source);
+    var later = later_writer(this, source);
     if (previous === void 0) {
-      previous = later?.previous.get(source2);
-      if (previous === void 0 && (source2.v !== UNINITIALIZED || (source2.f & (DERIVED | ASYNC)) === 0)) {
+      previous = later?.previous.get(source);
+      if (previous === void 0 && (source.v !== UNINITIALIZED || (source.f & (DERIVED | ASYNC)) === 0)) {
         previous = {
-          v: source2.v,
-          wv: source2.wv,
-          e: (source2.f & ERROR_VALUE) !== 0,
-          assigned: (source2.f & ASSIGNED) !== 0
+          v: source.v,
+          wv: source.wv,
+          e: (source.f & ERROR_VALUE) !== 0,
+          assigned: (source.f & ASSIGNED) !== 0
         };
       }
-      if (previous !== void 0) this.previous.set(source2, previous);
+      if (previous !== void 0) this.previous.set(source, previous);
     }
     if (is_destroying_effect) {
-      teardown_write(source2);
+      teardown_write(source);
     } else if (previous !== void 0) {
-      teardown_context?.reverted_values.set(source2, previous);
+      teardown_context?.reverted_values.set(source, previous);
       teardown_context?.derived_cache.clear();
     }
     var entry = {
       v: value,
-      wv: same ? source2.wv : increment_write_version(),
+      wv: same ? source.wv : increment_write_version(),
       e: error,
       // a write to a derived is an assignment
-      assigned: (source2.f & DERIVED) !== 0,
-      async: (source2.f & ASYNC) !== 0
+      assigned: (source.f & DERIVED) !== 0,
+      async: (source.f & ASYNC) !== 0
     };
-    this.current.set(source2, entry);
+    this.current.set(source, entry);
     if (is_flushing_effects) {
-      (captured_writes ??= /* @__PURE__ */ new Set()).add(source2);
+      (captured_writes ??= /* @__PURE__ */ new Set()).add(source);
     }
-    batch_values?.set(source2, entry);
+    batch_values?.set(source, entry);
     if (same) invalidate_derived_checks();
     view_cache?.delete(
       /** @type {Derived} */
-      source2
+      source
     );
-    if (!this.is_fork && later !== null) later.previous.set(source2, entry);
+    if (!this.is_fork && later !== null) later.previous.set(source, entry);
     if (!this.is_fork && !same && later === null) {
-      apply(source2, entry);
+      apply(source, entry);
     }
     if (!same) {
       seen = null;
       count_deps = 0;
-      this.mark(source2, DIRTY, updated_during_traversal);
+      this.mark(source, DIRTY, updated_during_traversal);
       seen = null;
     }
   }
@@ -1072,8 +1116,8 @@ class Batch {
           continue;
         }
         var context = push_teardown_context();
-        for (const [source2, write] of writes) {
-          if (context.reverted_values.has(source2)) context.reverted_values.set(source2, write);
+        for (const [source, write] of writes) {
+          if (context.reverted_values.has(source)) context.reverted_values.set(source, write);
         }
         try {
           fn(this);
@@ -1090,7 +1134,7 @@ class Batch {
   static ensure() {
     if (current_batch === null) {
       const batch = current_batch = new Batch();
-      if (processing_batch === null && true) {
+      if (processing_batch === null && !is_flushing_sync) {
         queue_micro_task(() => {
           if (!batch.started) {
             batch.flush();
@@ -1263,6 +1307,28 @@ class Batch {
   }
 }
 let before_effects = null;
+function flushSync(fn) {
+  var was_flushing_sync = is_flushing_sync;
+  var previous_view_batch = view_batch !== current_batch ? view_batch : null;
+  is_flushing_sync = true;
+  try {
+    var result;
+    if (fn) ;
+    while (true) {
+      flush_tasks();
+      if (current_batch === null) {
+        return (
+          /** @type {T} */
+          result
+        );
+      }
+      current_batch.flush();
+    }
+  } finally {
+    is_flushing_sync = was_flushing_sync;
+    view_batch = previous_view_batch;
+  }
+}
 function infinite_loop_guard() {
   try {
     effect_update_depth_exceeded();
@@ -1342,23 +1408,23 @@ function flush_queued_effects(effects, earlier_writes = null) {
   eager_block_effects = null;
   return earlier_writes;
 }
-function later_writer(batch, source2) {
+function later_writer(batch, source) {
   var later = batch.next;
-  while (later !== null && (later.is_fork || !later.current.has(source2))) {
+  while (later !== null && (later.is_fork || !later.current.has(source))) {
     later = later.next;
   }
   return later;
 }
-function apply(source2, entry) {
+function apply(source, entry) {
   invalidate_derived_checks();
-  source2.v = entry.v;
-  source2.wv = entry.wv;
-  source2.f = entry.e ? source2.f | ERROR_VALUE : source2.f & ~ERROR_VALUE;
-  if ((source2.f & DERIVED) !== 0) {
-    source2.f |= ASSIGNED;
+  source.v = entry.v;
+  source.wv = entry.wv;
+  source.f = entry.e ? source.f | ERROR_VALUE : source.f & ~ERROR_VALUE;
+  if ((source.f & DERIVED) !== 0) {
+    source.f |= ASSIGNED;
     update_derived_status(
       /** @type {Derived} */
-      source2
+      source
     );
   }
 }
@@ -1372,296 +1438,6 @@ function reset_branch(effect2, force = false) {
     reset_branch(e, force);
     e = e.next;
   }
-}
-function source(v, stack) {
-  var signal = {
-    f: 0,
-    v,
-    reactions: null,
-    equals,
-    rv: 0,
-    wv: 0
-  };
-  return signal;
-}
-// @__NO_SIDE_EFFECTS__
-function state(v, stack) {
-  const s = source(v);
-  push_reaction_value(s);
-  return s;
-}
-// @__NO_SIDE_EFFECTS__
-function mutable_source(initial_value, immutable = false, trackable = true) {
-  const s = source(initial_value);
-  if (!immutable) {
-    s.equals = safe_equals;
-  }
-  return s;
-}
-function check_mutation(source2) {
-  if (active_reaction !== null && // since we are untracking the function inside `$inspect.with` we need to add this check
-  // to ensure we error if state is set inside an inspect effect
-  (!untracking || (active_reaction.f & EAGER_EFFECT) !== 0) && is_runes() && (active_reaction.f & (DERIVED | BLOCK_EFFECT | ASYNC | EAGER_EFFECT)) !== 0 && (current_sources === null || !current_sources.has(source2))) {
-    state_unsafe_mutation();
-  }
-}
-function set(source2, value, should_proxy = false) {
-  check_mutation(source2);
-  return unchecked_set(source2, value, should_proxy);
-}
-function unchecked_set(source2, value, should_proxy = false) {
-  let new_value = should_proxy ? proxy(value) : value;
-  return internal_set(source2, new_value, legacy_updates);
-}
-function internal_set(source2, value, updated_during_traversal = null) {
-  var same = source2.equals(value) && (source2.f & ERROR_VALUE) === 0;
-  var entry = batch_values?.get(source2);
-  if (!same || entry !== void 0 && (entry.e || !source2.equals.call(entry, value))) {
-    var batch = Batch.ensure();
-    if ((source2.f & (DERIVED | DIRTY | ASSIGNED)) === (DERIVED | DIRTY)) {
-      execute_derived(
-        /** @type {Derived} */
-        source2
-      );
-    }
-    batch.capture(source2, value, same, false, updated_during_traversal);
-    if (active_effect !== null && (active_effect.f & CLEAN) !== 0 && (active_effect.f & (BRANCH_EFFECT | ROOT_EFFECT)) === 0) {
-      if (untracked_writes === null) {
-        set_untracked_writes([source2]);
-      } else {
-        untracked_writes.push(source2);
-      }
-    }
-  } else if (is_destroying_effect) {
-    teardown_write(source2);
-  }
-  return value;
-}
-function unchecked_increment(source2) {
-  unchecked_set(source2, source2.v + 1);
-}
-function batch_value(source2) {
-  return (batch_values?.get(source2) ?? source2).v;
-}
-function observed_value(source2) {
-  var entry = is_destroying_effect && source2.wv <= teardown_version ? teardown_context?.reverted_values.get(source2) : void 0;
-  return (entry ?? batch_values?.get(source2) ?? source2).v;
-}
-function proxy(value) {
-  if (typeof value !== "object" || value === null || STATE_SYMBOL in value || COMPONENT_SYMBOL in value) {
-    return value;
-  }
-  const prototype = get_prototype_of(value);
-  if (prototype !== object_prototype && prototype !== array_prototype) {
-    return value;
-  }
-  var sources = /* @__PURE__ */ new Map();
-  var is_proxied_array = is_array(value);
-  var version = /* @__PURE__ */ state(0);
-  var parent_version = update_version;
-  var with_parent = (fn) => {
-    if (update_version === parent_version) {
-      return fn();
-    }
-    var reaction = active_reaction;
-    var version2 = update_version;
-    set_active_reaction(null);
-    set_update_version(parent_version);
-    var result = fn();
-    set_active_reaction(reaction);
-    set_update_version(version2);
-    return result;
-  };
-  if (is_proxied_array) {
-    sources.set("length", /* @__PURE__ */ state(
-      /** @type {any[]} */
-      value.length
-    ));
-  }
-  var initial_source = (prop, descriptor) => with_parent(() => {
-    var value2 = descriptor?.writable ? descriptor.value : UNINITIALIZED;
-    var s = /* @__PURE__ */ state(value2);
-    try {
-      s.v = proxy(value2);
-    } catch {
-    }
-    return s;
-  });
-  return new Proxy(
-    /** @type {any} */
-    value,
-    {
-      defineProperty(_, prop, descriptor) {
-        if (!("value" in descriptor) || descriptor.configurable === false || descriptor.enumerable === false || descriptor.writable === false) {
-          state_descriptors_fixed();
-        }
-        check_mutation(version);
-        var s = sources.get(prop);
-        if (s === void 0) {
-          with_parent(() => {
-            var s2 = /* @__PURE__ */ state(descriptor.value);
-            sources.set(prop, s2);
-            return s2;
-          });
-        } else {
-          unchecked_set(s, descriptor.value, true);
-        }
-        return true;
-      },
-      deleteProperty(target, prop) {
-        check_mutation(version);
-        var s = sources.get(prop);
-        if (s === void 0 && prop in target) {
-          s = initial_source(prop, get_descriptor(target, prop));
-          sources.set(prop, s);
-        }
-        if (s !== void 0) {
-          unchecked_set(s, UNINITIALIZED);
-          unchecked_increment(version);
-        }
-        return true;
-      },
-      get(target, prop, receiver) {
-        if (prop === STATE_SYMBOL) {
-          return value;
-        }
-        var s = sources.get(prop);
-        var exists = prop in target;
-        if (s === void 0 && (!exists || get_descriptor(target, prop)?.writable)) {
-          s = with_parent(() => {
-            var p = proxy(exists ? target[prop] : UNINITIALIZED);
-            var s2 = /* @__PURE__ */ state(p);
-            return s2;
-          });
-          sources.set(prop, s);
-        }
-        if (s !== void 0) {
-          var v = get(s);
-          return v === UNINITIALIZED ? void 0 : v;
-        }
-        return Reflect.get(target, prop, receiver);
-      },
-      getOwnPropertyDescriptor(target, prop) {
-        this.has?.(target, prop);
-        var descriptor = Reflect.getOwnPropertyDescriptor(target, prop);
-        var s = sources.get(prop);
-        if (s !== void 0) {
-          var value2 = get(s);
-          if (value2 === UNINITIALIZED) {
-            return void 0;
-          }
-          if (descriptor && "value" in descriptor) {
-            descriptor.value = value2;
-          } else {
-            return {
-              enumerable: true,
-              configurable: true,
-              value: value2,
-              writable: true
-            };
-          }
-        }
-        return descriptor;
-      },
-      has(target, prop) {
-        if (prop === STATE_SYMBOL) {
-          return true;
-        }
-        var s = sources.get(prop);
-        var has = s === void 0 && Reflect.has(target, prop);
-        if (s !== void 0 || (active_effect !== null || active_reaction !== null) && (!has || get_descriptor(target, prop)?.writable)) {
-          if (s === void 0) {
-            s = with_parent(() => {
-              var p = has ? proxy(target[prop]) : UNINITIALIZED;
-              var s2 = /* @__PURE__ */ state(p);
-              return s2;
-            });
-            sources.set(prop, s);
-          }
-          var value2 = get(s);
-          return value2 !== UNINITIALIZED;
-        }
-        return has;
-      },
-      set(target, prop, value2, receiver) {
-        check_mutation(version);
-        var s = sources.get(prop);
-        var has = prop in target;
-        if (is_proxied_array && prop === "length") {
-          for (var i = value2; i < batch_value(
-            /** @type {Source<number>} */
-            s
-          ); i += 1) {
-            var other_s = sources.get(i + "");
-            if (other_s === void 0 && i in target) {
-              other_s = initial_source(i + "", get_descriptor(target, i));
-              sources.set(i + "", other_s);
-            }
-            if (other_s !== void 0) {
-              unchecked_set(other_s, UNINITIALIZED);
-            }
-          }
-        }
-        var descriptor = get_descriptor(target, prop);
-        if (s === void 0) {
-          if (!has || descriptor?.writable) {
-            s = initial_source(prop, descriptor);
-            unchecked_set(s, proxy(value2));
-            sources.set(prop, s);
-          }
-        } else {
-          has = batch_value(s) !== UNINITIALIZED;
-          var p = with_parent(() => proxy(value2));
-          unchecked_set(s, p);
-        }
-        if (descriptor?.set) {
-          descriptor.set.call(receiver, value2);
-        }
-        if (!has) {
-          if (is_proxied_array && typeof prop === "string") {
-            var ls = (
-              /** @type {Source<number>} */
-              sources.get("length")
-            );
-            var n = Number(prop);
-            if (Number.isInteger(n) && n >= batch_value(ls)) {
-              unchecked_set(ls, n + 1);
-            }
-          }
-          unchecked_increment(version);
-        }
-        return true;
-      },
-      ownKeys(target) {
-        get(version);
-        var own_keys = Reflect.ownKeys(target).filter((key2) => {
-          var source3 = sources.get(key2);
-          return source3 === void 0 || observed_value(source3) !== UNINITIALIZED;
-        });
-        for (var [key, source2] of sources) {
-          if (observed_value(source2) !== UNINITIALIZED && !(key in target)) {
-            own_keys.push(key);
-          }
-        }
-        return own_keys;
-      },
-      setPrototypeOf() {
-        state_prototype_fixed();
-      }
-    }
-  );
-}
-function get_proxied_value(value) {
-  try {
-    if (value !== null && typeof value === "object" && STATE_SYMBOL in value) {
-      return value[STATE_SYMBOL];
-    }
-  } catch {
-  }
-  return value;
-}
-function is(a, b) {
-  return Object.is(get_proxied_value(a), get_proxied_value(b));
 }
 var $window;
 var first_child_getter = invalid_bundler_config;
@@ -1685,6 +1461,9 @@ function init_operations() {
   if (is_extensible(text_prototype)) {
     text_prototype[TEXT_CACHE] = void 0;
   }
+}
+function create_text(value) {
+  return document.createTextNode(value);
 }
 function create_anchor() {
   return document.createTextNode("");
@@ -1741,13 +1520,17 @@ function should_defer_append() {
   );
   return (flags2 & REACTION_RAN) !== 0;
 }
-function create_element(tag, namespace, is2) {
-  {
+function create_element(tag, namespace, is) {
+  if (namespace == null || namespace === NAMESPACE_HTML) {
     return (
       /** @type {T extends keyof HTMLElementTagNameMap ? HTMLElementTagNameMap[T] : Element} */
-      is2 ? document.createElement(tag, { is: is2 }) : document.createElement(tag)
+      is ? document.createElement(tag, { is }) : document.createElement(tag)
     );
   }
+  return (
+    /** @type {T extends keyof HTMLElementTagNameMap ? HTMLElementTagNameMap[T] : Element} */
+    is ? document.createElementNS(namespace, tag, { is }) : document.createElementNS(namespace, tag)
+  );
 }
 function create_fragment() {
   return document.createDocumentFragment();
@@ -1755,7 +1538,7 @@ function create_fragment() {
 function create_comment(data = "") {
   return document.createComment(data);
 }
-function set_attribute$1(element, key, value = "") {
+function set_attribute(element, key, value = "") {
   if (key.startsWith("xlink:")) {
     element.setAttributeNS("http://www.w3.org/1999/xlink", key, value);
     return;
@@ -1819,8 +1602,14 @@ function import_node(node, deep) {
 function add_event_listener(target, type, handler, options) {
   target.addEventListener(type, handler, options);
 }
+function remove_event_listener(target, type, handler, options) {
+  target.removeEventListener(type, handler, options);
+}
 function set_css_text(element, value) {
   element.style.cssText = value;
+}
+function class_list_toggle(element, name, force) {
+  element.classList.toggle(name, force);
 }
 function handle_error(error) {
   var effect2 = active_effect;
@@ -1985,6 +1774,9 @@ function component_root(fn) {
 }
 function effect(fn) {
   return create_effect(EFFECT, fn);
+}
+function render_effect(fn, flags2 = 0) {
+  return create_effect(RENDER_EFFECT | flags2, fn);
 }
 function template_effect(fn, sync = [], async = [], blockers = []) {
   flatten(blockers, sync, async, (values) => {
@@ -2229,8 +2021,8 @@ function without_reactive_context(fn) {
     set_active_effect(previous_effect);
   }
 }
-function listen_to_event_and_reset_event(element, event, handler, on_reset = handler) {
-  element.addEventListener(event, () => without_reactive_context(handler));
+function listen_to_event_and_reset_event(element, event2, handler, on_reset = handler) {
+  element.addEventListener(event2, () => without_reactive_context(handler));
   const prev = (
     /** @type {any} */
     element[FORM_RESET_HANDLER]
@@ -2890,6 +2682,10 @@ function update_effect(effect2) {
     active_effect = previous_effect;
   }
 }
+async function tick() {
+  await Promise.resolve();
+  flushSync();
+}
 function get(signal) {
   var flags2 = signal.f;
   var is_derived = (flags2 & DERIVED) !== 0;
@@ -3060,6 +2856,39 @@ const event_symbol = /* @__PURE__ */ Symbol("events");
 const propagation_stopped_at = /* @__PURE__ */ Symbol("propagation stopped at");
 const all_registered_events = /* @__PURE__ */ new Set();
 const root_event_handles = /* @__PURE__ */ new Set();
+function create_event(event_name, dom, handler, options = {}) {
+  function target_handler(...args) {
+    var event2 = (
+      /** @type {Event} */
+      args[0]
+    );
+    if (!options.capture) {
+      handle_event_propagation.call(dom, event2);
+    }
+    if (options.capture || event2[propagation_stopped_at] !== dom) {
+      return without_reactive_context(() => {
+        return handler?.call(this, event2);
+      });
+    }
+  }
+  add_event_listener(dom, event_name, target_handler, options);
+  return target_handler;
+}
+function event(event_name, dom, handler, capture, passive) {
+  var options = { capture, passive };
+  var target_handler = create_event(event_name, dom, handler, options);
+  if (
+    // if there's a renderer we will never add to body, window or document.
+    dom === document.body || // @ts-ignore
+    dom === window || // @ts-ignore
+    dom === document || // Firefox has quirky behavior, it can happen that we still get "canplay" events when the element is already removed
+    dom instanceof HTMLMediaElement
+  ) {
+    teardown(() => {
+      remove_event_listener(dom, event_name, target_handler, options);
+    });
+  }
+}
 function delegated(event_name, element, handler) {
   (element[event_symbol] ??= {})[event_name] = handler;
 }
@@ -3125,24 +2954,24 @@ function listen_to_delegated_events(target) {
 }
 let last_propagated_event = null;
 let last_propagated_event_clear_scheduled = false;
-function handle_event_propagation(event) {
+function handle_event_propagation(event2) {
   var handler_element = this;
-  var was_stopped = event.cancelBubble;
-  if (was_stopped && event[propagation_stopped_at] === handler_element) return;
+  var was_stopped = event2.cancelBubble;
+  if (was_stopped && event2[propagation_stopped_at] === handler_element) return;
   if (!was_stopped) {
-    delete event[propagation_stopped_at];
+    delete event2[propagation_stopped_at];
   }
   var owner_document = (
     /** @type {Node} */
     handler_element.ownerDocument
   );
-  var event_name = event.type;
-  var path = event.composedPath?.() || [];
+  var event_name = event2.type;
+  var path = event2.composedPath?.() || [];
   var current_target = (
     /** @type {null | Element} */
-    path[0] || event.target
+    path[0] || event2.target
   );
-  last_propagated_event = event;
+  last_propagated_event = event2;
   if (!last_propagated_event_clear_scheduled) {
     last_propagated_event_clear_scheduled = true;
     setTimeout(() => {
@@ -3151,12 +2980,12 @@ function handle_event_propagation(event) {
     });
   }
   var path_idx = 0;
-  var handled_at = last_propagated_event === event && event[event_symbol];
+  var handled_at = last_propagated_event === event2 && event2[event_symbol];
   if (handled_at) {
     var at_idx = path.indexOf(handled_at);
     if (at_idx !== -1 && (handler_element === document || handler_element === /** @type {any} */
     window)) {
-      event[event_symbol] = handler_element;
+      event2[event_symbol] = handler_element;
       return;
     }
     var handler_idx = path.indexOf(handler_element);
@@ -3168,9 +2997,9 @@ function handle_event_propagation(event) {
     }
   }
   current_target = /** @type {Element} */
-  path[path_idx] || event.target;
+  path[path_idx] || event2.target;
   if (current_target === handler_element) return;
-  define_property(event, "currentTarget", {
+  define_property(event2, "currentTarget", {
     configurable: true,
     get() {
       return current_target || owner_document;
@@ -3190,8 +3019,8 @@ function handle_event_propagation(event) {
         if (delegated2 != null && (!/** @type {any} */
         current_target.disabled || // DOM could've been updated already by the time this is reached, so we check this as well
         // -> the target could not have been disabled because it emits the event in the first place
-        event.target === current_target)) {
-          delegated2.call(current_target, event);
+        event2.target === current_target)) {
+          delegated2.call(current_target, event2);
         }
       } catch (error) {
         if (throw_error) {
@@ -3200,9 +3029,9 @@ function handle_event_propagation(event) {
           throw_error = error;
         }
       }
-      if (event.cancelBubble) {
+      if (event2.cancelBubble) {
         if (!was_stopped) {
-          event[propagation_stopped_at] = handler_element;
+          event2[propagation_stopped_at] = handler_element;
         }
         break;
       }
@@ -3222,90 +3051,11 @@ function handle_event_propagation(event) {
     }
   } finally {
     current_target = null;
-    event[event_symbol] = handler_element;
-    delete event.currentTarget;
+    event2[event_symbol] = handler_element;
+    delete event2.currentTarget;
     set_active_reaction(previous_reaction);
     set_active_effect(previous_effect);
   }
-}
-const policy = (
-  // We gotta write it like this because after downleveling the pure comment may end up in the wrong location
-  globalThis?.window?.trustedTypes && /* @__PURE__ */ globalThis.window.trustedTypes.createPolicy("svelte-trusted-html", {
-    /** @param {string} html */
-    createHTML: (html) => {
-      return html;
-    }
-  })
-);
-function create_trusted_html(html) {
-  return (
-    /** @type {string} */
-    policy?.createHTML(html) ?? html
-  );
-}
-function create_fragment_from_html(html) {
-  var elem = create_element("template");
-  set_inner_html(elem, create_trusted_html(html.replaceAll("<!>", "<!---->")));
-  return elem.content;
-}
-function assign_nodes(start, end) {
-  var effect2 = (
-    /** @type {Effect} */
-    active_effect
-  );
-  if (effect2.nodes === null) {
-    effect2.nodes = { start, end, a: null, t: null };
-  }
-}
-// @__NO_SIDE_EFFECTS__
-function from_html(content, flags2) {
-  var is_fragment = (flags2 & TEMPLATE_FRAGMENT) !== 0;
-  var node;
-  var has_start = !content.startsWith("<!>");
-  return () => {
-    if (node === void 0) {
-      node = create_fragment_from_html(has_start ? content : "<!>" + content);
-      if (!is_fragment) node = /** @type {TemplateNode} */
-      /* @__PURE__ */ get_first_child(node);
-    }
-    var clone = (
-      /** @type {TemplateNode} */
-      import_node(node, true)
-    );
-    if (is_fragment) {
-      var start = (
-        /** @type {TemplateNode} */
-        /* @__PURE__ */ get_first_child(clone)
-      );
-      var end = (
-        /** @type {TemplateNode} */
-        get_last_child(clone)
-      );
-      assign_nodes(start, end);
-    } else {
-      assign_nodes(clone, clone);
-    }
-    return clone;
-  };
-}
-function comment() {
-  var frag = create_fragment();
-  var start = create_comment("");
-  var anchor = create_anchor();
-  append_child(frag, start);
-  append_child(frag, anchor);
-  assign_nodes(start, anchor);
-  return frag;
-}
-function append(anchor, dom) {
-  if (anchor === null) {
-    return;
-  }
-  insert_before(
-    anchor,
-    /** @type {Node} */
-    dom
-  );
 }
 var flags = EFFECT_TRANSPARENT | EFFECT_PRESERVED;
 class Boundary {
@@ -3633,1356 +3383,170 @@ function unmount(component, options) {
   }
   return Promise.resolve();
 }
-class BranchManager {
-  /** @type {TemplateNode} */
-  anchor;
-  /** @type {Map<Batch, Key>} */
-  #batches = /* @__PURE__ */ new Map();
-  /**
-   * Map of keys to effects that are currently rendered in the DOM.
-   * These effects are visible and actively part of the document tree.
-   * Example:
-   * ```
-   * {#if condition}
-   * 	foo
-   * {:else}
-   * 	bar
-   * {/if}
-   * ```
-   * Can result in the entries `true->Effect` and `false->Effect`
-   * @type {Map<Key, Effect>}
-   */
-  #onscreen = /* @__PURE__ */ new Map();
-  /**
-   * Similar to #onscreen with respect to the keys, but contains branches that are not yet
-   * in the DOM, because their insertion is deferred.
-   * @type {Map<Key, Branch>}
-   */
-  #offscreen = /* @__PURE__ */ new Map();
-  /**
-   * Keys of effects that are currently outroing
-   * @type {Set<Key>}
-   */
-  #outroing = /* @__PURE__ */ new Set();
-  /**
-   * Whether to pause (i.e. outro) on change, or destroy immediately.
-   * This is necessary for `<svelte:element>`
-   */
-  #transition = true;
-  /**
-   * The renderer that was active when this BranchManager was created.
-   * Needed so that #commit can push the correct renderer when doing DOM operations
-   * outside of an effect context (e.g. as a batch commit callback).
-   * @type {Renderer | null}
-   */
-  #renderer = null;
-  /**
-   * @param {TemplateNode} anchor
-   * @param {boolean} transition
-   */
-  constructor(anchor, transition = true) {
-    this.anchor = anchor;
-    this.#transition = transition;
-    this.#renderer = current_renderer;
-  }
-  /**
-   * @param {Batch} batch
-   */
-  #commit = (batch) => {
-    if (!this.#batches.has(batch)) return;
-    try {
-      var key = (
-        /** @type {Key} */
-        this.#batches.get(batch)
-      );
-      var onscreen = this.#onscreen.get(key);
-      if (onscreen) {
-        resume_effect(onscreen);
-        this.#outroing.delete(key);
-      } else {
-        var offscreen = this.#offscreen.get(key);
-        if (offscreen) {
-          resume_effect(offscreen.effect);
-          this.#onscreen.set(key, offscreen.effect);
-          this.#offscreen.delete(key);
-          if (DEV) ;
-          remove_node(
-            /** @type {ChildNode} */
-            get_last_child(offscreen.fragment)
-          );
-          insert_before(this.anchor, offscreen.fragment);
-          onscreen = offscreen.effect;
-          onscreen.f &= ~EFFECT_OFFSCREEN;
-        }
-      }
-      this.#discard(batch);
-      for (const [k, effect2] of this.#onscreen) {
-        if (k === key || this.#outroing.has(k)) continue;
-        const on_destroy = () => {
-          const keys = Array.from(this.#batches.values());
-          if (keys.includes(k)) {
-            var fragment = create_fragment();
-            move_effect(effect2, fragment);
-            append_child(fragment, create_anchor());
-            this.#offscreen.set(k, { effect: effect2, fragment });
-          } else {
-            destroy_effect(effect2);
-          }
-          this.#outroing.delete(k);
-          this.#onscreen.delete(k);
-        };
-        if (this.#transition || !onscreen) {
-          this.#outroing.add(k);
-          pause_effect(effect2, on_destroy, false);
-        } else {
-          on_destroy();
-        }
-      }
-    } finally {
-    }
-  };
-  /**
-   * @param {Batch} batch
-   */
-  #discard = (batch) => {
-    for (const b of this.#batches.keys()) {
-      if (b === batch || !b.linked) this.#batches.delete(b);
-    }
-    const keys = Array.from(this.#batches.values());
-    for (const [k, branch2] of this.#offscreen) {
-      if (!keys.includes(k)) {
-        destroy_effect(branch2.effect);
-        this.#offscreen.delete(k);
-      }
-    }
-  };
-  /**
-   *
-   * @param {any} key
-   * @param {null | ((target: TemplateNode) => void)} fn
-   */
-  ensure(key, fn) {
-    var batch = (
-      /** @type {Batch} */
-      current_batch
-    );
-    var defer = should_defer_append();
-    if (fn && !this.#onscreen.has(key) && !this.#offscreen.has(key)) {
-      if (defer) {
-        var fragment = create_fragment();
-        var target = create_anchor();
-        append_child(fragment, target);
-        var effect2 = branch(() => fn(target));
-        effect2.f |= EFFECT_OFFSCREEN;
-        batch.unskip_new_effect(effect2);
-        this.#offscreen.set(key, { effect: effect2, fragment });
-      } else {
-        this.#onscreen.set(
-          key,
-          branch(() => fn(this.anchor))
-        );
-      }
-    }
-    this.#batches.set(batch, key);
-    if (defer) {
-      for (const [k, effect3] of this.#onscreen) {
-        if (k === key) {
-          batch.unskip_effect(effect3);
-        } else {
-          batch.skip_effect(effect3);
-        }
-      }
-      for (const [k, branch2] of this.#offscreen) {
-        if (k === key) {
-          batch.unskip_effect(branch2.effect);
-        } else {
-          batch.skip_effect(branch2.effect);
-        }
-      }
-      batch.oncommit(this.#commit);
-      batch.ondiscard(this.#discard);
-    } else {
-      this.#commit(batch);
-    }
-  }
+const loaders = {
+  dashboard: () => import("./Dashboard.js"),
+  products: () => import("./Products.js"),
+  files: () => import("./Files.js"),
+  users: () => import("./Users.js"),
+  logs: () => import("./Logs.js"),
+  recycle: () => import("./Recycle.js"),
+  warehouse: () => import("./Warehouse.js"),
+  docs: () => import("./Docs.js"),
+  doc: () => import("./Doc.js"),
+  customers: () => import("./Customers.js"),
+  customer: () => import("./Customer.js")
+};
+function hasPage(name) {
+  return Object.prototype.hasOwnProperty.call(loaders, name);
 }
-function if_block(node, fn, elseif = false) {
-  var branches = new BranchManager(node);
-  var flags2 = elseif ? EFFECT_TRANSPARENT : 0;
-  function update_branch(key, fn2) {
-    branches.ensure(key, fn2);
-  }
-  block(() => {
-    var has_branch = false;
-    fn((fn2, key = 0) => {
-      has_branch = true;
-      update_branch(key, fn2);
-    });
-    if (!has_branch) {
-      update_branch(-1, null);
-    }
-  }, flags2);
+function pageNames() {
+  return Object.keys(loaders);
 }
-function r(e) {
-  var t, f, n = "";
-  if ("string" == typeof e || "number" == typeof e) n += e;
-  else if ("object" == typeof e) if (Array.isArray(e)) {
-    var o = e.length;
-    for (t = 0; t < o; t++) e[t] && (f = r(e[t])) && (n && (n += " "), n += f);
-  } else for (f in e) e[f] && (n && (n += " "), n += f);
-  return n;
-}
-function clsx$1() {
-  for (var e, t, f = 0, n = "", o = arguments.length; f < o; f++) (e = arguments[f]) && (t = r(e)) && (n && (n += " "), n += t);
-  return n;
-}
-function clsx(value) {
-  if (typeof value === "object") {
-    return clsx$1(value);
-  } else {
-    return value ?? "";
-  }
-}
-function to_class(value, hash, directives) {
-  var classname = value == null ? "" : "" + value;
-  return classname === "" ? null : classname;
-}
-function to_style(value, styles) {
-  return value == null ? null : String(value);
-}
-function pause_effects(state2, to_destroy, controlled_anchor) {
-  var done = [];
-  var length = to_destroy.length;
-  var group;
-  for (var i = 0; i < length; i++) {
-    let effect2 = to_destroy[i];
-    pause_effect(
-      effect2,
-      () => {
-        if (group) {
-          group.pending.delete(effect2);
-          group.done.add(effect2);
-          if (group.pending.size === 0) {
-            var groups = (
-              /** @type {Set<EachOutroGroup>} */
-              state2.outrogroups
-            );
-            destroy_effects(state2, array_from(group.done));
-            groups.delete(group);
-            if (groups.size === 0) {
-              state2.outrogroups = null;
-            }
-          }
-        } else {
-          done.push(effect2);
-        }
-      },
-      false
-    );
-  }
-  if (done.length === length) {
-    var fast_path = controlled_anchor !== null && state2.pending.size === 0;
-    if (fast_path) {
-      var anchor = (
-        /** @type {Element} */
-        controlled_anchor
-      );
-      var parent_node = (
-        /** @type {Element} */
-        get_parent_node(anchor)
-      );
-      clear_text_content(parent_node);
-      append_child(parent_node, anchor);
-      state2.items.clear();
-    }
-    destroy_effects(state2, to_destroy, !fast_path);
-  } else {
-    group = {
-      pending: new Set(to_destroy),
-      done: new Set(done)
-    };
-    for (const effect2 of done) {
-      group.pending.delete(effect2);
-    }
-    (state2.outrogroups ??= /* @__PURE__ */ new Set()).add(group);
-  }
-}
-function selected_effects(state2) {
-  var selected = /* @__PURE__ */ new Set();
-  for (const keys of state2.pending.values()) {
-    for (const key of keys) {
-      selected.add(
-        /** @type {EachItem} */
-        state2.items.get(key).e
-      );
-    }
-  }
-  return selected;
-}
-function destroy_effects(state2, to_destroy, remove_dom = true) {
-  var preserved_effects = state2.pending.size > 0 ? selected_effects(state2) : void 0;
-  for (var i = 0; i < to_destroy.length; i++) {
-    var e = to_destroy[i];
-    if (preserved_effects?.has(e)) {
-      e.f |= EFFECT_OFFSCREEN;
-      const fragment = create_fragment();
-      move_effect(e, fragment);
-      if (e !== state2.effect.last) {
-        link(state2, e.prev, e.next);
-        link(state2, state2.effect.last, e);
-        link(state2, e, null);
-      }
-    } else {
-      destroy_effect(to_destroy[i], remove_dom);
-    }
-  }
-}
-function is_outroing(state2, effect2) {
-  if (state2.outrogroups !== null) {
-    for (const group of state2.outrogroups) {
-      if (group.pending.has(effect2) || group.done.has(effect2)) return true;
-    }
-  }
-  return false;
-}
-var offscreen_anchors = /* @__PURE__ */ new WeakMap();
-var dom_weak_key = {};
-function get_offscreen_anchor() {
-  var cached = offscreen_anchors.get(dom_weak_key);
-  if (cached) return cached;
-  var offscreen_anchor = create_anchor();
-  offscreen_anchors.set(dom_weak_key, offscreen_anchor);
-  return offscreen_anchor;
-}
-function each(node, flags2, get_collection, get_key, render_fn, fallback_fn = null) {
-  var anchor = node;
-  var items = /* @__PURE__ */ new Map();
-  var is_controlled = (flags2 & EACH_IS_CONTROLLED) !== 0;
-  if (is_controlled) {
-    var parent_node = (
-      /** @type {Element} */
-      node
-    );
-    anchor = /** @type {Text} */
-    append_child(parent_node, create_anchor());
-  }
-  var fallback = null;
-  var each_array = /* @__PURE__ */ derived_safe_equal(() => {
-    var collection = get_collection();
-    return (
-      /** @type {V[]} */
-      is_array(collection) ? collection : collection == null ? [] : array_from(collection)
-    );
-  });
-  var pending = /* @__PURE__ */ new Map();
-  var first_run = true;
-  function commit(batch) {
-    if ((state2.effect.f & DESTROYED) !== 0) {
-      return;
-    }
-    try {
-      state2.pending.delete(batch);
-      var array = get(each_array);
-      state2.fallback = fallback;
-      reconcile(state2, array, anchor, flags2, get_key);
-      if (fallback !== null) {
-        if (array.length === 0) {
-          if ((fallback.f & EFFECT_OFFSCREEN) === 0) {
-            resume_effect(fallback);
-          } else {
-            fallback.f ^= EFFECT_OFFSCREEN;
-            move(fallback, null, anchor);
-          }
-        } else {
-          pause_effect(fallback, () => {
-            fallback = null;
-          });
-        }
-      }
-    } finally {
-    }
-    destroy_unselected();
-  }
-  function discard(batch) {
-    state2.pending.delete(batch);
-    if ((state2.effect.f & DESTROYED) === 0) {
-      destroy_unselected();
-    }
-  }
-  function destroy_unselected() {
-    var selected;
-    var effect3 = state2.effect.last;
-    while (effect3 !== null) {
-      var prev = effect3.prev;
-      if ((effect3.f & BRANCH_EFFECT) !== 0 && effect3 !== fallback) {
-        if ((effect3.f & EFFECT_OFFSCREEN) === 0) break;
-        selected ??= selected_effects(state2);
-        if (!selected.has(effect3) && !is_outroing(state2, effect3)) {
-          destroy_effect(effect3);
-        }
-      }
-      effect3 = prev;
-    }
-  }
-  var effect2 = block(() => {
-    var array = (
-      /** @type {V[]} */
-      get(each_array)
-    );
-    var length = array.length;
-    var keys = /* @__PURE__ */ new Set();
-    var batch = (
-      /** @type {Batch} */
-      current_batch
-    );
-    var defer = should_defer_append();
-    for (var index = 0; index < length; index += 1) {
-      var value = array[index];
-      var key = get_key(value, index);
-      var item = first_run ? null : items.get(key);
-      if (item) {
-        if (item.v) internal_set(item.v, value);
-        if (item.i) internal_set(item.i, index);
-        if (defer) {
-          batch.unskip_effect(item.e);
-        }
-      } else {
-        item = create_item(
-          items,
-          first_run ? anchor : get_offscreen_anchor(),
-          value,
-          key,
-          index,
-          render_fn,
-          flags2,
-          get_collection
-        );
-        if (!first_run) {
-          item.e.f |= EFFECT_OFFSCREEN;
-          if (defer) batch.unskip_new_effect(item.e);
-        }
-        items.set(key, item);
-      }
-      keys.add(key);
-    }
-    if (length === 0 && fallback_fn && !fallback) {
-      if (first_run) {
-        fallback = branch(() => fallback_fn(anchor));
-      } else {
-        fallback = branch(() => fallback_fn(get_offscreen_anchor()));
-        fallback.f |= EFFECT_OFFSCREEN;
-        if (defer) batch.unskip_new_effect(fallback);
-      }
-    }
-    if (defer && fallback !== null) {
-      if (length === 0) {
-        batch.unskip_effect(fallback);
-      } else {
-        batch.skip_effect(fallback);
-      }
-    }
-    if (length > keys.size) {
-      {
-        each_key_duplicate();
-      }
-    }
-    if (!first_run) {
-      pending.set(batch, keys);
-      if (defer) {
-        for (const [key2, item2] of items) {
-          if (!keys.has(key2)) {
-            batch.skip_effect(item2.e);
-          }
-        }
-        batch.oncommit(commit);
-        batch.ondiscard(discard);
-      } else {
-        commit(batch);
-      }
-    }
-    get(each_array);
-  });
-  var state2 = { effect: effect2, flags: flags2, items, pending, outrogroups: null, fallback };
-  first_run = false;
-}
-function skip_to_branch(effect2) {
-  while (effect2 !== null && (effect2.f & BRANCH_EFFECT) === 0) {
-    effect2 = effect2.next;
-  }
-  return effect2;
-}
-function reconcile(state2, array, anchor, flags2, get_key) {
-  var is_animated = (flags2 & EACH_IS_ANIMATED) !== 0;
-  var length = array.length;
-  var items = state2.items;
-  var current = skip_to_branch(state2.effect.first);
-  var seen2;
-  var prev = null;
-  var to_animate;
-  var matched = [];
-  var stashed = [];
-  var value;
-  var key;
-  var effect2;
-  var i;
-  if (is_animated) {
-    for (i = 0; i < length; i += 1) {
-      value = array[i];
-      key = get_key(value, i);
-      effect2 = /** @type {EachItem} */
-      items.get(key).e;
-      if ((effect2.f & EFFECT_OFFSCREEN) === 0) {
-        effect2.nodes?.a?.measure();
-        (to_animate ??= /* @__PURE__ */ new Set()).add(effect2);
-      }
-    }
-  }
-  for (i = 0; i < length; i += 1) {
-    value = array[i];
-    key = get_key(value, i);
-    effect2 = /** @type {EachItem} */
-    items.get(key).e;
-    if (state2.outrogroups !== null) {
-      for (const group of state2.outrogroups) {
-        group.pending.delete(effect2);
-        group.done.delete(effect2);
-      }
-    }
-    if ((effect2.f & INERT) !== 0) {
-      resume_effect(effect2);
-      if (is_animated) {
-        effect2.nodes?.a?.unfix();
-        (to_animate ??= /* @__PURE__ */ new Set()).delete(effect2);
-      }
-    }
-    if ((effect2.f & EFFECT_OFFSCREEN) !== 0) {
-      effect2.f ^= EFFECT_OFFSCREEN;
-      if (effect2 === current) {
-        move(effect2, null, anchor);
-      } else {
-        var next = prev ? prev.next : current;
-        if (effect2 === state2.effect.last) {
-          state2.effect.last = effect2.prev;
-        }
-        if (effect2.prev) effect2.prev.next = effect2.next;
-        if (effect2.next) effect2.next.prev = effect2.prev;
-        link(state2, prev, effect2);
-        link(state2, effect2, next);
-        move(effect2, next, anchor);
-        prev = effect2;
-        matched = [];
-        stashed = [];
-        current = skip_to_branch(prev.next);
-        continue;
-      }
-    }
-    if (effect2 !== current) {
-      if (seen2 !== void 0 && seen2.has(effect2)) {
-        if (matched.length < stashed.length) {
-          var start = stashed[0];
-          var j;
-          prev = start.prev;
-          var a = matched[0];
-          var b = matched[matched.length - 1];
-          for (j = 0; j < matched.length; j += 1) {
-            move(matched[j], start, anchor);
-          }
-          for (j = 0; j < stashed.length; j += 1) {
-            seen2.delete(stashed[j]);
-          }
-          link(state2, a.prev, b.next);
-          link(state2, prev, a);
-          link(state2, b, start);
-          current = start;
-          prev = b;
-          i -= 1;
-          matched = [];
-          stashed = [];
-        } else {
-          seen2.delete(effect2);
-          move(effect2, current, anchor);
-          link(state2, effect2.prev, effect2.next);
-          link(state2, effect2, prev === null ? state2.effect.first : prev.next);
-          link(state2, prev, effect2);
-          prev = effect2;
-        }
-        continue;
-      }
-      matched = [];
-      stashed = [];
-      while (current !== null && current !== effect2) {
-        (seen2 ??= /* @__PURE__ */ new Set()).add(current);
-        stashed.push(current);
-        current = skip_to_branch(current.next);
-      }
-      if (current === null) {
-        continue;
-      }
-    }
-    if ((effect2.f & EFFECT_OFFSCREEN) === 0) {
-      matched.push(effect2);
-    }
-    prev = effect2;
-    current = skip_to_branch(effect2.next);
-  }
-  if (state2.outrogroups !== null) {
-    for (const group of state2.outrogroups) {
-      if (group.pending.size === 0) {
-        destroy_effects(state2, array_from(group.done));
-        state2.outrogroups?.delete(group);
-      }
-    }
-    if (state2.outrogroups.size === 0) {
-      state2.outrogroups = null;
-    }
-  }
-  if (current !== null || seen2 !== void 0) {
-    var to_destroy = [];
-    if (seen2 !== void 0) {
-      for (effect2 of seen2) {
-        if ((effect2.f & INERT) === 0) {
-          to_destroy.push(effect2);
-        }
-      }
-    }
-    while (current !== null) {
-      if ((current.f & INERT) === 0 && current !== state2.fallback) {
-        to_destroy.push(current);
-      }
-      current = skip_to_branch(current.next);
-    }
-    var destroy_length = to_destroy.length;
-    if (destroy_length > 0) {
-      var controlled_anchor = (flags2 & EACH_IS_CONTROLLED) !== 0 && length === 0 ? anchor : null;
-      if (is_animated) {
-        for (i = 0; i < destroy_length; i += 1) {
-          var am = to_destroy[i].nodes?.a;
-          am?.measure();
-          am?.capture_size();
-        }
-        for (i = 0; i < destroy_length; i += 1) to_destroy[i].nodes?.a?.set_position();
-        for (i = 0; i < destroy_length; i += 1) to_destroy[i].nodes?.a?.set_transform();
-      }
-      pause_effects(state2, to_destroy, controlled_anchor);
-    }
-  }
-  if (is_animated) {
-    queue_micro_task(() => {
-      if (to_animate === void 0) return;
-      for (effect2 of to_animate) {
-        effect2.nodes?.a?.apply();
-      }
-    });
-  }
-}
-function create_item(items, anchor, value, key, index, render_fn, flags2, get_collection) {
-  var v = (flags2 & EACH_ITEM_REACTIVE) !== 0 ? (flags2 & EACH_ITEM_IMMUTABLE) === 0 ? /* @__PURE__ */ mutable_source(value, false, false) : source(value) : null;
-  var i = (flags2 & EACH_INDEX_REACTIVE) !== 0 ? source(index) : null;
-  return {
-    v,
-    i,
-    e: branch(() => {
-      render_fn(anchor, v ?? value, i ?? index, get_collection);
-      return () => {
-        items.delete(key);
-      };
-    })
-  };
-}
-function move(effect2, next, anchor) {
-  if (!effect2.nodes) return;
-  var node = effect2.nodes.start;
-  var end = effect2.nodes.end;
-  var dest = next && (next.f & EFFECT_OFFSCREEN) === 0 ? (
-    /** @type {EffectNodes} */
-    next.nodes.start
-  ) : anchor;
-  while (node !== null) {
-    var next_node = (
-      /** @type {TemplateNode} */
-      /* @__PURE__ */ get_next_sibling(node)
-    );
-    insert_before(dest, node);
-    if (node === end) {
-      return;
-    }
-    node = next_node;
-  }
-}
-function link(state2, prev, next) {
-  if (prev === null) {
-    state2.effect.first = next;
-  } else {
-    prev.next = next;
-  }
-  if (next === null) {
-    state2.effect.last = prev;
-  } else {
-    next.prev = prev;
-  }
-}
-function set_class(dom, is_html, value, hash, prev_classes, next_classes) {
-  var prev = (
-    /** @type {any} */
-    dom[CLASS_CACHE]
-  );
-  if (prev !== value || prev === void 0 || // for edge case of `class={undefined}`
-  // custom renderers only deal in attributes, so rather than toggling individual classes
-  // (which would mean editing the `class` attribute), always set the whole thing
-  custom_renderers_flag) {
-    var next_class_name = to_class(value);
-    {
-      if (next_class_name == null) {
-        remove_attribute(dom, "class");
-      } else {
-        dom.className = next_class_name;
-      }
-    }
-    dom[CLASS_CACHE] = value;
-  }
-  return next_classes;
-}
-function set_style(dom, value, prev_styles, next_styles) {
-  var prev = (
-    /** @type {any} */
-    dom[STYLE_CACHE]
-  );
-  if (prev !== value || custom_renderers_flag) {
-    var next_style_attr = to_style(value);
-    {
-      if (next_style_attr == null) {
-        remove_attribute(dom, "style");
-      } else {
-        set_css_text(
-          /** @type {HTMLElement} */
-          dom,
-          next_style_attr
-        );
-      }
-    }
-    dom[STYLE_CACHE] = value;
-  }
-  return next_styles;
-}
-function set_selected(option, selected) {
-  if (selected) {
-    if (!has_attribute(option, "selected")) {
-      set_attribute$1(option, "selected", "");
-    }
-  } else {
-    remove_attribute(option, "selected");
-  }
-}
-function apply_default_select_value(select, preserve) {
-  var value = select.__defaultValue;
-  var multiple = select.multiple;
-  var values = multiple ? value ?? [] : null;
-  if (multiple && !is_array(values)) return;
-  select.selectedIndex;
-  for (var option of select.options) {
-    var option_value = get_option_value(option);
-    set_selected(
-      option,
-      multiple ? (
-        /** @type {any[]} */
-        values.includes(option_value)
-      ) : is(option_value, value)
-    );
-  }
-  return;
-}
-function select_option(select, value, mounting = false) {
-  if (select.multiple) {
-    if (value == void 0) {
-      return;
-    }
-    if (!is_array(value)) {
-      return select_multiple_invalid_value();
-    }
-    for (var option of select.options) {
-      option.selected = value.includes(get_option_value(option));
-    }
-    return;
-  }
-  for (option of select.options) {
-    var option_value = get_option_value(option);
-    if (is(option_value, value)) {
-      option.selected = true;
-      return;
-    }
-  }
-  if (!mounting || value !== void 0) {
-    select.selectedIndex = -1;
-  }
-}
-function init_select(select) {
-  var observer = new MutationObserver((entries) => {
-    if (entries.every(is_selectedcontent_mutation)) return;
-    if ("__defaultValue" in select) {
-      apply_default_select_value(select);
-    }
-    if ("__value" in select) {
-      select_option(select, select.__value);
-    }
-  });
-  observer.observe(select, {
-    // Listen to option element changes
-    childList: true,
-    subtree: true,
-    // because of <optgroup>
-    // Listen to option element value attribute changes
-    // (doesn't get notified of select value changes,
-    // because that property is not reflected as an attribute)
-    attributes: true,
-    attributeFilter: ["value"]
-  });
-  teardown(() => {
-    observer.disconnect();
-  });
-}
-function bind_select_value(select, get2, set2 = get2) {
-  var batches = /* @__PURE__ */ new WeakSet();
-  var mounting = true;
-  listen_to_event_and_reset_event(select, "change", (is_reset) => {
-    var query = is_reset ? "[selected]" : ":checked";
-    var value;
-    if (select.multiple) {
-      value = [].map.call(select.querySelectorAll(query), get_option_value);
-    } else {
-      var selected_option = select.querySelector(query) ?? // will fall back to first non-disabled option if no option is selected
-      select.querySelector("option:not([disabled])");
-      value = selected_option && get_option_value(selected_option);
-    }
-    set2(value);
-    select.__value = value;
-    if (current_batch !== null) {
-      batches.add(current_batch);
-    }
-  });
-  effect(() => {
-    var value = get2();
-    if (select === document.activeElement) {
-      if (batches.has(
-        /** @type {Batch} */
-        view_batch
-      )) {
-        return;
-      }
-    }
-    select_option(select, value, mounting);
-    if (mounting && value === void 0) {
-      var selected_option = select.querySelector(":checked");
-      if (selected_option !== null) {
-        value = get_option_value(selected_option);
-        set2(value);
-      }
-    }
-    select.__value = value;
-    mounting = false;
-  });
-}
-function get_option_value(option) {
-  if ("__value" in option) {
-    return option.__value;
-  } else {
-    return option.value;
-  }
-}
-function is_selectedcontent_mutation(entry) {
-  if (
-    /** @type {Element} */
-    entry.target.closest("selectedcontent") !== null
-  ) {
-    return true;
-  }
-  if (entry.type === "childList") {
-    var nodes = [...entry.addedNodes, ...entry.removedNodes];
-    return nodes.length > 0 && nodes.every((node) => node.nodeName === "SELECTEDCONTENT");
-  }
-  return false;
-}
-const IS_CUSTOM_ELEMENT = /* @__PURE__ */ Symbol("is custom element");
-const IS_HTML = /* @__PURE__ */ Symbol("is html");
-function set_attribute(element, attribute, value, skip_warning) {
-  var attributes = get_attributes(element);
-  var previous = attributes[attribute];
-  if (previous === (attributes[attribute] = value)) return;
-  if (value == null) {
-    remove_attribute(element, attribute);
-  } else if (typeof value !== "string" && get_setters(element).has(attribute)) {
-    element[attribute] = value;
-  } else {
-    set_attribute$1(element, attribute, value);
-  }
-}
-function get_attributes(element) {
-  return (
-    /** @type {Record<string | symbol, unknown>} **/
-    /** @type {any} */
-    element[ATTRIBUTES_CACHE] ??= {
-      [IS_CUSTOM_ELEMENT]: node_name(element).includes("-"),
-      [IS_HTML]: element.namespaceURI === NAMESPACE_HTML
-    }
-  );
-}
-var setters_cache = /* @__PURE__ */ new Map();
-function get_setters(element) {
-  var is2 = get_attribute(element, "is");
-  var cache_key = is2 || node_name(element);
-  var setters = setters_cache.get(cache_key);
-  if (setters) return setters;
-  setters = /* @__PURE__ */ new Set();
-  if (!customElements || !(is2 || cache_key.includes("-")) || customElements.get(is2 || cache_key.toLowerCase())) {
-    setters_cache.set(cache_key, setters);
-  }
-  var descriptors;
-  var proto = element;
-  var element_proto = Element.prototype;
-  while (element_proto !== proto) {
-    descriptors = get_descriptors(proto);
-    for (var key in descriptors) {
-      if (descriptors[key].set && // better safe than sorry, we don't want spread attributes to mess with HTML content
-      key !== "innerHTML" && key !== "textContent" && key !== "innerText") {
-        setters.add(key);
-      }
-    }
-    proto = get_prototype_of(proto);
-  }
-  return setters;
-}
-init_operations();
-const PUBLIC_VERSION = "5";
-if (typeof window !== "undefined") {
-  ((globalThis.__svelte ??= {}).v ??= /* @__PURE__ */ new Set()).add(PUBLIC_VERSION);
-}
-var root = /* @__PURE__ */ from_html(`<div class="card"><div class="empty"><b>加载失败</b> </div></div>`);
-var root_1 = /* @__PURE__ */ from_html(`<div class="card"><div class="empty">正在加载工作台…</div></div>`);
-var root_2 = /* @__PURE__ */ from_html(`<option> </option>`);
-var root_3 = /* @__PURE__ */ from_html(`<select class="input" style="width:150px"><option>全部成员</option><!></select>`);
-var root_4 = /* @__PURE__ */ from_html(`<div class="tiny">查看成员工作台时不提供新建入口，切回“全部成员”再新建</div>`);
-var root_5 = /* @__PURE__ */ from_html(`<div class="actions"><a class="btn" href="#/cost">配置成本表</a> <button class="btn primary">+ 报价单</button> <button class="btn">+ 合同</button> <button class="btn">+ 送货单</button></div>`);
-var root_6 = /* @__PURE__ */ from_html(`<div class="quote-card"><div class="q-mark">“</div> <div class="q-body"><div class="q-text"> </div></div></div>`);
-var root_7 = /* @__PURE__ */ from_html(`<div class="col"><div class="amt"> </div> <div class="b"></div> <div class="m"> </div></div>`);
-var root_8 = /* @__PURE__ */ from_html(`<div class="task" role="button" tabindex="0"><span class="type-tag"> </span> <div class="t"><div class="t-row"><b> </b> <span> </span></div> <span> </span></div> <span class="tiny">查看 →</span></div>`);
-var root_9 = /* @__PURE__ */ from_html(`<div class="empty" style="padding:18px">没有待转合同的报价单</div>`);
-var root_10 = /* @__PURE__ */ from_html(`<div class="empty" style="padding:18px">没有待跟进的合同</div>`);
-var root_11 = /* @__PURE__ */ from_html(`<th>归属人</th>`);
-var root_12 = /* @__PURE__ */ from_html(`<td class="tiny"> </td>`);
-var root_13 = /* @__PURE__ */ from_html(`<tr class="clickable"><td><span> </span></td><td class="mono"> </td><td> </td><!><td class="right"> </td><td><span> </span></td><td class="tiny"> </td></tr>`);
-var root_14 = /* @__PURE__ */ from_html(`<tr><td><div class="empty">还没有单据，点右上角新建一张</div></td></tr>`);
-var root_15 = /* @__PURE__ */ from_html(`<div class="page-head"><div><h2> </h2> <div class="desc"> </div></div> <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><!> <!></div></div> <!> <div class="stat-grid"><div class="stat"><div class="k">本月单据</div> <div class="v"> </div> <div class="s"> </div> <div class="bar"></div></div> <div class="stat alt"><div class="k">合同金额（累计）</div> <div class="v"> </div> <div class="s"> </div> <div class="bar"></div></div> <div class="stat"><div class="k">客户 / 货品</div> <div class="v"> </div> <div class="s"> </div> <div class="bar"></div></div> <div class="stat"><div class="k">待跟进</div> <div class="v"> </div> <div class="s"> </div> <div class="bar"></div></div></div> <div class="dash-grid"><div class="card"><h3>近 6 个月合同金额</h3> <div class="card-sub">按合同日期统计，已取消的不计</div> <div class="trend"></div></div> <div class="card"><h3>待跟进</h3> <div class="card-sub">报价还没转合同；合同没结束的列在这里（草稿、已签订、交货中），已完成和已取消的自动收起</div> <div class="task-list"></div> <div class="task-list" style="margin-top:8px"></div></div></div> <div class="card" style="margin-top:16px"><h3>最近单据</h3> <table class="tb"><thead><tr><th>类型</th><th>编号</th><th>客户</th><!><th class="right">金额</th><th>状态</th><th>日期</th></tr></thead><tbody><!></tbody></table></div>`, 1);
-function Dashboard($$anchor, $$props) {
-  push($$props, true);
-  const me = /* @__PURE__ */ user_derived(() => $$props.ctx.state.user);
-  const isAdmin = /* @__PURE__ */ user_derived(() => get(me)?.role === "admin");
-  const isGuest = /* @__PURE__ */ user_derived(() => get(me)?.role === "guest");
-  const ownerFromUrl = /* @__PURE__ */ user_derived(() => get(isAdmin) ? String($$props.params.get("owner") || "") : "");
-  let owner = /* @__PURE__ */ state(proxy(untrack(() => String($$props.params.get("owner") || ""))));
-  let data = /* @__PURE__ */ state(null);
-  let quote = /* @__PURE__ */ state(null);
-  let error = /* @__PURE__ */ state("");
-  let loading = /* @__PURE__ */ state(true);
-  user_effect(() => {
-    let alive = true;
-    set(loading, true);
-    set(error, "");
-    (async () => {
-      try {
-        const path = "/dashboard" + (get(ownerFromUrl) ? "?owner=" + encodeURIComponent(get(ownerFromUrl)) : "");
-        const [d, qt] = await Promise.all([
-          $$props.ctx.api(path),
-          $$props.ctx.api("/daily-quote").catch(() => null)
-        ]);
-        if (!alive) return;
-        set(data, d, true);
-        set(quote, qt, true);
-      } catch (e) {
-        if (!alive) return;
-        set(error, String(e?.message || e || "加载失败"), true);
-      } finally {
-        if (alive) {
-          set(loading, false);
-          $$props.onReady?.();
-        }
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  });
-  const maxAmt = /* @__PURE__ */ user_derived(() => get(data) ? Math.max(...get(data).trend.map((t) => t.contract_amount), 1) : 1);
-  const showOwnerCol = /* @__PURE__ */ user_derived(() => get(isAdmin) && !get(ownerFromUrl));
-  const taskTotal = /* @__PURE__ */ user_derived(() => get(data) ? get(data).tasks.quote_no_contract.length + get(data).tasks.contract_no_delivery.length : 0);
-  const title = /* @__PURE__ */ user_derived(() => get(ownerFromUrl) ? `${get(data)?.owner_name || "成员"}的工作台` : get(isAdmin) ? "工作台" : "我的工作台");
-  const desc = /* @__PURE__ */ user_derived(() => {
-    if (!get(data)) return "";
-    const month = get(data).month;
-    if (get(isGuest)) return `${month} 业务概览 · 游客数据仅属于本浏览器`;
-    if (get(ownerFromUrl)) return `${month} 业务概览 · 正在看成员 #${get(ownerFromUrl)}`;
-    if (get(isAdmin)) return `${month} 业务概览 · 全部成员汇总，可切换成员查看`;
-    return `${month} 业务概览 · 只统计你本人名下的客户、货品与单据`;
-  });
-  function onOwnerChange(e) {
-    const v = e.currentTarget.value;
-    set(owner, v, true);
-    $$props.ctx.nav("#/dashboard" + (v ? "?owner=" + encodeURIComponent(v) : ""));
-  }
-  function ageTag(days) {
-    const n = Math.max(0, Number(days) || 0);
-    return {
-      cls: n >= 15 ? "age-tag danger" : n >= 7 ? "age-tag warn" : "age-tag",
-      n
-    };
-  }
-  function barHeight(amount) {
-    return Math.max(3, Math.round((Number(amount) || 0) / get(maxAmt) * 118));
-  }
-  function wan(amount) {
-    return amount ? Math.round(amount / 1e4 * 10) / 10 + "万" : "";
-  }
-  var fragment = comment();
-  var node = first_child(fragment);
-  {
-    var consequent = ($$anchor2) => {
-      var div = root();
-      var div_1 = child(div);
-      var text = sibling(child(div_1), 1, true);
-      template_effect(() => set_text(text, get(error)));
-      append($$anchor2, div);
-    };
-    var consequent_1 = ($$anchor2) => {
-      var div_2 = root_1();
-      append($$anchor2, div_2);
-    };
-    var consequent_8 = ($$anchor2) => {
-      var fragment_1 = root_15();
-      var div_3 = first_child(fragment_1);
-      var div_4 = child(div_3);
-      var h2 = child(div_4);
-      var text_1 = only_child(h2, true);
-      var div_5 = sibling(h2, 2);
-      var text_2 = only_child(div_5, true);
-      var div_6 = sibling(div_4, 2);
-      var node_1 = child(div_6);
-      {
-        var consequent_2 = ($$anchor3) => {
-          var select = root_3();
-          var option = child(select);
-          option.value = option.__value = "";
-          var node_2 = sibling(option);
-          each(node_2, 17, () => $$props.ctx.state.owners, (o) => o.id, ($$anchor4, o) => {
-            var option_1 = root_2();
-            var text_3 = only_child(option_1);
-            var option_1_value = {};
-            template_effect(
-              ($0) => {
-                set_text(text_3, `${get(o).display_name ?? ""}${get(o).role === "guest" ? "（游客）" : ""}`);
-                if (option_1_value !== (option_1_value = $0)) {
-                  option_1.value = (option_1.__value = option_1_value) ?? "";
-                }
-              },
-              [() => String(get(o).id)]
-            );
-            append($$anchor4, option_1);
-          });
-          init_select(select);
-          delegated("change", select, onOwnerChange);
-          bind_select_value(select, () => get(owner), ($$value) => set(owner, $$value));
-          append($$anchor3, select);
-        };
-        if_block(node_1, ($$render) => {
-          if (get(isAdmin)) $$render(consequent_2);
-        });
-      }
-      var node_3 = sibling(node_1, 2);
-      {
-        var consequent_3 = ($$anchor3) => {
-          var div_7 = root_4();
-          append($$anchor3, div_7);
-        };
-        var alternate = ($$anchor3) => {
-          var div_8 = root_5();
-          var button = sibling(child(div_8), 2);
-          var button_1 = sibling(button, 2);
-          var button_2 = sibling(button_1, 2);
-          delegated("click", button, () => $$props.ctx.nav("#/doc/new?type=quote"));
-          delegated("click", button_1, () => $$props.ctx.nav("#/doc/new?type=contract"));
-          delegated("click", button_2, () => $$props.ctx.nav("#/doc/new?type=delivery"));
-          append($$anchor3, div_8);
-        };
-        if_block(node_3, ($$render) => {
-          if (get(ownerFromUrl)) $$render(consequent_3);
-          else $$render(alternate, -1);
-        });
-      }
-      var node_4 = sibling(div_3, 2);
-      {
-        var consequent_4 = ($$anchor3) => {
-          var div_9 = root_6();
-          var div_10 = sibling(child(div_9), 2);
-          var div_11 = child(div_10);
-          var text_4 = only_child(div_11, true);
-          template_effect(() => set_text(text_4, get(quote).text));
-          append($$anchor3, div_9);
-        };
-        if_block(node_4, ($$render) => {
-          if (get(quote) && get(quote).text) $$render(consequent_4);
-        });
-      }
-      var div_12 = sibling(node_4, 2);
-      var div_13 = child(div_12);
-      var div_14 = sibling(child(div_13), 2);
-      var text_5 = only_child(div_14, true);
-      var div_15 = sibling(div_14, 2);
-      var text_6 = only_child(div_15);
-      var div_16 = sibling(div_13, 2);
-      var div_17 = sibling(child(div_16), 2);
-      var text_7 = only_child(div_17);
-      var div_18 = sibling(div_17, 2);
-      var text_8 = only_child(div_18);
-      var div_19 = sibling(div_16, 2);
-      var div_20 = sibling(child(div_19), 2);
-      var text_9 = only_child(div_20);
-      var div_21 = sibling(div_20, 2);
-      var text_10 = only_child(div_21, true);
-      var div_22 = sibling(div_19, 2);
-      var div_23 = sibling(child(div_22), 2);
-      var text_11 = only_child(div_23, true);
-      var div_24 = sibling(div_23, 2);
-      var text_12 = only_child(div_24);
-      var div_25 = sibling(div_12, 2);
-      var div_26 = child(div_25);
-      var div_27 = sibling(child(div_26), 4);
-      each(div_27, 21, () => get(data).trend, (t) => t.month, ($$anchor3, t) => {
-        var div_28 = root_7();
-        var div_29 = child(div_28);
-        var text_13 = only_child(div_29, true);
-        var div_30 = sibling(div_29, 2);
-        var div_31 = sibling(div_30, 2);
-        var text_14 = only_child(div_31);
-        template_effect(
-          ($0, $1, $2) => {
-            set_text(text_13, $0);
-            set_style(div_30, `height:${$1 ?? ""}px`);
-            set_text(text_14, `${$2 ?? ""}月`);
-          },
-          [
-            () => wan(get(t).contract_amount),
-            () => barHeight(get(t).contract_amount),
-            () => get(t).month.slice(5)
-          ]
-        );
-        append($$anchor3, div_28);
-      });
-      var div_32 = sibling(div_26, 2);
-      var div_33 = sibling(child(div_32), 4);
-      each(
-        div_33,
-        21,
-        () => get(data).tasks.quote_no_contract,
-        (x) => x.id,
-        ($$anchor3, x) => {
-          var div_34 = root_8();
-          var span = child(div_34);
-          var text_15 = only_child(span, true);
-          var div_35 = sibling(span, 2);
-          var div_36 = child(div_35);
-          var b = child(div_36);
-          var text_16 = only_child(b, true);
-          var span_1 = sibling(b, 2);
-          var text_17 = only_child(span_1);
-          var span_2 = sibling(div_36, 2);
-          var text_18 = only_child(span_2);
-          template_effect(
-            ($0, $1, $2, $3) => {
-              set_text(text_15, $0);
-              set_text(text_16, get(x).customer_name || "未填客户");
-              set_class(span_1, 1, $1);
-              set_text(text_17, `已放 ${$2 ?? ""} 天`);
-              set_text(text_18, `${get(x).doc_no ?? ""} · ${get(x).doc_date ?? ""} · ￥${$3 ?? ""}`);
-            },
-            [
-              () => get(x).doc_no.split("-")[1] || "",
-              () => clsx(ageTag(get(x).days).cls),
-              () => ageTag(get(x).days).n,
-              () => $$props.ctx.fmt(get(x).amount)
-            ]
-          );
-          delegated("click", div_34, () => $$props.ctx.nav("#/doc?id=" + get(x).id));
-          delegated("keydown", div_34, (e) => {
-            if (e.key === "Enter" || e.key === " ") $$props.ctx.nav("#/doc?id=" + get(x).id);
-          });
-          append($$anchor3, div_34);
-        },
-        ($$anchor3) => {
-          var div_37 = root_9();
-          append($$anchor3, div_37);
-        }
-      );
-      var div_38 = sibling(div_33, 2);
-      each(
-        div_38,
-        21,
-        () => get(data).tasks.contract_no_delivery,
-        (x) => x.id,
-        ($$anchor3, x) => {
-          var div_39 = root_8();
-          var span_3 = child(div_39);
-          var text_19 = only_child(span_3, true);
-          var div_40 = sibling(span_3, 2);
-          var div_41 = child(div_40);
-          var b_1 = child(div_41);
-          var text_20 = only_child(b_1, true);
-          var span_4 = sibling(b_1, 2);
-          var text_21 = only_child(span_4);
-          var span_5 = sibling(div_41, 2);
-          var text_22 = only_child(span_5);
-          template_effect(
-            ($0, $1, $2, $3) => {
-              set_text(text_19, $0);
-              set_text(text_20, get(x).customer_name || "未填客户");
-              set_class(span_4, 1, $1);
-              set_text(text_21, `已放 ${$2 ?? ""} 天`);
-              set_text(text_22, `${get(x).doc_no ?? ""} · ${get(x).doc_date ?? ""} · ￥${$3 ?? ""}`);
-            },
-            [
-              () => get(x).doc_no.split("-")[1] || "",
-              () => clsx(ageTag(get(x).days).cls),
-              () => ageTag(get(x).days).n,
-              () => $$props.ctx.fmt(get(x).amount)
-            ]
-          );
-          delegated("click", div_39, () => $$props.ctx.nav("#/doc?id=" + get(x).id));
-          delegated("keydown", div_39, (e) => {
-            if (e.key === "Enter" || e.key === " ") $$props.ctx.nav("#/doc?id=" + get(x).id);
-          });
-          append($$anchor3, div_39);
-        },
-        ($$anchor3) => {
-          var div_42 = root_10();
-          append($$anchor3, div_42);
-        }
-      );
-      var div_43 = sibling(div_25, 2);
-      var table = sibling(child(div_43), 2);
-      var thead = child(table);
-      var tr = child(thead);
-      var node_5 = sibling(child(tr), 3);
-      {
-        var consequent_5 = ($$anchor3) => {
-          var th = root_11();
-          append($$anchor3, th);
-        };
-        if_block(node_5, ($$render) => {
-          if (get(showOwnerCol)) $$render(consequent_5);
-        });
-      }
-      var tbody = sibling(thead);
-      var node_6 = child(tbody);
-      {
-        var consequent_7 = ($$anchor3) => {
-          var fragment_2 = comment();
-          var node_7 = first_child(fragment_2);
-          each(node_7, 17, () => get(data).recent, (x) => x.id, ($$anchor4, x) => {
-            var tr_1 = root_13();
-            var td = child(tr_1);
-            var span_6 = child(td);
-            var text_23 = only_child(span_6, true);
-            var td_1 = sibling(td);
-            var text_24 = only_child(td_1, true);
-            var td_2 = sibling(td_1);
-            var text_25 = only_child(td_2, true);
-            var node_8 = sibling(td_2);
-            {
-              var consequent_6 = ($$anchor5) => {
-                var td_3 = root_12();
-                var text_26 = only_child(td_3, true);
-                template_effect(() => set_text(text_26, get(x).owner_name || get(x).owner_username || "—"));
-                append($$anchor5, td_3);
-              };
-              if_block(node_8, ($$render) => {
-                if (get(showOwnerCol)) $$render(consequent_6);
-              });
-            }
-            var td_4 = sibling(node_8);
-            var text_27 = only_child(td_4);
-            var td_5 = sibling(td_4);
-            var span_7 = child(td_5);
-            var text_28 = only_child(span_7, true);
-            var td_6 = sibling(td_5);
-            var text_29 = only_child(td_6, true);
-            template_effect(
-              ($0, $1, $2) => {
-                set_class(span_6, 1, `type-tag ${get(x).type ?? ""}`);
-                set_text(text_23, $0);
-                set_text(text_24, get(x).doc_no);
-                set_text(text_25, get(x).customer_name || "—");
-                set_text(text_27, `￥${$1 ?? ""}`);
-                set_class(span_7, 1, `badge ${get(x).status ?? ""}`);
-                set_text(text_28, $2);
-                set_text(text_29, get(x).doc_date);
-              },
-              [
-                () => $$props.ctx.typeLabel(get(x).type),
-                () => $$props.ctx.fmt(get(x).amount),
-                () => $$props.ctx.statusLabel(get(x).type, get(x).status)
-              ]
-            );
-            delegated("click", tr_1, () => $$props.ctx.nav("#/doc?id=" + get(x).id));
-            delegated("keydown", tr_1, (e) => {
-              if (e.key === "Enter" || e.key === " ") $$props.ctx.nav("#/doc?id=" + get(x).id);
-            });
-            append($$anchor4, tr_1);
-          });
-          append($$anchor3, fragment_2);
-        };
-        var alternate_1 = ($$anchor3) => {
-          var tr_2 = root_14();
-          var td_7 = only_child(tr_2);
-          template_effect(() => set_attribute(td_7, "colspan", get(showOwnerCol) ? 7 : 6));
-          append($$anchor3, tr_2);
-        };
-        if_block(node_6, ($$render) => {
-          if (get(data).recent.length) $$render(consequent_7);
-          else $$render(alternate_1, -1);
-        });
-      }
-      template_effect(
-        ($0, $1) => {
-          set_text(text_1, get(title));
-          set_text(text_2, get(desc));
-          set_text(text_5, get(data).counts.quote + get(data).counts.contract + get(data).counts.delivery);
-          set_text(text_6, `报价 ${get(data).counts.quote ?? ""} · 合同 ${get(data).counts.contract ?? ""} · 送货 ${get(data).counts.delivery ?? ""}`);
-          set_text(text_7, `￥${$0 ?? ""}`);
-          set_text(text_8, `报价累计 ￥${$1 ?? ""}`);
-          set_text(text_9, `${get(data).customers ?? ""} / ${get(data).products ?? ""}`);
-          set_text(text_10, get(ownerFromUrl) || !get(isAdmin) ? "本人名下客户与货品" : "全部成员客户与货品");
-          set_text(text_11, get(taskTotal));
-          set_text(text_12, `报价未转合同 ${get(data).tasks.quote_no_contract.length ?? ""} · 合同待跟进 ${get(data).tasks.contract_no_delivery.length ?? ""}`);
-        },
-        [
-          () => $$props.ctx.fmt(get(data).amount.contract),
-          () => $$props.ctx.fmt(get(data).amount.quote)
-        ]
-      );
-      append($$anchor2, fragment_1);
-    };
-    if_block(node, ($$render) => {
-      if (get(error)) $$render(consequent);
-      else if (get(loading) && !get(data)) $$render(consequent_1, 1);
-      else if (get(data)) $$render(consequent_8, 2);
-    });
-  }
-  append($$anchor, fragment);
-  pop();
-}
-delegate(["change", "click", "keydown"]);
-function mountDashboard(target, ctx, params, onReady) {
-  const app = mount(Dashboard, { target, props: { ctx, params, onReady } });
+async function mountPage(name, target, ctx, params, onReady) {
+  const loader = loaders[name];
+  if (!loader) throw new Error("试点包没有这个页面：" + name);
+  const mod = await loader();
+  const Comp = mod.default;
+  const app = mount(Comp, { target, props: { ctx, params, onReady } });
   return () => {
     unmount(app);
   };
 }
 export {
-  mountDashboard
+  $window as $,
+  set_attribute as A,
+  view_batch as B,
+  component_context as C,
+  mark_as_component as D,
+  render_effect as E,
+  active_effect as F,
+  DESTROYING as G,
+  STATE_SYMBOL as H,
+  tick as I,
+  CLASS_CACHE as J,
+  class_list_toggle as K,
+  ATTRIBUTES_CACHE as L,
+  node_name as M,
+  NAMESPACE_HTML as N,
+  get_attribute as O,
+  get_prototype_of as P,
+  get_descriptors as Q,
+  set_inner_html as R,
+  STYLE_CACHE as S,
+  get_last_child as T,
+  get_first_child as U,
+  remove_effect_dom as V,
+  create_element as W,
+  insert_before as X,
+  NAMESPACE_SVG as Y,
+  NAMESPACE_MATHML as Z,
+  block as _,
+  user_effect as a,
+  pause_effect as a$,
+  EFFECT_TRANSPARENT as a0,
+  get_descriptor as a1,
+  props_invalid_value as a2,
+  PROPS_IS_UPDATED as a3,
+  DESTROYED as a4,
+  PROPS_IS_BINDABLE as a5,
+  PROPS_IS_IMMUTABLE as a6,
+  derived as a7,
+  derived_safe_equal as a8,
+  PROPS_IS_LAZY_INITIAL as a9,
+  safe_equals as aA,
+  COMPONENT_SYMBOL as aB,
+  object_prototype as aC,
+  array_prototype as aD,
+  state_prototype_fixed as aE,
+  UNINITIALIZED as aF,
+  state_descriptors_fixed as aG,
+  teardown_version as aH,
+  teardown_context as aI,
+  update_version as aJ,
+  set_active_reaction as aK,
+  set_update_version as aL,
+  create_fragment as aM,
+  create_comment as aN,
+  create_anchor as aO,
+  append_child as aP,
+  import_node as aQ,
+  TEMPLATE_FRAGMENT as aR,
+  create_text as aS,
+  current_renderer as aT,
+  resume_effect as aU,
+  DEV as aV,
+  HMR_ANCHOR as aW,
+  remove_node as aX,
+  EFFECT_OFFSCREEN as aY,
+  move_effect as aZ,
+  destroy_effect as a_,
+  is_destroying_effect as aa,
+  LEGACY_PROPS as ab,
+  equals as ac,
+  ERROR_VALUE as ad,
+  Batch as ae,
+  DERIVED as af,
+  DIRTY as ag,
+  ASSIGNED as ah,
+  execute_derived as ai,
+  batch_values as aj,
+  push_reaction_value as ak,
+  legacy_updates as al,
+  CLEAN as am,
+  BRANCH_EFFECT as an,
+  ROOT_EFFECT as ao,
+  untracked_writes as ap,
+  set_untracked_writes as aq,
+  teardown_write as ar,
+  active_reaction as as,
+  untracking as at,
+  EAGER_EFFECT as au,
+  is_runes as av,
+  BLOCK_EFFECT as aw,
+  ASYNC as ax,
+  current_sources as ay,
+  state_unsafe_mutation as az,
+  push as b,
+  should_defer_append as b0,
+  branch as b1,
+  EACH_IS_CONTROLLED as b2,
+  each_key_duplicate as b3,
+  array_from as b4,
+  EACH_ITEM_REACTIVE as b5,
+  EACH_ITEM_IMMUTABLE as b6,
+  EACH_INDEX_REACTIVE as b7,
+  INERT as b8,
+  queue_micro_task as b9,
+  EACH_IS_ANIMATED as ba,
+  get_parent_node as bb,
+  clear_text_content as bc,
+  get_next_sibling as bd,
+  init_operations as be,
+  hasPage as bf,
+  mountPage as bg,
+  pageNames as bh,
+  user_derived as c,
+  delegate as d,
+  child as e,
+  first_child as f,
+  get as g,
+  set_text as h,
+  delegated as i,
+  event as j,
+  to_array as k,
+  custom_renderers_flag as l,
+  set_css_text as m,
+  teardown as n,
+  only_child as o,
+  pop as p,
+  listen_to_event_and_reset_event as q,
+  remove_attribute as r,
+  sibling as s,
+  template_effect as t,
+  untrack as u,
+  current_batch as v,
+  effect as w,
+  is_array as x,
+  select_multiple_invalid_value as y,
+  has_attribute as z
 };
