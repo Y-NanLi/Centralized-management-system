@@ -280,7 +280,6 @@
       summary: st.summary || '',
       maker: st.maker || '',
       agent: st.agent || '',
-      dept: st.dept || '',
       warehouse: st.warehouse || '',
       shipper: st.shipper || '',
       items: Array.isArray(st.items) ? st.items : [],

@@ -25,7 +25,7 @@ function blankPayload(type, company) {
       ],
       termNumbered: false, showSign: true, stamp: { on: true, size: 40, dx: 18, dy: 0, rot: 0 }, cols: [26, 34, 10, 15, 15], meta: { fsTitle: 100, fsInfo: 100, fsItem: 100 } };
   }
-  return { ...base, dtype: '送货单', customer: '', summary: '', maker: '', agent: '', dept: '', warehouse: '', shipper: '', items: [blankItem('delivery')], showSign: true, stamp: { on: false, size: 40, dx: 0, dy: 0, rot: 0 } };
+  return { ...base, dtype: '送货单', customer: '', summary: '', maker: '', agent: '', warehouse: '', shipper: '', items: [blankItem('delivery')], showSign: true, stamp: { on: false, size: 40, dx: 0, dy: 0, rot: 0 } };
 }
 
 function blankItem(type) {
@@ -131,7 +131,7 @@ function openEditor(ed) {
     : `<div class="tiny" style="margin-top:6px">还没有共享电子章，请先到 <a href="#/stamps">文件盖章</a> 页上传</div>`;
   if (p.showLogo === undefined) p.showLogo = !isContract;
   if (isDelivery) {
-    ['maker', 'agent', 'dept', 'warehouse', 'shipper', 'summary'].forEach((k) => { if (p[k] == null) p[k] = ''; });
+    ['maker', 'agent', 'warehouse', 'shipper', 'summary'].forEach((k) => { if (p[k] == null) p[k] = ''; });
     if (!p.maker) p.maker = ed.owner_name || state.user.name || state.user.username || '';
   }
   if (type === 'contract' && !Array.isArray(p.terms)) p.terms = blankPayload('contract', company).terms;
@@ -255,7 +255,6 @@ function openEditor(ed) {
             <div class="grid2">
               <div class="field"><label>制单人</label><input class="input" data-dv="maker" value="${esc(p.maker || '')}"></div>
               <div class="field"><label>经办人</label><input class="input" data-dv="agent" value="${esc(p.agent || '')}"></div>
-              <div class="field"><label>部门</label><input class="input" data-dv="dept" value="${esc(p.dept || '')}"></div>
               <div class="field"><label>发货仓库</label><input class="input" data-dv="warehouse" value="${esc(p.warehouse || '')}"></div>
               <div class="field"><label>送货人</label><input class="input" data-dv="shipper" value="${esc(p.shipper || '')}"></div>
               <div class="field"><label>摘要</label><input class="input" data-dv="summary" value="${esc(p.summary || '')}"></div>

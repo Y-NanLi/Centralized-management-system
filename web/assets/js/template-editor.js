@@ -56,7 +56,6 @@ function deliveryState(ed, company) {
     date: ed.doc_date || p.date || today(),
     no: ed.doc_no || p.no || '',
     agent: p.agent || '',
-    dept: p.dept || '',
     shipper: p.shipper || '',
     warehouse: p.warehouse || '',
     customer: p.customer || (p.cust && p.cust.name) || '',

@@ -295,7 +295,7 @@ table.items td.rowSel input[type=checkbox]:focus{background:transparent}
             <button class="dtypeBtn" data-dtype="样品单">样品单</button>
             <button class="dtypeBtn" data-dtype="提前送货单">提前送货单</button>
           </span>
-          <span class="sub">六个下拉框都能自己加选项（管理见左侧「选项列宽」）</span>
+          <span class="sub">五个下拉框都能自己加选项（管理见左侧「选项列宽」）</span>
         </div>
         <div class="grid">
           <div class="lbl">公司名称</div>
@@ -310,8 +310,6 @@ table.items td.rowSel input[type=checkbox]:focus{background:transparent}
           <div class="fw"><input class="field" id="f_agent" name="shdAgent" autocomplete="off" placeholder="点右边＋可存成选项"><button class="optMenu" data-key="agent" title="展开全部候选">▾</button><button class="optAdd" data-key="agent" title="把这一格填的内容存成一个选项">＋</button></div>
           <div class="lbl">送货人</div>
           <div class="fw"><input class="field" id="f_shipper" name="shdShipper" autocomplete="off" placeholder="送货人姓名，打印在单据底部"><button class="optMenu" data-key="shipper" title="展开全部候选">▾</button><button class="optAdd" data-key="shipper" title="把这一格填的内容存成一个选项">＋</button></div>
-          <div class="lbl">部门</div>
-          <div class="fw"><input class="field" id="f_dept" name="shdDept" autocomplete="off" placeholder="点右边＋可存成选项"><button class="optMenu" data-key="dept" title="展开全部候选">▾</button><button class="optAdd" data-key="dept" title="把这一格填的内容存成一个选项">＋</button></div>
           <div class="lbl">发货仓库</div>
           <div class="fw"><input class="field" id="f_warehouse" name="shdWarehouse" autocomplete="off" placeholder="点右边＋可存成选项"><button class="optMenu" data-key="warehouse" title="展开全部候选">▾</button><button class="optAdd" data-key="warehouse" title="把这一格填的内容存成一个选项">＋</button></div>
           <div class="lbl">客户</div>
@@ -322,7 +320,6 @@ table.items td.rowSel input[type=checkbox]:focus{background:transparent}
         <datalist id="dlMaker"></datalist>
         <datalist id="dlAgent"></datalist>
         <datalist id="dlShipper"></datalist>
-        <datalist id="dlDept"></datalist>
         <datalist id="dlWarehouse"></datalist>
         <datalist id="dlCustomer"></datalist>
       </div>
@@ -403,7 +400,7 @@ table.items td.rowSel input[type=checkbox]:focus{background:transparent}
           <div class="prow">
             <label>下拉选项</label>
             <button class="btn sm" id="btnOpts" title="查看 / 删除下拉里多余的选项">选项管理</button>
-            <span class="tip">制单人 / 经办人 / 送货人 / 部门 / 发货仓库 / 客户 里多余的候选，在这里删</span>
+            <span class="tip">制单人 / 经办人 / 送货人 / 发货仓库 / 客户 里多余的候选，在这里删</span>
           </div>
           <div class="prow">
             <label>明细列</label>
@@ -524,8 +521,8 @@ function nextColKey(list){
   let n=1; while(used['x'+n]) n++;
   return 'x'+n;
 }
-const FIELDS = ['company','maker','date','no','agent','shipper','dept','warehouse','customer','summary'];
-const FIELD_LABEL = {company:'公司名称',maker:'制单人',date:'录单日期',no:'单据编号',agent:'经办人',shipper:'送货人',dept:'部门',warehouse:'发货仓库',customer:'客户',summary:'摘要'};
+const FIELDS = ['company','maker','date','no','agent','shipper','warehouse','customer','summary'];
+const FIELD_LABEL = {company:'公司名称',maker:'制单人',date:'录单日期',no:'单据编号',agent:'经办人',shipper:'送货人',warehouse:'发货仓库',customer:'客户',summary:'摘要'};
 
 /* ============ 工具 ============ */
 const $ = s => document.querySelector(s);
@@ -578,7 +575,7 @@ const LS = {
 };
 
 let model = {
-  company:'苏州安驰电子科技有限公司', maker:'', date:today(), no:'', agent:'', dept:'',
+  company:'苏州安驰电子科技有限公司', maker:'', date:today(), no:'', agent:'',
   shipper:'', warehouse:'', customer:'', summary:'',
   items:[blankItem()]
 };
@@ -646,7 +643,7 @@ function bind(){
     };
   });
   const map = {company:'#f_company',maker:'#f_maker',date:'#f_date',no:'#f_no',agent:'#f_agent',
-               shipper:'#f_shipper',dept:'#f_dept',warehouse:'#f_warehouse',customer:'#f_customer',summary:'#f_summary'};
+               shipper:'#f_shipper',warehouse:'#f_warehouse',customer:'#f_customer',summary:'#f_summary'};
   Object.keys(map).forEach(k=>{
     const el=$(map[k]);
     el.addEventListener('input', ()=>{ model[k]=el.value; if(k==='no'||k==='customer') updateTag(); if(OPT_KEYS.indexOf(k)>=0) buildOptLists(); refresh(); });
@@ -770,7 +767,6 @@ function renderForm(){
   $('#f_maker').value = model.maker||'';
   $('#f_agent').value = model.agent||'';
   $('#f_shipper').value = model.shipper||'';
-  $('#f_dept').value = model.dept||'';
   $('#f_warehouse').value = model.warehouse||'';
   $('#f_customer').value = model.customer||'';
   $('#f_summary').value = model.summary||'';
@@ -844,10 +840,10 @@ function updateRecCount(){
 }
 
 /* ============ 单据信息：可自己添加、保存在本机的下拉选项 ============ */
-const OPT_KEYS = ['maker','agent','shipper','dept','warehouse','customer'];
-const OPT_LABEL = {maker:'制单人',agent:'经办人',shipper:'送货人',dept:'部门',warehouse:'发货仓库',customer:'客户'};
-const OPT_DL = {maker:'dlMaker',agent:'dlAgent',shipper:'dlShipper',dept:'dlDept',warehouse:'dlWarehouse',customer:'dlCustomer'};
-const OPT_FIELD = {maker:'f_maker',agent:'f_agent',shipper:'f_shipper',dept:'f_dept',warehouse:'f_warehouse',customer:'f_customer'};
+const OPT_KEYS = ['maker','agent','shipper','warehouse','customer'];
+const OPT_LABEL = {maker:'制单人',agent:'经办人',shipper:'送货人',warehouse:'发货仓库',customer:'客户'};
+const OPT_DL = {maker:'dlMaker',agent:'dlAgent',shipper:'dlShipper',warehouse:'dlWarehouse',customer:'dlCustomer'};
+const OPT_FIELD = {maker:'f_maker',agent:'f_agent',shipper:'f_shipper',warehouse:'f_warehouse',customer:'f_customer'};
 
 function loadOpts(set){
   const out={}, saved=(set&&set.opts)||{};
@@ -2278,7 +2274,7 @@ function pageHTML(page, idx, total, P){
   // 表头三行
   const infos=[
     [['制 单 人：','maker'],['录单日期：','date'],['单据编号：','no']],
-    [['经 办 人：','agent'],['部    门：','dept'],['发货仓库：','warehouse']],
+    [['经 办 人：','agent'],['发货仓库：','warehouse']],
     [['客    户：','customer'],['摘    要：','summary']]
   ];
   let headHTML='';
@@ -2507,14 +2503,14 @@ function collect(){
 }
 
 function newDoc(){
-  // 新建 = 一张干净的单：单据信息里填过的人、部门、仓库、客户、摘要全部清空，
+  // 新建 = 一张干净的单：单据信息里填过的人、仓库、客户、摘要全部清空，
   // 只保留「公司抬头」和「单据类型」这两个长期设置，日期和编号自动重新生成
   const set = LS.get(SET_KEY, {});
   model = {
     company: set.company || '苏州安驰电子科技有限公司',
     date: today(), no: '',
     dtype: set.dtype || '送货单',
-    maker:'', agent:'', shipper:'', dept:'', warehouse:'', customer:'', summary:'',
+    maker:'', agent:'', shipper:'', warehouse:'', customer:'', summary:'',
     items:[blankItem()]
   };
   renderForm(); renderItems(); renderPrint();
@@ -2522,9 +2518,9 @@ function newDoc(){
 }
 
 /* 清空本单：只清「这张单的内容」——客户、摘要、货物明细；
-   公司抬头、单据类型、制单人 / 部门 / 仓库这些长期设置保留，日期和编号也不动 */
+   公司抬头、单据类型、制单人 / 仓库这些长期设置保留，日期和编号也不动 */
 function clearDoc(){
-  if(!confirm('清空这张送货单的客户、摘要与明细？公司抬头、单据类型、制单人 / 部门 / 仓库会保留。')) return;
+  if(!confirm('清空这张送货单的客户、摘要与明细？公司抬头、单据类型、制单人 / 仓库会保留。')) return;
   model.customer = '';
   model.summary = '';
   model.items = [blankItem()];
@@ -2593,7 +2589,7 @@ function doSaveNow(data, id){
   const set = LS.get(SET_KEY,{});
   set.company=data.company; set.maker=data.maker; set.agent=data.agent; set.shipper=data.shipper; set.warehouse=data.warehouse; set.dtype=data.dtype||'送货单';
   LS.set(SET_KEY, set);
-  // 这一单里填过的人 / 部门 / 仓库 / 客户，自动变成下拉候选
+  // 这一单里填过的人 / 仓库 / 客户，自动变成下拉候选
   OPT_KEYS.forEach(k=>{ if(String(data[k]||'').trim()) rememberOption(k, data[k], true); });
 
   const lib = LS.get(LIB_KEY,{});
@@ -2740,7 +2736,7 @@ function xlsxSheetXml(data, vis){
 
   const info = [
     '制单人：' + (data.maker || '') + '      录单日期：' + (data.date || '') + '      单据编号：' + (data.no || ''),
-    '经办人：' + (data.agent || '') + '      部门：' + (data.dept || '') + '      发货仓库：' + (data.warehouse || ''),
+    '经办人：' + (data.agent || '') + '      发货仓库：' + (data.warehouse || ''),
     '客户：' + (data.customer || '') + '      摘要：' + (data.summary || '')
   ];
   info.forEach((txt, k)=>{
