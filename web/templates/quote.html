@@ -148,7 +148,8 @@ table.edit .mvBtn:hover{color:var(--accent)}
 .doc table.meta td.v1{width:38%}
 .doc table.meta td.l2{width:1%;border-left:1px solid #000;white-space:nowrap}
 .doc table.meta td.v2{width:40%}
-.doc table.meta td.bold{font-weight:700}
+/* 甲乙方名称：宋体没有真正的粗体字重，打印/另存 PDF 时合成的假粗体常常看不出，改用黑体保证导出也是粗的 */
+.doc table.meta td.bold{font-weight:700;font-family:"SimHei","黑体",sans-serif}
 .doc .lead{margin:4mm 0 3mm;font-size:calc(12.5px * var(--ki));font-weight:700;text-indent:2em}
 .doc table.items{width:100%;border-collapse:collapse;table-layout:fixed}
 .doc table.items th,.doc table.items td{border:1px solid #000;padding:1mm 4px;height:calc(9mm * var(--km));font-size:calc(12.5px * var(--km));
