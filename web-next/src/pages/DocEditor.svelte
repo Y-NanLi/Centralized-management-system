@@ -10,9 +10,24 @@
   let label = $state('单据');
   let frameSrc = $state('');
   let loading = $state(true);
+  let stalled = $state(false);
   let badge = $state('');
   let badgeCls = $state('');
   let failed = $state('');
+
+  /* 任何一步卡住（旧缓存、模块没下来、接口不响应）都要给个说法，不能一直转圈 */
+  function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      const t = setTimeout(
+        () => reject(new Error(`${what}超过 ${Math.round(ms / 1000)} 秒没响应，多半是浏览器还在用旧缓存，按 Ctrl+F5 强制刷新一次`)),
+        ms,
+      );
+      p.then(
+        (v) => { clearTimeout(t); resolve(v); },
+        (e) => { clearTimeout(t); reject(e); },
+      );
+    });
+  }
 
   let alive = true;
   let currentId = 0;
@@ -140,12 +155,13 @@
   }
 
   onMount(async () => {
-    const tpl = await legacyTpl();
+    let tpl: any = null;
     let ed: any = null;
     try {
-      ed = await buildEd();
+      tpl = await withTimeout(legacyTpl(), 8000, '编辑器模块加载');
+      ed = await withTimeout(buildEd(), 12000, '单据数据准备');
     } catch (e: any) {
-      failed = e.message || String(e);
+      failed = e?.message || String(e);
       ctx.toast(failed, true);
       loading = false;
       return;
@@ -175,7 +191,7 @@
     }
 
     try {
-      await tpl.seedCompanies();
+      await withTimeout(tpl.seedCompanies(), 8000, '公司主体读取');
       tpl.seed(ed, autoPrint, recovered);
     } catch (e: any) {
       failed = e.message || String(e);
@@ -189,7 +205,8 @@
 
     frameSrc = `/templates/${ed.type}.html?central=1&doc=${Number(ed.id) || 0}&company_id=${Number(ed.company_id) || 0}&_=${Date.now()}`;
     window.addEventListener('message', onMessage);
-    setTimeout(() => { if (alive) loading = false; }, 12000);
+    /* iframe 长时间没回 ready：不装作好了，直接把话说明白 */
+    setTimeout(() => { if (alive && loading) stalled = true; }, 12000);
     onReady?.();
   });
 
@@ -200,7 +217,13 @@
 </script>
 
 {#if failed}
-  <div class="card"><div class="tiny" style="color:#c0392b">编辑器打不开：{failed}</div></div>
+  <div class="card">
+    <div class="tiny" style="color:#c0392b">编辑器打不开：{failed}</div>
+    <div style="margin-top:10px;display:flex;gap:8px">
+      <button class="btn sm" onclick={() => location.reload()}>重新加载</button>
+      <button class="btn sm" onclick={() => ctx.nav('#/docs')}>返回单据列表</button>
+    </div>
+  </div>
 {:else}
   <div class="tpl-overlay">
     {#if frameSrc}
@@ -212,8 +235,19 @@
         onload={onFrameLoad}
       ></iframe>
     {/if}
-    <div class="tpl-loading" class:hide={!loading}>
-      <span class="tpl-spin"></span><span>正在打开{label}生成器…</span>
+    <div class="tpl-loading" class:hide={!loading && !stalled}>
+      {#if stalled}
+        <div class="tiny" style="text-align:center;line-height:1.9;max-width:420px">
+          生成器 12 秒还没打开，多半是浏览器还在用旧页面缓存。<br>
+          按 <b>Ctrl + F5</b> 强制刷新一次通常就好；还不行就点下面『返回单据列表』再来。
+          <div style="margin-top:10px;display:flex;gap:8px;justify-content:center">
+            <button class="btn sm" onclick={() => location.reload()}>强制重试</button>
+            <button class="btn sm" onclick={() => ctx.nav('#/docs')}>返回单据列表</button>
+          </div>
+        </div>
+      {:else}
+        <span class="tpl-spin"></span><span>正在打开{label}生成器…</span>
+      {/if}
     </div>
     {#if badge}
       <div class="draft-badge" class:restored={badgeCls === 'restored'} class:saved={badgeCls === 'saved'}>{badge}</div>

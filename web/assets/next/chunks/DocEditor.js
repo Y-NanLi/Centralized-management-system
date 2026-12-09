@@ -1,21 +1,39 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
 import { c as comment, i as if_block, a as append, b as set, s as state, f as from_html } from "./disclose-version.js";
 import { o as onMount } from "./index-client.js";
-import { a as user_effect, f as first_child, p as pop, b as push, g as get, t as template_effect, h as set_text, s as sibling, e as child, o as only_child, j as event } from "./mount.js";
+import { a as user_effect, f as first_child, p as pop, b as push, g as get, d as delegate, s as sibling, t as template_effect, h as set_text, i as delegated, e as child, o as only_child, j as event } from "./mount.js";
 import { s as set_attribute } from "./attributes2.js";
 import { s as set_class } from "./class.js";
-var root = from_html(`<div class="card"><div class="tiny" style="color:#c0392b"> </div></div>`);
+var root = from_html(`<div class="card"><div class="tiny" style="color:#c0392b"> </div> <div style="margin-top:10px;display:flex;gap:8px"><button class="btn sm">重新加载</button> <button class="btn sm">返回单据列表</button></div></div>`);
 var root_1 = from_html(`<iframe class="tpl-frame" allow="clipboard-write; clipboard-read"></iframe>`);
-var root_2 = from_html(`<div> </div>`);
-var root_3 = from_html(`<div class="tpl-overlay"><!> <div><span class="tpl-spin"></span><span> </span></div> <!></div>`);
+var root_2 = from_html(`<div class="tiny" style="text-align:center;line-height:1.9;max-width:420px">生成器 12 秒还没打开，多半是浏览器还在用旧页面缓存。<br/> 按 <b>Ctrl + F5</b> 强制刷新一次通常就好；还不行就点下面『返回单据列表』再来。 <div style="margin-top:10px;display:flex;gap:8px;justify-content:center"><button class="btn sm">强制重试</button> <button class="btn sm">返回单据列表</button></div></div>`);
+var root_3 = from_html(`<span class="tpl-spin"></span><span> </span>`, 1);
+var root_4 = from_html(`<div> </div>`);
+var root_5 = from_html(`<div class="tpl-overlay"><!> <div><!></div> <!></div>`);
 function DocEditor($$anchor, $$props) {
   push($$props, true);
   let label = state("单据");
   let frameSrc = state("");
   let loading = state(true);
+  let stalled = state(false);
   let badge = state("");
   let badgeCls = state("");
   let failed = state("");
+  function withTimeout(p, ms, what) {
+    return new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error(`${what}超过 ${Math.round(ms / 1e3)} 秒没响应，多半是浏览器还在用旧缓存，按 Ctrl+F5 强制刷新一次`)), ms);
+      p.then(
+        (v) => {
+          clearTimeout(t);
+          resolve(v);
+        },
+        (e) => {
+          clearTimeout(t);
+          reject(e);
+        }
+      );
+    });
+  }
   let alive = true;
   let currentId = 0;
   let currentTitle = "";
@@ -160,12 +178,13 @@ function DocEditor($$anchor, $$props) {
     );
   }
   onMount(async () => {
-    const tpl = await legacyTpl();
+    let tpl = null;
     let ed = null;
     try {
-      ed = await buildEd();
+      tpl = await withTimeout(legacyTpl(), 8e3, "编辑器模块加载");
+      ed = await withTimeout(buildEd(), 12e3, "单据数据准备");
     } catch (e) {
-      set(failed, e.message || String(e), true);
+      set(failed, e?.message || String(e), true);
       $$props.ctx.toast(get(failed), true);
       set(loading, false);
       return;
@@ -194,7 +213,7 @@ function DocEditor($$anchor, $$props) {
       }
     }
     try {
-      await tpl.seedCompanies();
+      await withTimeout(tpl.seedCompanies(), 8e3, "公司主体读取");
       tpl.seed(ed, autoPrint, recovered);
     } catch (e) {
       set(failed, e.message || String(e), true);
@@ -211,7 +230,7 @@ function DocEditor($$anchor, $$props) {
     window.addEventListener("message", onMessage);
     setTimeout(
       () => {
-        if (alive) set(loading, false);
+        if (alive && get(loading)) set(stalled, true);
       },
       12e3
     );
@@ -228,12 +247,17 @@ function DocEditor($$anchor, $$props) {
       var div = root();
       var div_1 = child(div);
       var text = only_child(div_1);
+      var div_2 = sibling(div_1, 2);
+      var button = child(div_2);
+      var button_1 = sibling(button, 2);
       template_effect(() => set_text(text, `编辑器打不开：${get(failed) ?? ""}`));
+      delegated("click", button, () => location.reload());
+      delegated("click", button_1, () => $$props.ctx.nav("#/docs"));
       append($$anchor2, div);
     };
-    var alternate = ($$anchor2) => {
-      var div_2 = root_3();
-      var node_1 = child(div_2);
+    var alternate_1 = ($$anchor2) => {
+      var div_3 = root_5();
+      var node_1 = child(div_3);
       {
         var consequent_1 = ($$anchor3) => {
           var iframe = root_1();
@@ -248,43 +272,62 @@ function DocEditor($$anchor, $$props) {
           if (get(frameSrc)) $$render(consequent_1);
         });
       }
-      var div_3 = sibling(node_1, 2);
+      var div_4 = sibling(node_1, 2);
       let classes;
-      var span = sibling(child(div_3));
-      var text_1 = only_child(span);
-      var node_2 = sibling(div_3, 2);
+      var node_2 = child(div_4);
       {
         var consequent_2 = ($$anchor3) => {
-          var div_4 = root_2();
+          var div_5 = root_2();
+          var div_6 = sibling(child(div_5), 5);
+          var button_2 = child(div_6);
+          var button_3 = sibling(button_2, 2);
+          delegated("click", button_2, () => location.reload());
+          delegated("click", button_3, () => $$props.ctx.nav("#/docs"));
+          append($$anchor3, div_5);
+        };
+        var alternate = ($$anchor3) => {
+          var fragment_1 = root_3();
+          var span = sibling(first_child(fragment_1));
+          var text_1 = only_child(span);
+          template_effect(() => set_text(text_1, `正在打开${get(label) ?? ""}生成器…`));
+          append($$anchor3, fragment_1);
+        };
+        if_block(node_2, ($$render) => {
+          if (get(stalled)) $$render(consequent_2);
+          else $$render(alternate, -1);
+        });
+      }
+      var node_3 = sibling(div_4, 2);
+      {
+        var consequent_3 = ($$anchor3) => {
+          var div_7 = root_4();
           let classes_1;
-          var text_2 = only_child(div_4, true);
+          var text_2 = only_child(div_7, true);
           template_effect(() => {
-            classes_1 = set_class(div_4, 1, "draft-badge", null, classes_1, {
+            classes_1 = set_class(div_7, 1, "draft-badge", null, classes_1, {
               restored: get(badgeCls) === "restored",
               saved: get(badgeCls) === "saved"
             });
             set_text(text_2, get(badge));
           });
-          append($$anchor3, div_4);
+          append($$anchor3, div_7);
         };
-        if_block(node_2, ($$render) => {
-          if (get(badge)) $$render(consequent_2);
+        if_block(node_3, ($$render) => {
+          if (get(badge)) $$render(consequent_3);
         });
       }
-      template_effect(() => {
-        classes = set_class(div_3, 1, "tpl-loading", null, classes, { hide: !get(loading) });
-        set_text(text_1, `正在打开${get(label) ?? ""}生成器…`);
-      });
-      append($$anchor2, div_2);
+      template_effect(() => classes = set_class(div_4, 1, "tpl-loading", null, classes, { hide: !get(loading) && !get(stalled) }));
+      append($$anchor2, div_3);
     };
     if_block(node, ($$render) => {
       if (get(failed)) $$render(consequent);
-      else $$render(alternate, -1);
+      else $$render(alternate_1, -1);
     });
   }
   append($$anchor, fragment);
   pop();
 }
+delegate(["click"]);
 export {
   DocEditor as default
 };
