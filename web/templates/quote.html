@@ -234,7 +234,7 @@ table.edit .mvBtn:hover{color:var(--accent)}
   /* 明细行不要被纸边切成两半 */
   #printRoot .doc table.items tr{break-inside:avoid;page-break-inside:avoid}
   .paper{display:none}
-  #undoBar,#specPop{display:none !important}
+  #undoBar,#specPop,#toast,#modalLayer,.custPop{display:none !important}
 }
 
 /* ---------- 杂项 ---------- */
@@ -2602,7 +2602,7 @@ function doPrintNow(mode) {
   timer = setTimeout(restore, 30000);
   window.addEventListener('afterprint', restore);
   document.title = printFileName();
-  if (mode === 'pdf') toast('在打印面板把「目标」选成「另存为 PDF」，文件名已填好「' + printFileName() + '」');
+  /* 打印前不再冒提示条：提示条会被一起打进纸里／PDF，说明放在打印确认弹窗里就够了 */
   try { window.print(); } catch (e) { restore(); toast('调不出打印面板，请用浏览器菜单里的「打印」'); }
 }
 function startPrint(mode) {

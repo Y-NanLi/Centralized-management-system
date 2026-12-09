@@ -163,6 +163,7 @@ table.edit td.refCell input.ghost,#editItems td.refCell input.ghost{position:abs
   @page{size:A4 portrait;margin:0}
   #printRoot .doc{width:210mm;padding:12.7mm;box-sizing:border-box}
   .paper{display:none}
+  #toast,#modalLayer,#specPop{display:none !important}
 }
 @media (max-width:1200px){
   .grid{grid-template-columns:78px 1fr}
@@ -1721,8 +1722,8 @@ function showPrintCheck() {
 }
 $('#btnPrint').onclick = () => startPrint();
 $('#btnPdf').onclick = () => {
-  toast('在弹出的打印面板里把「目标打印机」选成「另存为 PDF」');
-  setTimeout(startPrint, 900);
+  /* 不再先弹提示条：提示条会被打进纸里／PDF；怎么选「另存为 PDF」写在打印确认弹窗里 */
+  startPrint();
 };
 
 /* ==================== 预览缩放 ==================== */
