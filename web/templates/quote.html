@@ -140,14 +140,17 @@ table.edit .mvBtn:hover{color:var(--accent)}
   letter-spacing:.3em;text-indent:.3em;margin:0 0 4mm;line-height:1.15}
 
 /* 信息表：外框 + 行线 + 中间竖线 */
-.doc table.meta{width:100%;border-collapse:collapse;border:1px solid #000;table-layout:auto}
+.doc table.meta{width:100%;border-collapse:collapse;border:1px solid #000;table-layout:fixed}
 .doc table.meta td{border-bottom:1px solid #000;height:8mm;padding:0 5px;font-size:calc(12.5px * var(--ki));vertical-align:middle;
   white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 .doc table.meta tr:last-child td{border-bottom:0}
-.doc table.meta td.l1{width:1%;padding-left:4px;white-space:nowrap}
-.doc table.meta td.v1{width:38%}
-.doc table.meta td.l2{width:1%;border-left:1px solid #000;white-space:nowrap}
-.doc table.meta td.v2{width:40%}
+/* 四列固定宽度：左右两半各占 50%，中间竖线正好在正中，标签和内容各自对齐 */
+.doc table.meta td.l1{width:17%;padding-left:4px;white-space:nowrap}
+.doc table.meta td.v1{width:33%}
+.doc table.meta td.l2{width:19%;border-left:1px solid #000;white-space:nowrap}
+.doc table.meta td.v2{width:31%}
+/* 字段名加粗：宋体没有真粗体，统一用黑体，打印/另存 PDF 也是粗的 */
+.doc table.meta td.lb{font-weight:700;font-family:"SimHei","黑体",sans-serif}
 /* 甲乙方名称：宋体没有真正的粗体字重，打印/另存 PDF 时合成的假粗体常常看不出，改用黑体保证导出也是粗的 */
 .doc table.meta td.bold{font-weight:700;font-family:"SimHei","黑体",sans-serif}
 .doc .lead{margin:4mm 0 3mm;font-size:calc(12.5px * var(--ki));font-weight:700;text-indent:2em}
@@ -1121,9 +1124,9 @@ function docCols() {
 
 function metaRow(l1, v1, l2, v2, bold2) {
   return '<tr>' +
-    '<td class="l1">' + l1 + '</td>' +
+    '<td class="l1 lb">' + l1 + '</td>' +
     '<td class="v1 bold">' + (v1 ? esc(v1) : '&nbsp;') + '</td>' +
-    '<td class="l2">' + l2 + '</td>' +
+    '<td class="l2 lb">' + l2 + '</td>' +
     '<td class="v2' + (bold2 ? ' bold' : '') + '">' + (v2 ? esc(v2) : '&nbsp;') + '</td>' +
     '</tr>';
 }
@@ -1194,10 +1197,10 @@ function render() {
     '<div class="docTitle">报 价 单</div>' +
     '<table class="meta"><tbody>' +
       metaRow('购货方：', st.cust.name, '供货方：', st.self.name, true) +
-      metaRow('联 系 人：', st.cust.contact, '联系电话：', st.self.phone) +
-      metaRow('电　　话：', st.cust.phone, '传　　真：', st.self.fax) +
-      metaRow('传　　真：', st.cust.fax, '日　　期：', dateText(st.date)) +
-      metaRow('关　　于：', st.cust.about, '报价单号：', st.no) +
+      metaRow('联系人：', st.cust.contact, '联系电话：', st.self.phone) +
+      metaRow('电话：', st.cust.phone, '传真：', st.self.fax) +
+      metaRow('传真：', st.cust.fax, '日期：', dateText(st.date)) +
+      metaRow('关于：', st.cust.about, '报价单号：', st.no) +
     '</tbody></table>' +
     '<div class="lead">根据您介绍的情况，贵单位需要的产品如下，请审核！</div>' +
     '<table class="items"><colgroup>' +
@@ -2393,17 +2396,17 @@ function buildDocx() {
   const metaGrid = [dxTw(24), dxTw(62), dxTw(24), dxTw(62)];
   const metaRow = (l1, v1, l2, v2, bold2, bold1) =>
     dxRow(
-      dxCell(dxPara(dxRun(l1, { sz: I_SZ })), metaGrid[0]) +
+      dxCell(dxPara(dxRun(l1, { sz: I_SZ, b: 1 })), metaGrid[0]) +
       dxCell(dxPara(dxRun(v1 || ' ', { sz: I_SZ, b: !!bold1 })), metaGrid[1]) +
-      dxCell(dxPara(dxRun(l2, { sz: I_SZ })), metaGrid[2]) +
+      dxCell(dxPara(dxRun(l2, { sz: I_SZ, b: 1 })), metaGrid[2]) +
       dxCell(dxPara(dxRun(v2 || ' ', { sz: I_SZ, b: !!bold2 })), metaGrid[3]),
       dxTw(8) * ki);
   body += dxTable(metaGrid,
     metaRow('购货方：', st.cust.name, '供货方：', st.self.name, true, true) +
-    metaRow('联 系 人：', st.cust.contact, '联系电话：', st.self.phone) +
-    metaRow('电　　话：', st.cust.phone, '传　　真：', st.self.fax) +
-    metaRow('传　　真：', st.cust.fax, '日　　期：', dateText(st.date)) +
-    metaRow('关　　于：', st.cust.about, '报价单号：', st.no));
+    metaRow('联系人：', st.cust.contact, '联系电话：', st.self.phone) +
+    metaRow('电话：', st.cust.phone, '传真：', st.self.fax) +
+    metaRow('传真：', st.cust.fax, '日期：', dateText(st.date)) +
+    metaRow('关于：', st.cust.about, '报价单号：', st.no));
 
   /* 引导语 */
   body += dxPara(dxRun('根据您介绍的情况，贵单位需要的产品如下，请审核！', { b: 1, sz: I_SZ }),
