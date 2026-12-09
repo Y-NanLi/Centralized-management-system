@@ -199,11 +199,11 @@
 </script>
 
 <div
-  class="ui-v2 grid min-h-screen place-items-center bg-[radial-gradient(1200px_600px_at_50%_-10%,color-mix(in_srgb,var(--brand,#1e4b8f)_10%,transparent),transparent_60%)] bg-background px-5 py-10"
+  class="ui-v2 grid min-h-screen place-items-center px-5 py-10"
 >
   <div
     class={cn(
-      'w-full rounded-2xl border border-border bg-card shadow-[0_24px_60px_-28px_rgba(15,23,42,.28)]',
+      'glass w-full rounded-2xl border border-white/85 shadow-[0_30px_70px_-30px_rgba(15,23,42,.36)]',
       done ? 'max-w-[520px] p-8' : 'max-w-[820px]',
     )}
   >

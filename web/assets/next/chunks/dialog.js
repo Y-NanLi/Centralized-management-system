@@ -5,7 +5,7 @@ import { h as delegate, c as push, l as comment, i as first_child, b as append, 
 import { b as bind_this } from "./this.js";
 var root = from_html(`<div class="mt-0.5 text-[12px] text-muted-foreground"> </div>`);
 var root_1 = from_html(`<div class="flex items-center justify-end gap-2 border-t border-border bg-muted/60 px-5 py-3"><!></div>`);
-var root_2 = from_html(`<div class="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-[#0b1220]/40 p-5 backdrop-blur-[2px]" role="presentation"><div role="dialog" aria-modal="true" tabindex="-1"><div class="flex items-start gap-3 border-b border-border px-5 py-3.5"><div class="min-w-0 flex-1"><div class="text-[14.5px] font-semibold text-foreground"> </div> <!></div> <button type="button" class="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" aria-label="关闭"><svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div> <div class="max-h-[calc(100vh-190px)] overflow-y-auto px-5 py-4 thin-scroll"><!></div> <!></div></div>`);
+var root_2 = from_html(`<div class="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-[#0b1220]/40 p-5 backdrop-blur-[3px]" role="presentation"><div role="dialog" aria-modal="true" tabindex="-1"><div class="flex items-start gap-3 border-b border-border px-5 py-3.5"><div class="min-w-0 flex-1"><div class="text-[14.5px] font-semibold text-foreground"> </div> <!></div> <button type="button" class="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" aria-label="关闭"><svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div> <div class="max-h-[calc(100vh-190px)] overflow-y-auto px-5 py-4 thin-scroll"><!></div> <!></div></div>`);
 function Dialog($$anchor, $$props) {
   push($$props, true);
   let open = prop($$props, "open", 3, true), title = prop($$props, "title", 3, ""), desc = prop($$props, "desc", 3, ""), wide = prop($$props, "wide", 3, false);
@@ -72,7 +72,7 @@ function Dialog($$anchor, $$props) {
           set_text(text, title());
         },
         [
-          () => clsx(cn("my-auto w-full overflow-hidden rounded-xl border border-border bg-card shadow-[0_24px_60px_-20px_rgba(15,23,42,.35)]", wide() ? "max-w-[780px]" : "max-w-[540px]"))
+          () => clsx(cn("my-auto w-full overflow-hidden rounded-xl border border-white/85 bg-white/82 backdrop-blur-2xl shadow-[0_30px_70px_-30px_rgba(15,23,42,.36),0_2px_6px_rgba(16,24,40,.06)]", wide() ? "max-w-[780px]" : "max-w-[540px]"))
         ]
       );
       delegated("click", div, (e) => {

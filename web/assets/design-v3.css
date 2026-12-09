@@ -1,0 +1,125 @@
+/* ============================================================
+   design-v3.css —— 毛玻璃质感层（v1.90.0）
+
+   在 design-v2（实心白 + 轻投影）之上加一层「雾面玻璃」：
+   · 页面底层铺一层固定的品牌色光斑（html 背景，滚动时不动），玻璃才有东西可糊；
+   · 侧栏 / 顶栏 / 卡片 / 弹窗统一换成半透明白 + backdrop-filter，
+     边框改用高光白，投影压低到只做分离，顶部加一条 1px 内高光；
+   · 老页面（登录、安装向导、尚未迁移的组件）与新组件（.ui-v2）同一套观感；
+   · 不支持的浏览器（旧版 Firefox、部分国产内核）自动退回实心白，不影响可读性。
+
+   注意：本文件不分层（和 app.css、design-v2.css 一致），
+   放最后加载，因此也能盖住 Tailwind utilities 里的 bg-card。
+   ============================================================ */
+
+:root{
+  --glass-bg: rgba(255,255,255,.62);
+  --glass-bg-soft: rgba(255,255,255,.52);
+  --glass-bg-strong: rgba(255,255,255,.78);
+  --glass-border: rgba(255,255,255,.72);
+  --glass-line: rgba(226,232,240,.72);
+  --glass-blur: 18px;
+  --glass-shadow: 0 12px 34px -20px rgba(15,23,42,.30), 0 1px 2px rgba(16,24,40,.04);
+  --glass-shadow-lg: 0 30px 70px -30px rgba(15,23,42,.36), 0 2px 6px rgba(16,24,40,.06);
+  --glass-hi: inset 0 1px 0 rgba(255,255,255,.9);
+}
+
+/* ---------- 底层光斑：给毛玻璃提供「被糊的东西」 ---------- */
+html{
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(920px 660px at 0% -12%, rgba(var(--brand2-rgb,47,111,208),.42), transparent 62%),
+    radial-gradient(820px 600px at 100% -10%, rgba(196,136,48,.34), transparent 60%),
+    radial-gradient(1180px 780px at 48% 118%, rgba(var(--brand2-rgb,47,111,208),.30), transparent 64%),
+    linear-gradient(152deg, #dfeafb 0%, #eef3fb 38%, #f6f4f1 68%, #fbf1e4 100%);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+body{background:transparent}
+
+/* ---------- 外壳 ---------- */
+.sidebar{
+  background: rgba(255,255,255,.56);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  backdrop-filter: blur(24px) saturate(165%);
+  border-right: 1px solid rgba(255,255,255,.62);
+  box-shadow: 1px 0 0 rgba(226,232,240,.5);
+}
+.topbar{
+  background: rgba(255,255,255,.48);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  backdrop-filter: blur(24px) saturate(165%);
+  border-bottom: 1px solid rgba(226,232,240,.66);
+  box-shadow: none;
+}
+
+/* ---------- 卡片 / 面板（老 class + 新组件都走这里） ---------- */
+.card,.stat,.doc-section,.stamp-card,.file-card,.plan-card,.pick,.ac-pop,.task,
+.modal,.login-card,.setup-card,.ui-v2 .glass{
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), var(--glass-hi);
+}
+
+/* 弹窗更实一点：叠在遮罩上，太透会看不清内容 */
+.modal,.login-card,.setup-card{
+  background: var(--glass-bg-strong);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  backdrop-filter: blur(28px) saturate(160%);
+  border-color: rgba(255,255,255,.86);
+  box-shadow: var(--glass-shadow-lg), var(--glass-hi);
+}
+.overlay{
+  background: rgba(18,26,38,.40);
+  -webkit-backdrop-filter: blur(6px) saturate(120%);
+  backdrop-filter: blur(6px) saturate(120%);
+}
+.ac-pop{
+  background: rgba(255,255,255,.86);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: 0 20px 48px -22px rgba(15,23,42,.42);
+}
+
+/* 卡片里的分隔线、表头别跟着发灰 */
+.card h3::before{opacity:.9}
+
+/* ---------- 控件的玻璃态：输入框留着基本不透，保证读数清楚 ---------- */
+.input,select.input,textarea.input{
+  background: rgba(255,255,255,.78);
+  border-color: rgba(226,232,240,.9);
+}
+.input:focus,select.input:focus,textarea.input:focus{background:#fff}
+.btn{
+  background: rgba(255,255,255,.72);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.btn:hover{background: rgba(255,255,255,.9)}
+.btn.primary,.btn.ghost.primary{background:var(--brand)}
+.btn.primary:hover,.btn.ghost.primary:hover{background:var(--brand);filter:brightness(1.08)}
+
+/* ---------- 登录页 / 安装向导：整页光斑交给 design-v2，自己不再铺底 ---------- */
+.login-wrap{
+  background:
+    radial-gradient(1100px 580px at 10% -8%, rgba(var(--brand2-rgb,47,111,208),.26) 0%, transparent 60%),
+    radial-gradient(900px 540px at 94% 106%, rgba(190,132,45,.18) 0%, transparent 54%),
+    transparent;
+}
+
+/* ---------- 降级：不支持 backdrop-filter 就回到实心白 ---------- */
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))){
+  .sidebar,.topbar,.card,.stat,.doc-section,.stamp-card,.file-card,.plan-card,.pick,
+  .ac-pop,.task,.modal,.login-card,.setup-card{background:#fff}
+  .sidebar,.topbar{background:#fff}
+}
+
+/* 系统开了「减少动态效果」时不改任何动画，glass 本身是静态效果，无需处理 */
+@media print{
+  /* 打印时一律实心白，避免半透明把 A4 内容糊掉 */
+  html{background:#fff}
+  .card,.modal,.sheet,.print-sheet{background:#fff!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+}

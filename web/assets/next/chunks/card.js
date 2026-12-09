@@ -21,7 +21,7 @@ function Card($$anchor, $$props) {
   let className = prop($$props, "class", 3, ""), padded = prop($$props, "padded", 3, true), title = prop($$props, "title", 3, ""), desc = prop($$props, "desc", 3, ""), rest = rest_props($$props, rest_excludes);
   var div = root_3();
   attribute_effect(div, ($0) => ({ class: $0, ...rest }), [
-    () => cn("rounded-lg border border-border bg-card shadow-[0_1px_2px_rgba(16,24,40,.04)]", padded() && !title() && !desc() && "p-[18px]", className())
+    () => cn("rounded-lg border border-white/70 bg-white/62 backdrop-blur-xl shadow-[0_12px_34px_-20px_rgba(15,23,42,.3),0_1px_2px_rgba(16,24,40,.04)]", padded() && !title() && !desc() && "p-[18px]", className())
   ]);
   var node = child(div);
   {

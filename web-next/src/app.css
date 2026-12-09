@@ -27,17 +27,20 @@
   --primary-foreground: #ffffff;
   --secondary: #f1f4f8;
   --secondary-foreground: #2c3a4f;
-  /* 注意：老 app.css 里的 --muted 是「文字灰」，这里不能直接绑——
-     Tailwind 的 muted 是背景色、muted-foreground 才是文字色，两个分开给 */
-  --muted: #f4f6f9;
+  /* ⚠️ 这三个名字在老 app.css 里已经被占用，而且语义完全不同，绝不能直接覆盖：
+     --muted  = 次要文字色 #6b7688
+     --accent = 合同单据的金色 #c8892a
+     --ring   = 一整串 box-shadow（不是颜色）
+     所以 Tailwind 侧另起 --ui-* 名字，在下面 @theme inline 里再映射成 --color-*。 */
+  --ui-muted: #f4f6f9;
+  --ui-accent: var(--brand-soft, #eaf1fb);
+  --ui-ring: var(--brand-2, #2f6fd0);
   --muted-foreground: #5f6b7d;
-  --accent: var(--brand-soft, #eaf1fb);
   --accent-foreground: var(--brand, #1e4b8f);
   --destructive: var(--danger, #c0392b);
   --destructive-foreground: #ffffff;
   --border: var(--line, #e6e9ef);
   --input: #e3e7ef;
-  --ring: var(--brand-2, #2f6fd0);
   --success: var(--ok, #1e8e5a);
   --warning: var(--warn, #b26a00);
 }
@@ -53,15 +56,15 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
+  --color-muted: var(--ui-muted);
   --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
+  --color-accent: var(--ui-accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
-  --color-ring: var(--ring);
+  --color-ring: var(--ui-ring);
   --color-success: var(--success);
   --color-warning: var(--warning);
 

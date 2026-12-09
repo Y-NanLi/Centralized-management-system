@@ -38,7 +38,7 @@
 
 {#if open}
   <div
-    class="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-[#0b1220]/40 p-5 backdrop-blur-[2px]"
+    class="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-[#0b1220]/40 p-5 backdrop-blur-[3px]"
     role="presentation"
     onclick={(e) => {
       if (e.target === e.currentTarget) onclose?.();
@@ -46,7 +46,7 @@
   >
     <div
       class={cn(
-        'my-auto w-full overflow-hidden rounded-xl border border-border bg-card shadow-[0_24px_60px_-20px_rgba(15,23,42,.35)]',
+        'my-auto w-full overflow-hidden rounded-xl border border-white/85 bg-white/82 backdrop-blur-2xl shadow-[0_30px_70px_-30px_rgba(15,23,42,.36),0_2px_6px_rgba(16,24,40,.06)]',
         wide ? 'max-w-[780px]' : 'max-w-[540px]',
       )}
       role="dialog"

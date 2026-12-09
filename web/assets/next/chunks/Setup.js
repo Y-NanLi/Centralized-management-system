@@ -25,7 +25,7 @@ var root_13 = from_html(`<p class="text-[12.5px] leading-relaxed text-muted-fore
 var root_14 = from_html(`<div class="rounded-lg border border-border bg-muted/20 p-3"><div class="grid gap-2.5 sm:grid-cols-12"><div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div class="flex items-end sm:col-span-2"><!></div></div></div>`);
 var root_15 = from_html(`<p class="text-[12.5px] leading-relaxed text-muted-foreground">这些就是单据上盖章的公司主体（抬头）。<b class="text-foreground">安装时会清掉内置的「捷信通 / 悦智乐 / 安驰」，只留你在这里填的。</b></p> <div class="mt-4 space-y-2.5"></div> <!> <div>公司代码是单号前缀（2–6 位大写字母，例如 AC），开单后不建议再改。</div>`, 1);
 var root_16 = from_html(`<div class="flex items-center gap-3.5 border-b border-border px-[26px] py-[22px]"><div class="grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-primary text-[15px] font-semibold text-primary-foreground"><!></div> <div class="min-w-0"><h1 class="truncate text-[17px] font-semibold tracking-tight text-foreground"> </h1> <div class="mt-0.5 text-[12px] text-muted-foreground">第一次部署，5 步配好就能用</div></div> <!></div> <div class="flex items-center gap-1 overflow-x-auto border-b border-border bg-muted/30 px-[26px] py-2.5"></div> <div class="min-h-[300px] px-[26px] py-5"><!></div> <div class="flex flex-wrap items-center gap-2.5 rounded-b-2xl border-t border-border bg-muted/40 px-[26px] py-3.5"><div class="min-w-0 flex-1 text-[11.5px] leading-relaxed text-destructive"> </div> <!> <!></div>`, 1);
-var root_17 = from_html(`<div class="ui-v2 grid min-h-screen place-items-center bg-[radial-gradient(1200px_600px_at_50%_-10%,color-mix(in_srgb,var(--brand,#1e4b8f)_10%,transparent),transparent_60%)] bg-background px-5 py-10"><div><!></div></div>`);
+var root_17 = from_html(`<div class="ui-v2 grid min-h-screen place-items-center px-5 py-10"><div><!></div></div>`);
 function Setup($$anchor, $$props) {
   push($$props, true);
   const STEPS = ["系统信息", "登录方式", "管理员账户", "数据库", "公司抬头"];
@@ -1179,7 +1179,7 @@ function Setup($$anchor, $$props) {
   reset(div_1);
   reset(div);
   template_effect(($0) => set_class(div_1, 1, $0), [
-    () => clsx(cn("w-full rounded-2xl border border-border bg-card shadow-[0_24px_60px_-28px_rgba(15,23,42,.28)]", get(done) ? "max-w-[520px] p-8" : "max-w-[820px]"))
+    () => clsx(cn("glass w-full rounded-2xl border border-white/85 shadow-[0_30px_70px_-30px_rgba(15,23,42,.36)]", get(done) ? "max-w-[520px] p-8" : "max-w-[820px]"))
   ]);
   append($$anchor, div);
   pop();
