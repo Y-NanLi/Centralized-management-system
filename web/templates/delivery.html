@@ -2271,11 +2271,11 @@ function pageHTML(page, idx, total, P){
   const fItem = P.font * ft.item;
   const lhItem = P.lineH * ft.item;
 
-  // 表头三行
+  // 表头三行（客户紧接在单据编号下面，摘要单独占最后一行、横向到底）
   const infos=[
     [['制 单 人：','maker'],['录单日期：','date'],['单据编号：','no']],
-    [['经 办 人：','agent'],['发货仓库：','warehouse']],
-    [['客    户：','customer'],['摘    要：','summary']]
+    [['经 办 人：','agent'],['发货仓库：','warehouse'],['客    户：','customer']],
+    [['摘    要：','summary']]
   ];
   let headHTML='';
   infos.forEach((row,ri)=>{
@@ -2286,8 +2286,8 @@ function pageHTML(page, idx, total, P){
       const labW = 5 * fInfo;
       const vl = lx[ci] + labW + 5;                // 冒号后统一留 5pt，值起点整齐
       let maxW;
-      if(ci===0) maxW = lx[1]-vl-6;
-      else if(ci===1 && ri===2) maxW = xs[xs.length-1]-vl-6;
+      if(row.length===1) maxW = xs[xs.length-1]-vl-6;   // 单独一行的（摘要）横向到底
+      else if(ci===0) maxW = lx[1]-vl-6;
       else if(ci===1) maxW = lx[2]-vl-3;
       else maxW = xs[xs.length-1]-vl-3;
       const f = val? fitText(val,maxW,fInfo):null;
@@ -2736,8 +2736,8 @@ function xlsxSheetXml(data, vis){
 
   const info = [
     '制单人：' + (data.maker || '') + '      录单日期：' + (data.date || '') + '      单据编号：' + (data.no || ''),
-    '经办人：' + (data.agent || '') + '      发货仓库：' + (data.warehouse || ''),
-    '客户：' + (data.customer || '') + '      摘要：' + (data.summary || '')
+    '经办人：' + (data.agent || '') + '      发货仓库：' + (data.warehouse || '') + '      客户：' + (data.customer || ''),
+    '摘要：' + (data.summary || '')
   ];
   info.forEach((txt, k)=>{
     const r = 3 + k;

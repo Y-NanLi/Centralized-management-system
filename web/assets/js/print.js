@@ -195,8 +195,8 @@ function deliverySheet(d, co) {
     <div class="dv-title" style="top:24.5mm;font-size:${titleSize.toFixed(2)}pt">${esc(self.name || co.name)}&nbsp;&nbsp;${esc(p.dtype || '送货单')}</div>
     <div class="dv-info">
       <div class="dv-row">${infoCell('制 单 人：', maker)}${infoCell('录单日期：', d.doc_date)}${infoCell('单据编号：', d.doc_no)}</div>
-      <div class="dv-row">${infoCell('经 办 人：', p.agent)}${infoCell('发货仓库：', p.warehouse)}</div>
-      <div class="dv-row">${infoCell('客　　户：', p.customer || (p.cust && p.cust.name))}${infoCell('摘　　要：', summary, true)}</div>
+      <div class="dv-row">${infoCell('经 办 人：', p.agent)}${infoCell('发货仓库：', p.warehouse)}${infoCell('客　　户：', p.customer || (p.cust && p.cust.name))}</div>
+      <div class="dv-row"><div class="dv-cell" style="grid-column:1 / -1"><span>摘　　要：</span><b>${esc(summary)}</b></div></div>
     </div>
     <div class="dv-body">
       <table class="dv-table">
