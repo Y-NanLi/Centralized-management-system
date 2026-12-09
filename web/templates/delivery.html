@@ -784,11 +784,14 @@ function syncDtypeUI(){
 function setDtype(t){
   if(!t) return;
   if(model.dtype === t){ syncDtypeUI(); return; }
-  const wasAuto = isAutoNo(model.no);
   model.dtype = t;
-  if(wasAuto){
-    // 送货单 → 样品单：只换前缀，原来的流水号尽量保留；这个号在新前缀下被占了才往后顺延
-    const mm = String(model.no||'').match(/^(?:XS|DB|TQ)-(\d{4}-\d{2}-\d{2})-(\d+)$/);
+  /* 老格式（XS/DB/TQ/YP-日期-流水）单号里带类型前缀，换类型时同步换前缀；
+     新格式（公司代码+日期+流水，如 JXT-20261209001）跨类型共用同一个号，换类型不动单号 */
+  const oldNo = String(model.no||'').trim();
+  const legacy = /^(?:XS|DB|TQ|YP)-\d{4}-\d{2}-\d{2}-\d+$/.test(oldNo);
+  let renamed = false;
+  if(legacy){
+    const mm = oldNo.match(/^(?:XS|DB|TQ|YP)-(\d{4}-\d{2}-\d{2})-(\d+)$/);
     const pre = noPrefix(t) + '-' + (mm ? mm[1] : (model.date || today())) + '-';
     let num = mm ? parseInt(mm[2], 10) : 0;
     const used = {};
@@ -801,11 +804,12 @@ function setDtype(t){
     const el = $('#f_no');
     if(el) el.value = model.no;
     updateTag();
+    renamed = true;
   }
   syncDtypeUI();
   renderPrint();
   LS.set(DRAFT_KEY, model);
-  toast(wasAuto ? ('已切换为「'+t+'」，单据编号改为 '+model.no) : ('已切换为「'+t+'」，单据抬头和打印预览同步改好'));
+  toast(renamed ? ('已切换为「'+t+'」，单据编号改为 '+model.no) : ('已切换为「'+t+'」，单据抬头和打印预览同步改好'));
 }
 function updateTag(){
   const tg = $('#tagNo');
@@ -2437,7 +2441,10 @@ const COMPANY_CODE = {
 function noCode(){ return COMPANY_CODE[String(model.company||'').trim()] || 'JXT'; }
 function noKey(date){ return noCode() + '-' + String(date || today()).replace(/-/g, ''); }
 /* 只有本软件自己按规则生成的号才算「自动号」，自己填的其它格式一律不动 */
-function isAutoNo(no){ return /^(JXT|YZL|AC)-\d{8}\d{3,}/.test(String(no||'').trim()) || /^(XS|DB|TQ)-\d{4}-\d{2}-\d{2}-\d+/.test(String(no||'').trim()); }
+function isAutoNo(no){ return /^(JXT|YZL|AC)-\d{8}\d{3,}/.test(String(no||'').trim()) || /^(XS|DB|TQ|YP)-\d{4}-\d{2}-\d{2}-\d+/.test(String(no||'').trim()); }
+/* 老格式单号（XS/DB/TQ/YP-日期-流水）里带单据类型前缀，换类型时才需要改前缀 */
+const DTYPE_PREFIX = { '送货单':'DB', '样品单':'YP', '提前送货单':'TQ' };
+function noPrefix(t){ return DTYPE_PREFIX[String(t||'').trim()] || 'DB'; }
 
 function nextNo(date){
   const key = noKey(date);
