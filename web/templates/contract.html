@@ -690,6 +690,11 @@ function genNo() {
   const y = ymd(new Date());
   let n = 0;
   try { const raw = JSON.parse(localStorage.getItem(KEY_SEQ) || '{}'); if (raw.day === y) n = raw.n || 0; } catch (e) { }
+  /* 草稿里的编号可能比本地流水大（换过浏览器、清过缓存），按大的接着排，别把号排回去撞号 */
+  try {
+    const m = String((st && st.no) || '').match(new RegExp('^' + co.code + '-' + y + '(\\d{3,})$'));
+    if (m) n = Math.max(n, parseInt(m[1], 10) || 0);
+  } catch (e) { }
   n += 1;
   try { localStorage.setItem(KEY_SEQ, JSON.stringify({ day: y, n })); } catch (e) { }
   return co.code + '-' + y + pad3(n);
