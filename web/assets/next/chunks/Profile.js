@@ -1,7 +1,8 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { s as state, p as proxy, i as if_block, a as append, f as from_html, b as set, e as each, g as index, t as text } from "./disclose-version.js";
-import { l as component_context, a as user_effect, u as untrack, f as first_child, p as pop, b as push, s as sibling, g as get, d as delegate, c as user_derived, e as child, t as template_effect, h as set_text, o as only_child, i as delegated } from "./mount.js";
-import { s as set_attribute } from "./attributes.js";
+import { s as state, p as proxy, i as if_block, a as append, f as from_html, b as set, e as each, d as index, t as text } from "./disclose-version.js";
+import { o as onMount } from "./index-client.js";
+import { f as first_child, p as pop, b as push, s as sibling, g as get, d as delegate, c as user_derived, e as child, t as template_effect, h as set_text, o as only_child, i as delegated } from "./mount.js";
+import { s as set_attribute } from "./attributes2.js";
 import { s as set_class } from "./class.js";
 import { s as set_style } from "./style.js";
 import { b as bind_value } from "./input.js";
@@ -10,25 +11,6 @@ import { b as bind_this } from "./this.js";
 import { p as prop } from "./props.js";
 import { P as PageHead } from "./PageHead.js";
 import { M as Modal } from "./Modal.js";
-function lifecycle_outside_component(name) {
-  {
-    throw new Error(`https://svelte.dev/e/lifecycle_outside_component`);
-  }
-}
-function onMount(fn) {
-  if (component_context === null) {
-    lifecycle_outside_component();
-  }
-  {
-    user_effect(() => {
-      const cleanup = untrack(fn);
-      if (typeof cleanup === "function") return (
-        /** @type {() => void} */
-        cleanup
-      );
-    });
-  }
-}
 var root = from_html(`<div class="card"><div class="empty" style="padding:24px">正在加载…</div></div>`);
 var root_1 = from_html(`<img/>`);
 var root_2 = from_html(`<button type="button" class="ava-del">移除头像</button>`);

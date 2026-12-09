@@ -1,6 +1,6 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { t as template_effect, q as active_effect, U as set_inner_html, V as get_last_child, W as get_first_child, X as remove_effect_dom, Y as create_element, Z as insert_before, _ as NAMESPACE_SVG, a0 as NAMESPACE_MATHML, a1 as block, a2 as EFFECT_TRANSPARENT, a3 as get_descriptor, a4 as props_invalid_value, a5 as PROPS_IS_UPDATED, g as get, a6 as DESTROYED, a7 as PROPS_IS_BINDABLE, u as untrack, a8 as PROPS_IS_IMMUTABLE, a9 as derived, aa as derived_safe_equal, ab as PROPS_IS_LAZY_INITIAL, ac as is_destroying_effect, S as STATE_SYMBOL, ad as LEGACY_PROPS } from "./mount.js";
-import { l as assign_nodes, B as BranchManager, p as proxy, b as set } from "./disclose-version.js";
+import { t as template_effect, E as active_effect, U as set_inner_html, V as get_last_child, W as get_first_child, X as remove_effect_dom, Y as create_element, Z as insert_before, _ as NAMESPACE_SVG, a0 as NAMESPACE_MATHML, a1 as block, a2 as EFFECT_TRANSPARENT, a3 as get_descriptor, a4 as props_invalid_value, a5 as PROPS_IS_UPDATED, g as get, a6 as DESTROYED, a7 as PROPS_IS_BINDABLE, u as untrack, a8 as PROPS_IS_IMMUTABLE, a9 as derived, aa as derived_safe_equal, ab as PROPS_IS_LAZY_INITIAL, ac as is_destroying_effect, S as STATE_SYMBOL, ad as LEGACY_PROPS } from "./mount.js";
+import { h as assign_nodes, B as BranchManager, p as proxy, b as set } from "./disclose-version.js";
 function html(node, get_value, is_controlled = false, svg = false, mathml = false, skip_warning = false, location) {
   var anchor = node;
   var value = "";

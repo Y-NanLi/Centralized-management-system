@@ -3402,7 +3402,9 @@ const loaders = {
   customers: () => import("./Customers.js"),
   customer: () => import("./Customer.js"),
   me: () => import("./Profile.js"),
-  finance: () => import("./Finance.js")
+  finance: () => import("./Finance.js"),
+  cost: () => import("./Cost.js"),
+  costEdit: () => import("./CostEdit.js")
 };
 function hasPage(name) {
   return Object.prototype.hasOwnProperty.call(loaders, name);
@@ -3422,15 +3424,15 @@ async function mountPage(name, target, ctx, params, onReady) {
 }
 export {
   $window as $,
-  listen_to_event_and_reset_event as A,
-  current_batch as B,
-  is_array as C,
-  DESTROYING as D,
-  select_multiple_invalid_value as E,
-  has_attribute as F,
-  set_attribute as G,
-  view_batch as H,
-  tick as I,
+  tick as A,
+  component_context as B,
+  mark_as_component as C,
+  render_effect as D,
+  active_effect as E,
+  DESTROYING as F,
+  STYLE_CACHE as G,
+  custom_renderers_flag as H,
+  set_css_text as I,
   CLASS_CACHE as J,
   class_list_toggle as K,
   ATTRIBUTES_CACHE as L,
@@ -3544,19 +3546,19 @@ export {
   delegated as i,
   event as j,
   to_array as k,
-  component_context as l,
-  effect as m,
-  mark_as_component as n,
+  teardown as l,
+  listen_to_event_and_reset_event as m,
+  current_batch as n,
   only_child as o,
   pop as p,
-  active_effect as q,
-  render_effect as r,
+  effect as q,
+  is_array as r,
   sibling as s,
   template_effect as t,
   untrack as u,
-  STYLE_CACHE as v,
-  custom_renderers_flag as w,
-  remove_attribute as x,
-  set_css_text as y,
-  teardown as z
+  select_multiple_invalid_value as v,
+  has_attribute as w,
+  set_attribute as x,
+  remove_attribute as y,
+  view_batch as z
 };

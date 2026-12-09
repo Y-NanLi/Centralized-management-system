@@ -37,8 +37,8 @@ const routes = {
     '/users': nextPage('users', { nav: 'users', fallback: pageUsers }),
     '/logs': nextPage('logs', { nav: 'logs', fallback: pageLogs }),
     '/settings': pageSettings,
-    '/cost': pageCost,
-    '/cost/edit': pageCostEdit,
+    '/cost': nextPage('cost', { nav: 'cost', fallback: pageCost }),
+    '/cost/edit': nextPage('costEdit', { nav: 'cost', fallback: pageCostEdit }),
     '/finance': nextPage('finance', { nav: 'finance', fallback: pageFinance }),
     '/me': nextPage('me', { nav: 'me', fallback: pageProfile }),
 };

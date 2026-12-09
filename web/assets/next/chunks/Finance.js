@@ -1,7 +1,7 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
 import { s as state, p as proxy, i as if_block, a as append, f as from_html, b as set, e as each, c as comment, t as text } from "./disclose-version.js";
-import { u as untrack, a as user_effect, f as first_child, p as pop, b as push, g as get, s as sibling, d as delegate, i as delegated, c as user_derived, e as child, t as template_effect, h as set_text, o as only_child, j as event, k as to_array } from "./mount.js";
-import { s as set_attribute, a as set_checked, b as set_value } from "./attributes.js";
+import { u as untrack, a as user_effect, f as first_child, p as pop, b as push, g as get, i as delegated, c as user_derived, s as sibling, d as delegate, e as child, t as template_effect, h as set_text, o as only_child, j as event, k as to_array } from "./mount.js";
+import { s as set_attribute, a as set_checked, b as set_value } from "./attributes2.js";
 import { s as set_class } from "./class.js";
 import { s as set_style } from "./style.js";
 import { b as bind_value } from "./input.js";
