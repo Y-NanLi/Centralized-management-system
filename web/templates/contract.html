@@ -606,11 +606,22 @@ const DEFAULT_TERMS = [
 ];
 const blankItem = () => ({ name: '', spec: '', qty: '', price: '' });
 
+/* 集中管理系统外壳开单时会写 __central_template_meta.no（按后端流水取的号），
+   本页优先采用它；独立打开本页（没有 meta）时返回空串，仍走本地序号 */
+function centralNo() {
+  try {
+    const m = JSON.parse(localStorage.getItem('__central_template_meta') || '{}');
+    return String((m && m.no) || '').trim();
+  } catch (e) { return ''; }
+}
+
 function defState() {
   return {
     company: CO_DEFAULT,
     logoOn: false,
-    no: '',
+    /* 集中管理系统开单时已按后端流水取好号（__central_template_meta.no），有就先用它，
+       否则才由本页 genNo 按本地序号自造；独立打开本页时没有 meta，行为与以前一致 */
+    no: centralNo(),
     date: dateStr(new Date()),
     signDate: '',
     taxRate: 13,

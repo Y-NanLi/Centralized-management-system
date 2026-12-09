@@ -804,6 +804,15 @@ const KEY_CLIENTS = 'ac-quote-clients-v1';
 const noCode = () => ((COMPANIES[st.company] || COMPANIES[CO_DEFAULT] || {}).code || 'JXT');
 const noSeq = (n) => String(n).padStart(3, '0');
 
+/* 集中管理系统外壳开单时会写 __central_template_meta.no（按后端流水取的号），
+   本页优先采用它；独立打开本页（没有 meta）时返回空串，仍走本地序号 */
+function centralNo() {
+  try {
+    const m = JSON.parse(localStorage.getItem('__central_template_meta') || '{}');
+    return String((m && m.no) || '').trim();
+  } catch (e) { return ''; }
+}
+
 function peekNo() {
   const y = ymd(new Date());
   let n = 0;
@@ -828,7 +837,7 @@ function genNo() {
 
 function defState(useSeq) {
   return {
-    no: useSeq ? genNo() : peekNo(), date: todayISO(), validDays: 1, taxRate: 13, taxMode: 'in', showSign: false,
+    no: centralNo() || (useSeq ? genNo() : peekNo()), date: todayISO(), validDays: 1, taxRate: 13, taxMode: 'in', showSign: false,
     company: CO_DEFAULT,
     cust: { name: '', contact: '', phone: '', fax: '', about: '' },
     self: {

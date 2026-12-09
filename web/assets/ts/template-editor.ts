@@ -154,6 +154,8 @@ function seed(ed, autoPrint, draftState = null) {
     status: ed.status || 'draft',
     companyId: company.id,
     title: ed.title || '',
+    /* 编号以数据库 / 后端流水为准：生成器页在没草稿时优先用它，不再按本地序号自造（避免 001 撞号） */
+    no: String(ed.doc_no || (ed.payload && ed.payload.no) || ''),
     autoPrint: !!autoPrint,
     locked: !!ed.locked,
   }));

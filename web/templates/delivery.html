@@ -578,8 +578,17 @@ const LS = {
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } }
 };
 
+/* 集中管理系统外壳开单时会写 __central_template_meta.no（按后端流水取的号），
+   本页优先采用它；独立打开本页（没有 meta）时返回空串，仍由 ensureNo 自动补号 */
+function centralNo(){
+  try{
+    const m = JSON.parse(localStorage.getItem('__central_template_meta') || '{}');
+    return String((m && m.no) || '').trim();
+  }catch(e){ return ''; }
+}
+
 let model = {
-  company:'苏州安驰电子科技有限公司', maker:'', date:today(), no:'', agent:'',
+  company:'苏州安驰电子科技有限公司', maker:'', date:today(), no:centralNo(), agent:'',
   shipper:'', warehouse:'', customer:'', summary:'',
   items:[blankItem()]
 };
