@@ -29,6 +29,8 @@ body{
 .btn.primary:hover{background:var(--accent-d)}
 .btn.ghost{background:transparent;color:#dbe4ee;border:1px solid #44576b}
 .btn.ghost:hover{background:#2c3c4e}
+.btn.ghost.on{background:#16a34a;border-color:#16a34a;color:#fff}
+.btn.ghost.on:hover{background:#15803d;filter:none}
 .btn.sm{padding:4px 9px;font-size:12px;border-radius:5px}
 .btn:disabled{opacity:.45;cursor:not-allowed;filter:none}
 .btn:disabled:hover{filter:none}
@@ -271,6 +273,7 @@ table.items td.rowSel input[type=checkbox]:focus{background:transparent}
     <span class="tag" id="tagNo">未编号</span>
     <span class="tag" id="tagLayout">三联纸 214.7×138.8</span>
     <span class="spacer"></span>
+    <button class="btn ghost" id="btnAutoSave" title="自动把正在填的内容暂存到本机浏览器，刷新或关掉页面后还能接着改；关掉就不暂存，刷新即是一张新单">自动保存：关</button>
     <button class="btn ghost" id="btnNew">新建</button>
     <button class="btn ghost" id="btnSave">保存</button>
     <button class="btn ghost" id="btnClearAll" title="清空这张送货单的客户、摘要与明细">清空</button>
@@ -585,6 +588,24 @@ let UI = { layout:'tri', ofs:{tri:0, a4:0}, zoom:0, recs:[], cols:defaultCols(),
            fillTri:false, fs:{title:135, info:130, item:115}, suggest:true };
 const REC_KEY='shd_records_v1', SET_KEY='shd_settings_v1', LIB_KEY='shd_lib_v1', DRAFT_KEY='shd_draft_v1';
 
+/* 草稿自动保存开关：默认关（不暂存也不恢复草稿），报价单 / 合同 / 送货单共用这一个开关 */
+function autoSaveOn(){ try{ return localStorage.getItem('crm_autosave_v1') === '1'; }catch(e){ return false; } }
+/* 本次是否允许读回草稿：自动保存开着，或系统刚提示「恢复草稿」放了一次性放行 */
+function draftReadable(){
+  try{
+    if(localStorage.getItem('crm_autosave_v1') === '1') return true;
+    if(localStorage.getItem('crm_draft_restore_once') === '1'){ localStorage.removeItem('crm_draft_restore_once'); return true; }
+  }catch(e){}
+  return false;
+}
+function saveDraft(){ if(!autoSaveOn()) return; LS.set(DRAFT_KEY, model); }
+function paintAutoSave(){
+  const b = $('#btnAutoSave'); if(!b) return;
+  const on = autoSaveOn();
+  b.textContent = '自动保存：' + (on ? '开' : '关');
+  b.classList.toggle('on', on);
+}
+
 /* ============ 初始化 ============ */
 function init(){
   const set = LS.get(SET_KEY, {});
@@ -606,7 +627,7 @@ function init(){
   model.customer = set.customer || '';
   model.dtype = set.dtype || '送货单';
 
-  const draft = LS.get(DRAFT_KEY, null);
+  const draft = draftReadable() ? LS.get(DRAFT_KEY, null) : null;
   if(draft && draft.items && draft.items.length){ model = Object.assign(model, draft); }
 
   $('#layout').value = UI.layout;
@@ -690,6 +711,14 @@ function bind(){
   });
 
   $('#btnNew').onclick = newDoc;
+  $('#btnAutoSave').onclick = ()=>{
+    try{ localStorage.setItem('crm_autosave_v1', autoSaveOn() ? '0' : '1'); }catch(e){}
+    paintAutoSave();
+    toast(autoSaveOn()
+      ? '自动保存已开：正在填的内容会暂存到本机，刷新或关掉页面后能接着改'
+      : '自动保存已关：不再暂存草稿，刷新页面就是一张新单');
+  };
+  paintAutoSave();
   $('#btnSave').onclick = saveDoc;
   $('#btnClearAll').onclick = clearDoc;
   $('#btnClone').onclick = cloneDoc;
@@ -809,7 +838,7 @@ function setDtype(t){
   }
   syncDtypeUI();
   renderPrint();
-  LS.set(DRAFT_KEY, model);
+  saveDraft();
   toast(renamed ? ('已切换为「'+t+'」，单据编号改为 '+model.no) : ('已切换为「'+t+'」，单据抬头和打印预览同步改好'));
 }
 function updateTag(){
@@ -1912,7 +1941,7 @@ function applyImport(items, mode){
   }
   if(!model.items.length || itemHasData(model.items[model.items.length-1])) model.items.push(blankItem());
   renderItems(); refresh();
-  LS.set(DRAFT_KEY, model);
+  saveDraft();
   toast((mode==='append' ? '已追加 ' : '已导入 ') + n + ' 行明细');
 }
 
@@ -2417,7 +2446,7 @@ function renderPrint(){
   $('#previewScale').innerHTML = html;
   updateTag();
   applyZoom();
-  LS.set(DRAFT_KEY, model);
+  saveDraft();
 }
 
 /* 预览缩放：不设 UI.zoom 时自动铺满预览区；±按 10% 一档，范围 25%~160% */

@@ -27,6 +27,8 @@ body{font-family:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif
 .btn.primary:hover{background:var(--accent-d)}
 .btn.ghost{background:transparent;color:#dbe4ee;border:1px solid #44576b}
 .btn.ghost:hover{background:#2c3c4e}
+.btn.ghost.on{background:#16a34a;border-color:#16a34a;color:#fff}
+.btn.ghost.on:hover{background:#15803d;filter:none}
 .btn.sm{padding:4px 9px;font-size:12px;border-radius:5px;white-space:nowrap}
 
 /* ---------- 主体 ---------- */
@@ -313,6 +315,7 @@ table.edit .mvBtn:hover{color:var(--accent)}
     <span class="tag" id="tagNo">未编号</span>
     <span class="tag" id="tagCust">未选客户</span>
     <span class="spacer"></span>
+    <button class="btn ghost" id="btnAutoSave" title="自动把正在填的内容暂存到本机浏览器，刷新或关掉页面后还能接着改；关掉就不暂存，刷新即是一张新单">自动保存：关</button>
     <button class="btn ghost" id="btnNew">新建</button>
     <button class="btn ghost" id="btnSave">保存</button>
     <button class="btn ghost" id="btnClearAll" title="清空当前报价单的客户与明细">清空</button>
@@ -856,7 +859,7 @@ function retagNo(s) {
 
 function loadState() {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = draftReadable() ? localStorage.getItem(KEY) : null;
     if (!raw) return defState(false);
     const o = JSON.parse(raw);
     const d = defState(false);
@@ -2158,7 +2161,24 @@ function custSyncByName() {
 })();
 
 /* ==================== 保存 / 新建 ==================== */
+/* 草稿自动保存开关：默认关（不暂存也不恢复草稿），报价单 / 合同 / 送货单共用一个开关 */
+function autoSaveOn() { try { return localStorage.getItem('crm_autosave_v1') === '1'; } catch (e) { return false; } }
+/* 本次是否允许读回草稿：自动保存开着，或系统刚提示「恢复草稿」放了一次性放行 */
+function draftReadable() {
+  try {
+    if (localStorage.getItem('crm_autosave_v1') === '1') return true;
+    if (localStorage.getItem('crm_draft_restore_once') === '1') { localStorage.removeItem('crm_draft_restore_once'); return true; }
+  } catch (e) {}
+  return false;
+}
+function paintAutoSave() {
+  const b = $('#btnAutoSave'); if (!b) return;
+  const on = autoSaveOn();
+  b.textContent = '自动保存：' + (on ? '开' : '关');
+  b.classList.toggle('on', on);
+}
 function autoSave() {
+  if (!autoSaveOn()) return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => saveNow(true), 500);
 }
@@ -2174,11 +2194,20 @@ function saveNow(silent) {
 }
 
 $('#btnSave').addEventListener('click', () => saveNow(false));
+$('#btnAutoSave').addEventListener('click', () => {
+  try { localStorage.setItem('crm_autosave_v1', autoSaveOn() ? '0' : '1'); } catch (e) {}
+  paintAutoSave();
+  toast(autoSaveOn()
+    ? '自动保存已开：正在填的内容会暂存到本机，刷新或关掉页面后能接着改'
+    : '自动保存已关：不再暂存草稿，刷新页面就是一张新单');
+});
+paintAutoSave();
 
 $('#btnNew').addEventListener('click', () => {
   if (!confirm('新建一张空白报价单？当前未保存的修改会丢失（建议先点「保存」）。')) return;
   st = defState();
-  syncForm(); renderEdit(); render(); saveNow(true);
+  syncForm(); renderEdit(); render();
+  if (autoSaveOn()) saveNow(true);
   toast('已新建：' + st.no);
 });
 
@@ -2713,7 +2742,7 @@ $('#btnClearAll').addEventListener('click', () => {
   st.cust = { name: '', contact: '', phone: '', fax: '', about: '' };
   st.items = [{ name: '', spec: '', qty: '', price: '' }];
   st.remark = '';
-  syncForm(); renderEdit(); render(); saveNow(true);
+  syncForm(); renderEdit(); render(); if (autoSaveOn()) saveNow(true);
   toast('已清空本单');
 });
 
@@ -2780,7 +2809,7 @@ optsLoad();
 try { clientsMigrate(); } catch (e) {}
 renderDatalists();
 renderFs();
-try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {}
+if (autoSaveOn()) { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
 syncForm();
 renderEdit();
 render();

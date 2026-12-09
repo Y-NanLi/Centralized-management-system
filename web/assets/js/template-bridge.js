@@ -16,6 +16,9 @@
   const DRAFT_KEY = TYPE === 'quote' ? 'ac-quote-draft-v1'
     : TYPE === 'contract' ? 'sc-contract-draft-v1' : 'shd_draft_v1';
 
+  /* 草稿自动保存总开关（单据顶栏那个按钮改的就是它，默认关） */
+  function autoSaveOn() { try { return localStorage.getItem('crm_autosave_v1') === '1'; } catch { return false; } }
+
   const META_KEY = '__central_template_meta';
   let meta = {};
   try { meta = JSON.parse(localStorage.getItem(META_KEY) || '{}') || {}; } catch { meta = {}; }
@@ -307,8 +310,10 @@
   let baselineState = null;
   let draftTimer = 0;
 
-  /* 草稿自动暂存：状态和刚打开时不同才通知父页面，避免初始加载就生成“假草稿” */
+  /* 草稿自动暂存：状态和刚打开时不同才通知父页面，避免初始加载就生成“假草稿”；
+     用户在单据顶栏把「自动保存」关掉时，这条链路完全不动 */
   function queueDraft(state) {
+    if (!autoSaveOn()) return;
     if (meta.locked || !state || typeof state !== 'object' || !Object.keys(state).length) return;
     let serialized = '';
     try { serialized = JSON.stringify(state); } catch { return; }
@@ -668,6 +673,7 @@
     setTimeout(() => { installStampPicker().catch(() => { /* 章库不可用时保持模板原行为 */ }); }, 60);
     setTimeout(() => { installTermTemplates().catch(() => { /* 模板接口不可用时不显示这块 */ }); }, 120);
     setTimeout(() => {
+      if (!autoSaveOn()) return;   /* 自动保存关着：不建基线、也不去碰草稿 */
       try {
         const s = currentState();
         if (s && typeof s === 'object' && Object.keys(s).length) baselineState = JSON.stringify(s);

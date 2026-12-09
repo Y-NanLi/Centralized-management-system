@@ -125,15 +125,17 @@ function seed(ed, autoPrint, draftState = null) {
   const company = state.companies.find((c) => c.id === ed.company_id) || state.companies[0];
   if (!company) throw new Error('还没有公司主体，请先在基础资料里添加公司');
   const p = ed.payload || {};
+  /* 用户选了「恢复草稿」但自动保存是关的：放一次行，让生成器能读回这份草稿 */
+  try { if (draftState && !autoSaveOn()) localStorage.setItem('crm_draft_restore_once', '1'); } catch { /* ignore */ }
 
   if (ed.type === 'quote') {
-    localStorage.setItem('ac-quote-draft-v1', JSON.stringify(draftState || quoteState(ed, company)));
+    if (draftState || autoSaveOn()) localStorage.setItem('ac-quote-draft-v1', JSON.stringify(draftState || quoteState(ed, company)));
     seedCustomersQuote((draftState && draftState.cust) || p.cust || {});
   } else if (ed.type === 'contract') {
-    localStorage.setItem('sc-contract-draft-v1', JSON.stringify(draftState || contractState(ed, company)));
+    if (draftState || autoSaveOn()) localStorage.setItem('sc-contract-draft-v1', JSON.stringify(draftState || contractState(ed, company)));
     seedCustomersContract((draftState && draftState.cust) || p.cust || {});
   } else {
-    localStorage.setItem('shd_draft_v1', JSON.stringify(draftState || deliveryState(ed, company)));
+    if (draftState || autoSaveOn()) localStorage.setItem('shd_draft_v1', JSON.stringify(draftState || deliveryState(ed, company)));
     let settings = {};
     try { settings = JSON.parse(localStorage.getItem('shd_settings_v1') || '{}') || {}; } catch { settings = {}; }
     // 送货单默认三联纸；只在首次升级时纠正旧的强制 A4，之后用户手动切 A4 仍会记住
@@ -157,8 +159,10 @@ function seed(ed, autoPrint, draftState = null) {
   }));
 }
 
-const DRAFT_PREFIX = '__central_unsaved_draft_v1_';
-const DRAFT_MAX_AGE = 14 * 24 * 3600 * 1000;
+/* 草稿自动保存总开关：单据顶栏那个「自动保存：开/关」改的就是它，默认关 */
+function autoSaveOn() { try { return localStorage.getItem('crm_autosave_v1') === '1'; } catch { return false; } }
+
+const DRAFT_PREFIX = '__central_unsaved_draft_v1_';const DRAFT_MAX_AGE = 14 * 24 * 3600 * 1000;
 
 function draftKey(type, id) {
   const uid = (state.user && state.user.id) || 'guest';
@@ -254,7 +258,7 @@ export async function openTemplateEditor(ed, opts = {}) {
       allow="clipboard-write; clipboard-read"
       src="/templates/${type}.html?central=1&doc=${Number(ed.id) || 0}&company_id=${Number(ed.company_id) || 0}&_=${Date.now()}"></iframe>
     <div class="tpl-loading" id="tplLoading"><span class="tpl-spin"></span><span>正在打开${esc(label)}生成器…</span></div>
-    <div class="draft-badge" id="draftBadge">本地草稿自动保存已开启</div>
+    <div class="draft-badge" id="draftBadge">${autoSaveOn() ? '本地草稿自动保存已开启' : '本地草稿自动保存已关闭'}</div>
   </div>`, 'docs', label + ' / 生成器');
 
   let currentId = Number(ed.id) || 0;
@@ -293,6 +297,7 @@ export async function openTemplateEditor(ed, opts = {}) {
       return;
     }
     if (d.type === 'draft') {
+      if (!autoSaveOn()) return;
       if (!ed.locked) saveDraft(type, d.id || currentId, d.state, d.savedAt);
       if (badge && d.savedAt) {
         badge.textContent = '本地草稿已暂存 ' + new Date(d.savedAt).toLocaleTimeString('zh-CN', { hour12: false });
