@@ -67,9 +67,14 @@ function deliveryState(ed, company) {
 }
 
 function seedCustomersQuote(payload) {
-  const list = (state.customers || []).map((c) => ({
-    n: c.name || '', c: c.contact || '', p: c.phone || '', f: c.fax || '', a: c.addr || '', t: c.tax_no || '',
-  }));
+  const list = [];
+  const seen = new Set();
+  (state.customers || []).forEach((c) => {
+    const n = String(c.name || '').trim();
+    if (!n || seen.has(n)) return;          /* 同名客户（不同归属人）只留一条，避免下拉里出现两遍 */
+    seen.add(n);
+    list.push({ n: n, c: c.contact || '', p: c.phone || '', f: c.fax || '', a: c.addr || '', t: c.tax_no || '' });
+  });
   if (payload.cust && payload.cust.name && !list.some((x) => x.n === payload.cust.name)) {
     list.push({ n: payload.cust.name, c: payload.cust.contact || '', p: payload.cust.phone || '', f: payload.cust.fax || '', a: payload.cust.addr || '', t: '' });
   }

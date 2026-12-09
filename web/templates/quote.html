@@ -271,8 +271,6 @@ table.edit .mvBtn:hover{color:var(--accent)}
 .custPop .spIt{padding:5px 8px}
 .custPop .cpN{font-weight:600;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:230px}
 .custPop .cpS{flex:1 1 auto;color:#6b7280;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
-.custPop .cpX{flex:0 0 auto;margin-left:8px;color:#b3bcc9;font-size:11px;line-height:1;cursor:pointer}
-.custPop .cpX:hover{color:#e5484d}
 .custPop .cpHead{padding:4px 8px 6px;color:#94a3b8;font-size:11.5px}
 
 /* 底部撤销条 */
@@ -2077,7 +2075,6 @@ function custPopRender() {
       '<div class="spIt' + (i === cpIdx ? ' on' : '') + '" data-ci="' + i + '">' +
         '<span class="cpN">' + esc(x.n) + '</span>' +
         '<span class="cpS">' + esc(clientSummary(x)) + '</span>' +
-        '<span class="cpX" data-cdel="' + i + '" title="从客户档案删掉这家">✕</span>' +
       '</div>').join('');
   }
 }
@@ -2150,20 +2147,7 @@ function custSyncByName() {
   const pop = custPopEl();
   if (pop) {
     pop.addEventListener('mousedown', e => {
-      const del = e.target.closest('[data-cdel]');
-      if (del) {
-        e.preventDefault();
-        const i = +del.dataset.cdel;
-        const x = cpList[i];
-        if (!x) return;
-        CLIENTS = CLIENTS.filter(y => y.n !== x.n);
-        clientsSave();
-        cpList = custCands(inp.value);
-        cpIdx = cpList.length ? 0 : -1;
-        custPopRender();
-        toast('已从客户库删除「' + x.n + '」');
-        return;
-      }
+      /* 单据里只能选客户，不能删也不能改：客户档案统一在系统「客户档案」页维护 */
       const it = e.target.closest('[data-ci]');
       if (!it) return;
       e.preventDefault();
@@ -2763,7 +2747,7 @@ function helpHtml() {
     '<p><b>列宽：</b>「明细」表格每列之间都画了竖线，按住表头上的竖线左右拖就能调宽窄：只改这条线和它右边相邻的那一格，其他列一动不动，表格总宽也不变，打印表按比例同步；双击竖线或点「列宽恢复默认」复位。</p>' +
     '<p><b>导出 Word：</b>右上「导出 Word」生成真正的 .docx（Word / WPS 打开就能直接改），不是把网页改后缀的假文档。页首 logo、标题、信息表、明细表（只含已填的行）、条款、签章都是可编辑的文字和表格，列宽与打印版同一比例；文件名自动取「客户+报价单+单号」，和导出的 PDF 一致。明细行数多到放不下一页时自动分页，条款与签章会整体留在最后一页，不会拆成两半。</p>' +
     '<p><b>电子章：</b>「版式」页可开电子章，方框里盖当前公司抬头设置的内置章（系统「设置 → 公司抬头」里可从章库选一枚，也可直接上传，透明底自动处理），默认 42mm、压在条款区最左边；「直径」「左右 / 上下偏移」「角度」都能调（角度正数顺时针，模拟手盖的斜章）。嫌内置章不够清楚，可点「上传我的章」换成自己扫的章图（白底自动去掉、空白自动裁齐、按主体分别保存），换完大小位置照样用那三个格子调，默认位置不变。章是盖在文字上层（半透明红叠在字上，真章观感），预览、打印、导出 PDF 与导出 Word 三处位置一致；条款全空时自动落到单据底部。</p>' +
-    '<p><b>客户档案：</b>「购货方」点一下就能下拉选老客户（输入几个字即筛，↑↓ 选、Enter 确认、Esc 关闭），选中后联系人 / 电话 / 传真 / 关于一起带出来；手打完整客户名、离开输入框时也会自动带出。保存单据时自动给这家客户建档（最多 200 家），行尾 ✕ 可从客户里删掉一家。输入历史会在首次打开时自动补成客户档案，不用重新录。</p>' +
+    '<p><b>客户档案：</b>「购货方」点一下就能下拉选老客户（输入几个字即筛，↑↓ 选、Enter 确认、Esc 关闭），选中后联系人 / 电话 / 传真 / 关于一起带出来；手打完整客户名、离开输入框时也会自动带出。保存单据时自动给这家客户建档（最多 200 家）。单据里的客户信息只能选、不能删改，客户资料统一到系统左侧「客户档案」页里维护。输入历史会在首次打开时自动补成客户档案，不用重新录。</p>' +
     '<p style="color:#6b7280">版本 ' + VERSION + ' · 2026-11　｜　v3.0 手机上也能看预览：顶栏「预览」整屏看单据效果，「← 编辑」退回（宽屏仍是左右分栏）　｜　v2.9 预览 / 打印 / 保存前自动回读明细表（个别输入法或自动填充只触发 change 时不再少行）　｜　v2.8 上传的章长期保留（关页面 / 重启 / 新建单据都还在，章开关也记住）　｜　v2.7 页边距改为「左右 19mm、上下 12mm」并做进单据内部（打印面板选「边距=无」也有留白，预览 / 打印 / 导出 PDF / 导出 Word 四处一致）　｜　v2.6 电子章可上传自己的章图（自动去白底 / 裁齐，按主体分别保存）　｜　v2.5 「打印」与「导出 PDF」拆成两个按钮（导出 PDF 的文件名自动填好）　｜　v2.4 货物库只记规格与名称、不记价格（候选仍要求规格 / 名称 / 单价三者齐才入库）　｜　v2.3 客户档案：购货方下拉选客户、联系方式联动　｜　v2.2.2 电子章默认位置改到条款区最左边　｜　v2.2.1 电子章改盖在文字上层（红墨叠在字上）　｜　v2.2 电子章（三家透明章、直径 / 偏移 / 角度可调、默认压条款）　｜　v2.1 导出 Word（真 .docx，可编辑）　｜　v2.0 货物明细库与规格联想、单据记录库、版式页（三块字号 / 上下偏移 / 表格铺底）、打印前确认与打印文件名、客户信息输入历史、6 秒撤销、全量备份　｜　v1.13 明细表铺满不出现横向滚动条　｜　v1.12 行操作移到表格上方　｜　v1.11 表头列间竖线可见　｜　v1.10 打印只输出填写过的行　｜　v1.9 拖动只影响相邻两列　｜　v1.6 长文字自动换行　｜　v1.4 明细可粘贴/回车跳行　｜　v1.3 条款可增删　｜　v1.2 去掉大写/合计　｜　v1.1 新增「安驰」主体　｜　快捷键：Ctrl+S 保存，Ctrl+P 打印。</p>' +
   '</div>';
 }

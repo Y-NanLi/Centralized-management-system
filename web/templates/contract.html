@@ -1377,17 +1377,7 @@ function custApply(name) {
   inp.addEventListener('blur', () => { setTimeout(() => { if (cpOpen) custPopHide(); }, 120); });
   const pop = custPopEl();
   if (pop) pop.addEventListener('mousedown', e => {
-    const del = e.target.closest('[data-cdel]');
-    if (del) {
-      e.preventDefault();
-      const n = cpList[+del.dataset.cdel];
-      if (!n) return;
-      delete clients[n]; clientsSave();
-      cpList = custCands(inp.value); cpIdx = cpList.length ? 0 : -1;
-      custPopRender();
-      toast('已从客户库删除「' + n + '」');
-      return;
-    }
+    /* 单据里只能选客户，不能删也不能改：客户档案统一在系统「客户档案」页维护 */
     const it = e.target.closest('[data-ci]');
     if (!it) return;
     e.preventDefault();
