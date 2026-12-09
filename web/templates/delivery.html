@@ -656,10 +656,9 @@ function bind(){
   document.querySelectorAll('.optMenu').forEach(b=>{
     b.onclick = (e)=>{ e.stopPropagation(); toggleOptPanel(b.dataset.key, document.getElementById(OPT_FIELD[b.dataset.key])); };
   });
-  OPT_KEYS.forEach(k=>{
-    const el = document.getElementById(OPT_FIELD[k]);
-    el.addEventListener('focus', ()=>{ if(optNoFocusOpen) return; openOptPanel(k, el); });
-  });
+  /* 候选面板不再跟着光标自动弹出（点一下客户 / 制单人框就弹出来，很挡录入），
+     要看候选时点框右边的「−」按钮手动打开 */
+
   document.addEventListener('mousedown', e=>{
     if(!optPanelEl || optPanelEl.style.display !== 'block') return;
     if(optPanelEl.contains(e.target) || e.target.closest('.optMenu') || e.target.closest('.optAdd')) return;
