@@ -1,5 +1,4 @@
 /* 由 web/assets/ts 编译生成，请改 .ts 源码后执行 npm run build:web，不要直接改本文件 */
-// @ts-nocheck — 待类型化（本文件仍是原生写法，仅做转译）
 /* 单据新建 / 编辑：左表单 + 右实时 A4 预览 */
 import { state, api, esc, fmt, today, typeLabel, toast, modal, cnyUpper, seq, fileDataUrl, docFileName, withDocFileTitle, refPriceTipHtml } from './core.js';
 import { view } from './shell.js';

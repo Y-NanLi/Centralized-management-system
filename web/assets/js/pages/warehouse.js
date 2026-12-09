@@ -1,5 +1,4 @@
 /* 由 web/assets/ts 编译生成，请改 .ts 源码后执行 npm run build:web，不要直接改本文件 */
-// @ts-nocheck — 待类型化（本文件仍是原生写法，仅做转译）
 /* 仓库专用：接收送货单、编辑与打印 */
 import { state, api, esc, fmt, toast, seq, rerender, dt, quoteCard } from '../core.js';
 import { view } from '../shell.js';
@@ -85,7 +84,7 @@ async function pageWarehouse(q, my) {
             np.set('status', status);
         const qv = new FormData(e.target).get('q');
         if (qv)
-            np.set('q', qv);
+            np.set('q', String(qv));
         location.hash = '#/warehouse?' + np.toString();
     };
     if (v.querySelector('#btnNewWh'))
@@ -132,7 +131,8 @@ async function pageWarehouse(q, my) {
     v.querySelectorAll('tr[data-id]').forEach((tr) => {
         let timer = 0;
         tr.onclick = (e) => {
-            if (e.target.closest && e.target.closest('a, button, input, select, textarea'))
+            const tg = e.target;
+            if (tg.closest && tg.closest('a, button, input, select, textarea'))
                 return;
             if (e.detail > 1)
                 return;
@@ -142,7 +142,8 @@ async function pageWarehouse(q, my) {
         if (!isWh)
             return;
         tr.ondblclick = async (e) => {
-            if (e.target.closest && e.target.closest('a, button, input, select, textarea'))
+            const tg = e.target;
+            if (tg.closest && tg.closest('a, button, input, select, textarea'))
                 return;
             e.preventDefault();
             clearTimeout(timer);
@@ -163,7 +164,7 @@ async function pageWarehouse(q, my) {
 function hashWith(q, patch) {
     const p = new URLSearchParams(q.toString());
     for (const [k, v] of Object.entries(patch))
-        p.set(k, v);
+        p.set(k, String(v));
     return '#/warehouse?' + p.toString();
 }
 export { pageWarehouse };

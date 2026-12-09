@@ -1,5 +1,4 @@
 /* 由 web/assets/ts 编译生成，请改 .ts 源码后执行 npm run build:web，不要直接改本文件 */
-// @ts-nocheck — 待类型化（本文件仍是原生写法，仅做转译）
 /* 个人中心：头像 / 我的本月 / 开单默认值 / 界面偏好 / 我的文件 / 皮肤配色 */
 import { state, api, esc, toast, modal, fmt, roleLabel, avatarUrl, SKINS, applySkin, rerender, applyUi, UI_FONTS, UI_DENSITIES, UI_LANDINGS, } from '../core.js';
 import { view, refreshUserBox } from '../shell.js';
@@ -76,7 +75,7 @@ async function pageProfile() {
     </button>`).join('');
     /* ----- 我的本月 ----- */
     const m = stats && stats.mine ? stats.mine : { quote: {}, contract: {}, delivery: {} };
-    const kpi = (label, count, amount, unit) => `
+    const kpi = (label, count, amount, unit = '') => `
     <div class="me-kpi">
       <span>${esc(label)}</span>
       ${count == null

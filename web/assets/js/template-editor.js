@@ -1,5 +1,4 @@
 /* 由 web/assets/ts 编译生成，请改 .ts 源码后执行 npm run build:web，不要直接改本文件 */
-// @ts-nocheck — 待类型化（本文件仍是原生写法，仅做转译）
 /* 直接调用三套独立生成器网页，通过 localStorage 注入数据、通过 bridge 回写集中系统 */
 import { state, api, esc, today, typeLabel, toast, modal } from './core.js';
 import { view } from './shell.js';

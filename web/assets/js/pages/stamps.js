@@ -1,5 +1,4 @@
 /* 由 web/assets/ts 编译生成，请改 .ts 源码后执行 npm run build:web，不要直接改本文件 */
-// @ts-nocheck — 待类型化（本文件仍是原生写法，仅做转译）
 /* 电子章库：全系统共用，多张章，盖章时自行选择 */
 import { state, api, esc, fileUrl, toast, modal, confirmBox, seq, rerender } from '../core.js';
 import { pageHead } from '../ui.js';
@@ -136,7 +135,7 @@ function cropForm(st) {
         const maxW = Math.min(560, Math.max(240, window.innerWidth - 260));
         const maxH = Math.max(260, window.innerHeight * 0.5);
         const fit = Math.min(maxW / nat.w, maxH / nat.h, 1);
-        disp = { w: Math.round(nat.w * fit), h: Math.round(nat.h * fit) };
+        disp = { w: Math.round(nat.w * fit), h: Math.round(nat.h * fit), scale: fit };
         stage.style.width = disp.w + 'px';
         stage.style.height = disp.h + 'px';
         /* 以 stage 的内容区为准（扣掉 1px 边框），否则预览被裁掉 2px，裁剪框和原图对不齐 */
@@ -970,8 +969,8 @@ function stampForm(doc, mode, stamps) {
             else {
                 st.from = Math.min(total, Math.max(1, Number($('#sfFrom').value) || 1));
                 st.to = Math.min(total, Math.max(st.from, Number($('#sfTo').value) || total));
-                $('#sfFrom').value = st.from;
-                $('#sfTo').value = st.to;
+                $('#sfFrom').value = String(st.from);
+                $('#sfTo').value = String(st.to);
             }
             st.page = Math.min(st.to, Math.max(st.from, st.page));
             place();

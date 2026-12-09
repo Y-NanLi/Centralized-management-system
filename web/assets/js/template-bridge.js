@@ -1,5 +1,4 @@
 /* 由 web/assets/ts 编译生成，请改 .ts 源码后执行 npm run build:web，不要直接改本文件 */
-// @ts-nocheck — 待类型化（本文件仍是原生写法，仅做转译）
 /* 三个独立单据生成器 <-> 集中管理系统 数据桥
  * 只在 iframe 中带 ?central=1 打开时生效，避免直接打开模板误写系统单据。
  */
@@ -581,7 +580,7 @@
     }
     /* ---------------- 条款自定义模板（按账号私有，不共享） ---------------- */
     const escTpl = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    async function termApi(path, opts) {
+    async function termApi(path, opts = {}) {
         const o = opts || {};
         const res = await fetch('/api' + path, {
             method: o.method || 'GET',
@@ -642,7 +641,7 @@
             defBtn.disabled = !t;
             defBtn.title = t && t.is_default ? '取消后新建单据不再自动带出这套条款' : '设为默认后，新建单据自动带出这套条款';
         }
-        async function reload(selectId) {
+        async function reload(selectId = null) {
             list = await termApi('/term-templates?type=' + TYPE);
             fill();
             if (selectId)

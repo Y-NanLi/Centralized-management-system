@@ -1,4 +1,3 @@
-// @ts-nocheck — 待类型化（本文件仍是原生写法，仅做转译）
 /* 首次部署安装向导：系统信息 → 登录方式 → 管理员账户 → 数据库 → 公司抬头
    只在 app_settings.installed 不是 1 的时候出现，装完就再也不弹。 */
 import { app, esc, api, toast } from '../core.js';
@@ -188,7 +187,7 @@ function hint(msg) {
 
 /* 把当前这一步输入框里的值收回 draft */
 function collect() {
-  const val = (id) => { const el = document.getElementById(id); return el ? el.value : ''; };
+  const val = (id) => { const el = document.getElementById(id) as El; return el ? el.value : ''; };
   if (step === 0) {
     draft.sys_name = val('fSysName').trim();
     draft.sys_sub = val('fSysSub').trim();
@@ -215,7 +214,7 @@ function collect() {
     document.querySelectorAll<El>('.co-row').forEach((row, i) => {
       const c = draft.companies[i] || {};
       row.querySelectorAll<El>('[data-k]').forEach((inp) => { c[inp.dataset.k] = inp.value.trim(); });
-      draft.companies[i] = c;
+      draft.companies[i] = c as any;
     });
   }
 }
@@ -302,7 +301,7 @@ function bind() {
     const file = document.getElementById('fLogo');
     if (file) file.addEventListener('change', async () => {
       try {
-        draft.logo = await pickImage(file.files && file.files[0]);
+        draft.logo = (await pickImage((file as El).files && (file as El).files[0])) as string;
         paint();
       } catch (e) { hint(e.message); }
     });
@@ -310,7 +309,7 @@ function bind() {
     const nameInp = document.getElementById('fSysName');
     if (nameInp) nameInp.addEventListener('input', () => {
       const lg = document.querySelector<El>('.setup-logo');
-      if (lg && !draft.logo) lg.textContent = markOf(nameInp.value.trim());
+      if (lg && !draft.logo) lg.textContent = markOf((nameInp as El).value.trim());
     });
   }
 }
@@ -344,7 +343,7 @@ async function submit() {
   const msg = check();
   if (msg) { hint(msg); return; }
   busy = true;
-  const btn = document.getElementById('suDone');
+  const btn = document.getElementById('suDone') as El;
   if (btn) { btn.disabled = true; btn.textContent = '正在安装…'; }
   const list = draft.companies.filter((c) => c.code && c.name);
   try {

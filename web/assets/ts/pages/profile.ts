@@ -1,4 +1,3 @@
-// @ts-nocheck — 待类型化（本文件仍是原生写法，仅做转译）
 /* 个人中心：头像 / 我的本月 / 开单默认值 / 界面偏好 / 我的文件 / 皮肤配色 */
 import {
   state, api, esc, toast, modal, fmt, roleLabel, avatarUrl,
@@ -76,7 +75,7 @@ async function pageProfile() {
 
   /* ----- 我的本月 ----- */
   const m = stats && stats.mine ? stats.mine : { quote: {}, contract: {}, delivery: {} };
-  const kpi = (label, count, amount, unit) => `
+  const kpi = (label, count, amount, unit = '') => `
     <div class="me-kpi">
       <span>${esc(label)}</span>
       ${count == null
@@ -258,7 +257,7 @@ async function pageProfile() {
 
   /* ----- 保存开单默认值 ----- */
   v.querySelector<El>('#btnSaveDocPrefs').onclick = async (e) => {
-    const btn = e.currentTarget;
+    const btn = e.currentTarget as El;
     btn.disabled = true;
     try {
       await savePrefs({
@@ -275,7 +274,7 @@ async function pageProfile() {
   };
 
   /* ----- 界面偏好：点一下立即生效并保存 ----- */
-  const saveUi = async (patch, groupEl, val, prevVal) => {
+  const saveUi = async (patch: any, groupEl: El | null, val: any, prevVal: any) => {
     if (groupEl) {
       groupEl.querySelectorAll<El>('.seg-btn').forEach((b) => b.classList.toggle('on', b.dataset.val === val));
     }

@@ -1,5 +1,4 @@
 /* 由 web/assets/ts 编译生成，请改 .ts 源码后执行 npm run build:web，不要直接改本文件 */
-// @ts-nocheck — 待类型化（本文件仍是原生写法，仅做转译）
 /* 打印视图：报价单 / 销售合同 / 送货单三套模板 */
 import { state, api, esc, fmt, qtyFmt, typeLabel, fileUrl, cnyUpper, seq, docFileName, withDocFileTitle } from './core.js';
 import { view } from './shell.js';
@@ -61,7 +60,7 @@ function quoteSheet(d, co) {
             rows += `<tr><td>${seqNo}</td><td class="l">${esc(it.name)}</td><td class="l">${esc(it.spec)}</td><td>${q}</td><td class="r">${price}</td><td class="r">${amt}</td></tr>`;
         });
     }
-    const metaRow = (l1, v1, l2, v2, bold2) => `<tr>
+    const metaRow = (l1, v1, l2, v2, bold2 = false) => `<tr>
     <td class="l1">${l1}</td><td class="v1">${has(v1) ? esc(v1) : '&nbsp;'}</td>
     <td class="l2">${l2}</td><td class="v2${bold2 ? ' bold' : ''}">${has(v2) ? esc(v2) : '&nbsp;'}</td></tr>`;
     const ts = p.terms || {};
@@ -178,7 +177,7 @@ function deliverySheet(d, co) {
     const titleText = `${self.name || co.name}  ${p.dtype || '送货单'}`;
     const titleLen = [...titleText].length;
     const titleSize = Math.max(10, Math.min(20, 516.3 / (titleLen + 1)));
-    const infoCell = (label, val, span) => `<div class="dv-cell${span ? ' span2' : ''}"><span>${label}</span><b>${esc(val == null ? '' : val)}</b></div>`;
+    const infoCell = (label, val, span = false) => `<div class="dv-cell${span ? ' span2' : ''}"><span>${label}</span><b>${esc(val == null ? '' : val)}</b></div>`;
     return chunks.map((rows, pageIndex) => {
         const seqStart = pageIndex * perPage;
         let body = '';

@@ -1,4 +1,3 @@
-// @ts-nocheck — 待类型化（本文件仍是原生写法，仅做转译）
 /* 单据新建 / 编辑：左表单 + 右实时 A4 预览 */
 import { state, api, esc, fmt, today, typeLabel, toast, modal, cnyUpper, seq, fileDataUrl, docFileName, withDocFileTitle, refPriceTipHtml } from './core.js';
 import { view } from './shell.js';
@@ -6,7 +5,7 @@ import { sheetHtml } from './print.js';
 import { openTemplateEditor } from './template-editor.js';
 
 /* ---------------- 单据编辑 ---------------- */
-function blankPayload(type, company) {
+function blankPayload(type, company): any {
   const base = { company: company.code, date: today(), no: '', remark: '', showLogo: true };
   const self = { name: company.name, addr: company.addr, rep: company.rep, phone: company.phone, fax: company.fax };
   if (type === 'quote') {
@@ -475,11 +474,11 @@ function openEditor(ed) {
   // 购货方
   const custNameInput = v.querySelector<El>('#custName');
   custNameInput.oninput = (e) => {
-    p.cust.name = e.target.value;
-    if (isDelivery) p.customer = e.target.value;
+    p.cust.name = (e.target as El).value;
+    if (isDelivery) p.customer = (e.target as El).value;
   };
   custNameInput.onchange = (e) => {
-    const name = e.target.value.trim();
+    const name = (e.target as El).value.trim();
     p.cust.name = name;
     if (isDelivery) p.customer = name;
     const hit = state.customers.find((x) => x.name === name);
@@ -492,11 +491,11 @@ function openEditor(ed) {
     }
     schedulePreview();
   };
-  v.querySelector<El>('#custContact').oninput = (e) => { p.cust.contact = e.target.value; p.cust.rep = e.target.value; };
-  v.querySelector<El>('#custPhone').oninput = (e) => { p.cust.phone = e.target.value; };
-  v.querySelector<El>('#custAddr').oninput = (e) => { p.cust.addr = e.target.value; };
-  if (v.querySelector<El>('#custFax')) v.querySelector<El>('#custFax').oninput = (e) => { p.cust.fax = e.target.value; };
-  if (v.querySelector<El>('#custAbout')) v.querySelector<El>('#custAbout').oninput = (e) => { p.cust.about = e.target.value; };
+  v.querySelector<El>('#custContact').oninput = (e) => { p.cust.contact = (e.target as El).value; p.cust.rep = (e.target as El).value; };
+  v.querySelector<El>('#custPhone').oninput = (e) => { p.cust.phone = (e.target as El).value; };
+  v.querySelector<El>('#custAddr').oninput = (e) => { p.cust.addr = (e.target as El).value; };
+  if (v.querySelector<El>('#custFax')) v.querySelector<El>('#custFax').oninput = (e) => { p.cust.fax = (e.target as El).value; };
+  if (v.querySelector<El>('#custAbout')) v.querySelector<El>('#custAbout').oninput = (e) => { p.cust.about = (e.target as El).value; };
 
   // 供货方
   v.querySelectorAll<El>('[data-self]').forEach((inp) => {
@@ -507,19 +506,19 @@ function openEditor(ed) {
   });
 
   // 单据信息
-  v.querySelector<El>('#remark').oninput = (e) => { p.remark = e.target.value; };
-  v.querySelector<El>('#dateInput').onchange = (e) => { ed.doc_date = e.target.value; p.date = e.target.value; };
+  v.querySelector<El>('#remark').oninput = (e) => { p.remark = (e.target as El).value; };
+  v.querySelector<El>('#dateInput').onchange = (e) => { ed.doc_date = (e.target as El).value; p.date = (e.target as El).value; };
   v.querySelector<El>('#noInput').oninput = (e) => {
-    ed.doc_no = e.target.value; p.no = e.target.value;
-    v.querySelector<El>('#noChip').textContent = e.target.value || '未编号';
+    ed.doc_no = (e.target as El).value; p.no = (e.target as El).value;
+    v.querySelector<El>('#noChip').textContent = (e.target as El).value || '未编号';
   };
-  v.querySelector<El>('#statusSel').onchange = (e) => { ed.status = e.target.value; };
-  if (v.querySelector<El>('#dtypeSel')) v.querySelector<El>('#dtypeSel').onchange = (e) => { p.dtype = e.target.value; };
-  if (v.querySelector<El>('#taxSel')) v.querySelector<El>('#taxSel').onchange = (e) => { p.taxRate = Number(e.target.value); };
-  if (v.querySelector<El>('#taxModeSel')) v.querySelector<El>('#taxModeSel').onchange = (e) => { p.taxMode = e.target.value; };
-  if (v.querySelector<El>('#validDays')) v.querySelector<El>('#validDays').oninput = (e) => { p.validDays = Number(e.target.value) || 0; };
-  if (v.querySelector<El>('#signDate')) v.querySelector<El>('#signDate').onchange = (e) => { p.signDate = e.target.value; };
-  if (v.querySelector<El>('#contractNo')) v.querySelector<El>('#contractNo').oninput = (e) => { p.items.forEach((it) => { it.contract = e.target.value; }); };
+  v.querySelector<El>('#statusSel').onchange = (e) => { ed.status = (e.target as El).value; };
+  if (v.querySelector<El>('#dtypeSel')) v.querySelector<El>('#dtypeSel').onchange = (e) => { p.dtype = (e.target as El).value; };
+  if (v.querySelector<El>('#taxSel')) v.querySelector<El>('#taxSel').onchange = (e) => { p.taxRate = Number((e.target as El).value); };
+  if (v.querySelector<El>('#taxModeSel')) v.querySelector<El>('#taxModeSel').onchange = (e) => { p.taxMode = (e.target as El).value; };
+  if (v.querySelector<El>('#validDays')) v.querySelector<El>('#validDays').oninput = (e) => { p.validDays = Number((e.target as El).value) || 0; };
+  if (v.querySelector<El>('#signDate')) v.querySelector<El>('#signDate').onchange = (e) => { p.signDate = (e.target as El).value; };
+  if (v.querySelector<El>('#contractNo')) v.querySelector<El>('#contractNo').oninput = (e) => { p.items.forEach((it) => { it.contract = (e.target as El).value; }); };
 
   // 主体切换
   const regenerateNo = async () => {
@@ -589,9 +588,9 @@ function openEditor(ed) {
   });
 
   // 版式 / 印章
-  if (v.querySelector<El>('#showLogo')) v.querySelector<El>('#showLogo').onchange = (e) => { p.showLogo = e.target.checked; renderPreview(); };
+  if (v.querySelector<El>('#showLogo')) v.querySelector<El>('#showLogo').onchange = (e) => { p.showLogo = (e.target as El).checked; renderPreview(); };
   if (v.querySelector<El>('#stampOn')) v.querySelector<El>('#stampOn').onchange = (e) => {
-    p.stamp.on = e.target.checked;
+    p.stamp.on = (e.target as El).checked;
     if (p.stamp.on && sharedStamps.length && !p.stamp.stamp_id) {
       const first = sharedStamps[0];
       p.stamp.stamp_id = first.id; p.stamp.file_id = first.file_id; p.stamp.name = first.name;
@@ -601,7 +600,7 @@ function openEditor(ed) {
     renderPreview();
   };
   if (v.querySelector<El>('#stampSel')) v.querySelector<El>('#stampSel').onchange = async (e) => {
-    const stamp = sharedStamps.find((s) => Number(s.id) === Number(e.target.value));
+    const stamp = sharedStamps.find((s) => Number(s.id) === Number((e.target as El).value));
     if (!stamp) return;
     p.stamp.stamp_id = stamp.id;
     p.stamp.file_id = stamp.file_id;
@@ -612,12 +611,12 @@ function openEditor(ed) {
     renderPreview();
     try {
       p.stamp.data = await fileDataUrl(stamp.file_id);
-      const legacyOpt = e.target.querySelector<El>('option[value=""]');
+      const legacyOpt = (e.target as El).querySelector<El>('option[value=""]');
       if (legacyOpt) legacyOpt.remove();
       renderPreview();
     } catch (err) { toast(err.message, true); }
   };
-  if (v.querySelector<El>('#showSign')) v.querySelector<El>('#showSign').onchange = (e) => { p.showSign = e.target.checked; renderPreview(); };
+  if (v.querySelector<El>('#showSign')) v.querySelector<El>('#showSign').onchange = (e) => { p.showSign = (e.target as El).checked; renderPreview(); };
 
   // 任何输入都刷新预览
   v.querySelector<El>('.doc-form-body').addEventListener('input', schedulePreview);

@@ -1,4 +1,16 @@
-// @ts-nocheck — 待类型化（本文件仍是原生写法，仅做转译）
+/** 模板页面（quote / contract / delivery）挂在 window 上的函数 */
+interface Window {
+  toast?: any;
+  collect?: any;
+  saveNow?: any;
+  doSaveNow?: any;
+  doPrint?: any;
+  __centralApplyStamp?: any;
+  __centralQueuePrice?: any;
+  __templateOrigSave?: any;
+  __centralTermsApi?: any;
+  __templateBridge?: any;
+}
 /* 三个独立单据生成器 <-> 集中管理系统 数据桥
  * 只在 iframe 中带 ?central=1 打开时生效，避免直接打开模板误写系统单据。
  */
@@ -21,7 +33,7 @@
   function autoSaveOn() { try { return localStorage.getItem('crm_autosave_v1') === '1'; } catch { return false; } }
 
   const META_KEY = '__central_template_meta';
-  let meta = {};
+  let meta: any = {};
   try { meta = JSON.parse(localStorage.getItem(META_KEY) || '{}') || {}; } catch { meta = {}; }
   meta.type = TYPE;
   meta.docId = Number(meta.docId || params.get('doc') || 0) || 0;
@@ -46,7 +58,7 @@
   };
 
   const authHeaders = () => {
-    const h = { 'Content-Type': 'application/json' };
+    const h: any = { 'Content-Type': 'application/json' };
     const token = localStorage.getItem('token');
     if (token) h.Authorization = 'Bearer ' + token;
     return h;
@@ -335,8 +347,8 @@
   document.addEventListener('change', onUserEdit, true);
   document.addEventListener('paste', onUserEdit, true);
   document.addEventListener('pointerup', (e) => {
-    const t = e.target;
-    if (t && t.closest && t.closest<El>('.topbar')) return;
+    const t = e.target as El;
+    if (t && t.closest && t.closest('.topbar')) return;
     onUserEdit();
   }, true);
 
@@ -426,7 +438,7 @@
       };
     }
     document.addEventListener('click', (e) => {
-      const b = e.target && e.target.closest && e.target.closest<El>('button');
+      const b = e.target && (e.target as El).closest && (e.target as El).closest<El>('button');
       if (b && (b.id === 'btnPrint' || b.id === 'btnPdf')) {
         const state = currentState();
         if (state && Object.keys(state).length) push(state, 'print');
@@ -523,7 +535,7 @@
   /* ---------------- 条款自定义模板（按账号私有，不共享） ---------------- */
   const escTpl = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  async function termApi(path, opts) {
+  async function termApi(path, opts: any = {}) {
     const o = opts || {};
     const res = await fetch('/api' + path, {
       method: o.method || 'GET',
@@ -585,7 +597,7 @@
       defBtn.title = t && t.is_default ? '取消后新建单据不再自动带出这套条款' : '设为默认后，新建单据自动带出这套条款';
     }
 
-    async function reload(selectId) {
+    async function reload(selectId = null) {
       list = await termApi('/term-templates?type=' + TYPE);
       fill();
       if (selectId) pick.value = String(selectId);

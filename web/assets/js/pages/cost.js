@@ -1,5 +1,4 @@
 /* 由 web/assets/ts 编译生成，请改 .ts 源码后执行 npm run build:web，不要直接改本文件 */
-// @ts-nocheck — 待类型化（本文件仍是原生写法，仅做转译）
 /* 配置成本表：配件成本核算 → 多档加点 → 导出 Excel / 一键生成报价单 */
 import { state, api, esc, fmt, toast, modal, seq, rerender } from '../core.js';
 import { view } from '../shell.js';
@@ -94,7 +93,7 @@ function placePop(anchor) {
     POP.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
     POP.style.top = Math.min(r.bottom + 6, Math.max(8, window.innerHeight - h - 10)) + 'px';
 }
-function openPop(anchor, items, render, onPick, cls) {
+function openPop(anchor, items, render, onPick, cls = '') {
     closePop();
     POP_TOKEN += 1;
     POP_ITEMS = items;

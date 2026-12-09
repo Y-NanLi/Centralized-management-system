@@ -1,4 +1,3 @@
-// @ts-nocheck — 待类型化（本文件仍是原生写法，仅做转译）
 /* 电子章库：全系统共用，多张章，盖章时自行选择 */
 import { state, api, esc, fileUrl, toast, modal, confirmBox, seq, rerender } from '../core.js';
 import { pageHead } from '../ui.js';
@@ -11,10 +10,10 @@ const canUseDoc = (d) => state.user.role === 'admin' || Number(d.owner_id) === N
 /** 文件大小，KB / MB */
 const sizeText = (n) => (Number(n) >= 1048576 ? `${(Number(n) / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(Number(n) / 1024))} KB`);
 
-async function readImage(file) {
+async function readImage(file: File): Promise<HTMLImageElement> {
   const url = URL.createObjectURL(file);
   try {
-    return await new Promise((resolve, reject) => {
+    return await new Promise<HTMLImageElement>((resolve, reject) => {
       const img = new Image();
       img.onload = () => resolve(img);
       img.onerror = () => reject(new Error('图片读不出来，换一张 PNG / JPG 试试'));
@@ -77,7 +76,7 @@ async function prepareStamp(file) {
   const dy = Math.round((outSide - bh) / 2);
   octx.drawImage(src, minX, minY, bw, bh, dx, dy, bw, bh);
 
-  const blob = await new Promise((resolve) => out.toBlob(resolve, 'image/png'));
+  const blob = await new Promise<Blob | null>((resolve) => out.toBlob(resolve, 'image/png'));
   if (!blob) throw new Error('章图处理失败，换一张试试');
   const base = String(file.name || '电子章').replace(/\.[^.]+$/, '');
   return new File([blob], `${base}.png`, { type: 'image/png' });
@@ -137,7 +136,7 @@ function cropForm(st) {
     const maxW = Math.min(560, Math.max(240, window.innerWidth - 260));
     const maxH = Math.max(260, window.innerHeight * 0.5);
     const fit = Math.min(maxW / nat.w, maxH / nat.h, 1);
-    disp = { w: Math.round(nat.w * fit), h: Math.round(nat.h * fit) };
+    disp = { w: Math.round(nat.w * fit), h: Math.round(nat.h * fit), scale: fit };
     stage.style.width = disp.w + 'px';
     stage.style.height = disp.h + 'px';
     /* 以 stage 的内容区为准（扣掉 1px 边框），否则预览被裁掉 2px，裁剪框和原图对不齐 */
@@ -161,7 +160,7 @@ function cropForm(st) {
     boxEl.classList.add('dragging');
   };
   boxEl.addEventListener('pointerdown', (e) => {
-    if (e.target.classList.contains('ch')) return;
+    if ((e.target as El).classList.contains('ch')) return;
     onDown(e, 'move');
   });
   boxEl.querySelectorAll<El>('.ch').forEach((h) => {
@@ -213,7 +212,7 @@ function cropForm(st) {
       const cv = document.createElement('canvas');
       cv.width = w; cv.height = h;
       const cx = cv.getContext('2d');
-      cx.drawImage(img, 0, 0, w, h);
+      cx.drawImage(img as any, 0, 0, w, h);
       const px = cx.getImageData(0, 0, w, h).data;
       let minX = w, minY = h, maxX = -1, maxY = -1;
       for (let y = 0; y < h; y += 1) {
@@ -252,8 +251,8 @@ function cropForm(st) {
       const out = document.createElement('canvas');
       out.width = sw; out.height = sh;
       const octx = out.getContext('2d');
-      octx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
-      const blob = await new Promise((res) => out.toBlob(res, 'image/png'));
+      octx.drawImage(img as any, sx, sy, sw, sh, 0, 0, sw, sh);
+      const blob = await new Promise<Blob | null>((res) => out.toBlob(res, 'image/png'));
       if (!blob) throw new Error('裁剪失败，换张图试试');
       const fd: any = new FormData();
       fd.append('file', new File([blob], `${st.name}.png`, { type: 'image/png' }));
@@ -379,7 +378,7 @@ async function pageStamps(q, my) {
   v.querySelectorAll<El>('[data-pv-doc]').forEach((a) => {
     a.onclick = (e) => {
       e.preventDefault();
-      const d = docById.get(a.dataset.pvDoc);
+      const d: any = docById.get(a.dataset.pvDoc);
       if (!d) return;
       const done = !!d.result_file_id;
       previewFile({
@@ -633,7 +632,7 @@ function stampForm(doc, mode, stamps) {
   });
 
   const $ = (s) => m.root.querySelector<El>(s);
-  const canvas = $('#sfCanvas');
+  const canvas = $('#sfCanvas') as unknown as HTMLCanvasElement;
   const ctx = canvas.getContext('2d');
   const box = $('#sfBox');
   const sheet = $('#sfSheet');
@@ -841,13 +840,13 @@ function stampForm(doc, mode, stamps) {
     place();
   });
 
-  $('#sfWidth').oninput = (e) => { st.widthMm = Number(e.target.value) || 40; place(); };
+  $('#sfWidth').oninput = (e) => { st.widthMm = Number((e.target as El).value) || 40; place(); };
   if (!isSeam) {
-    $('#sfPage').onchange = (e) => { st.page = Number(e.target.value) || 1; render(); };
-    $('#sfRotate').onchange = (e) => { st.rotate = Number(e.target.value) || 0; place(); };
+    $('#sfPage').onchange = (e) => { st.page = Number((e.target as El).value) || 1; render(); };
+    $('#sfRotate').onchange = (e) => { st.rotate = Number((e.target as El).value) || 0; place(); };
   } else {
-    $('#sfSide').onchange = (e) => { st.side = e.target.value === 'left' ? 'left' : 'right'; place(); };
-    $('#sfOverlap').onchange = (e) => { st.overlap = e.target.value !== '0'; place(); };
+    $('#sfSide').onchange = (e) => { st.side = (e.target as El).value === 'left' ? 'left' : 'right'; place(); };
+    $('#sfOverlap').onchange = (e) => { st.overlap = (e.target as El).value !== '0'; place(); };
     const range = $('#sfRange');
     range.onchange = () => {
       $('#sfRangeBox').style.display = range.value === 'custom' ? '' : 'none';
@@ -860,8 +859,8 @@ function stampForm(doc, mode, stamps) {
       else {
         st.from = Math.min(total, Math.max(1, Number($('#sfFrom').value) || 1));
         st.to = Math.min(total, Math.max(st.from, Number($('#sfTo').value) || total));
-        $('#sfFrom').value = st.from;
-        $('#sfTo').value = st.to;
+        $('#sfFrom').value = String(st.from);
+        $('#sfTo').value = String(st.to);
       }
       st.page = Math.min(st.to, Math.max(st.from, st.page));
       place();
@@ -895,7 +894,7 @@ function stampForm(doc, mode, stamps) {
     };
     img.src = fileUrl(s.file_id);
   }
-  $('#sfStamp').onchange = (e) => setStamp(e.target.value);
+  $('#sfStamp').onchange = (e) => setStamp((e.target as El).value);
 
   setStamp(stamps[0].id);
   render();
@@ -903,7 +902,7 @@ function stampForm(doc, mode, stamps) {
   m.root.querySelector<El>('#sfGo').onclick = async () => {
     const btn = m.root.querySelector<El>('#sfGo');
     const stamp = stampAt($('#sfStamp').value);
-    const body2 = { stamp_id: Number(stamp.id), mode, width_mm: st.widthMm };
+    const body2: any = { stamp_id: Number(stamp.id), mode, width_mm: st.widthMm };
     if (isSeam) {
       body2.side = st.side;
       body2.overlap = st.overlap !== false;

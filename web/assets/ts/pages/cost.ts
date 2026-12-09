@@ -1,4 +1,3 @@
-// @ts-nocheck — 待类型化（本文件仍是原生写法，仅做转译）
 ﻿/* 配置成本表：配件成本核算 → 多档加点 → 导出 Excel / 一键生成报价单 */
 import { state, api, esc, fmt, toast, modal, seq, rerender } from '../core.js';
 import { view } from '../shell.js';
@@ -55,7 +54,7 @@ function loadXlsx() {
 }
 
 /* ---------------- 联想下拉（自绘，替掉浏览器原生 datalist） ---------------- */
-let POP = null;
+let POP: HTMLElement = null;
 let POP_ITEMS = [];
 let POP_ACTIVE = 0;
 let POP_TOKEN = 0;
@@ -88,7 +87,7 @@ function placePop(anchor) {
   POP.style.top = Math.min(r.bottom + 6, Math.max(8, window.innerHeight - h - 10)) + 'px';
 }
 
-function openPop(anchor, items, render, onPick, cls) {
+function openPop(anchor, items, render, onPick, cls = '') {
   closePop();
   POP_TOKEN += 1;
   POP_ITEMS = items;
@@ -113,13 +112,13 @@ function highlightPop() {
   POP.querySelectorAll<El>('.ac-item').forEach((el, i) => el.classList.toggle('active', i === POP_ACTIVE));
 }
 
-window.addEventListener('scroll', (e) => { if (POP && !POP.contains(e.target)) closePop(); }, true);
+window.addEventListener('scroll', (e) => { if (POP && !POP.contains(e.target as Node)) closePop(); }, true);
 window.addEventListener('resize', closePop);
 
 /* 点到联想列表、当前输入框以外的地方（含其他输入框、空白、按钮）就收起 */
 document.addEventListener('pointerdown', (e) => {
   if (!POP) return;
-  if (POP.contains(e.target)) return;
+  if (POP.contains(e.target as Node)) return;
   if (POP_ANCHOR && e.target === POP_ANCHOR) return;
   closePop();
 }, true);
@@ -171,7 +170,7 @@ async function pageCost(q, my) {
   };
   v.querySelectorAll<El>('[data-open],[data-edit]').forEach((el) => {
     el.onclick = (e) => {
-      if (e.target.closest<El>('[data-quote]') || e.target.closest<El>('[data-del]')) return;
+      if ((e.target as El).closest<El>('[data-quote]') || (e.target as El).closest<El>('[data-del]')) return;
       e.preventDefault();
       location.hash = '#/cost/edit?id=' + (el.dataset.open || el.dataset.edit);
     };
@@ -308,7 +307,7 @@ async function pageCostEdit(q, my) {
   };
   /* 含税单价：参考价状态先把输入框藏起来只显示轮播，点进去就变回普通输入框 */
   const priceCellPlain = (inp) => {
-    const td = inp && inp.closest ? inp.closest<El>('td') : null;
+    const td = inp && inp.closest ? (inp as El).closest<El>('td') : null;
     if (!td) return;
     const sp = td.querySelector<El>('.stale');
     if (sp) sp.remove();
@@ -316,7 +315,7 @@ async function pageCostEdit(q, my) {
     inp.classList.remove('ghost');
   };
   const priceCellRef = (inp, it) => {
-    const td = inp && inp.closest ? inp.closest<El>('td') : null;
+    const td = inp && inp.closest ? (inp as El).closest<El>('td') : null;
     if (!td || !isRef(it)) return;
     td.classList.add('refCell');
     if (!td.querySelector<El>('.stale')) td.insertAdjacentHTML('afterbegin', refTickerHtml(it));
@@ -430,7 +429,7 @@ async function pageCostEdit(q, my) {
   /* 点进灰色参考价：先把这一格清空，直接填自己的价；没填就走人则还原参考价 */
   const priceEls = (i) => tbody.querySelectorAll<El>(`[data-i="${i}"][data-f="net"],[data-i="${i}"][data-f="gross"]`);
   tbody.addEventListener('focusin', (e) => {
-    const inp = e.target;
+    const inp = e.target as El;
     if (!inp.dataset || (inp.dataset.f !== 'net' && inp.dataset.f !== 'gross')) return;
     const i = Number(inp.dataset.i);
     const it = data.items[i];
@@ -470,7 +469,7 @@ async function pageCostEdit(q, my) {
   }
 
   tbody.addEventListener('focusout', (e) => {
-    const inp = e.target;
+    const inp = e.target as El;
     const i = inp.dataset && inp.dataset.i != null ? Number(inp.dataset.i) : -1;
     const it = data.items[i];
     if (it && it._bk) {
@@ -500,7 +499,7 @@ async function pageCostEdit(q, my) {
   });
   tbody.addEventListener('keydown', (e) => {
     if (!POP) return;
-    const inp = e.target;
+    const inp = e.target as El;
     if (!inp.dataset || inp.dataset.f !== 'model') return;
     const count = POP.querySelectorAll<El>('.ac-item').length;
     if (!count) return;
@@ -518,7 +517,7 @@ async function pageCostEdit(q, my) {
   });
 
   tbody.addEventListener('input', (e) => {
-    const inp = e.target;
+    const inp = e.target as El;
     const f = inp.dataset.f;
     if (!f) return;
     const i = Number(inp.dataset.i);
@@ -550,7 +549,7 @@ async function pageCostEdit(q, my) {
   });
 
   tbody.addEventListener('click', (e) => {
-    const b = e.target.closest<El>('[data-del]');
+    const b = (e.target as El).closest<El>('[data-del]');
     if (!b) return;
     data.items.splice(Number(b.dataset.del), 1);
     if (!data.items.length) data.items.push(...defaultItems());
@@ -606,13 +605,13 @@ async function pageCostEdit(q, my) {
 
   /* ---------- 加点方案 ---------- */
   planBox.addEventListener('input', (e) => {
-    const i = e.target.dataset.p;
+    const i = (e.target as El).dataset.p;
     if (i == null) return;
-    data.plans[Number(i)] = num(e.target.value);
+    data.plans[Number(i)] = num((e.target as El).value);
     syncTotals();
   });
   planBox.addEventListener('click', (e) => {
-    const b = e.target.closest<El>('[data-pdel]');
+    const b = (e.target as El).closest<El>('[data-pdel]');
     if (!b) return;
     data.plans.splice(Number(b.dataset.pdel), 1);
     renderPlans();
@@ -757,7 +756,7 @@ async function pageCostEdit(q, my) {
       };
     });
     m.root.querySelector<El>('#okQuote').onclick = async (ev) => {
-      const btn = ev.target;
+      const btn = ev.target as El;
       btn.disabled = true;
       try {
         const saved = await save();
@@ -835,7 +834,7 @@ async function pageCostEdit(q, my) {
       }
       for (let r = firstRow; r < firstRow + nRow; r += 1) {
         for (let c = 0; c <= 5; c += 1) {
-          const s = { alignment: { horizontal: c <= 1 ? 'left' : 'right', vertical: 'center' }, border: bd };
+          const s: any = { alignment: { horizontal: c <= 1 ? 'left' : 'right', vertical: 'center' }, border: bd };
           if (c === 0) s.font = { bold: true };
           if (c >= 3) s.numFmt = '0.0';
           st(r, c, s);

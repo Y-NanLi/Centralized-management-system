@@ -8,6 +8,12 @@
  * 后面逐个页面收紧类型时，把该页的 El 换成 HTMLInputElement / HTMLSelectElement 等精确类型。
  */
 type El = HTMLElement & {
+  src: string;
+  alt: string;
+  naturalWidth: number;
+  naturalHeight: number;
+  currentSrc: string;
+  select(): void;
   value: string;
   valueAsNumber: number;
   checked: boolean;
@@ -23,3 +29,8 @@ type El = HTMLElement & {
   reset(): void;
   submit(): void;
 };
+
+/** 成本表页用浏览器版 SheetJS（index.html 里按需加载） */
+interface Window {
+  XLSX?: any;
+}
