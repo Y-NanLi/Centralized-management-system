@@ -1,9 +1,16 @@
-<script lang="ts">
+﻿<script lang="ts">
   /* 配置成本表 · 编辑 · Svelte 5（联想下拉重写为组件内浮层，参考价逻辑保留） */
   import { onMount, onDestroy, tick } from 'svelte';
   import type { Ctx } from '../lib/types';
-  import PageHead from '../lib/PageHead.svelte';
-  import Modal from '../lib/Modal.svelte';
+  import PageHead from '$lib/components/ui/page-head.svelte';
+  import Card from '$lib/components/ui/card.svelte';
+  import Button from '$lib/components/ui/button.svelte';
+  import Input from '$lib/components/ui/input.svelte';
+  import Label from '$lib/components/ui/label.svelte';
+  import Empty from '$lib/components/ui/empty.svelte';
+  import Dialog from '$lib/components/ui/dialog.svelte';
+  import { tableCls, thCls, thRightCls, tdCls, tdRightCls, rowCls } from '$lib/components/ui/table.js';
+  import { cn } from '$lib/utils.js';
 
   let { ctx, params, onReady }: { ctx: Ctx; params: URLSearchParams; onReady?: () => void } = $props();
 
@@ -163,7 +170,7 @@
   /* ---------- 联想下拉（fixed 浮层） ---------- */
   type Pop = { open: boolean; kind: 'model' | 'cust'; row: number; items: any[]; x: number; y: number; w: number; active: number; maxH: number };
   let pop = $state<Pop>({ open: false, kind: 'model', row: -1, items: [], x: 0, y: 0, w: 0, active: 0, maxH: 260 });
-  let popBox: any = null;
+  let popBox = $state<any>(null);
 
   function closePop() {
     if (pop.open) pop = { ...pop, open: false, items: [], active: 0 };
@@ -310,6 +317,7 @@
 
   /* ---------- 货品库挑一件 ---------- */
   let pickOpen = $state(false);
+  let quoting = $state(false);
   function openPick() { pickOpen = true; }
   function addFromProduct(p: any) {
     const g = num(p.price);
@@ -376,8 +384,7 @@
 
   async function doQuote() {
     const opt = quoteOpts[quotePick];
-    const btn = document.querySelector('.overlay .m-foot .btn.primary') as HTMLButtonElement | null;
-    if (btn) btn.disabled = true;
+    quoting = true;
     try {
       const saved = await save();
       const r = await ctx.api(`/costs/${recId}/quote`, { method: 'POST', body: { plan_pct: opt.pct } });
@@ -385,7 +392,7 @@
       ctx.toast(`已按「${opt.label}」生成报价单 ${r.doc_no}` + syncedText(saved));
       ctx.nav('#/doc?id=' + r.id);
     } catch (e: any) {
-      if (btn) btn.disabled = false;
+      quoting = false;
       ctx.toast(e.message, true);
     }
   }
@@ -507,234 +514,359 @@
     }
   }
 </script>
+<div class="ui-v2">
+  <PageHead
+    title={id0 ? '编辑成本表' : '新建成本表'}
+    desc="未税与含税按税点自动联动 · 明细可从货品库带出 · 加点后可一键生成报价单"
+  >
+    <Button variant="outline" onclick={() => ctx.nav('#/cost')}>返回列表</Button>
+    <Button variant="outline" onclick={exportXlsx}>导出 Excel</Button>
+    <Button variant="outline" disabled={saving} onclick={doSave}>{saving ? '保存中…' : '保存'}</Button>
+    <Button onclick={openQuote}>生成报价单</Button>
+  </PageHead>
 
-<PageHead
-  title={id0 ? '编辑成本表' : '新建成本表'}
-  desc="未税与含税按税点自动联动 · 明细可从货品库带出 · 加点后可一键生成报价单"
->
-  {#snippet actions()}
-    <button class="btn" onclick={() => ctx.nav('#/cost')}>返回列表</button>
-    <button class="btn" onclick={exportXlsx}>导出 Excel</button>
-    <button class="btn" disabled={saving} onclick={doSave}>保存</button>
-    <button class="btn primary" onclick={openQuote}>生成报价单</button>
-  {/snippet}
-</PageHead>
+  {#if error}
+    <Card><Empty title="加载失败" desc={error} icon /></Card>
+  {:else if loading}
+    <Card><Empty title="正在加载成本表…" /></Card>
+  {:else}
+    <Card>
+      <div class="flex flex-wrap items-end gap-3">
+        <div class="w-[250px] space-y-1.5">
+          <Label for="ce-cust">客户</Label>
+          <div class="relative">
+            <Input
+              id="ce-cust"
+              class="pr-7"
+              autocomplete="off"
+              placeholder="输入客户名会联想，也可直接填"
+              bind:value={customerName}
+              oninput={(e: Event) => {
+                customerId = '';
+                openCustPop(e);
+              }}
+              onfocus={(e: Event) => openCustPop(e)}
+              onkeydown={popKey}
+              onblur={() => setTimeout(closePop, 140)}
+            />
+            <span class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[9px] text-muted-foreground">▼</span>
+          </div>
+        </div>
+        <div class="min-w-[180px] flex-1 space-y-1.5">
+          <Label for="ce-prod">品名（报价单名称列）</Label>
+          <Input id="ce-prod" autocomplete="off" bind:value={prodName} placeholder="如 工控机整机 / 鹿鸣机器人主机" />
+        </div>
+        <div class="min-w-[240px] flex-[1.3] space-y-1.5">
+          <Label for="ce-cfg">配置名称（导出与报价单型号列）</Label>
+          <Input id="ce-cfg" autocomplete="off" bind:value={cfgName} placeholder="如 I5-12500/DDR4 16G/RTX3060" />
+        </div>
+        <div class="w-[104px] space-y-1.5">
+          <Label for="ce-tax">税点（%）</Label>
+          <Input id="ce-tax" type="number" min="0" step="0.01" bind:value={taxRate} />
+        </div>
+        {#if quoteNo}
+          <a
+            class="inline-flex h-9 items-center rounded-md border border-primary/30 bg-primary/8 px-2.5 text-[12px] font-medium text-primary hover:bg-primary/12"
+            href={`#/doc?id=${quoteId}`}>已生成 {quoteNo}</a>
+        {/if}
+      </div>
+    </Card>
 
-{#if error}
-  <div class="card"><div class="empty"><b>加载失败</b>{error}</div></div>
-{:else if loading}
-  <div class="card"><div class="empty" style="padding:24px">正在加载成本表…</div></div>
-{:else}
-  <div class="card">
-    <div class="toolbar" style="margin-bottom:0;align-items:flex-end">
-      <div style="width:250px">
-        <label class="tiny">客户</label>
-        <div class="combo">
-          <input
-            class="input"
-            autocomplete="off"
-            placeholder="输入客户名会联想，也可直接填"
-            bind:value={customerName}
-            oninput={(e) => { customerId = ''; openCustPop(e); }}
-            onfocus={openCustPop}
-            onkeydown={popKey}
-            onblur={() => setTimeout(closePop, 140)}
-          />
-          <span class="caret">▼</span>
+    <Card padded={false} class="mt-3.5">
+      <div class="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
+        <Button variant="outline" size="sm" onclick={openPick}>从货品库添加</Button>
+        <Button variant="outline" size="sm" onclick={addRow}>+ 添加一行</Button>
+        <span class="ml-auto max-w-[560px] text-[11px] leading-relaxed text-muted-foreground">
+          配件默认九档（机箱 / 主板 / CPU / 内存 / 固态硬盘 / 机械硬盘 / 显卡 / 电源 / 其他），可直接改；型号栏输入关键字才出现货品联想，选中自动补全配件名与单价；<b class="text-foreground">保存时明细会按「档位 + 型号」写进货品库</b>，下次开单直接带出
+        </span>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full border-collapse text-[13px]">
+          <thead>
+            <tr>
+              <th class="h-9 border-b border-border bg-muted/70 px-2 text-left text-[11.5px] font-semibold text-muted-foreground" style="width:16%">配件</th>
+              <th class="h-9 border-b border-border bg-muted/70 px-2 text-left text-[11.5px] font-semibold text-muted-foreground" style="width:30%">型号</th>
+              <th class="h-9 border-b border-border bg-muted/70 px-2 text-center text-[11.5px] font-semibold text-muted-foreground" style="width:8%">数量</th>
+              <th class="h-9 border-b border-border bg-muted/70 px-2 text-right text-[11.5px] font-semibold text-muted-foreground" style="width:13%">未税单价</th>
+              <th class="h-9 border-b border-border bg-muted/70 px-2 text-right text-[11.5px] font-semibold text-muted-foreground" style="width:13%">含税单价</th>
+              <th class="h-9 border-b border-border bg-muted/70 px-2 text-right text-[11.5px] font-semibold text-muted-foreground" style="width:13%">含税金额</th>
+              <th class="h-9 w-10 border-b border-border bg-muted/70"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each items as it, i (it.k)}
+              <tr class="transition-colors hover:bg-muted/30">
+                <td class="border-b border-border/60 px-1.5 py-1.5">
+                  <input
+                    class="h-8 w-full rounded-md border border-transparent bg-transparent px-1.5 text-[12.5px] text-foreground outline-none transition-colors hover:border-border focus:border-ring focus:bg-card focus:ring-2 focus:ring-ring/20"
+                    value={it.part || ''}
+                    placeholder="配件"
+                    autocomplete="off"
+                    oninput={(e) => editField(it, 'part', (e.currentTarget as HTMLInputElement).value)}
+                  />
+                </td>
+                <td class="border-b border-border/60 px-1.5 py-1.5">
+                  <input
+                    class="h-8 w-full rounded-md border border-transparent bg-transparent px-1.5 text-[12.5px] text-foreground outline-none transition-colors hover:border-border focus:border-ring focus:bg-card focus:ring-2 focus:ring-ring/20"
+                    value={it.model || ''}
+                    placeholder="型号 / 规格"
+                    autocomplete="off"
+                    oninput={(e) => {
+                      editField(it, 'model', (e.currentTarget as HTMLInputElement).value);
+                      openModelPop(e, i);
+                    }}
+                    onfocus={(e) => openModelPop(e, i)}
+                    onkeydown={popKey}
+                    onblur={() => setTimeout(closePop, 140)}
+                  />
+                </td>
+                <td class="border-b border-border/60 px-1.5 py-1.5">
+                  <input
+                    class="h-8 w-full rounded-md border border-transparent bg-transparent px-1.5 text-center text-[12.5px] tabular-nums text-foreground outline-none transition-colors hover:border-border focus:border-ring focus:bg-card focus:ring-2 focus:ring-ring/20"
+                    type="number"
+                    min="0"
+                    step="1"
+                    autocomplete="off"
+                    value={it.qty == null ? '' : it.qty}
+                    oninput={(e) => editField(it, 'qty', (e.currentTarget as HTMLInputElement).value)}
+                  />
+                </td>
+                <td class="border-b border-border/60 px-1.5 py-1.5">
+                  <input
+                    class="h-8 w-full rounded-md border border-transparent bg-transparent px-1.5 text-right text-[12.5px] tabular-nums text-foreground outline-none transition-colors hover:border-border focus:border-ring focus:bg-card focus:ring-2 focus:ring-ring/20"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    autocomplete="off"
+                    value={it.net || ''}
+                    oninput={(e) => editNet(it, (e.currentTarget as HTMLInputElement).value)}
+                  />
+                </td>
+                <td class="border-b border-border/60 px-1.5 py-1.5">
+                  {#if isRef(it)}
+                    <div class="mb-1 flex flex-wrap gap-1">
+                      <span
+                        class={cn(
+                          'inline-flex items-center rounded-[4px] px-1 py-px text-[10px] font-medium',
+                          refCls(it) === 'red'
+                            ? 'bg-destructive/10 text-destructive'
+                            : refCls(it) === 'amber'
+                              ? 'bg-warning/12 text-warning'
+                              : 'bg-muted text-muted-foreground',
+                        )}
+                        title={`${refText(it)} · 点一下可以自己填价`}
+                      >{refText(it)}</span>
+                      <span class="text-[10px] text-muted-foreground">{refCost(it)} · {refPrice(it)}</span>
+                    </div>
+                  {/if}
+                  <input
+                    class={cn(
+                      'h-8 w-full rounded-md border bg-transparent px-1.5 text-right text-[12.5px] tabular-nums text-foreground outline-none transition-colors focus:border-ring focus:bg-card focus:ring-2 focus:ring-ring/20',
+                      isRef(it) ? 'border-dashed border-border text-muted-foreground' : 'border-transparent hover:border-border',
+                    )}
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    autocomplete="off"
+                    value={it.gross || ''}
+                    oninput={(e) => editGross(it, (e.currentTarget as HTMLInputElement).value)}
+                  />
+                </td>
+                <td class="border-b border-border/60 px-2 py-1.5 text-right text-[12.5px] tabular-nums text-foreground">
+                  {#if isRef(it)}
+                    <span class={cn('text-[11px]', refCls(it) === 'red' ? 'text-destructive' : 'text-muted-foreground')} title="参考价还没确认，手填单价才算正式金额">待确认</span>
+                  {:else}
+                    {r1(qtyOf(it) * num(it.gross))}
+                  {/if}
+                </td>
+                <td class="border-b border-border/60 px-1 py-1.5 text-center">
+                  <button
+                    class="grid size-6 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                    type="button"
+                    title="删除本行"
+                    onclick={() => delRow(i)}>×</button>
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-end gap-2.5 border-t border-border bg-muted/40 px-4 py-3">
+        <div class="flex items-baseline gap-2 rounded-lg border border-border bg-card px-3 py-1.5">
+          <span class="text-[11.5px] text-muted-foreground">合计（未税）</span>
+          <b class="text-[15px] font-semibold tabular-nums text-foreground">{r1(sum.net)}</b>
+        </div>
+        <div class="flex items-baseline gap-2 rounded-lg border border-primary/30 bg-primary/6 px-3 py-1.5">
+          <span class="text-[11.5px] text-muted-foreground">合计（含税）</span>
+          <b class="text-[15px] font-semibold tabular-nums text-primary">{r1(sum.gross)}</b>
         </div>
       </div>
-      <div style="flex:1;min-width:180px">
-        <label class="tiny">品名（报价单名称列）</label>
-        <input class="input" autocomplete="off" bind:value={prodName} placeholder="如 工控机整机 / 鹿鸣机器人主机" />
-      </div>
-      <div style="flex:1.3;min-width:240px">
-        <label class="tiny">配置名称（导出与报价单型号列）</label>
-        <input class="input" autocomplete="off" bind:value={cfgName} placeholder="如 I5-12500/DDR4 16G/RTX3060" />
-      </div>
-      <div style="width:104px">
-        <label class="tiny">税点（%）</label>
-        <input class="input" type="number" min="0" step="0.01" bind:value={taxRate} />
-      </div>
-      {#if quoteNo}
-        <div><a class="cost-chip" href={`#/doc?id=${quoteId}`}>已生成 {quoteNo}</a></div>
-      {/if}
-    </div>
-  </div>
+    </Card>
 
-  <div class="card">
-    <div class="toolbar">
-      <button class="btn" type="button" onclick={openPick}>从货品库添加</button>
-      <button class="btn" type="button" onclick={addRow}>+ 添加一行</button>
-      <span class="spacer"></span>
-      <span class="tiny">
-        配件默认九档（机箱 / 主板 / CPU / 内存 / 固态硬盘 / 机械硬盘 / 显卡 / 电源 / 其他），可直接改；型号栏输入关键字才出现货品联想，选中自动补全配件名与单价；<b>保存时明细会按「档位 + 型号」写进货品库</b>，下次开单直接带出
-      </span>
-    </div>
-    <table class="items-table cost-items">
-      <thead>
-        <tr>
-          <th style="width:16%">配件</th><th style="width:30%">型号</th><th style="width:8%">数量</th>
-          <th style="width:13%">未税单价</th><th style="width:13%">含税单价</th><th style="width:13%">含税金额</th>
-          <th style="width:40px"></th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each items as it, i (it.k)}
-          <tr>
-            <td><input value={it.part || ''} placeholder="配件" autocomplete="off" oninput={(e) => editField(it, 'part', (e.currentTarget as HTMLInputElement).value)} /></td>
-            <td>
+    <Card class="mt-3.5" title="加点方案" desc="生成报价单时可任选一档">
+      <div class="space-y-2">
+        {#each plans as p, i (i)}
+          <div class="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/30 px-3 py-2">
+            <div class="flex items-center gap-1.5 text-[12.5px] text-foreground">
+              加点
               <input
-                value={it.model || ''}
-                placeholder="型号 / 规格"
-                autocomplete="off"
-                oninput={(e) => { editField(it, 'model', (e.currentTarget as HTMLInputElement).value); openModelPop(e, i); }}
-                onfocus={(e) => openModelPop(e, i)}
-                onkeydown={popKey}
-                onblur={() => setTimeout(closePop, 140)}
-              />
-            </td>
-            <td><input type="number" min="0" step="1" autocomplete="off" value={it.qty == null ? '' : it.qty} oninput={(e) => editField(it, 'qty', (e.currentTarget as HTMLInputElement).value)} /></td>
-            <td>
-              <input
+                class="h-7 w-16 rounded-md border border-border bg-card px-1.5 text-center text-[12.5px] tabular-nums outline-none focus:border-ring focus:ring-2 focus:ring-ring/20"
                 type="number"
                 min="0"
-                step="0.01"
+                step="0.1"
                 autocomplete="off"
-                class={isRef(it) ? 'ref' : ''}
-                value={it.net || ''}
-                oninput={(e) => editNet(it, (e.currentTarget as HTMLInputElement).value)}
+                value={p}
+                oninput={(e) => {
+                  const v = num((e.currentTarget as HTMLInputElement).value);
+                  plans[i] = v;
+                }}
               />
-            </td>
-            <td class={isRef(it) ? 'refCell' : ''}>
-              {#if isRef(it)}
-                <span class="stale tick {refCls(it)}" title={`${refText(it)} · 点一下可以自己填价`}>
-                  <span class="tickIn"><i>{refCost(it)}</i><i>{refPrice(it)}</i></span>
-                </span>
-              {/if}
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                autocomplete="off"
-                class={isRef(it) ? 'ref ghost' : ''}
-                value={it.gross || ''}
-                oninput={(e) => editGross(it, (e.currentTarget as HTMLInputElement).value)}
-              />
-            </td>
-            <td class="calc">
-              {#if isRef(it)}
-                <span class="stale {refCls(it)}" title="参考价还没确认，手填单价才算正式金额">{refText(it)}</span>
-              {:else}
-                {r1(qtyOf(it) * num(it.gross))}
-              {/if}
-            </td>
-            <td class="del"><button class="rowdel" type="button" title="删除本行" onclick={() => delRow(i)}>×</button></td>
-          </tr>
+              %
+            </div>
+            <div class="text-[12px] text-muted-foreground">未税 <b class="ml-1 tabular-nums text-foreground">{planNet(p)}</b></div>
+            <div class="text-[12px] text-muted-foreground">含税 <b class="ml-1 tabular-nums text-foreground">{planGross(p)}</b></div>
+            <button
+              class="ml-auto grid size-6 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+              type="button"
+              title="删除该方案"
+              onclick={() => delPlan(i)}>×</button>
+          </div>
+        {:else}
+          <p class="text-[12px] text-muted-foreground">还没有加点方案，点下面按钮添加</p>
         {/each}
-      </tbody>
-    </table>
-    <div class="cost-sum">
-      <div class="box"><span>合计（未税）</span><b>{r1(sum.net)}</b></div>
-      <div class="box main"><span>合计（含税）</span><b>{r1(sum.gross)}</b></div>
-    </div>
-  </div>
+      </div>
+      <Button variant="outline" size="sm" class="mt-2.5" onclick={addPlan}>+ 加点</Button>
+    </Card>
 
-  <div class="card">
-    <h3>加点方案 <span class="tiny" style="font-weight:400;margin-left:6px">生成报价单时可任选一档</span></h3>
-    <div class="plan-list">
-      {#each plans as p, i (i)}
-        <div class="plan-card">
-          <div class="pct">加点 <input class="input" type="number" min="0" step="0.1" autocomplete="off" value={p} oninput={(e) => { const v = num((e.currentTarget as HTMLInputElement).value); plans[i] = v; }} /> %</div>
-          <div class="amt">未税<b>{planNet(p)}</b></div>
-          <div class="amt">含税<b>{planGross(p)}</b></div>
-          <span class="spacer"></span>
-          <button class="rm" type="button" title="删除该方案" onclick={() => delPlan(i)}>×</button>
+    <Card class="mt-3.5" title="配置字段" desc="各型号按顺序拼成一行，可直接粘到报价单或聊天里">
+      <div class="flex items-center gap-2">
+        <Input class="font-mono text-[12px]" readonly value={fieldText} />
+        <Button variant="outline" size="sm" class="shrink-0" onclick={copyField}>复制</Button>
+      </div>
+    </Card>
+  {/if}
+
+  {#if pop.open}
+    <div
+      class="fixed z-[9999] overflow-auto rounded-lg border border-border bg-popover p-1 shadow-[0_18px_40px_-16px_rgba(15,23,42,.3)]"
+      bind:this={popBox}
+      style={`left:${pop.x}px;top:${pop.y}px;width:${pop.w}px;max-height:${pop.maxH}px`}
+    >
+      {#each pop.items as it, i (i)}
+        <div
+          class={cn(
+            'flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5',
+            i === pop.active ? 'bg-accent text-accent-foreground' : 'hover:bg-muted',
+          )}
+          role="presentation"
+          onmousedown={(e) => {
+            e.preventDefault();
+            pickPop(i);
+          }}
+          onmouseenter={() => {
+            pop = { ...pop, active: i };
+          }}
+        >
+          <div class="min-w-0 flex-1">
+            <div class="truncate text-[12.5px] font-medium text-foreground">{it.name}</div>
+            <div class="truncate text-[11px] text-muted-foreground">{pop.kind === 'model' ? it.spec || '无规格' : it.sub}</div>
+          </div>
+          {#if pop.kind === 'model'}<div class="shrink-0 text-[12px] tabular-nums text-primary">¥{ctx.fmt(it.price)}</div>{/if}
         </div>
       {:else}
-        <div class="tiny" style="margin-bottom:6px">还没有加点方案，点下面按钮添加</div>
+        <div class="px-2 py-2 text-[12px] text-muted-foreground">没有匹配项，可直接手填</div>
       {/each}
     </div>
-    <button class="btn sm" type="button" onclick={addPlan}>+ 加点</button>
-  </div>
+  {/if}
 
-  <div class="card">
-    <h3>配置字段</h3>
-    <div class="input-with-btn">
-      <input class="input mono" readonly value={fieldText} />
-      <button class="btn" type="button" onclick={copyField}>复制</button>
-    </div>
-    <div class="tiny" style="margin-top:6px">各型号按顺序拼成一行，可直接粘到报价单或聊天里</div>
-  </div>
-{/if}
+  {#if pickOpen}
+    <Dialog title="从货品库添加到成本表" wide onclose={() => (pickOpen = false)}>
+      {#if (ctx.state.products || []).length}
+        <div class="overflow-hidden rounded-lg border border-border">
+          <table class={tableCls}>
+            <thead>
+              <tr>
+                <th class={thCls}>品名</th>
+                <th class={thCls}>规格型号</th>
+                <th class={thRightCls}>参考单价（含税）</th>
+                <th class={thCls}>备注</th>
+                <th class={thRightCls}></th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each ctx.state.products as p (p.id)}
+                <tr class={rowCls}>
+                  <td class={cn(tdCls, 'font-medium text-foreground')}>{p.name}</td>
+                  <td class={cn(tdCls, 'font-mono text-[11.5px] text-foreground/75')}>{p.spec || '—'}</td>
+                  <td class={cn(tdRightCls, 'whitespace-nowrap')}>{ctx.fmt(p.price)}</td>
+                  <td class={cn(tdCls, 'text-[12px] text-muted-foreground')}>{p.note || ''}</td>
+                  <td class={cn(tdRightCls, 'whitespace-nowrap')}>
+                    <Button variant="outline" size="xs" onclick={() => addFromProduct(p)}>添加</Button>
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+      {:else}
+        <Empty title="货品库是空的" desc="先在货品库添加，或手动填写明细" icon />
+      {/if}
+      {#snippet footer()}
+        <Button variant="outline" onclick={() => (pickOpen = false)}>关闭</Button>
+      {/snippet}
+    </Dialog>
+  {/if}
 
-{#if pop.open}
-  <div
-    class="ac-pop"
-    bind:this={popBox}
-    style={`position:fixed;left:${pop.x}px;top:${pop.y}px;width:${pop.w}px;max-height:${pop.maxH}px;overflow:auto;z-index:9999`}
-  >
-    {#each pop.items as it, i (i)}
-      <div
-        class="ac-item"
-        class:active={i === pop.active}
-        onmousedown={(e) => { e.preventDefault(); pickPop(i); }}
-        onmouseenter={() => { pop = { ...pop, active: i }; }}
-      >
-        <div class="ac-main"><b>{it.name}</b><small>{pop.kind === 'model' ? (it.spec || '无规格') : it.sub}</small></div>
-        {#if pop.kind === 'model'}<div class="ac-price">¥{ctx.fmt(it.price)}</div>{/if}
+  {#if quoteOpen}
+    <Dialog title="生成报价单" onclose={() => (quoteOpen = false)}>
+      <p class="text-[12.5px] text-muted-foreground">客户：<b class="text-foreground">{customerName.trim()}</b></p>
+      <div class="mt-2.5 grid grid-cols-2 gap-3 rounded-lg border border-border bg-muted/40 px-3.5 py-2.5">
+        <div>
+          <div class="text-[11px] text-muted-foreground">品名</div>
+          <div class="truncate text-[12.5px] text-foreground">{prodName.trim() || cfgName.trim() || '未命名'}</div>
+        </div>
+        <div>
+          <div class="text-[11px] text-muted-foreground">配置名称</div>
+          <div class="truncate text-[12.5px] text-foreground">{cfgName.trim() || '配置'}</div>
+        </div>
       </div>
-    {:else}
-      <div class="ac-empty">没有匹配项，可直接手填</div>
-    {/each}
-  </div>
-{/if}
+      <p class="mt-2.5 text-[11.5px] leading-relaxed text-muted-foreground">
+        报价单只带这一行：品名 + 配置名称 + 加点后的含税总价；机箱/主板/CPU 等配件明细是内部成本，<b class="text-foreground">不会写进报价单</b>。
+      </p>
 
-{#if pickOpen}
-  <Modal title="从货品库添加到成本表" wide={true} onclose={() => { pickOpen = false; }}>
-    {#if (ctx.state.products || []).length}
-      <table class="tb">
-        <thead><tr><th>品名</th><th>规格型号</th><th class="right">参考单价（含税）</th><th>备注</th><th></th></tr></thead>
-        <tbody>
-          {#each ctx.state.products as p (p.id)}
-            <tr>
-              <td><b>{p.name}</b></td>
-              <td class="mono tiny">{p.spec || '—'}</td>
-              <td class="right">{ctx.fmt(p.price)}</td>
-              <td class="tiny">{p.note || ''}</td>
-              <td class="right"><button class="btn sm" type="button" onclick={() => addFromProduct(p)}>添加</button></td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    {:else}
-      <div class="empty"><b>货品库是空的</b>先在货品库添加，或手动填写明细</div>
-    {/if}
-    {#snippet footer()}
-      <button class="btn" onclick={() => { pickOpen = false; }}>关闭</button>
-    {/snippet}
-  </Modal>
-{/if}
-
-{#if quoteOpen}
-  <Modal title="生成报价单" onclose={() => { quoteOpen = false; }}>
-    <p class="tiny" style="margin:0 0 10px">客户：<b style="color:#1b2431">{customerName.trim()}</b></p>
-    <div class="kv" style="grid-template-columns:1fr 1fr;margin-bottom:12px">
-      <div><div class="k">品名</div><div class="v">{prodName.trim() || cfgName.trim() || '未命名'}</div></div>
-      <div><div class="k">配置名称</div><div class="v">{cfgName.trim() || '配置'}</div></div>
-    </div>
-    <p class="tiny" style="margin:0 0 12px">
-      报价单只带这一行：品名 + 配置名称 + 加点后的含税总价；机箱/主板/CPU 等配件明细是内部成本，<b>不会写进报价单</b>。
-    </p>
-    {#each quoteOpts as o, i (i)}
-      <div class="pick" class:on={i === quotePick} onclick={() => { quotePick = i; }}>
-        <span class="dot"></span>
-        <div class="txt"><b>{o.label}</b><small>{o.note}</small></div>
-        <div class="money">¥{r1(sum.gross * (1 + o.pct / 100))}<small>含税合计</small></div>
+      <div class="mt-2.5 space-y-1.5">
+        {#each quoteOpts as o, i (i)}
+          <div
+            class={cn(
+              'flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 transition-colors',
+              i === quotePick ? 'border-primary bg-primary/6' : 'border-border hover:bg-muted/40',
+            )}
+            role="presentation"
+            onclick={() => {
+              quotePick = i;
+            }}
+          >
+            <span class={cn('grid size-4 place-items-center rounded-full border', i === quotePick ? 'border-primary' : 'border-border')}>
+              {#if i === quotePick}<span class="size-2 rounded-full bg-primary"></span>{/if}
+            </span>
+            <div class="min-w-0 flex-1">
+              <div class="text-[12.5px] font-medium text-foreground">{o.label}</div>
+              <div class="text-[11px] text-muted-foreground">{o.note}</div>
+            </div>
+            <div class="text-right">
+              <div class="text-[13.5px] font-semibold tabular-nums text-foreground">¥{r1(sum.gross * (1 + o.pct / 100))}</div>
+              <div class="text-[10.5px] text-muted-foreground">含税合计</div>
+            </div>
+          </div>
+        {/each}
       </div>
-    {/each}
-    {#snippet footer()}
-      <button class="btn" onclick={() => { quoteOpen = false; }}>取消</button>
-      <button class="btn primary" onclick={doQuote}>按所选方案生成</button>
-    {/snippet}
-  </Modal>
-{/if}
+
+      {#snippet footer()}
+        <Button variant="outline" onclick={() => (quoteOpen = false)}>取消</Button>
+        <Button disabled={quoting} onclick={doQuote}>{quoting ? '生成中…' : '按所选方案生成'}</Button>
+      {/snippet}
+    </Dialog>
+  {/if}
+</div>

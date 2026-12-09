@@ -1,9 +1,17 @@
 <script lang="ts">
-  /* 货品库 · Svelte 5 */
+  /* 货品库 · shadcn-svelte 版 */
   import { untrack } from 'svelte';
   import type { Ctx } from '../lib/types';
-  import PageHead from '../lib/PageHead.svelte';
-  import Modal from '../lib/Modal.svelte';
+  import { cn } from '$lib/utils.js';
+  import PageHead from '$lib/components/ui/page-head.svelte';
+  import Card from '$lib/components/ui/card.svelte';
+  import Button from '$lib/components/ui/button.svelte';
+  import Input from '$lib/components/ui/input.svelte';
+  import Label from '$lib/components/ui/label.svelte';
+  import Select from '$lib/components/ui/select.svelte';
+  import Dialog from '$lib/components/ui/dialog.svelte';
+  import Empty from '$lib/components/ui/empty.svelte';
+  import { tableCls, thCls, thRightCls, tdCls, tdRightCls, rowCls } from '$lib/components/ui/table.js';
 
   let { ctx, params, onReady }: { ctx: Ctx; params: URLSearchParams; onReady?: () => void } = $props();
 
@@ -19,17 +27,17 @@
   let error = $state('');
   let loading = $state(true);
 
-  /* 弹窗：null 关闭；{ id: 0 } 表示新增 */
   let editing = $state<any>(null);
   let form = $state({ name: '', spec: '', unit: '', cost: '', price: '', note: '' });
   let saving = $state(false);
+  let invalid = $state(false);
 
   const desc = $derived(
     owner0
       ? '管理员查看指定成员创建的货品'
       : isGuest
         ? '全系统共享；游客可以新增和修改货品，删除需要先登录账户'
-        : '全系统共享；所有人都可以修改或删除货品，开单时输规格即可带出品名与单价'
+        : '全系统共享；所有人都可以修改或删除货品，开单时输规格即可带出品名与单价',
   );
 
   async function load() {
@@ -62,6 +70,7 @@
 
   function openNew() {
     form = { name: '', spec: '', unit: '', cost: '', price: '', note: '' };
+    invalid = false;
     editing = { id: 0 };
   }
 
@@ -74,10 +83,15 @@
       price: String(p.price || ''),
       note: String(p.note || ''),
     };
+    invalid = false;
     editing = p;
   }
 
   async function save() {
+    if (!form.name.trim()) {
+      invalid = true;
+      return;
+    }
     saving = true;
     const body = {
       name: form.name,
@@ -116,97 +130,118 @@
       ctx.toast(e.message, true);
     }
   }
+
+  const fieldCls = 'space-y-1.5';
 </script>
 
-<PageHead
-  title={owner0 ? '成员货品库' : '货品库'}
-  desc={`共 ${list.length} 条 · ${desc}`}
-  raw={!!owner0}
->
-  {#snippet actions()}
+<div class="ui-v2">
+  <PageHead title={owner0 ? '成员货品库' : '货品库'} desc={`共 ${list.length} 条 · ${desc}`}>
     {#if owner0}
-      <div class="tiny">正在查看成员货品，新增货品请切回“全部成员”</div>
+      <span class="text-[12px] text-muted-foreground">正在查看成员货品，新增货品请切回“全部成员”</span>
     {:else}
-      <button class="btn primary" onclick={openNew}>+ 新增货品</button>
+      <Button onclick={openNew}>+ 新增货品</Button>
     {/if}
-  {/snippet}
-</PageHead>
+  </PageHead>
 
-<div class="card">
-  <div class="toolbar">
-    <form style="display:flex;gap:8px" onsubmit={search}>
-      <div class="search"><input class="input" bind:value={kw} placeholder="品名 / 规格" /></div>
+  <Card padded={false}>
+    <form class="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3" onsubmit={search}>
+      <div class="relative min-w-[220px] flex-1">
+        <svg class="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></svg>
+        <Input class="pl-8" bind:value={kw} placeholder="品名 / 规格" />
+      </div>
       {#if isAdmin}
-        <select class="input" style="width:150px" bind:value={ownerSel}>
+        <Select class="w-[158px]" bind:value={ownerSel}>
           <option value="">全部成员</option>
           {#each ctx.state.owners as o (o.id)}
             <option value={String(o.id)}>{o.display_name}{o.role === 'guest' ? '（游客）' : ''}</option>
           {/each}
-        </select>
+        </Select>
       {/if}
-      <button class="btn">搜索</button>
+      <Button type="submit" size="sm">搜索</Button>
+      {#if kw0 || owner0}
+        <Button variant="ghost" size="sm" href="#/products">重置</Button>
+      {/if}
     </form>
-  </div>
 
-  {#if error}
-    <div class="empty"><b>加载失败</b>{error}</div>
-  {:else if loading && !list.length}
-    <div class="empty" style="padding:24px">正在加载货品…</div>
-  {:else}
-    <table class="tb" style="table-layout:fixed">
-      <colgroup>
-        <col style="width:18%" /><col style="width:13%" /><col style="width:5%" /><col style="width:9%" /><col style="width:10%" />
-        <col style="width:13%" /><col style="width:14%" /><col style="width:8%" /><col style="width:10%" />
-      </colgroup>
-      <thead>
-        <tr>
-          <th>品名</th><th>规格型号</th><th>单位</th>
-          <th class="right">成本价</th><th class="right">参考单价</th>
-          <th>价格更新时间</th><th>备注</th><th>创建人</th><th class="right">操作</th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each list as p (p.id)}
-          <tr>
-            <td><b>{p.name}</b></td>
-            <td class="mono">{p.spec || '—'}</td>
-            <td>{p.unit || '—'}</td>
-            <td class="right">{p.cost > 0 ? '￥' + ctx.fmt(p.cost) : '—'}</td>
-            <td class="right">￥{ctx.fmt(p.price)}</td>
-            <td class="tiny">{ctx.dt(p.updated_at)}</td>
-            <td class="tiny">{p.note || ''}</td>
-            <td class="tiny">{p.owner_name || p.owner_username || '—'}</td>
-            <td class="tiny nowrap right">
-              <a href="#" onclick={(e) => { e.preventDefault(); openEdit(p); }}>编辑</a>
-              <a href="#" style="color:#c0392b;margin-left:8px"
-                 onclick={(e) => { e.preventDefault(); del(p); }}>删除</a>
-            </td>
-          </tr>
-        {:else}
-          <tr>
-            <td colspan="9">
-              <div class="empty"><b>货品库是空的</b>开单时明细填齐会自动入库，也可以在这里手动添加</div>
-            </td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
+    {#if error}
+      <div class="p-4"><Empty title="加载失败" desc={error} icon /></div>
+    {:else if loading && !list.length}
+      <div class="p-4"><Empty title="正在加载货品…" /></div>
+    {:else if !list.length}
+      <div class="p-4"><Empty title="货品库是空的" desc="开单时明细填齐会自动入库，也可以点右上角手动添加" icon /></div>
+    {:else}
+      <div class="overflow-x-auto">
+        <table class={tableCls}>
+          <thead>
+            <tr>
+              <th class={thCls}>品名</th>
+              <th class={thCls}>规格型号</th>
+              <th class={thCls}>单位</th>
+              <th class={thRightCls}>成本价</th>
+              <th class={thRightCls}>参考单价</th>
+              <th class={thCls}>价格更新时间</th>
+              <th class={thCls}>备注</th>
+              <th class={thCls}>创建人</th>
+              <th class={thRightCls}>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each list as p (p.id)}
+              <tr class={rowCls}>
+                <td class={cn(tdCls, 'font-medium text-foreground')}>{p.name}</td>
+                <td class={cn(tdCls, 'tabular-nums text-foreground/80')}>{p.spec || '—'}</td>
+                <td class={tdCls}>{p.unit || '—'}</td>
+                <td class={cn(tdRightCls, 'text-muted-foreground')}>{p.cost > 0 ? '￥' + ctx.fmt(p.cost) : '—'}</td>
+                <td class={cn(tdRightCls, 'font-medium')}>￥{ctx.fmt(p.price)}</td>
+                <td class={cn(tdCls, 'whitespace-nowrap text-[12px] text-muted-foreground')}>{ctx.dt(p.updated_at)}</td>
+                <td class={cn(tdCls, 'max-w-[220px] truncate text-[12px] text-muted-foreground')} title={p.note || ''}>{p.note || ''}</td>
+                <td class={cn(tdCls, 'whitespace-nowrap text-[12px] text-muted-foreground')}>{p.owner_name || p.owner_username || '—'}</td>
+                <td class={cn(tdRightCls, 'whitespace-nowrap')}>
+                  <button type="button" class="text-[12px] text-primary hover:underline" onclick={() => openEdit(p)}>编辑</button>
+                  <button type="button" class="ml-2.5 text-[12px] text-destructive hover:underline" onclick={() => del(p)}>删除</button>
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {/if}
+  </Card>
+
+  {#if editing}
+    <Dialog title={editing.id ? '编辑货品' : '新增货品'} desc="成本价只有自己能看，参考单价会带进单据明细" onclose={() => (editing = null)}>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div class={fieldCls}>
+          <Label for="pd-name">品名 <span class="text-destructive">*</span></Label>
+          <Input id="pd-name" bind:value={form.name} class={invalid && !form.name.trim() ? 'border-destructive' : ''} />
+          {#if invalid && !form.name.trim()}<p class="text-[11.5px] text-destructive">请填写品名</p>{/if}
+        </div>
+        <div class={fieldCls}>
+          <Label for="pd-spec">规格型号</Label>
+          <Input id="pd-spec" bind:value={form.spec} />
+        </div>
+        <div class={fieldCls}>
+          <Label for="pd-unit">单位</Label>
+          <Input id="pd-unit" bind:value={form.unit} placeholder="台 / 套 / 根" />
+        </div>
+        <div class={fieldCls}>
+          <Label for="pd-cost">成本价</Label>
+          <Input id="pd-cost" type="number" step="0.01" bind:value={form.cost} placeholder="进价，可不填" />
+        </div>
+        <div class={fieldCls}>
+          <Label for="pd-price">参考单价</Label>
+          <Input id="pd-price" type="number" step="0.01" bind:value={form.price} />
+        </div>
+        <div class={cn(fieldCls, 'sm:col-span-2')}>
+          <Label for="pd-note">备注</Label>
+          <Input id="pd-note" bind:value={form.note} />
+        </div>
+      </div>
+
+      {#snippet footer()}
+        <Button variant="outline" onclick={() => (editing = null)}>取消</Button>
+        <Button disabled={saving} onclick={save}>{saving ? '保存中…' : '保存'}</Button>
+      {/snippet}
+    </Dialog>
   {/if}
 </div>
-
-{#if editing}
-  <Modal title={editing.id ? '编辑货品' : '新增货品'} onclose={() => { editing = null; }}>
-    <div class="grid2">
-      <div class="field"><label>品名 *</label><input class="input" bind:value={form.name} /></div>
-      <div class="field"><label>规格型号</label><input class="input" bind:value={form.spec} /></div>
-      <div class="field"><label>单位</label><input class="input" bind:value={form.unit} /></div>
-      <div class="field"><label>成本价</label><input class="input" type="number" step="0.01" bind:value={form.cost} placeholder="进价，可不填" /></div>
-      <div class="field"><label>参考单价</label><input class="input" type="number" step="0.01" bind:value={form.price} /></div>
-      <div class="field" style="grid-column:1/-1"><label>备注</label><input class="input" bind:value={form.note} /></div>
-    </div>
-    {#snippet footer()}
-      <button class="btn" onclick={() => { editing = null; }}>取消</button>
-      <button class="btn primary" disabled={saving} onclick={save}>保存</button>
-    {/snippet}
-  </Modal>
-{/if}

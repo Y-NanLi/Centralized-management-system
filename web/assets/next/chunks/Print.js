@@ -1,11 +1,12 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { c as comment, i as if_block, a as append, b as set, s as state, f as from_html } from "./disclose-version.js";
+import { i as if_block, a as set, s as state, B as Button } from "./button.js";
 import { o as onMount } from "./index-client.js";
-import { f as first_child, p as pop, b as push, g as get, d as delegate, t as template_effect, h as set_text, s as sibling, e as child, i as delegated, o as only_child } from "./mount.js";
+import { l as comment, i as first_child, b as append, p as pop, c as push, g as get, e as child, r as reset, n as next, k as text, s as sibling, o as only_child, t as template_effect, j as set_text, f as from_html } from "./mount.js";
 import { h as html } from "./html.js";
-var root = from_html(`<div class="card"><div class="tiny" style="color:#c0392b"> </div></div>`);
-var root_1 = from_html(`<div class="card"><div class="tiny">正在准备打印视图…</div></div>`);
-var root_2 = from_html(`<div class="print-wrap"><div class="print-bar no-print"><button class="btn primary">打印 / 另存为 PDF</button> <button class="btn">返回</button> <div class="spacer"></div> <span class="tiny">纸张 A4 · 纵向 · 缩放 100% · 页边距「无」· 关闭页眉页脚 · 默认文件名 <b> </b></span></div> <!></div>`);
+import { C as Card } from "./card.js";
+import { E as Empty } from "./empty.js";
+var root = from_html(`<div class="ui-v2"><!></div>`);
+var root_1 = from_html(`<div class="print-wrap"><div class="print-bar no-print ui-v2"><!> <!> <div class="spacer"></div> <span class="text-[11.5px] text-muted-foreground">纸张 A4 · 纵向 · 缩放 100% · 页边距「无」· 关闭页眉页脚 · 默认文件名 <b class="text-foreground"> </b></span></div> <!></div>`);
 function Print($$anchor, $$props) {
   push($$props, true);
   let sheet = state("");
@@ -65,29 +66,68 @@ function Print($$anchor, $$props) {
   {
     var consequent = ($$anchor2) => {
       var div = root();
-      var div_1 = child(div);
-      var text = only_child(div_1);
-      template_effect(() => set_text(text, `打印页读取失败：${get(err) ?? ""}`));
+      var node_1 = child(div);
+      Card(node_1, {
+        children: ($$anchor3, $$slotProps) => {
+          Empty($$anchor3, {
+            title: "打印页读取失败",
+            get desc() {
+              return get(err);
+            },
+            icon: true
+          });
+        },
+        $$slots: { default: true }
+      });
+      reset(div);
       append($$anchor2, div);
     };
     var consequent_1 = ($$anchor2) => {
-      var div_2 = root_1();
-      append($$anchor2, div_2);
+      var div_1 = root();
+      var node_2 = child(div_1);
+      Card(node_2, {
+        children: ($$anchor3, $$slotProps) => {
+          Empty($$anchor3, { title: "正在准备打印视图…" });
+        },
+        $$slots: { default: true }
+      });
+      reset(div_1);
+      append($$anchor2, div_1);
     };
     var alternate = ($$anchor2) => {
-      var div_3 = root_2();
-      var div_4 = child(div_3);
-      var button = child(div_4);
-      var button_1 = sibling(button, 2);
-      var span = sibling(button_1, 4);
+      var div_2 = root_1();
+      var div_3 = child(div_2);
+      var node_3 = child(div_3);
+      Button(node_3, {
+        onclick: printNow,
+        children: ($$anchor3, $$slotProps) => {
+          next();
+          var text$1 = text("打印 / 另存为 PDF");
+          append($$anchor3, text$1);
+        },
+        $$slots: { default: true }
+      });
+      var node_4 = sibling(node_3, 2);
+      Button(node_4, {
+        variant: "outline",
+        onclick: back,
+        children: ($$anchor3, $$slotProps) => {
+          next();
+          var text_1 = text("返回");
+          append($$anchor3, text_1);
+        },
+        $$slots: { default: true }
+      });
+      var span = sibling(node_4, 4);
       var b = sibling(child(span));
-      var text_1 = only_child(b, true);
-      var node_1 = sibling(div_4, 2);
-      html(node_1, () => get(sheet));
-      template_effect(() => set_text(text_1, get(fname)));
-      delegated("click", button, printNow);
-      delegated("click", button_1, back);
-      append($$anchor2, div_3);
+      var text_2 = only_child(b, true);
+      reset(span);
+      reset(div_3);
+      var node_5 = sibling(div_3, 2);
+      html(node_5, () => get(sheet));
+      reset(div_2);
+      template_effect(() => set_text(text_2, get(fname)));
+      append($$anchor2, div_2);
     };
     if_block(node, ($$render) => {
       if (get(err)) $$render(consequent);
@@ -98,7 +138,6 @@ function Print($$anchor, $$props) {
   append($$anchor, fragment);
   pop();
 }
-delegate(["click"]);
 export {
   Print as default
 };

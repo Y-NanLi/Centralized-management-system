@@ -4,6 +4,8 @@
      这里负责：新建/编辑的前置检查、草稿恢复、给生成器喂数据（localStorage）、加载态、草稿角标、保存后跳转。 */
   import { onMount } from 'svelte';
   import type { Ctx } from '../lib/types';
+  import Button from '$lib/components/ui/button.svelte';
+  import Card from '$lib/components/ui/card.svelte';
 
   let { ctx, params, onReady }: { ctx: Ctx; params?: URLSearchParams; onReady?: () => void } = $props();
 
@@ -217,12 +219,22 @@
 </script>
 
 {#if failed}
-  <div class="card">
-    <div class="tiny" style="color:#c0392b">编辑器打不开：{failed}</div>
-    <div style="margin-top:10px;display:flex;gap:8px">
-      <button class="btn sm" onclick={() => location.reload()}>重新加载</button>
-      <button class="btn sm" onclick={() => ctx.nav('#/docs')}>返回单据列表</button>
-    </div>
+  <div class="ui-v2">
+    <Card>
+      <div class="flex items-start gap-3">
+        <div class="grid size-9 shrink-0 place-items-center rounded-full bg-destructive/10 text-destructive">
+          <svg class="size-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16.5v.01" /></svg>
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="text-[13.5px] font-semibold text-foreground">编辑器打不开</div>
+          <p class="mt-1 text-[12px] leading-relaxed text-muted-foreground">{failed}</p>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <Button size="sm" onclick={() => location.reload()}>重新加载</Button>
+            <Button variant="outline" size="sm" onclick={() => ctx.nav('#/docs')}>返回单据列表</Button>
+          </div>
+        </div>
+      </div>
+    </Card>
   </div>
 {:else}
   <div class="tpl-overlay">
@@ -237,12 +249,14 @@
     {/if}
     <div class="tpl-loading" class:hide={!loading && !stalled}>
       {#if stalled}
-        <div class="tiny" style="text-align:center;line-height:1.9;max-width:420px">
-          生成器 12 秒还没打开，多半是浏览器还在用旧页面缓存。<br>
-          按 <b>Ctrl + F5</b> 强制刷新一次通常就好；还不行就点下面『返回单据列表』再来。
-          <div style="margin-top:10px;display:flex;gap:8px;justify-content:center">
-            <button class="btn sm" onclick={() => location.reload()}>强制重试</button>
-            <button class="btn sm" onclick={() => ctx.nav('#/docs')}>返回单据列表</button>
+        <div class="ui-v2 w-full max-w-[460px] rounded-xl border border-border bg-card px-5 py-4 text-center shadow-[0_18px_50px_-24px_rgba(15,23,42,.35)]">
+          <div class="text-[13.5px] font-semibold text-foreground">生成器 12 秒还没打开</div>
+          <p class="mt-1.5 text-[12px] leading-relaxed text-muted-foreground">
+            多半是浏览器还在用旧页面缓存。按 <b class="text-foreground">Ctrl + F5</b> 强制刷新一次通常就好；还不行就返回单据列表再来。
+          </p>
+          <div class="mt-3 flex justify-center gap-2">
+            <Button size="sm" onclick={() => location.reload()}>强制重试</Button>
+            <Button variant="outline" size="sm" onclick={() => ctx.nav('#/docs')}>返回单据列表</Button>
           </div>
         </div>
       {:else}

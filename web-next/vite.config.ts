@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
+import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath } from 'node:url';
 
 /* 试点包：Svelte 5 + Vite + TS，产出挂到 /assets/next/ 下，由老的 app.js 按名字动态 import。
@@ -13,7 +14,17 @@ export default defineConfig({
   base: '/assets/next/',
   /* .field > label + input 是本项目既有的表单结构（label 不带 for，靠视觉分组），
      a11y 的 label/href 两类提示在这里必然刷屏，构建时过滤掉，其余警告照常输出 */
-  plugins: [svelte({
+  /* tailwind-variants 里带 process.env.NODE_ENV 判断，浏览器没有 process，构建时直接定死 */
+  define: {
+    'process.env.NODE_ENV': JSON.stringify('production'),
+  },
+  /* shadcn-svelte 的约定：组件里用 $lib 引公共模块 */
+  resolve: {
+    alias: {
+      $lib: fileURLToPath(new URL('./src/lib', import.meta.url)),
+    },
+  },
+  plugins: [tailwindcss(), svelte({
     onwarn(w, handler) {
       if (String(w.code || '').startsWith('a11y')) return;
       handler(w);

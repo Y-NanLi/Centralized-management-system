@@ -1,72 +1,43 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { _ as listen_to_event_and_reset_event, a0 as current_batch, l as tick, u as untrack, r as render_effect, a5 as view_batch } from "./mount.js";
-function bind_value(input, get, set = get) {
-  var batches = /* @__PURE__ */ new WeakSet();
-  listen_to_event_and_reset_event(input, "input", async (is_reset) => {
-    var value = is_reset ? input.defaultValue : input.value;
-    value = is_numberlike_input(input) ? to_number(value) : value;
-    set(value);
-    if (current_batch !== null) {
-      batches.add(current_batch);
-    }
-    await tick();
-    if (value !== (value = get())) {
-      var start = input.selectionStart;
-      var end = input.selectionEnd;
-      var length = input.value.length;
-      input.value = value ?? "";
-      if (end !== null) {
-        var new_length = input.value.length;
-        if (start === end && end === length && new_length > length) {
-          input.selectionStart = new_length;
-          input.selectionEnd = new_length;
-        } else {
-          input.selectionStart = start;
-          input.selectionEnd = Math.min(end, new_length);
-        }
-      }
-    }
-  });
-  if (
-    // If we are hydrating and the value has since changed,
-    // then use the updated value from the input instead.
-    // If defaultValue is set, then value == defaultValue
-    // TODO Svelte 6: remove input.value check and set to empty string?
-    untrack(get) == null && input.value
-  ) {
-    set(is_numberlike_input(input) ? to_number(input.value) : input.value);
-    if (current_batch !== null) {
-      batches.add(current_batch);
-    }
-  }
-  render_effect(() => {
-    var value = get();
-    if (input === document.activeElement) {
-      if (batches.has(
-        /** @type {Batch} */
-        view_batch
-      )) {
-        return;
-      }
-    }
-    if (is_numberlike_input(input) && value === to_number(input.value)) {
-      return;
-    }
-    if (input.type === "date" && !value && !input.value) {
-      return;
-    }
-    if (value !== input.value) {
-      input.value = value ?? "";
-    }
-  });
-}
-function is_numberlike_input(input) {
-  var type = input.type;
-  return type === "number" || type === "range";
-}
-function to_number(value) {
-  return value === "" ? null : +value;
+import { g as prop, j as attribute_effect, d as cn, r as rest_props } from "./button.js";
+import { c as push, b as append, p as pop, f as from_html } from "./mount.js";
+import { b as bind_value } from "./input2.js";
+var rest_excludes = /* @__PURE__ */ new Set([
+  "$$slots",
+  "$$events",
+  "$$legacy",
+  "class",
+  "value",
+  "type",
+  "placeholder",
+  "disabled"
+]);
+var root = from_html(`<input/>`);
+function Input($$anchor, $$props) {
+  push($$props, true);
+  let className = prop($$props, "class", 3, ""), value = prop($$props, "value", 15, ""), type = prop($$props, "type", 3, "text"), placeholder = prop($$props, "placeholder", 3, ""), disabled = prop($$props, "disabled", 3, false), rest = rest_props($$props, rest_excludes);
+  var input = root();
+  attribute_effect(
+    input,
+    ($0) => ({
+      type: type(),
+      placeholder: placeholder(),
+      disabled: disabled(),
+      class: $0,
+      ...rest
+    }),
+    [
+      () => cn("h-9 w-full rounded-[7px] border border-input bg-card px-3 text-[13px] text-foreground", "placeholder:text-muted-foreground/70", "transition-[border-color,box-shadow] duration-150", "focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/15", "disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-70", className())
+    ],
+    void 0,
+    void 0,
+    void 0,
+    true
+  );
+  bind_value(input, value);
+  append($$anchor, input);
+  pop();
 }
 export {
-  bind_value as b
+  Input as I
 };

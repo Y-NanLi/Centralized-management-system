@@ -1,24 +1,40 @@
 <script lang="ts">
-  /* 应收 · 回款 · Svelte 5 */
+  /* 应收 · 回款 · shadcn-svelte 版 */
   import { untrack } from 'svelte';
   import type { Ctx } from '../lib/types';
-  import PageHead from '../lib/PageHead.svelte';
-  import Modal from '../lib/Modal.svelte';
+  import { cn } from '$lib/utils.js';
+  import PageHead from '$lib/components/ui/page-head.svelte';
+  import Card from '$lib/components/ui/card.svelte';
+  import Button from '$lib/components/ui/button.svelte';
+  import Input from '$lib/components/ui/input.svelte';
+  import Label from '$lib/components/ui/label.svelte';
+  import Select from '$lib/components/ui/select.svelte';
+  import Badge from '$lib/components/ui/badge.svelte';
+  import Stat from '$lib/components/ui/stat.svelte';
+  import Segmented from '$lib/components/ui/segmented.svelte';
+  import Dialog from '$lib/components/ui/dialog.svelte';
+  import Empty from '$lib/components/ui/empty.svelte';
+  import { tableCls, thCls, thRightCls, tdCls, tdRightCls, rowCls } from '$lib/components/ui/table.js';
 
   let { ctx, params, onReady }: { ctx: Ctx; params: URLSearchParams; onReady?: () => void } = $props();
 
   const me = $derived(ctx.state.user);
   const isAdmin = $derived(me?.role === 'admin');
 
-  const tab0 = untrack(() => (params.get('tab') === 'pay' ? 'pay' : 'ar'));
+  const tab0 = untrack(() => (params.get('tab') === 'pay' ? 'pay' : 'ar')) as 'ar' | 'pay';
   const kw0 = untrack(() => params.get('q') || '');
   const st0 = untrack(() => params.get('st') || '');
   const cid0 = untrack(() => params.get('customer_id') || '');
   const owner0 = untrack(() => (ctx.state.user?.role === 'admin' ? params.get('owner') || '' : ''));
 
   const METHODS: [string, string][] = [
-    ['bank', '银行转账'], ['cash', '现金'], ['acceptance', '承兑汇票'],
-    ['wechat', '微信'], ['alipay', '支付宝'], ['check', '支票'], ['other', '其他'],
+    ['bank', '银行转账'],
+    ['cash', '现金'],
+    ['acceptance', '承兑汇票'],
+    ['wechat', '微信'],
+    ['alipay', '支付宝'],
+    ['check', '支票'],
+    ['other', '其他'],
   ];
   function methodLabel(k: string) {
     const m = METHODS.find((x) => x[0] === k);
@@ -35,21 +51,32 @@
   let error = $state('');
   let loading = $state(true);
 
-  function money(n: any) { return '￥' + ctx.fmt(n); }
-  function round2(n: any) { return Math.round((Number(n) || 0) * 100) / 100; }
+  function money(n: any) {
+    return '￥' + ctx.fmt(n);
+  }
+  function round2(n: any) {
+    return Math.round((Number(n) || 0) * 100) / 100;
+  }
 
   function custDisp(c: any) {
     if (!isAdmin || !c.owner_name) return c.name;
     return `${c.name}（${c.owner_name}）`;
   }
-  const custList = (): any[] => (ctx.state.customers || []).slice().sort((a: any, b: any) => String(a.name).localeCompare(String(b.name), 'zh-CN'));
+  const custList = (): any[] =>
+    (ctx.state.customers || []).slice().sort((a: any, b: any) => String(a.name).localeCompare(String(b.name), 'zh-CN'));
 
   function overdueDays(r: any) {
-    return Math.max(1, Math.round((new Date(ctx.today() + 'T00:00:00').getTime() - new Date(r.due_date + 'T00:00:00').getTime()) / 86400000));
+    return Math.max(
+      1,
+      Math.round(
+        (new Date(ctx.today() + 'T00:00:00').getTime() - new Date(r.due_date + 'T00:00:00').getTime()) / 86400000,
+      ),
+    );
   }
 
   async function load() {
-    loading = true; error = '';
+    loading = true;
+    error = '';
     try {
       const base = new URLSearchParams();
       if (owner0) base.set('owner', owner0);
@@ -61,7 +88,8 @@
         ctx.api('/finance/overview' + (base.toString() ? '?' + base.toString() : '')),
         ctx.api((tab0 === 'ar' ? '/receivables?' : '/payments?') + fl.toString()),
       ]);
-      ov = o; list = l;
+      ov = o;
+      list = l;
     } catch (e: any) {
       error = String(e?.message || e || '加载失败');
     } finally {
@@ -70,7 +98,9 @@
     }
   }
 
-  $effect(() => { load(); });
+  $effect(() => {
+    load();
+  });
 
   function go(patch: Record<string, any> = {}) {
     const next = new URLSearchParams();
@@ -96,7 +126,9 @@
     const a = document.createElement('a');
     a.href = '/api/finance/export?' + p.toString();
     a.download = '';
-    document.body.appendChild(a); a.click(); a.remove();
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
   }
 
   /* ---------------- 应收表单 ---------------- */
@@ -120,7 +152,10 @@
 
   async function saveAr() {
     const amount = Number(ar.amount);
-    if (!(amount > 0)) { ctx.toast('应收金额要大于 0', true); return; }
+    if (!(amount > 0)) {
+      ctx.toast('应收金额要大于 0', true);
+      return;
+    }
     const body: any = { amount, due_date: ar.due_date, invoice_no: ar.invoice_no, title: ar.title, note: ar.note };
     if (!arEditing) body.customer_id = Number(ar.customer_id);
     arSaving = true;
@@ -158,17 +193,25 @@
   let pmSaving = $state(false);
 
   async function payForm(preset: any) {
-    if (!(ctx.state.customers || []).length) { ctx.toast('先去「客户档案」建一个客户', true); return; }
+    if (!(ctx.state.customers || []).length) {
+      ctx.toast('先去「客户档案」建一个客户', true);
+      return;
+    }
     let row: any = null;
     if (preset && preset.id) {
-      try { row = await ctx.api('/payments/' + preset.id); } catch (e: any) { ctx.toast(e.message, true); return; }
+      try {
+        row = await ctx.api('/payments/' + preset.id);
+      } catch (e: any) {
+        ctx.toast(e.message, true);
+        return;
+      }
     }
     payEditing = row;
     const customerId = row ? row.customer_id : (preset && preset.customer_id) || '';
     pm = {
       customer_id: customerId ? String(customerId) : '',
       pay_date: String((row ? row.pay_date : ctx.today()) || ''),
-      amount: String(row ? row.amount : ((preset && preset.amount) || '')),
+      amount: String(row ? row.amount : (preset && preset.amount) || ''),
       method: String((row && row.method) || 'bank'),
       account: String((row && row.account) || ''),
       ref_no: String((row && row.ref_no) || ''),
@@ -188,10 +231,13 @@
     await loadPool();
   }
 
-  const customerIdNow = $derived(Number(payEditing ? (payEditing && payEditing.customer_id) : pm.customer_id) || 0);
+  const customerIdNow = $derived(Number(payEditing ? payEditing && payEditing.customer_id : pm.customer_id) || 0);
 
   async function loadPool() {
-    if (!customerIdNow) { pmPool = []; return; }
+    if (!customerIdNow) {
+      pmPool = [];
+      return;
+    }
     try {
       pmPool = await ctx.api('/receivables?customer_id=' + customerIdNow);
     } catch (e: any) {
@@ -234,20 +280,37 @@
 
   async function savePay() {
     const cidNow = customerIdNow;
-    if (!cidNow) { ctx.toast('请选择客户', true); return; }
+    if (!cidNow) {
+      ctx.toast('请选择客户', true);
+      return;
+    }
     const amount = Number(pm.amount);
-    if (!(amount > 0)) { ctx.toast('回款金额要大于 0', true); return; }
-    if (!pm.pay_date) { ctx.toast('回款日期不能为空', true); return; }
+    if (!(amount > 0)) {
+      ctx.toast('回款金额要大于 0', true);
+      return;
+    }
+    if (!pm.pay_date) {
+      ctx.toast('回款日期不能为空', true);
+      return;
+    }
     let allocs: any[] = [];
     if (pmMode === 'manual') {
       allocs = Object.entries(picked)
         .filter(([, v]) => Number(v) > 0.004)
         .map(([id, v]) => ({ receivable_id: Number(id), amount: Number(v) }));
-      if (allocTotal() > amount + 0.004) { ctx.toast('冲抵合计超过了回款金额', true); return; }
+      if (allocTotal() > amount + 0.004) {
+        ctx.toast('冲抵合计超过了回款金额', true);
+        return;
+      }
     }
     const body: any = {
-      customer_id: cidNow, pay_date: pm.pay_date, amount,
-      method: pm.method, account: pm.account, ref_no: pm.ref_no, note: pm.note,
+      customer_id: cidNow,
+      pay_date: pm.pay_date,
+      amount,
+      method: pm.method,
+      account: pm.account,
+      ref_no: pm.ref_no,
+      note: pm.note,
       allocs,
     };
     pmSaving = true;
@@ -309,7 +372,10 @@
 
   async function doImport() {
     const ids = cands.filter((d: any) => impChecked[String(d.id)]).map((d: any) => Number(d.id));
-    if (!ids.length) { ctx.toast('至少勾选一张合同', true); return; }
+    if (!ids.length) {
+      ctx.toast('至少勾选一张合同', true);
+      return;
+    }
     impSaving = true;
     try {
       const r = await ctx.api('/receivables/from-contracts', { method: 'POST', body: { ids } });
@@ -322,346 +388,440 @@
       impSaving = false;
     }
   }
+
+  const fieldCls = 'space-y-1.5';
+  const cbCls = 'size-4 shrink-0 cursor-pointer accent-[var(--primary)]';
+  const tabValue = $derived(tab0);
+  const diff = $derived((Number(pm.amount) || 0) - allocTotal());
 </script>
 
-<PageHead
-  title="应收 · 回款"
-  desc={`${isAdmin ? (owner0 ? '管理员查看指定成员的应收与回款' : '全部成员应收汇总，可切换成员查看') : '只统计你名下客户的应收与回款'} · 未收金额一律由回款核销自动算出`}
->
-  {#snippet actions()}
-    <button class="btn" onclick={importForm}>从合同导入应收</button>
-    <button class="btn" onclick={exportCsv}>导出 CSV</button>
-    <button class="btn" onclick={() => payForm(null)}>+ 记一笔回款</button>
-    <button class="btn primary" onclick={() => arForm(null)}>+ 新增应收</button>
-  {/snippet}
-</PageHead>
+<div class="ui-v2">
+  <PageHead
+    title="应收 · 回款"
+    desc={`${isAdmin ? (owner0 ? '管理员查看指定成员的应收与回款' : '全部成员应收汇总，可切换成员查看') : '只统计你名下客户的应收与回款'} · 未收金额一律由回款核销自动算出`}
+  >
+    <Button variant="outline" onclick={importForm}>从合同导入应收</Button>
+    <Button variant="outline" onclick={exportCsv}>导出 CSV</Button>
+    <Button variant="outline" onclick={() => payForm(null)}>+ 记一笔回款</Button>
+    <Button onclick={() => arForm(null)}>+ 新增应收</Button>
+  </PageHead>
 
-{#if error}
-  <div class="card"><div class="empty"><b>加载失败</b>{error}</div></div>
-{:else if loading && !ov}
-  <div class="card"><div class="empty" style="padding:24px">正在加载应收台账…</div></div>
-{:else if ov}
-  <div class="stat-grid">
-    <div class="stat"><div class="k">应收总额</div><div class="v">{money(ov.total)}</div><div class="s">共 {ov.count} 笔 · 未回款 {ov.open} 笔</div><div class="bar"></div></div>
-    <div class="stat"><div class="k">已回款</div><div class="v">{money(ov.received)}</div><div class="s">本月回款 {money(ov.monthReceived)}</div><div class="bar"></div></div>
-    <div class="stat alt"><div class="k">未回款</div><div class="v">{money(ov.outstanding)}</div><div class="s">部分回款 {ov.partial} 笔 · 已结清 {ov.paid} 笔</div><div class="bar"></div></div>
-    <div class="stat"><div class="k">逾期未收</div><div class="v">{money(ov.overdueAmount)}</div><div class="s">{ov.overdueCount} 笔逾期 · 预收余额 {money(ov.prepaid)}</div><div class="bar"></div></div>
-  </div>
-
-  <div class="card">
-    <div class="toolbar" style="flex-wrap:wrap">
-      <div class="seg">
-        <button class="seg-btn" class:on={tab0 === 'ar'} onclick={() => go({ tab: 'ar', st: '' })}>应收台账</button>
-        <button class="seg-btn" class:on={tab0 === 'pay'} onclick={() => go({ tab: 'pay', st: '' })}>回款记录</button>
-      </div>
-      <form style="display:flex;gap:8px;flex-wrap:wrap;align-items:center" onsubmit={submitFilter}>
-        <div class="search">
-          <input class="input" bind:value={kw} placeholder={tab0 === 'ar' ? '客户 / 单号 / 摘要' : '客户 / 凭证号 / 备注'} />
-        </div>
-        <select class="input" style="width:170px" bind:value={cid}>
-          <option value="">全部客户</option>
-          {#each custList() as c (c.id)}<option value={String(c.id)}>{custDisp(c)}</option>{/each}
-        </select>
-        {#if tab0 === 'ar'}
-          <select class="input" style="width:120px" bind:value={st}>
-            <option value="">全部状态</option>
-            <option value="unpaid">未结清</option>
-            <option value="overdue">已逾期</option>
-            <option value="paid">已结清</option>
-          </select>
-        {/if}
-        {#if isAdmin}
-          <select class="input" name="owner" style="width:140px" bind:value={owner}>
-            <option value="">全部成员</option>
-            {#each ctx.state.owners as o (o.id)}
-              <option value={String(o.id)}>{o.display_name}{o.role === 'guest' ? '（游客）' : ''}</option>
-            {/each}
-          </select>
-        {/if}
-        <button class="btn">筛选</button>
-      </form>
+  {#if error}
+    <Card><Empty title="加载失败" desc={error} icon /></Card>
+  {:else if loading && !ov}
+    <Card><Empty title="正在加载应收台账…" /></Card>
+  {:else if ov}
+    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <Stat label="应收总额" value={money(ov.total)} sub={`共 ${ov.count} 笔 · 未回款 ${ov.open} 笔`} tone="primary" />
+      <Stat label="已回款" value={money(ov.received)} sub={`本月回款 ${money(ov.monthReceived)}`} tone="success" />
+      <Stat label="未回款" value={money(ov.outstanding)} sub={`部分回款 ${ov.partial} 笔 · 已结清 ${ov.paid} 笔`} tone="warning" />
+      <Stat label="逾期未收" value={money(ov.overdueAmount)} sub={`${ov.overdueCount} 笔逾期 · 预收余额 ${money(ov.prepaid)}`} tone="muted" />
     </div>
 
-    <table class="tb">
-      {#if tab0 === 'ar'}
-        <thead>
-          <tr>
-            <th>客户</th><th>摘要 / 关联单据</th><th class="right">应收</th><th class="right">已回款</th>
-            <th class="right">未收</th><th>约定回款日</th><th>状态</th><th class="right">操作</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each list as r (r.id)}
-            <tr>
-              <td>
-                <b>{r.customer_name || '—'}</b>
-                {#if isAdmin && r.owner_name}<div class="tiny">{r.owner_name}</div>{/if}
-              </td>
-              <td>
-                {#if r.doc_no}
-                  <a href={`#/doc?id=${r.document_id}`} class="mono">{r.doc_no}</a>{r.title && r.title !== r.doc_no ? ' · ' + r.title : ''}
-                {:else}
-                  {r.title || '—'}
-                {/if}
-                {#if r.invoice_no}<div class="tiny">发票 {r.invoice_no}</div>{/if}
-                {#if r.note}<div class="tiny">{r.note}</div>{/if}
-              </td>
-              <td class="right">{money(r.amount)}</td>
-              <td class="right">{#if r.received}{money(r.received)}{:else}<span class="tiny">—</span>{/if}</td>
-              <td class="right"><b>{money(r.outstanding)}</b></td>
-              <td class="tiny">
-                {#if r.due_date}
-                  <span style={r.overdue ? 'color:#c0392b;font-weight:600' : ''}>{r.due_date}</span>
-                {:else}
-                  <span class="tiny">未约定</span>
-                {/if}
-              </td>
-              <td>
-                {#if r.status === 'paid'}
-                  <span class="badge signed">已结清</span>
-                {:else if r.overdue}
-                  <span class="badge canceled">逾期 {overdueDays(r)} 天</span>
-                {:else if r.status === 'partial'}
-                  <span class="badge delivering">部分回款</span>
-                {:else}
-                  <span class="badge draft">未回款</span>
-                {/if}
-              </td>
-              <td class="tiny nowrap right">
-                {#if r.status !== 'paid'}
-                  <a href="#" onclick={(e) => { e.preventDefault(); payForm({ customer_id: r.customer_id, receivable_id: r.id, amount: r.outstanding }); }}>记回款</a>
-                {/if}
-                <a href="#" style="margin-left:8px" onclick={(e) => { e.preventDefault(); arForm(r); }}>编辑</a>
-                <a href="#" style="color:#c0392b;margin-left:8px" onclick={(e) => { e.preventDefault(); delAr(r); }}>删除</a>
-              </td>
-            </tr>
-          {:else}
-            <tr>
-              <td colspan="8">
-                <div class="empty">
-                  <b>还没有应收记录</b>合同改成「交货中」或「已完成」后，点「从合同导入应收」把金额一次带过来，也可以手工新增
-                </div>
-              </td>
-            </tr>
-          {/each}
-        </tbody>
-      {:else}
-        <thead>
-          <tr>
-            <th>回款日期</th><th>客户</th><th class="right">金额</th><th>方式</th><th>冲抵</th>
-            <th>凭证号 / 账户</th><th>备注</th><th class="right">操作</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each list as p (p.id)}
-            <tr>
-              <td class="mono">{p.pay_date}</td>
-              <td>
-                <b>{p.customer_name || '—'}</b>
-                {#if isAdmin && p.owner_name}<div class="tiny">{p.owner_name}</div>{/if}
-              </td>
-              <td class="right"><b>{money(p.amount)}</b></td>
-              <td>{p.method_label || methodLabel(p.method)}</td>
-              <td class="tiny">
-                {#if p.alloc_count}冲抵 {p.alloc_count} 张应收{:else}<span style="color:#b26a00">未冲账 · 预收</span>{/if}
-              </td>
-              <td class="tiny">{p.ref_no || '—'}{#if p.account}<div>{p.account}</div>{/if}</td>
-              <td class="tiny">{p.note || ''}</td>
-              <td class="tiny nowrap right">
-                <a href="#" onclick={(e) => { e.preventDefault(); editPay(p.id); }}>编辑</a>
-                <a href="#" style="color:#c0392b;margin-left:8px" onclick={(e) => { e.preventDefault(); delPay(p); }}>删除</a>
-              </td>
-            </tr>
-          {:else}
-            <tr>
-              <td colspan="8">
-                <div class="empty"><b>还没有回款记录</b>收到客户货款后在这里记一笔，会自动冲抵对应的应收</div>
-              </td>
-            </tr>
-          {/each}
-        </tbody>
-      {/if}
-    </table>
-    {#if list.length}
-      <div class="tiny" style="padding:8px 4px 0">共 {list.length} 条{tab0 === 'ar' ? ' · 未结清的排在前面，同状态按约定回款日先后' : ''}</div>
-    {/if}
-  </div>
-{/if}
-
-{#if arOpen}
-  <Modal title={arEditing ? '编辑应收' : '新增应收'} onclose={() => { arOpen = false; }}>
-    <div class="grid2">
-      <div class="field">
-        <label>客户 *</label>
-        <select class="input" disabled={!!arEditing} bind:value={ar.customer_id}>
-          {#if !arEditing}<option value="">请选择客户</option>{/if}
-          {#each custList() as c (c.id)}<option value={String(c.id)}>{custDisp(c)}</option>{/each}
-        </select>
-      </div>
-      <div class="field"><label>应收金额（元）*</label><input class="input" type="number" min="0" step="0.01" placeholder="0.00" bind:value={ar.amount} /></div>
-      <div class="field"><label>约定回款日</label><input class="input" type="date" bind:value={ar.due_date} /></div>
-      <div class="field"><label>发票号</label><input class="input" placeholder="选填" bind:value={ar.invoice_no} /></div>
-      <div class="field" style="grid-column:1/-1"><label>摘要</label><input class="input" placeholder="如：XX 项目合同款 / 尾款" bind:value={ar.title} /></div>
-      <div class="field" style="grid-column:1/-1"><label>备注</label><input class="input" bind:value={ar.note} /></div>
-    </div>
-    {#if arEditing && arEditing.received}
-      <div class="tiny" style="margin-top:10px">这张应收已经收到 {money(arEditing.received)}，金额不能改到比已收还少。</div>
-    {/if}
-    {#if arEditing && arEditing.doc_no}
-      <div class="tiny" style="margin-top:6px">关联单据：{arEditing.doc_no}</div>
-    {/if}
-    {#snippet footer()}
-      <button class="btn" onclick={() => { arOpen = false; }}>取消</button>
-      <button class="btn primary" disabled={arSaving} onclick={saveAr}>保存</button>
-    {/snippet}
-  </Modal>
-{/if}
-
-{#if payOpen}
-  <Modal title={payEditing ? '编辑回款' : '记一笔回款'} wide={true} onclose={() => { payOpen = false; }}>
-    <div class="grid2">
-      <div class="field">
-        <label>客户 *</label>
-        <select class="input" disabled={!!payEditing} value={pm.customer_id} onchange={onPayCustomer}>
-          {#if !payEditing}<option value="">请选择客户</option>{/if}
-          {#each custList() as c (c.id)}<option value={String(c.id)}>{custDisp(c)}</option>{/each}
-        </select>
-      </div>
-      <div class="field"><label>回款日期 *</label><input class="input" type="date" bind:value={pm.pay_date} /></div>
-      <div class="field"><label>回款金额（元）*</label><input class="input" type="number" min="0" step="0.01" placeholder="0.00" bind:value={pm.amount} /></div>
-      <div class="field">
-        <label>收款方式</label>
-        <select class="input" bind:value={pm.method}>
-          {#each METHODS as [k, l] (k)}<option value={k}>{l}</option>{/each}
-        </select>
-      </div>
-      <div class="field"><label>收款账户</label><input class="input" placeholder="如：农行 6228…（选填）" bind:value={pm.account} /></div>
-      <div class="field"><label>凭证号 / 流水号</label><input class="input" placeholder="选填" bind:value={pm.ref_no} /></div>
-      <div class="field" style="grid-column:1/-1"><label>备注</label><input class="input" placeholder="如：合同首付款、含承兑 5 万" bind:value={pm.note} /></div>
-    </div>
-
-    <div class="card" style="margin-top:14px;padding:12px">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-        <b style="font-size:13px">冲抵哪几张应收</b>
-        <div class="seg">
-          <button type="button" class="seg-btn" class:on={pmMode === 'auto'} onclick={() => { pmMode = 'auto'; }}>按到期日自动冲</button>
-          <button type="button" class="seg-btn" class:on={pmMode === 'manual'} onclick={() => { pmMode = 'manual'; }}>手动选</button>
-        </div>
-      </div>
-
-      <div style="margin-top:10px">
-        {#if !customerIdNow}
-          <div class="tiny">先选客户。</div>
-        {:else if pmMode === 'auto'}
-          <div class="tiny" style="line-height:1.8">
-            保存时按「约定回款日」从早到晚自动冲抵该客户未结清的应收，冲不完的部分记作他的<b>预收余额</b>，下次录回款可以接着冲。
+    <Card padded={false} class="mt-3.5">
+      <div class="flex flex-wrap items-center gap-2.5 border-b border-border px-4 py-3">
+        <Segmented
+          value={tabValue}
+          options={[
+            { value: 'ar', label: '应收台账' },
+            { value: 'pay', label: '回款记录' },
+          ]}
+          onchange={(v) => go({ tab: v || 'ar', st: '' })}
+        />
+        <form class="flex flex-1 flex-wrap items-center gap-2" onsubmit={submitFilter}>
+          <div class="relative min-w-[190px] flex-1">
+            <svg class="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></svg>
+            <Input class="pl-8" bind:value={kw} placeholder={tab0 === 'ar' ? '客户 / 单号 / 摘要' : '客户 / 凭证号 / 备注'} />
           </div>
-          {#if (Number(pm.amount) || 0) > 0}
-            <div class="tiny" style="margin-top:6px">本次 {money(Number(pm.amount) || 0)} 将从最早到期的应收开始依次冲抵。</div>
+          <Select class="w-[172px]" bind:value={cid}>
+            <option value="">全部客户</option>
+            {#each custList() as c (c.id)}<option value={String(c.id)}>{custDisp(c)}</option>{/each}
+          </Select>
+          {#if tab0 === 'ar'}
+            <Select class="w-[124px]" bind:value={st}>
+              <option value="">全部状态</option>
+              <option value="unpaid">未结清</option>
+              <option value="overdue">已逾期</option>
+              <option value="paid">已结清</option>
+            </Select>
           {/if}
-        {:else if !allocRows.length}
-          <div class="tiny">这个客户暂时没有未结清的应收，这笔钱会全额记作预收。</div>
+          {#if isAdmin}
+            <Select class="w-[144px]" name="owner" bind:value={owner}>
+              <option value="">全部成员</option>
+              {#each ctx.state.owners as o (o.id)}
+                <option value={String(o.id)}>{o.display_name}{o.role === 'guest' ? '（游客）' : ''}</option>
+              {/each}
+            </Select>
+          {/if}
+          <Button type="submit" size="sm">筛选</Button>
+        </form>
+      </div>
+
+      {#if tab0 === 'ar'}
+        {#if !list.length}
+          <div class="p-4">
+            <Empty title="还没有应收记录" desc="合同改成「交货中」或「已完成」后，点「从合同导入应收」把金额一次带过来，也可以手工新增" icon />
+          </div>
         {:else}
-          <table class="tb" style="margin:0">
-            <colgroup><col style="width:34px" /><col /><col style="width:110px" /><col style="width:100px" /><col style="width:140px" /></colgroup>
-            <thead><tr><th></th><th>应收</th><th class="right">应收金额</th><th class="right">未收</th><th class="right">本次冲抵</th></tr></thead>
-            <tbody>
-              {#each allocRows as r (r.id)}
+          <div class="overflow-x-auto">
+            <table class={tableCls}>
+              <thead>
                 <tr>
-                  <td>
+                  <th class={thCls}>客户</th>
+                  <th class={thCls}>摘要 / 关联单据</th>
+                  <th class={thRightCls}>应收</th>
+                  <th class={thRightCls}>已回款</th>
+                  <th class={thRightCls}>未收</th>
+                  <th class={thCls}>约定回款日</th>
+                  <th class={thCls}>状态</th>
+                  <th class={thRightCls}>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {#each list as r (r.id)}
+                  <tr class={rowCls}>
+                    <td class={tdCls}>
+                      <div class="font-medium text-foreground">{r.customer_name || '—'}</div>
+                      {#if isAdmin && r.owner_name}<div class="mt-0.5 text-[11.5px] text-muted-foreground">{r.owner_name}</div>{/if}
+                    </td>
+                    <td class={cn(tdCls, 'text-foreground/85')}>
+                      {#if r.doc_no}
+                        <a class="font-mono text-[12px] text-primary hover:underline" href={`#/doc?id=${r.document_id}`}>{r.doc_no}</a>{r.title && r.title !== r.doc_no ? ' · ' + r.title : ''}
+                      {:else}
+                        {r.title || '—'}
+                      {/if}
+                      {#if r.invoice_no}<div class="mt-0.5 text-[11.5px] text-muted-foreground">发票 {r.invoice_no}</div>{/if}
+                      {#if r.note}<div class="mt-0.5 text-[11.5px] text-muted-foreground">{r.note}</div>{/if}
+                    </td>
+                    <td class={tdRightCls}>{money(r.amount)}</td>
+                    <td class={cn(tdRightCls, 'text-muted-foreground')}>{#if r.received}{money(r.received)}{:else}—{/if}</td>
+                    <td class={cn(tdRightCls, 'font-semibold')}>{money(r.outstanding)}</td>
+                    <td class={cn(tdCls, 'whitespace-nowrap text-[12px] tabular-nums')}>
+                      {#if r.due_date}
+                        <span class={r.overdue ? 'font-semibold text-destructive' : 'text-muted-foreground'}>{r.due_date}</span>
+                      {:else}
+                        <span class="text-muted-foreground">未约定</span>
+                      {/if}
+                    </td>
+                    <td class={tdCls}>
+                      {#if r.status === 'paid'}
+                        <Badge variant="success" dot>已结清</Badge>
+                      {:else if r.overdue}
+                        <Badge variant="danger" dot>逾期 {overdueDays(r)} 天</Badge>
+                      {:else if r.status === 'partial'}
+                        <Badge variant="info" dot>部分回款</Badge>
+                      {:else}
+                        <Badge variant="secondary" dot>未回款</Badge>
+                      {/if}
+                    </td>
+                    <td class={cn(tdRightCls, 'whitespace-nowrap')}>
+                      <div class="flex justify-end gap-2.5 text-[12px]">
+                        {#if r.status !== 'paid'}
+                          <button
+                            type="button"
+                            class="text-primary hover:underline"
+                            onclick={() => payForm({ customer_id: r.customer_id, receivable_id: r.id, amount: r.outstanding })}>记回款</button>
+                        {/if}
+                        <button type="button" class="text-foreground/75 hover:underline" onclick={() => arForm(r)}>编辑</button>
+                        <button type="button" class="text-destructive hover:underline" onclick={() => delAr(r)}>删除</button>
+                      </div>
+                    </td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        {/if}
+      {:else}
+        {#if !list.length}
+          <div class="p-4"><Empty title="还没有回款记录" desc="收到客户货款后在这里记一笔，会自动冲抵对应的应收" icon /></div>
+        {:else}
+          <div class="overflow-x-auto">
+            <table class={tableCls}>
+              <thead>
+                <tr>
+                  <th class={thCls}>回款日期</th>
+                  <th class={thCls}>客户</th>
+                  <th class={thRightCls}>金额</th>
+                  <th class={thCls}>方式</th>
+                  <th class={thCls}>冲抵</th>
+                  <th class={thCls}>凭证号 / 账户</th>
+                  <th class={thCls}>备注</th>
+                  <th class={thRightCls}>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {#each list as p (p.id)}
+                  <tr class={rowCls}>
+                    <td class={cn(tdCls, 'whitespace-nowrap font-mono text-[12px] text-foreground/75')}>{p.pay_date}</td>
+                    <td class={tdCls}>
+                      <div class="font-medium text-foreground">{p.customer_name || '—'}</div>
+                      {#if isAdmin && p.owner_name}<div class="mt-0.5 text-[11.5px] text-muted-foreground">{p.owner_name}</div>{/if}
+                    </td>
+                    <td class={cn(tdRightCls, 'font-semibold')}>{money(p.amount)}</td>
+                    <td class={tdCls}>{p.method_label || methodLabel(p.method)}</td>
+                    <td class={cn(tdCls, 'text-[12px]')}>
+                      {#if p.alloc_count}
+                        <span class="text-foreground/80">冲抵 {p.alloc_count} 张应收</span>
+                      {:else}
+                        <span class="text-warning">未冲账 · 预收</span>
+                      {/if}
+                    </td>
+                    <td class={cn(tdCls, 'text-[12px] text-muted-foreground')}>
+                      {p.ref_no || '—'}
+                      {#if p.account}<div>{p.account}</div>{/if}
+                    </td>
+                    <td class={cn(tdCls, 'max-w-[220px] truncate text-[12px] text-muted-foreground')} title={p.note || ''}>{p.note || ''}</td>
+                    <td class={cn(tdRightCls, 'whitespace-nowrap')}>
+                      <div class="flex justify-end gap-2.5 text-[12px]">
+                        <button type="button" class="text-foreground/75 hover:underline" onclick={() => editPay(p.id)}>编辑</button>
+                        <button type="button" class="text-destructive hover:underline" onclick={() => delPay(p)}>删除</button>
+                      </div>
+                    </td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        {/if}
+      {/if}
+      {#if list.length}
+        <div class="border-t border-border px-4 py-2.5 text-[11.5px] text-muted-foreground">
+          共 {list.length} 条{tab0 === 'ar' ? ' · 未结清的排在前面，同状态按约定回款日先后' : ''}
+        </div>
+      {/if}
+    </Card>
+  {/if}
+
+  {#if arOpen}
+    <Dialog title={arEditing ? '编辑应收' : '新增应收'} wide onclose={() => (arOpen = false)}>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div class={fieldCls}>
+          <Label for="ar-cust">客户 <span class="text-destructive">*</span></Label>
+          <Select id="ar-cust" disabled={!!arEditing} bind:value={ar.customer_id}>
+            {#if !arEditing}<option value="">请选择客户</option>{/if}
+            {#each custList() as c (c.id)}<option value={String(c.id)}>{custDisp(c)}</option>{/each}
+          </Select>
+        </div>
+        <div class={fieldCls}>
+          <Label for="ar-amount">应收金额（元）<span class="text-destructive">*</span></Label>
+          <Input id="ar-amount" type="number" min="0" step="0.01" placeholder="0.00" bind:value={ar.amount} />
+        </div>
+        <div class={fieldCls}>
+          <Label for="ar-due">约定回款日</Label>
+          <Input id="ar-due" type="date" bind:value={ar.due_date} />
+        </div>
+        <div class={fieldCls}>
+          <Label for="ar-inv">发票号</Label>
+          <Input id="ar-inv" placeholder="选填" bind:value={ar.invoice_no} />
+        </div>
+        <div class={cn(fieldCls, 'sm:col-span-2')}>
+          <Label for="ar-title">摘要</Label>
+          <Input id="ar-title" placeholder="如：XX 项目合同款 / 尾款" bind:value={ar.title} />
+        </div>
+        <div class={cn(fieldCls, 'sm:col-span-2')}>
+          <Label for="ar-note">备注</Label>
+          <Input id="ar-note" bind:value={ar.note} />
+        </div>
+      </div>
+      {#if arEditing && arEditing.received}
+        <p class="mt-3 rounded-lg bg-muted/70 px-3 py-2 text-[11.5px] text-muted-foreground">
+          这张应收已经收到 {money(arEditing.received)}，金额不能改到比已收还少。
+        </p>
+      {/if}
+      {#if arEditing && arEditing.doc_no}
+        <p class="mt-2 text-[11.5px] text-muted-foreground">关联单据：{arEditing.doc_no}</p>
+      {/if}
+      {#snippet footer()}
+        <Button variant="outline" onclick={() => (arOpen = false)}>取消</Button>
+        <Button disabled={arSaving} onclick={saveAr}>{arSaving ? '保存中…' : '保存'}</Button>
+      {/snippet}
+    </Dialog>
+  {/if}
+
+  {#if payOpen}
+    <Dialog title={payEditing ? '编辑回款' : '记一笔回款'} wide onclose={() => (payOpen = false)}>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div class={fieldCls}>
+          <Label for="pm-cust">客户 <span class="text-destructive">*</span></Label>
+          <Select id="pm-cust" disabled={!!payEditing} value={pm.customer_id} onchange={onPayCustomer}>
+            {#if !payEditing}<option value="">请选择客户</option>{/if}
+            {#each custList() as c (c.id)}<option value={String(c.id)}>{custDisp(c)}</option>{/each}
+          </Select>
+        </div>
+        <div class={fieldCls}>
+          <Label for="pm-date">回款日期 <span class="text-destructive">*</span></Label>
+          <Input id="pm-date" type="date" bind:value={pm.pay_date} />
+        </div>
+        <div class={fieldCls}>
+          <Label for="pm-amount">回款金额（元）<span class="text-destructive">*</span></Label>
+          <Input id="pm-amount" type="number" min="0" step="0.01" placeholder="0.00" bind:value={pm.amount} />
+        </div>
+        <div class={fieldCls}>
+          <Label for="pm-method">收款方式</Label>
+          <Select id="pm-method" bind:value={pm.method}>
+            {#each METHODS as [k, l] (k)}<option value={k}>{l}</option>{/each}
+          </Select>
+        </div>
+        <div class={fieldCls}>
+          <Label for="pm-account">收款账户</Label>
+          <Input id="pm-account" placeholder="如：农行 6228…（选填）" bind:value={pm.account} />
+        </div>
+        <div class={fieldCls}>
+          <Label for="pm-ref">凭证号 / 流水号</Label>
+          <Input id="pm-ref" placeholder="选填" bind:value={pm.ref_no} />
+        </div>
+        <div class={cn(fieldCls, 'sm:col-span-2')}>
+          <Label for="pm-note">备注</Label>
+          <Input id="pm-note" placeholder="如：合同首付款、含承兑 5 万" bind:value={pm.note} />
+        </div>
+      </div>
+
+      <div class="mt-3.5 rounded-lg border border-border bg-muted/40 p-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <b class="text-[12.5px] text-foreground">冲抵哪几张应收</b>
+          <Segmented
+            size="sm"
+            value={pmMode}
+            options={[
+              { value: 'auto', label: '按到期日自动冲' },
+              { value: 'manual', label: '手动选' },
+            ]}
+            onchange={(v) => (pmMode = v === 'manual' ? 'manual' : 'auto')}
+          />
+        </div>
+
+        <div class="mt-2.5">
+          {#if !customerIdNow}
+            <p class="text-[12px] text-muted-foreground">先选客户。</p>
+          {:else if pmMode === 'auto'}
+            <p class="text-[12px] leading-relaxed text-muted-foreground">
+              保存时按「约定回款日」从早到晚自动冲抵该客户未结清的应收，冲不完的部分记作他的<b class="text-foreground">预收余额</b>，下次录回款可以接着冲。
+            </p>
+            {#if (Number(pm.amount) || 0) > 0}
+              <p class="mt-1.5 text-[12px] text-muted-foreground">本次 {money(Number(pm.amount) || 0)} 将从最早到期的应收开始依次冲抵。</p>
+            {/if}
+          {:else if !allocRows.length}
+            <p class="text-[12px] text-muted-foreground">这个客户暂时没有未结清的应收，这笔钱会全额记作预收。</p>
+          {:else}
+            <div class="overflow-hidden rounded-lg border border-border bg-card">
+              <table class={tableCls}>
+                <thead>
+                  <tr>
+                    <th class={cn(thCls, 'w-9')}></th>
+                    <th class={thCls}>应收</th>
+                    <th class={thRightCls}>应收金额</th>
+                    <th class={thRightCls}>未收</th>
+                    <th class={cn(thRightCls, 'w-[130px]')}>本次冲抵</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {#each allocRows as r (r.id)}
+                    <tr>
+                      <td class={cn(tdCls, 'text-center')}>
+                        <input
+                          class={cbCls}
+                          type="checkbox"
+                          checked={picked[String(r.id)] != null}
+                          onchange={(e) => togglePick(r, (e.currentTarget as HTMLInputElement).checked)}
+                        />
+                      </td>
+                      <td class={cn(tdCls, 'text-[12.5px]')}>
+                        {r.doc_no ? r.doc_no + ' · ' : ''}{r.title || '应收'}
+                        <div class="mt-0.5 text-[11px] text-muted-foreground">{r.due_date || '未约定回款日'}</div>
+                      </td>
+                      <td class={tdRightCls}>
+                        {money(r.amount)}
+                        {#if r.received}<div class="mt-0.5 text-[11px] font-normal text-muted-foreground">已收 {money(r.received)}</div>{/if}
+                      </td>
+                      <td class={cn(tdRightCls, 'font-semibold')}>{money(r.outstanding)}</td>
+                      <td class={tdRightCls}>
+                        <Input
+                          class="h-8 w-[118px] text-right"
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          placeholder="0.00"
+                          value={picked[String(r.id)] != null ? picked[String(r.id)] : ''}
+                          oninput={(e: Event) => setPickAmt(r, (e.currentTarget as HTMLInputElement).value)}
+                        />
+                      </td>
+                    </tr>
+                  {/each}
+                </tbody>
+              </table>
+            </div>
+            <p class="mt-2 text-[11.5px] text-muted-foreground">
+              本次冲抵合计 <b class="text-foreground">{money(allocTotal())}</b> ·
+              {diff > 0.004 ? `剩余 ${money(diff)} 记作预收` : '正好冲完'}
+              {#if allocTotal() > (Number(pm.amount) || 0) + 0.004}
+                · <span class="text-destructive">冲抵超过了回款金额</span>
+              {/if}
+            </p>
+          {/if}
+        </div>
+      </div>
+
+      {#snippet footer()}
+        <Button variant="outline" onclick={() => (payOpen = false)}>取消</Button>
+        <Button disabled={pmSaving} onclick={savePay}>{pmSaving ? '保存中…' : '保存回款'}</Button>
+      {/snippet}
+    </Dialog>
+  {/if}
+
+  {#if impOpen}
+    <Dialog title="从合同生成应收" wide onclose={() => (impOpen = false)}>
+      {#if cands.length}
+        <p class="rounded-lg bg-muted/70 px-3 py-2 text-[11.5px] leading-relaxed text-muted-foreground">
+          这里只列<b class="text-foreground">交货中 / 已完成</b>且还没生成过应收的合同。签了还没交货的（草稿、已签订）先不生成，等状态改成「交货中」或「已完成」再来导入；已取消的不列，金额为 0 的跳过。生成后金额取合同金额，约定回款日留空，之后可以在台账里逐张补。
+        </p>
+        <div class="mt-2.5 max-h-[52vh] overflow-auto rounded-lg border border-border">
+          <table class={tableCls}>
+            <thead>
+              <tr>
+                <th class={cn(thCls, 'w-10 text-center')}>
+                  <input class={cbCls} type="checkbox" checked={allChecked} onchange={toggleAll} />
+                </th>
+                <th class={thCls}>合同</th>
+                <th class={thCls}>客户</th>
+                <th class={thRightCls}>金额</th>
+                <th class={thCls}>日期</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each cands as d (d.id)}
+                <tr>
+                  <td class={cn(tdCls, 'text-center')}>
                     <input
+                      class={cbCls}
                       type="checkbox"
-                      checked={picked[String(r.id)] != null}
-                      onchange={(e) => togglePick(r, (e.currentTarget as HTMLInputElement).checked)}
+                      checked={!!impChecked[String(d.id)]}
+                      onchange={(e) => {
+                        impChecked = { ...impChecked, [String(d.id)]: (e.currentTarget as HTMLInputElement).checked };
+                      }}
                     />
                   </td>
-                  <td>
-                    {(r.doc_no ? r.doc_no + ' · ' : '')}{r.title || '应收'}
-                    <div class="tiny">{r.due_date || '未约定回款日'}</div>
+                  <td class={cn(tdCls, 'font-mono text-[12px]')}>
+                    {d.doc_no}
+                    <div class="mt-0.5 font-sans text-[11px] text-muted-foreground">{d.title || ''}</div>
                   </td>
-                  <td class="right">
-                    {money(r.amount)}
-                    {#if r.received}<div class="tiny" style="font-weight:400">已收 {money(r.received)}</div>{/if}
-                  </td>
-                  <td class="right"><b>{money(r.outstanding)}</b></td>
-                  <td class="right">
-                    <input
-                      class="input"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      style="width:120px;text-align:right"
-                      placeholder="0.00"
-                      value={picked[String(r.id)] != null ? picked[String(r.id)] : ''}
-                      oninput={(e) => setPickAmt(r, (e.currentTarget as HTMLInputElement).value)}
-                    />
-                  </td>
+                  <td class={tdCls}>{d.customer_name || '—'}</td>
+                  <td class={tdRightCls}>{money(d.amount)}</td>
+                  <td class={cn(tdCls, 'whitespace-nowrap text-[12px] tabular-nums text-muted-foreground')}>{d.doc_date}</td>
                 </tr>
               {/each}
             </tbody>
           </table>
-          <div class="tiny" style="margin-top:8px">
-            本次冲抵合计 <b>{money(allocTotal())}</b> ·
-            {(Number(pm.amount) || 0) - allocTotal() > 0.004
-              ? `剩余 ${money((Number(pm.amount) || 0) - allocTotal())} 记作预收`
-              : '正好冲完'}
-            {#if allocTotal() > (Number(pm.amount) || 0) + 0.004}
-              · <span style="color:#c0392b">冲抵超过了回款金额</span>
-            {/if}
-          </div>
-        {/if}
-      </div>
-    </div>
-
-    {#snippet footer()}
-      <button class="btn" onclick={() => { payOpen = false; }}>取消</button>
-      <button class="btn primary" disabled={pmSaving} onclick={savePay}>保存回款</button>
-    {/snippet}
-  </Modal>
-{/if}
-
-{#if impOpen}
-  <Modal title="从合同生成应收" wide={true} onclose={() => { impOpen = false; }}>
-    {#if cands.length}
-      <p class="tiny" style="margin:0 0 10px;line-height:1.7">
-        这里只列<b>交货中 / 已完成</b>且还没生成过应收的合同。签了还没交货的（草稿、已签订）先不生成，等状态改成「交货中」或「已完成」再来导入；已取消的不列，金额为 0 的跳过。生成后金额取合同金额，约定回款日留空，之后可以在台账里逐张补。
-      </p>
-      <div style="max-height:52vh;overflow:auto">
-        <table class="tb">
-          <colgroup><col style="width:40px" /><col /><col style="width:190px" /><col style="width:110px" /><col style="width:100px" /></colgroup>
-          <thead>
-            <tr>
-              <th><input type="checkbox" checked={allChecked} onchange={toggleAll} /></th>
-              <th>合同</th><th>客户</th><th class="right">金额</th><th>日期</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each cands as d (d.id)}
-              <tr>
-                <td>
-                  <input
-                    type="checkbox"
-                    checked={!!impChecked[String(d.id)]}
-                    onchange={(e) => { impChecked = { ...impChecked, [String(d.id)]: (e.currentTarget as HTMLInputElement).checked }; }}
-                  />
-                </td>
-                <td class="mono">{d.doc_no}<div class="tiny">{d.title || ''}</div></td>
-                <td>{d.customer_name || '—'}</td>
-                <td class="right">{money(d.amount)}</td>
-                <td class="tiny">{d.doc_date}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-    {:else}
-      <div class="empty"><b>没有可导入的合同</b>合同要么已经生成过应收，要么没有金额 / 客户。新签合同后回到这里再导入一次。</div>
-    {/if}
-    {#snippet footer()}
-      <button class="btn" onclick={() => { impOpen = false; }}>{cands.length ? '取消' : '知道了'}</button>
-      {#if cands.length}
-        <button class="btn primary" disabled={impSaving} onclick={doImport}>生成应收</button>
+        </div>
+      {:else}
+        <Empty title="没有可导入的合同" desc="合同要么已经生成过应收，要么没有金额 / 客户。新签合同后回到这里再导入一次。" icon />
       {/if}
-    {/snippet}
-  </Modal>
-{/if}
+      {#snippet footer()}
+        <Button variant="outline" onclick={() => (impOpen = false)}>{cands.length ? '取消' : '知道了'}</Button>
+        {#if cands.length}
+          <Button disabled={impSaving} onclick={doImport}>{impSaving ? '生成中…' : '生成应收'}</Button>
+        {/if}
+      {/snippet}
+    </Dialog>
+  {/if}
+</div>

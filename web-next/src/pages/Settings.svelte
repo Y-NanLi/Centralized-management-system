@@ -1,9 +1,16 @@
-<script lang="ts">
+﻿<script lang="ts">
   /* 系统设置 · Svelte 5 */
   import { onMount } from 'svelte';
   import type { Ctx } from '../lib/types';
-  import PageHead from '../lib/PageHead.svelte';
-  import Modal from '../lib/Modal.svelte';
+  import PageHead from '$lib/components/ui/page-head.svelte';
+  import Card from '$lib/components/ui/card.svelte';
+  import Button from '$lib/components/ui/button.svelte';
+  import Input from '$lib/components/ui/input.svelte';
+  import Label from '$lib/components/ui/label.svelte';
+  import Select from '$lib/components/ui/select.svelte';
+  import Badge from '$lib/components/ui/badge.svelte';
+  import Empty from '$lib/components/ui/empty.svelte';
+  import Dialog from '$lib/components/ui/dialog.svelte';
   import { CHANGELOG_HTML } from '../lib/changelog';
 
   let { ctx, onReady }: { ctx: Ctx; params?: URLSearchParams; onReady?: () => void } = $props();
@@ -526,361 +533,454 @@
     }
   });
 </script>
+<div class="ui-v2">
+  <PageHead title="系统设置" desc="系统信息、版本更新、公司主体、旧数据导入与备份" />
 
-<PageHead title="系统设置" desc="系统信息、公司主体、账号说明、旧数据导入" />
+  <Card padded={false}>
+    <div class="border-b border-border px-4 py-3.5">
+      <div class="text-[13.5px] font-semibold text-foreground">系统信息</div>
+      <p class="mt-0.5 text-[11.5px] leading-relaxed text-muted-foreground">登录页、侧栏和打印抬头都取这里的名称；安装向导里填过，之后随时能改。</p>
+    </div>
+    <div class="p-4">
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div class="space-y-1.5">
+          <Label for="st-name">系统名称</Label>
+          <Input id="st-name" maxlength="40" placeholder="例如 安驰集中管理系统" bind:value={sysName} />
+        </div>
+        <div class="space-y-1.5">
+          <Label for="st-sub">副标题</Label>
+          <Input id="st-sub" maxlength="60" placeholder="例如 报价 · 合同 · 送货单" bind:value={sysSub} />
+        </div>
+      </div>
 
-<div class="card">
-  <h3>系统信息</h3>
-  <div class="card-sub">登录页、侧栏和打印抬头都取这里的名称；安装向导里填过，之后随时能改。</div>
-  <div class="grid2">
-    <div class="field"><label>系统名称</label><input class="input" maxlength="40" placeholder="例如 安驰集中管理系统" bind:value={sysName} /></div>
-    <div class="field"><label>副标题</label><input class="input" maxlength="60" placeholder="例如 报价 · 合同 · 送货单" bind:value={sysSub} /></div>
-  </div>
-  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:4px 0 14px">
-    <div class="sys-logo">
-      {#if sysLogo}<img src={sysLogo} alt="" />{:else}<span>Logo</span>{/if}
-    </div>
-    {#if isAdmin}
-      <label class="btn" for="sysLogoFile">上传 / 更换 Logo</label>
-      <input type="file" id="sysLogoFile" accept="image/*" hidden onchange={uploadSysLogo} />
-      <button class="btn" onclick={clearSysLogo}>去掉 Logo</button>
-    {/if}
-  </div>
-  <div class="grid2">
-    <div class="field">
-      <label>登录方式</label>
-      <select class="input" disabled={!isAdmin} bind:value={authMode}>
-        <option value="open">免密码登录（输用户名就进）</option>
-        <option value="password">需要密码登录</option>
-      </select>
-    </div>
-    {#if openMode}
-      <div class="field">
-        <label>管理员连续登录次数</label>
-        <select class="input" disabled={!isAdmin} bind:value={adminConfirm}>
-          {#each [1, 2, 3, 4, 5] as n (n)}<option value={String(n)}>{n} 次</option>{/each}
-        </select>
-      </div>
-    {:else if !hasPassword}
-      <div class="field">
-        <label>管理员密码（改成密码登录时必填）</label>
-        <input class="input" type="password" maxlength="64" autocomplete="new-password" placeholder="至少 4 位" bind:value={authPwd} />
-      </div>
-    {/if}
-  </div>
-  <div class="tiny" style="margin-bottom:12px;line-height:1.9">
-    {#if authError}
-      <span style="color:#c0392b">{authError}</span>
-    {:else if openMode}
-      免密登录：普通用户输 1 次用户名就进；管理员按上面的次数连续输入用户名才进得去。
-    {:else}
-      密码登录：所有人用「用户名 + 密码」登录，管理员不再重复确认。
-    {/if}
-  </div>
-  {#if isAdmin}
-    <button class="btn primary" disabled={savingSys} onclick={saveSystem}>保存系统信息</button>
-  {/if}
-</div>
-
-{#if isAdmin}
-  <div class="card" style="margin-top:14px">
-    <h3>版本更新</h3>
-    <div class="card-sub">当前版本 <b>v{version}</b>，去 GitHub Release 取最新版本号比对。只做提示，不会自动下载或安装。</div>
-    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
-      <span class="pill" style:color={updStateColor}>{updStateText}</span>
-      <span class="tiny">{updMetaText}</span>
-      <button class="btn primary sm" disabled={updBusy} onclick={() => runCheck(true)}>{updCheckLabel}</button>
-    </div>
-    {#if updLastLine}
-      <div class="tiny" style="margin:2px 0 8px;color:{updLastOk ? '#1f8a4c' : '#c0392b'}">{updLastLine}</div>
-    {/if}
-    <div class="tiny" style="line-height:1.9;margin-bottom:10px">
-      {#if updApplying}
-        <div style="line-height:1.9">{updApplying}</div>
-      {:else if updInfo && updInfo.has_error}
-        <span style="color:#c0392b">{updInfo.error || '检查失败'}</span>
-      {:else if updInfo && updInfo.has_update}
-        <div style="margin-bottom:6px">
-          最新版本 <b>v{updInfo.latest}</b>{updInfo.published_at ? ` · 发布于 ${String(updInfo.published_at).slice(0, 10)}` : ''}
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;align-items:center">
-          {#if updInfo.self_update && updInfo.update_asset}
-            <button class="btn sm primary" onclick={doApply}>直接更新到 v{updInfo.latest}（{zipText}，不用安装包）</button>
-          {/if}
-          {#if updInfo.installer}
-            <a class="btn sm" class:primary={!updInfo.self_update || !updInfo.update_asset} href={assetLink(updInfo.installer.name)} target="_blank" rel="noreferrer">
-              下载 Windows 安装包（{Math.round((updInfo.installer.size || 0) / 1024 / 1024)}MB）
-            </a>
-          {/if}
-          {#if updInfo.offline}
-            <a class="btn sm" href={assetLink(updInfo.offline.name)} target="_blank" rel="noreferrer">下载离线镜像包</a>
-          {/if}
-          <a class="btn sm" href={updInfo.html_url || ''} target="_blank" rel="noreferrer">打开 Release 页</a>
-        </div>
-        <div style="margin-bottom:6px;color:#7b889b">
-          {updInfo.self_update
-            ? '直接更新只换 server.js / src / web 这些代码文件，data 目录不动，旧代码备份到 data\\update-backup；更新后服务自动重启，起不来会自动回滚。'
-            : '当前部署（Docker / Linux）不支持直接更新，请下载安装包或切换镜像。'}
-        </div>
-        {#if updInfo.notes}
-          <details style="margin-top:4px">
-            <summary style="cursor:pointer">更新内容</summary>
-            <div style="white-space:pre-wrap;margin-top:6px;color:#54637a">{updInfo.notes}</div>
-          </details>
-        {/if}
-      {:else if updNoUpdateText}
-        {updNoUpdateText}
-      {/if}
-    </div>
-    <div class="grid2">
-      <div class="field">
-        <label>下载线路</label>
-        <select class="input" bind:value={updChannel}>
-          <option value="auto">自动（GitHub、官方镜像、加速代理）</option>
-          <option value="github">仅连接 GitHub</option>
-          <option value="proxy">仅使用加速代理</option>
-        </select>
-      </div>
-      <div class="field">
-        <label>加速代理</label>
-        <select class="input" bind:value={updProxy}>
-          {#each UPD_PROXIES as p (p)}<option value={p}>{p}</option>{/each}
-          <option value="__custom">自定义…</option>
-        </select>
-      </div>
-      {#if updProxy === '__custom'}
-        <div class="field"><label>自定义代理域名</label><input class="input" placeholder="例如 gh-proxy.com" bind:value={updProxyCustom} /></div>
-      {/if}
-      <div class="field">
-        <label>自动检查</label>
-        <select class="input" bind:value={updAuto}>
-          <option value="1">打开设置页时自动检查（10 分钟缓存）</option>
-          <option value="0">只在我点「检查更新」时检查</option>
-        </select>
-      </div>
-    </div>
-    <div class="tiny" style="margin-bottom:10px;line-height:1.9">
-      加速代理由第三方提供，可获知本机 IP 地址及所下载的文件；GitHub 和官方镜像均连接失败时才会依次尝试。安装包请核对版本号与 sha256。
-    </div>
-    <button class="btn primary" onclick={saveUpdSettings}>保存更新设置</button>
-  </div>
-{/if}
-
-<div class="card" style="margin-top:14px">
-  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
-    <h3 style="margin:0">公司抬头</h3>
-    {#if isAdmin}<button class="btn primary sm" onclick={() => { addOpen = true; }}>新增公司抬头</button>{/if}
-  </div>
-  <div class="card-sub">
-    报价单、合同、送货单可分别选择主体；编号前缀取公司代码。每家抬头可单独上传 Logo，并设置「内置电子章」——既可以从共享章库挑一枚，也可以直接上传新图，制单时自动套用。
-  </div>
-  <div class="grid2">
-    {#if !companies.length}
-      <div class="tiny">还没有公司抬头</div>
-    {/if}
-    {#each companies as c (c.id)}
-      <div class="card" style="box-shadow:none">
-        <div style="display:flex;gap:12px;align-items:center">
-          <div style="width:46px;height:46px;border-radius:9px;background:#eef4ff;display:flex;align-items:center;justify-content:center;font-weight:700;color:#1e4b8f">
-            {String(c.code || '').toUpperCase()}
-          </div>
-          <div style="flex:1"><b>{c.short_name || c.name}</b><div class="tiny">{c.name}</div></div>
-        </div>
-        <div class="field" style="margin-top:12px">
-          <label>公司全称</label>
-          <input class="input" disabled={!isAdmin} bind:value={c.name} />
-        </div>
-        <div class="grid2">
-          <div class="field"><label>简称</label><input class="input" disabled={!isAdmin} bind:value={c.short_name} /></div>
-          <div class="field"><label>代表人</label><input class="input" disabled={!isAdmin} bind:value={c.rep} /></div>
-          <div class="field"><label>电话</label><input class="input" disabled={!isAdmin} bind:value={c.phone} /></div>
-          <div class="field"><label>传真</label><input class="input" disabled={!isAdmin} bind:value={c.fax} /></div>
-          <div class="field" style="grid-column:1/-1"><label>地址</label><input class="input" disabled={!isAdmin} bind:value={c.addr} /></div>
-        </div>
-        <div style="display:flex;gap:22px;margin-top:12px;flex-wrap:wrap;align-items:flex-start">
-          <div>
-            <div class="tiny">抬头 Logo</div>
-            <div style="height:44px;display:flex;align-items:center;margin-top:4px">
-              {#if c.logo_file_id}
-                <img src={ctx.fileUrl(c.logo_file_id)} style="height:38px;max-width:120px;object-fit:contain" alt="" />
-              {:else}
-                <span class="tiny">未上传</span>
-              {/if}
-            </div>
-            {#if isAdmin}
-              <label class="btn sm" for={`coLogo${c.id}`} style="margin-top:6px">上传 Logo</label>
-              <input type="file" id={`coLogo${c.id}`} accept="image/*" hidden onchange={(e) => onPickCompanyFile(e, c.id, 'logo')} />
-            {/if}
-          </div>
-          <div>
-            <div class="tiny">内置电子章</div>
-            <div style="height:{stampBoxHeight()};display:flex;align-items:center;margin-top:4px">
-              {#if c.stamp_file_id}
-                <img src={ctx.fileUrl(c.stamp_file_id)} style="height:64px;width:64px;object-fit:contain;border:1px solid #e5ebf3;border-radius:8px;background:#fff" alt="" />
-              {:else}
-                <span class="tiny" style="color:#c8890a">未设置</span>
-              {/if}
-            </div>
-            {#if isAdmin}
-              <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">
-                <button class="btn sm" onclick={() => openPicker(c)}>从章库选择</button>
-                <label class="btn sm" for={`coStamp${c.id}`}>上传新章</label>
-                <input type="file" id={`coStamp${c.id}`} accept="image/*" hidden onchange={(e) => onPickCompanyFile(e, c.id, 'stamp')} />
-                {#if c.stamp_file_id}<button class="btn sm" onclick={() => clearStamp(c)}>清除</button>{/if}
-              </div>
-            {/if}
-          </div>
+      <div class="mt-3 flex flex-wrap items-center gap-3">
+        <div class="grid size-12 place-items-center overflow-hidden rounded-lg border border-border bg-muted/60 text-[11px] font-semibold text-muted-foreground">
+          {#if sysLogo}<img class="size-full object-contain" src={sysLogo} alt="" />{:else}Logo{/if}
         </div>
         {#if isAdmin}
-          <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
-            <button class="btn sm primary" onclick={() => saveCompany(c)}>保存</button>
-            <button class="btn sm" style="color:#d94a3d" onclick={() => delCompany(c)}>删除这家抬头</button>
+          <Button variant="outline" size="sm" onclick={() => document.getElementById('sysLogoFile')?.click()}>上传 / 更换 Logo</Button>
+          <input id="sysLogoFile" type="file" accept="image/*" hidden onchange={uploadSysLogo} />
+          <Button variant="ghost" size="sm" onclick={clearSysLogo}>去掉 Logo</Button>
+        {/if}
+      </div>
+
+      <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div class="space-y-1.5">
+          <Label for="st-auth">登录方式</Label>
+          <Select id="st-auth" disabled={!isAdmin} bind:value={authMode}>
+            <option value="open">免密码登录（输用户名就进）</option>
+            <option value="password">需要密码登录</option>
+          </Select>
+        </div>
+        {#if openMode}
+          <div class="space-y-1.5">
+            <Label for="st-confirm">管理员连续登录次数</Label>
+            <Select id="st-confirm" disabled={!isAdmin} bind:value={adminConfirm}>
+              {#each [1, 2, 3, 4, 5] as n (n)}<option value={String(n)}>{n} 次</option>{/each}
+            </Select>
+          </div>
+        {:else if !hasPassword}
+          <div class="space-y-1.5">
+            <Label for="st-pwd">管理员密码（改成密码登录时必填）</Label>
+            <Input id="st-pwd" type="password" maxlength="64" autocomplete="new-password" placeholder="至少 4 位" bind:value={authPwd} />
           </div>
         {/if}
       </div>
-    {/each}
-  </div>
-</div>
 
-<div class="card" style="margin-top:14px">
-  <h3>从旧工具导入数据</h3>
-  <div class="card-sub">
-    支持三个单文件工具「导出全部 / 导出备份」的 JSON：报价单（ac-quote-all）、合同（sale-contract）、送货单（records + products）。导入的客户、货品、单据归当前登录账号。
-  </div>
-  <label class="drop" for="impInput" style="display:block;cursor:pointer">点击选择备份 JSON 文件</label>
-  <input type="file" id="impInput" accept=".json,application/json" hidden onchange={onImport} />
-  {#if impText}
-    <div class="tiny" style="margin-top:10px">{impText}</div>
+      <p class="mt-2.5 text-[11.5px] leading-relaxed {authError ? 'text-destructive' : 'text-muted-foreground'}">
+        {#if authError}
+          {authError}
+        {:else if openMode}
+          免密登录：普通用户输 1 次用户名就进；管理员按上面的次数连续输入用户名才进得去。
+        {:else}
+          密码登录：所有人用「用户名 + 密码」登录，管理员不再重复确认。
+        {/if}
+      </p>
+
+      {#if isAdmin}
+        <Button class="mt-3" size="sm" disabled={savingSys} onclick={saveSystem}>{savingSys ? '保存中…' : '保存系统信息'}</Button>
+      {/if}
+    </div>
+  </Card>
+
+  {#if isAdmin}
+    <Card padded={false} class="mt-3.5">
+      <div class="border-b border-border px-4 py-3.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-[13.5px] font-semibold text-foreground">版本更新</span>
+          <Badge variant="secondary">v{version}</Badge>
+        </div>
+        <p class="mt-0.5 text-[11.5px] leading-relaxed text-muted-foreground">去 GitHub Release 取最新版本号比对。只做提示，不会自动下载或安装。</p>
+      </div>
+      <div class="p-4">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <Badge variant={!updInfo ? 'secondary' : updInfo.has_error ? 'danger' : updInfo.has_update ? 'warning' : 'success'} dot>
+            {updStateText}
+          </Badge>
+          <span class="text-[11.5px] text-muted-foreground">{updMetaText}</span>
+          <Button variant="outline" size="sm" disabled={updBusy} onclick={() => runCheck(true)}>{updCheckLabel}</Button>
+        </div>
+
+        {#if updLastLine}
+          <p class="mt-2 text-[11.5px] leading-relaxed {updLastOk ? 'text-success' : 'text-destructive'}">{updLastLine}</p>
+        {/if}
+
+        <div class="mt-2.5 text-[11.5px] leading-relaxed text-muted-foreground">
+          {#if updApplying}
+            <div class="rounded-lg bg-primary/6 px-3 py-2 text-foreground/80">{updApplying}</div>
+          {:else if updInfo && updInfo.has_error}
+            <span class="text-destructive">{updInfo.error || '检查失败'}</span>
+          {:else if updInfo && updInfo.has_update}
+            <div class="text-[12.5px] text-foreground">
+              最新版本 <b>v{updInfo.latest}</b>{updInfo.published_at ? ` · 发布于 ${String(updInfo.published_at).slice(0, 10)}` : ''}
+            </div>
+            <div class="mt-2 flex flex-wrap items-center gap-2">
+              {#if updInfo.self_update && updInfo.update_asset}
+                <Button size="sm" onclick={doApply}>直接更新到 v{updInfo.latest}（{zipText}，不用安装包）</Button>
+              {/if}
+              {#if updInfo.installer}
+                <Button
+                  variant={!updInfo.self_update || !updInfo.update_asset ? 'default' : 'outline'}
+                  size="sm"
+                  href={assetLink(updInfo.installer.name)}>下载 Windows 安装包（{Math.round((updInfo.installer.size || 0) / 1024 / 1024)}MB）</Button>
+              {/if}
+              {#if updInfo.offline}
+                <Button variant="outline" size="sm" href={assetLink(updInfo.offline.name)}>下载离线镜像包</Button>
+              {/if}
+              <Button variant="outline" size="sm" href={updInfo.html_url || ''}>打开 Release 页</Button>
+            </div>
+            <p class="mt-2">
+              {updInfo.self_update
+                ? '直接更新只换 server.js / src / web 这些代码文件，data 目录不动，旧代码备份到 data\\update-backup；更新后服务自动重启，起不来会自动回滚。'
+                : '当前部署（Docker / Linux）不支持直接更新，请下载安装包或切换镜像。'}
+            </p>
+            {#if updInfo.notes}
+              <details class="mt-1">
+                <summary class="cursor-pointer text-[12px] text-foreground">更新内容</summary>
+                <div class="mt-1.5 whitespace-pre-wrap text-foreground/75">{updInfo.notes}</div>
+              </details>
+            {/if}
+          {:else if updNoUpdateText}
+            {updNoUpdateText}
+          {/if}
+        </div>
+
+        <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div class="space-y-1.5">
+            <Label for="upd-ch">下载线路</Label>
+            <Select id="upd-ch" bind:value={updChannel}>
+              <option value="auto">自动（GitHub、官方镜像、加速代理）</option>
+              <option value="github">仅连接 GitHub</option>
+              <option value="proxy">仅使用加速代理</option>
+            </Select>
+          </div>
+          <div class="space-y-1.5">
+            <Label for="upd-proxy">加速代理</Label>
+            <Select id="upd-proxy" bind:value={updProxy}>
+              {#each UPD_PROXIES as p (p)}<option value={p}>{p}</option>{/each}
+              <option value="__custom">自定义…</option>
+            </Select>
+          </div>
+          {#if updProxy === '__custom'}
+            <div class="space-y-1.5">
+              <Label for="upd-custom">自定义代理域名</Label>
+              <Input id="upd-custom" placeholder="例如 gh-proxy.com" bind:value={updProxyCustom} />
+            </div>
+          {/if}
+          <div class="space-y-1.5">
+            <Label for="upd-auto">自动检查</Label>
+            <Select id="upd-auto" bind:value={updAuto}>
+              <option value="1">打开设置页时自动检查（10 分钟缓存）</option>
+              <option value="0">只在我点「检查更新」时检查</option>
+            </Select>
+          </div>
+        </div>
+
+        <p class="mt-2.5 rounded-lg bg-warning/8 px-3 py-2 text-[11.5px] leading-relaxed text-foreground/70">
+          加速代理由第三方提供，可获知本机 IP 地址及所下载的文件；GitHub 和官方镜像均连接失败时才会依次尝试。安装包请核对版本号与 sha256。
+        </p>
+
+        <Button class="mt-3" size="sm" onclick={saveUpdSettings}>保存更新设置</Button>
+      </div>
+    </Card>
+  {/if}
+
+  <Card padded={false} class="mt-3.5">
+    <div class="flex flex-wrap items-start gap-3 border-b border-border px-4 py-3.5">
+      <div class="min-w-0 flex-1">
+        <div class="text-[13.5px] font-semibold text-foreground">公司抬头</div>
+        <p class="mt-0.5 text-[11.5px] leading-relaxed text-muted-foreground">
+          报价单、合同、送货单可分别选择主体；编号前缀取公司代码。每家抬头可单独上传 Logo，并设置「内置电子章」——既可以从共享章库挑一枚，也可以直接上传新图，制单时自动套用。
+        </p>
+      </div>
+      {#if isAdmin}<Button size="sm" onclick={() => (addOpen = true)}>新增公司抬头</Button>{/if}
+    </div>
+
+    <div class="p-4">
+      {#if !companies.length}
+        <Empty title="还没有公司抬头" desc="点右上角新增，编号前缀取公司代码" icon />
+      {:else}
+        <div class="grid grid-cols-1 gap-3 xl:grid-cols-2">
+          {#each companies as c (c.id)}
+            <div class="rounded-xl border border-border bg-muted/25 p-3.5">
+              <div class="flex items-center gap-3">
+                <div class="grid size-11 shrink-0 place-items-center rounded-lg bg-primary/10 text-[13px] font-bold text-primary">
+                  {String(c.code || '').toUpperCase()}
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="truncate text-[13px] font-semibold text-foreground">{c.short_name || c.name}</div>
+                  <div class="truncate text-[11.5px] text-muted-foreground">{c.name}</div>
+                </div>
+              </div>
+
+              <div class="mt-3 space-y-1.5">
+                <Label for={`co-name-${c.id}`}>公司全称</Label>
+                <Input id={`co-name-${c.id}`} disabled={!isAdmin} bind:value={c.name} />
+              </div>
+
+              <div class="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div class="space-y-1.5">
+                  <Label for={`co-short-${c.id}`}>简称</Label>
+                  <Input id={`co-short-${c.id}`} disabled={!isAdmin} bind:value={c.short_name} />
+                </div>
+                <div class="space-y-1.5">
+                  <Label for={`co-rep-${c.id}`}>代表人</Label>
+                  <Input id={`co-rep-${c.id}`} disabled={!isAdmin} bind:value={c.rep} />
+                </div>
+                <div class="space-y-1.5">
+                  <Label for={`co-phone-${c.id}`}>电话</Label>
+                  <Input id={`co-phone-${c.id}`} disabled={!isAdmin} bind:value={c.phone} />
+                </div>
+                <div class="space-y-1.5">
+                  <Label for={`co-fax-${c.id}`}>传真</Label>
+                  <Input id={`co-fax-${c.id}`} disabled={!isAdmin} bind:value={c.fax} />
+                </div>
+                <div class="space-y-1.5 sm:col-span-2">
+                  <Label for={`co-addr-${c.id}`}>地址</Label>
+                  <Input id={`co-addr-${c.id}`} disabled={!isAdmin} bind:value={c.addr} />
+                </div>
+              </div>
+
+              <div class="mt-3 flex flex-wrap items-start gap-6">
+                <div>
+                  <div class="text-[11px] text-muted-foreground">抬头 Logo</div>
+                  <div class="mt-1 flex h-11 items-center">
+                    {#if c.logo_file_id}
+                      <img class="h-[38px] max-w-[120px] object-contain" src={ctx.fileUrl(c.logo_file_id)} alt="" />
+                    {:else}
+                      <span class="text-[11.5px] text-muted-foreground">未上传</span>
+                    {/if}
+                  </div>
+                  {#if isAdmin}
+                    <Button variant="outline" size="xs" class="mt-1.5" onclick={() => document.getElementById(`coLogo${c.id}`)?.click()}>上传 Logo</Button>
+                    <input id={`coLogo${c.id}`} type="file" accept="image/*" hidden onchange={(e) => onPickCompanyFile(e, c.id, 'logo')} />
+                  {/if}
+                </div>
+                <div>
+                  <div class="text-[11px] text-muted-foreground">内置电子章</div>
+                  <div class="mt-1 flex h-[68px] items-center">
+                    {#if c.stamp_file_id}
+                      <img class="size-16 rounded-lg border border-border bg-card object-contain" src={ctx.fileUrl(c.stamp_file_id)} alt="" />
+                    {:else}
+                      <span class="text-[11.5px] text-warning">未设置</span>
+                    {/if}
+                  </div>
+                  {#if isAdmin}
+                    <div class="mt-1.5 flex flex-wrap items-center gap-1">
+                      <Button variant="outline" size="xs" onclick={() => openPicker(c)}>从章库选择</Button>
+                      <Button variant="outline" size="xs" onclick={() => document.getElementById(`coStamp${c.id}`)?.click()}>上传新章</Button>
+                      <input id={`coStamp${c.id}`} type="file" accept="image/*" hidden onchange={(e) => onPickCompanyFile(e, c.id, 'stamp')} />
+                      {#if c.stamp_file_id}
+                        <Button variant="ghost" size="xs" onclick={() => clearStamp(c)}>清除</Button>
+                      {/if}
+                    </div>
+                  {/if}
+                </div>
+              </div>
+
+              {#if isAdmin}
+                <div class="mt-3 flex flex-wrap items-center gap-2">
+                  <Button size="xs" onclick={() => saveCompany(c)}>保存</Button>
+                  <Button variant="ghost" size="xs" class="text-destructive hover:bg-destructive/10 hover:text-destructive" onclick={() => delCompany(c)}>删除这家抬头</Button>
+                </div>
+              {/if}
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  </Card>
+
+  <Card class="mt-3.5" title="从旧工具导入数据" desc="支持三个单文件工具「导出全部 / 导出备份」的 JSON：报价单（ac-quote-all）、合同（sale-contract）、送货单（records + products）。导入的客户、货品、单据归当前登录账号。">
+    <div
+      class="grid cursor-pointer place-items-center rounded-lg border border-dashed border-border bg-muted/40 px-3 py-6 text-[12.5px] text-muted-foreground transition-colors hover:border-ring/60 hover:text-foreground"
+      role="button"
+      tabindex="0"
+      onclick={() => document.getElementById('impInput')?.click()}
+      onkeydown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          document.getElementById('impInput')?.click();
+        }
+      }}
+    >点击选择备份 JSON 文件</div>
+    <input id="impInput" type="file" accept=".json,application/json" hidden onchange={onImport} />
+    {#if impText}
+      <p class="mt-2.5 rounded-lg bg-muted/60 px-3 py-2 text-[11.5px] leading-relaxed text-foreground/80">{impText}</p>
+    {/if}
+  </Card>
+
+  <Card class="mt-3.5" title="账号">
+    <div class="rounded-lg border border-border bg-muted/40 px-3.5 py-2.5">
+      <div class="text-[11px] text-muted-foreground">当前账号</div>
+      <div class="mt-0.5 text-[12.5px] text-foreground">
+        {ctx.state.user?.name || ctx.state.user?.username}（{ctx.state.user?.username} · {ctx.roleLabel(String(ctx.state.user?.role || ''))}）
+      </div>
+    </div>
+    <p class="mt-2.5 text-[11.5px] leading-relaxed text-muted-foreground">
+      登录方式见上方「系统信息」，可随时在免密与密码之间切换。用户名支持中文、字母、数字、下划线、点或短横；新用户可在登录页自助注册。<br />
+      普通账号只能看到自己的工作台、客户、货品、单据和文件；管理员可查看全部成员，并在工作台按成员切换。
+    </p>
+    <details class="mt-2.5 rounded-lg border border-border px-3 py-2">
+      <summary class="cursor-pointer text-[12.5px] font-medium text-foreground">版本说明（v1.8 起逐条）</summary>
+      <div class="mt-2 text-[11.5px] leading-relaxed text-muted-foreground">{@html CHANGELOG_HTML}</div>
+    </details>
+  </Card>
+
+  <Card class="mt-3.5" title="数据备份" desc="数据库每天凌晨检查一次，只有单据、客户、货品、文件等业务数据有新增或修改时才生成新备份；当天没有任何改动就跳过，不占空间。上传的附件做增量镜像（同名同大小不重复复制）。数据库保留最近 14 天每天一份、12 个周份、12 个月份，附件只存一份。">
+    <div class="min-h-[22px] space-y-1 text-[12px] leading-relaxed text-muted-foreground">
+      {#if !isAdmin}
+        自动备份由管理员在服务器端统一执行；普通账号可以用下方「导出数据 JSON」保存自己的数据。
+      {:else if bkError}
+        <span class="text-destructive">读取备份状态失败：{bkError}</span>
+      {:else if !bk}
+        读取中…
+      {:else}
+        <div>
+          上次备份：{bk.last && bk.last.lastAt ? ctx.dt(bk.last.lastAt) : '—'} ·
+          {#if bk.last && bk.last.lastAt}
+            <span class={bk.last.lastOk ? 'text-success' : 'text-destructive'}>{bk.last.lastOk ? '成功' : '失败：' + (bk.last.error || '未知原因')}</span>
+            {#if bk.last.lastOk && bk.last.ms} · 用时 {(bk.last.ms / 1000).toFixed(1)} 秒{/if}
+            {#if bk.last.lastOk && bk.last.trigger} · {bk.last.trigger === 'auto' ? '自动' : '手动'}{/if}
+          {:else}
+            <span class="text-warning">还没有备份记录</span>
+          {/if}
+        </div>
+        {#if bk.last && bk.last.lastCheck === 'skipped' && bk.last.lastCheckAt}
+          <div>上次检查：{ctx.dt(bk.last.lastCheckAt)} · <span>数据没有变化，未生成新备份</span></div>
+        {:else if bk.last && bk.last.lastCheck === 'failed' && bk.last.lastCheckAt}
+          <div>上次检查：{ctx.dt(bk.last.lastCheckAt)} · <span class="text-destructive">检查失败</span></div>
+        {/if}
+        <div>数据库备份：<b class="text-foreground">{bk.db.count}</b> 份 / {bytes(bk.db.bytes)}{bk.db.newest ? `（最新 ${bk.db.newest.name}）` : ''}</div>
+        <div>
+          附件镜像：<b class="text-foreground">{bk.mirror.count}</b> 个 / {bytes(bk.mirror.bytes)}{bk.pre && bk.pre.count ? ` · 恢复前快照 ${bk.pre.count} 份 / ${bytes(bk.pre.bytes)}` : ''}
+        </div>
+        <div>下次自动检查：{ctx.dt(bk.nextRun)}（每天 {String(bk.hour).padStart(2, '0')}:00，有变化才生成备份）</div>
+        <div class="text-[11.5px]">备份目录：{bk.dir}</div>
+      {/if}
+    </div>
+    <div class="mt-3 flex flex-wrap items-center gap-2">
+      {#if isAdmin}
+        <Button size="sm" disabled={bkBusy} onclick={runBackup}>{bkBusy ? '备份中…' : '立即备份'}</Button>
+        <Button variant="outline" size="sm" onclick={openBkList}>备份记录</Button>
+        <Button variant="outline" size="sm" onclick={downloadLatest}>下载最新备份</Button>
+      {/if}
+      <Button variant="outline" size="sm" onclick={exportJson}>导出数据 JSON</Button>
+    </div>
+  </Card>
+
+  <Card class="mt-3.5" title="关于">
+    <div class="text-[12px] leading-relaxed text-muted-foreground">
+      CRM系统 v{version} · Node.js 22 + SQLite · 数据目录 data/（app.db 与 files/）<br />
+      建议每天备份 data 目录；部署到 NAS 用 Docker 挂载 /app/data 即可。
+    </div>
+  </Card>
+
+  {#if pickFor}
+    <Dialog title="从章库选择电子章" wide onclose={() => (pickFor = null)}>
+      <p class="rounded-lg bg-muted/70 px-3 py-2 text-[12px] text-muted-foreground">
+        点一枚章，设为「{pickFor.short_name || pickFor.name}」的内置电子章；报表/合同生成器会自动用它。
+      </p>
+      <div class="mt-2.5 grid max-h-[420px] grid-cols-[repeat(auto-fill,minmax(118px,1fr))] gap-2.5 overflow-auto thin-scroll">
+        {#each stampList as s (s.id)}
+          <button
+            type="button"
+            class="rounded-xl border border-border bg-card p-2 text-center transition-colors hover:border-primary/60 hover:bg-primary/5"
+            onclick={() => chooseStamp(s)}
+          >
+            <img class="mx-auto size-[72px] object-contain" src={ctx.fileUrl(s.file_id)} alt="" />
+            <div class="mt-1.5 truncate text-[11.5px] text-foreground/80">{s.name || '电子章'}</div>
+          </button>
+        {/each}
+      </div>
+      {#snippet footer()}
+        <Button variant="outline" onclick={() => (pickFor = null)}>取消</Button>
+      {/snippet}
+    </Dialog>
+  {/if}
+
+  {#if addOpen}
+    <Dialog title="新增公司抬头" onclose={() => (addOpen = false)}>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div class="space-y-1.5">
+          <Label for="nc-code">公司代码（2–6 位大写字母）</Label>
+          <Input id="nc-code" placeholder="如 AC" bind:value={nc.code} />
+        </div>
+        <div class="space-y-1.5">
+          <Label for="nc-short">简称</Label>
+          <Input id="nc-short" placeholder="如 安驰" bind:value={nc.short_name} />
+        </div>
+        <div class="space-y-1.5 sm:col-span-2">
+          <Label for="nc-name">公司全称</Label>
+          <Input id="nc-name" placeholder="如 苏州安驰电子科技有限公司" bind:value={nc.name} />
+        </div>
+        <div class="space-y-1.5">
+          <Label for="nc-rep">代表人</Label>
+          <Input id="nc-rep" bind:value={nc.rep} />
+        </div>
+        <div class="space-y-1.5">
+          <Label for="nc-phone">电话</Label>
+          <Input id="nc-phone" bind:value={nc.phone} />
+        </div>
+        <div class="space-y-1.5">
+          <Label for="nc-fax">传真</Label>
+          <Input id="nc-fax" bind:value={nc.fax} />
+        </div>
+        <div class="space-y-1.5 sm:col-span-2">
+          <Label for="nc-addr">地址</Label>
+          <Input id="nc-addr" bind:value={nc.addr} />
+        </div>
+      </div>
+      <p class="mt-2.5 text-[11.5px] text-muted-foreground">创建后在卡片里上传 Logo、设置内置电子章。</p>
+      {#snippet footer()}
+        <Button variant="outline" onclick={() => (addOpen = false)}>取消</Button>
+        <Button onclick={createCompany}>创建</Button>
+      {/snippet}
+    </Dialog>
+  {/if}
+
+  {#if bkListOpen}
+    <Dialog title="备份记录" wide onclose={() => (bkListOpen = false)}>
+      <p class="rounded-lg bg-muted/70 px-3 py-2 text-[11.5px] text-muted-foreground">
+        数据库保留 14 天每天一份 + 12 周 + 12 月；附件镜像是全量一份，恢复时自动补回缺失文件。
+      </p>
+      <div class="mt-2 divide-y divide-border/70">
+        {#each bkItems as it (it.name)}
+          <div class="flex items-center gap-2.5 py-2.5">
+            <div class="min-w-0 flex-1">
+              <div class="text-[12.5px] font-medium text-foreground">{ctx.dt(it.at)}</div>
+              <div class="mt-0.5 truncate text-[11.5px] text-muted-foreground">{it.name} · {bytes(it.size)}</div>
+            </div>
+            <Button variant="outline" size="xs" onclick={() => bkDownload(it.name)}>下载</Button>
+            <Button variant="outline" size="xs" onclick={() => restoreFrom(it.name)}>恢复</Button>
+          </div>
+        {:else}
+          <p class="py-3 text-[12px] text-muted-foreground">还没有备份</p>
+        {/each}
+      </div>
+      {#snippet footer()}
+        <Button variant="outline" onclick={() => (bkListOpen = false)}>关闭</Button>
+      {/snippet}
+    </Dialog>
   {/if}
 </div>
-
-<div class="card" style="margin-top:14px">
-  <h3>账号</h3>
-  <div class="kv">
-    <div>
-      <div class="k">当前账号</div>
-      <div class="v">{ctx.state.user?.name || ctx.state.user?.username}（{ctx.state.user?.username} · {ctx.roleLabel(String(ctx.state.user?.role || ''))}）</div>
-    </div>
-  </div>
-  <div class="tiny" style="margin-top:10px;line-height:1.9">
-    登录方式见上方「系统信息」，可随时在免密与密码之间切换。用户名支持中文、字母、数字、下划线、点或短横；新用户可在登录页自助注册。<br />
-    普通账号只能看到自己的工作台、客户、货品、单据和文件；管理员可查看全部成员，并在工作台按成员切换。
-  </div>
-  <details class="verlog">
-    <summary>版本说明（v1.8 起逐条）</summary>
-    <div class="tiny" style="margin-top:8px;line-height:1.9">{@html CHANGELOG_HTML}</div>
-  </details>
-</div>
-
-<div class="card" style="margin-top:14px">
-  <h3>数据备份</h3>
-  <div class="card-sub">
-    数据库每天凌晨检查一次，只有单据、客户、货品、文件等业务数据有新增或修改时才生成新备份；当天没有任何改动就跳过，不占空间。上传的附件做增量镜像（同名同大小不重复复制）。数据库保留最近 14 天每天一份、12 个周份、12 个月份，附件只存一份。
-  </div>
-  <div class="tiny" style="line-height:2;margin:10px 0;min-height:22px">
-    {#if !isAdmin}
-      自动备份由管理员在服务器端统一执行；普通账号可以用下方「导出数据 JSON」保存自己的数据。
-    {:else if bkError}
-      <span style="color:#d94a3d">读取备份状态失败：{bkError}</span>
-    {:else if !bk}
-      读取中…
-    {:else}
-      <div>
-        上次备份：{bk.last && bk.last.lastAt ? ctx.dt(bk.last.lastAt) : '—'} ·
-        {#if bk.last && bk.last.lastAt}
-          <span style="color:{bk.last.lastOk ? '#1c8a5a' : '#d94a3d'}">{bk.last.lastOk ? '成功' : '失败：' + (bk.last.error || '未知原因')}</span>
-          {#if bk.last.lastOk && bk.last.ms} · 用时 {(bk.last.ms / 1000).toFixed(1)} 秒{/if}
-          {#if bk.last.lastOk && bk.last.trigger} · {bk.last.trigger === 'auto' ? '自动' : '手动'}{/if}
-        {:else}
-          <span style="color:#c8890a">还没有备份记录</span>
-        {/if}
-      </div>
-      {#if bk.last && bk.last.lastCheck === 'skipped' && bk.last.lastCheckAt}
-        <div>上次检查：{ctx.dt(bk.last.lastCheckAt)} · <span style="color:#7b8a9d">数据没有变化，未生成新备份</span></div>
-      {:else if bk.last && bk.last.lastCheck === 'failed' && bk.last.lastCheckAt}
-        <div>上次检查：{ctx.dt(bk.last.lastCheckAt)} · <span style="color:#d94a3d">检查失败</span></div>
-      {/if}
-      <div>数据库备份：<b>{bk.db.count}</b> 份 / {bytes(bk.db.bytes)}{bk.db.newest ? `（最新 ${bk.db.newest.name}）` : ''}</div>
-      <div>
-        附件镜像：<b>{bk.mirror.count}</b> 个 / {bytes(bk.mirror.bytes)}{bk.pre && bk.pre.count ? ` · 恢复前快照 ${bk.pre.count} 份 / ${bytes(bk.pre.bytes)}` : ''}
-      </div>
-      <div>下次自动检查：{ctx.dt(bk.nextRun)}（每天 {String(bk.hour).padStart(2, '0')}:00，有变化才生成备份）</div>
-      <div style="color:#7b8a9d">备份目录：{bk.dir}</div>
-    {/if}
-  </div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap">
-    {#if isAdmin}
-      <button class="btn primary" disabled={bkBusy} onclick={runBackup}>{bkBusy ? '备份中…' : '立即备份'}</button>
-      <button class="btn" onclick={openBkList}>备份记录</button>
-      <button class="btn" onclick={downloadLatest}>下载最新备份</button>
-    {/if}
-    <button class="btn" onclick={exportJson}>导出数据 JSON</button>
-  </div>
-</div>
-
-<div class="card" style="margin-top:14px">
-  <h3>关于</h3>
-  <div class="tiny" style="line-height:2">
-    CRM系统 v{version} · Node.js 22 + SQLite · 数据目录 data/（app.db 与 files/）<br />
-    建议每天备份 data 目录；部署到 NAS 用 Docker 挂载 /app/data 即可。
-  </div>
-</div>
-
-{#if pickFor}
-  <Modal title="从章库选择电子章" wide={true} onclose={() => { pickFor = null; }}>
-    <div class="tiny" style="margin-bottom:10px">
-      点一枚章，设为「{pickFor.short_name || pickFor.name}」的内置电子章；报表/合同生成器会自动用它。
-    </div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;max-height:420px;overflow:auto">
-      {#each stampList as s (s.id)}
-        <div
-          style="border:1px solid #e2e8f2;border-radius:10px;padding:8px;text-align:center;cursor:pointer;background:#fff"
-          onclick={() => chooseStamp(s)}
-        >
-          <img src={ctx.fileUrl(s.file_id)} style="width:72px;height:72px;object-fit:contain" alt="" />
-          <div class="tiny" style="margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{s.name || '电子章'}</div>
-        </div>
-      {/each}
-    </div>
-    {#snippet footer()}
-      <button class="btn" onclick={() => { pickFor = null; }}>取消</button>
-    {/snippet}
-  </Modal>
-{/if}
-
-{#if addOpen}
-  <Modal title="新增公司抬头" onclose={() => { addOpen = false; }}>
-    <div class="grid2">
-      <div class="field"><label>公司代码（2–6 位大写字母）</label><input class="input" placeholder="如 AC" bind:value={nc.code} /></div>
-      <div class="field"><label>简称</label><input class="input" placeholder="如 安驰" bind:value={nc.short_name} /></div>
-      <div class="field" style="grid-column:1/-1"><label>公司全称</label><input class="input" placeholder="如 苏州安驰电子科技有限公司" bind:value={nc.name} /></div>
-      <div class="field"><label>代表人</label><input class="input" bind:value={nc.rep} /></div>
-      <div class="field"><label>电话</label><input class="input" bind:value={nc.phone} /></div>
-      <div class="field"><label>传真</label><input class="input" bind:value={nc.fax} /></div>
-      <div class="field" style="grid-column:1/-1"><label>地址</label><input class="input" bind:value={nc.addr} /></div>
-    </div>
-    <div class="tiny" style="margin-top:10px">创建后在卡片里上传 Logo、设置内置电子章。</div>
-    {#snippet footer()}
-      <button class="btn" onclick={() => { addOpen = false; }}>取消</button>
-      <button class="btn primary" onclick={createCompany}>创建</button>
-    {/snippet}
-  </Modal>
-{/if}
-
-{#if bkListOpen}
-  <Modal title="备份记录" wide={true} onclose={() => { bkListOpen = false; }}>
-    <div class="tiny" style="margin-bottom:6px">数据库保留 14 天每天一份 + 12 周 + 12 月；附件镜像是全量一份，恢复时自动补回缺失文件。</div>
-    {#each bkItems as it (it.name)}
-      <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #eef1f5">
-        <div style="flex:1"><b>{ctx.dt(it.at)}</b><div class="tiny">{it.name} · {bytes(it.size)}</div></div>
-        <button class="btn sm" onclick={() => bkDownload(it.name)}>下载</button>
-        <button class="btn sm" onclick={() => restoreFrom(it.name)}>恢复</button>
-      </div>
-    {:else}
-      <div class="tiny">还没有备份</div>
-    {/each}
-    {#snippet footer()}
-      <button class="btn" onclick={() => { bkListOpen = false; }}>关闭</button>
-    {/snippet}
-  </Modal>
-{/if}

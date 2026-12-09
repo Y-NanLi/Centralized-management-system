@@ -2,6 +2,8 @@
    props 里的 ctx 由老前端注入（api / state / 格式化 / 弹窗 / 跳转），组件不自己拿 token、不自己拉基础数据。 */
 import { mount, unmount } from 'svelte';
 import type { Ctx } from './lib/types';
+/* shadcn-svelte 主题层（Tailwind v4）：构建时时输出到 assets/next/assets/style.css，由 index.html 引入 */
+import './app.css';
 
 /* 每个页面一个动态 import：vite 会拆成独立 chunk，进哪页只下那一页的代码 */
 const loaders: Record<string, () => Promise<any>> = {

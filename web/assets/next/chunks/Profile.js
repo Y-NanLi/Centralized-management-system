@@ -1,38 +1,42 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { s as state, p as proxy, i as if_block, a as append, f as from_html, b as set, t as text } from "./disclose-version.js";
+import { g as prop, s as state, p as proxy, i as if_block, a as set, f as set_attribute, B as Button, c as clsx, d as cn, e as set_class, b as set_style } from "./button.js";
 import { o as onMount } from "./index-client.js";
-import { f as first_child, p as pop, b as push, s as sibling, g as get, d as delegate, c as user_derived, e as child, t as template_effect, h as set_text, o as only_child, i as delegated } from "./mount.js";
+import { b as append, p as pop, c as push, f as from_html, e as child, s as sibling, g as get, r as reset, h as delegate, d as user_derived, n as next, o as only_child, t as template_effect, j as set_text, k as text, m as delegated, v as to_array, l as comment, i as first_child } from "./mount.js";
 import { e as each, i as index } from "./each.js";
-import { s as set_attribute } from "./attributes2.js";
-import { s as set_class } from "./class.js";
-import { s as set_style } from "./style.js";
-import { b as bind_value } from "./input.js";
-import { i as init_select, b as bind_select_value } from "./select.js";
 import { b as bind_this } from "./this.js";
-import { p as prop } from "./props.js";
-import { P as PageHead } from "./PageHead.js";
-import { M as Modal } from "./Modal.js";
-var root = from_html(`<div class="card"><div class="empty" style="padding:24px">正在加载…</div></div>`);
-var root_1 = from_html(`<img/>`);
-var root_2 = from_html(`<button type="button" class="ava-del">移除头像</button>`);
-var root_3 = from_html(`<div class="tiny" style="margin-top:6px">正在上传…</div>`);
-var root_4 = from_html(`<a class="btn primary" href="#/login">注册账号，保存这些数据</a>`);
-var root_5 = from_html(`<button type="button" class="btn sm">退出登录</button>`);
-var root_6 = from_html(`<div class="profile-tip">你现在是游客身份，数据只跟这台浏览器绑定；注册后头像、皮肤和这些设置都会跟账号走。</div>`);
-var root_7 = from_html(`<div><span>仓库待接收 / 处理中</span><b> </b></div>`);
-var root_8 = from_html(`<div class="me-kpis"><div class="me-kpi"><span>报价单</span><b> <i>张</i></b><em> </em></div> <div class="me-kpi"><span>销售合同</span><b> <i>张</i></b><em> </em></div> <div class="me-kpi"><span>送货单</span><b> <i>张</i></b><em></em></div> <div class="me-kpi"><span>合同累计</span><b class="big"> </b></div></div> <div class="me-rows"><div><span>报价还没转合同</span><b> </b></div> <div><span>合同还没送货</span><b> </b></div> <div><span>我的客户 / 货品</span><b> </b></div> <!></div>`, 1);
-var root_9 = from_html(`<div class="empty"><b>统计数据读取失败</b>稍后刷新页面再试</div>`);
-var root_10 = from_html(`<option> </option>`);
-var root_11 = from_html(`<button type="button"> </button>`);
-var root_12 = from_html(`<div class="ds-row"><span>登录后</span> <select class="input ds-select"></select></div>`);
-var root_13 = from_html(`<div class="card"><h3>登录密码</h3> <div class="card-sub">改完下次登录就用新密码</div> <div class="field"><label>原密码</label><input class="input" type="password" autocomplete="current-password"/></div> <div class="field"><label>新密码</label><input class="input" type="password" autocomplete="new-password" placeholder="至少 4 位"/></div> <button class="btn sm primary">保存密码</button></div>`);
-var root_14 = from_html(`<div class="me-file"><span class="nm"> </span><b> </b></div>`);
-var root_15 = from_html(`<div class="me-file empty-line">还没有上传过文件</div>`);
-var root_16 = from_html(`<button type="button"><span class="skin-swatch"><i></i><i></i><i></i></span> <b> </b> <em> </em> <span class="skin-check">已使用</span></button>`);
-var root_17 = from_html(`<div class="profile-grid"><div class="card profile-card"><button type="button"><!> <span class="ava-mask">换头像</span></button> <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden=""/> <div class="ava-hint">点图片换头像 · 支持 JPG / PNG / WebP / GIF，自动裁成 512×512 方图</div> <!> <!> <div class="profile-who"><b> </b> <span> </span></div> <div class="profile-kv"><div><span>用户名</span><b> </b></div> <div><span>身份</span><b> </b></div> <div><span>电话</span><b> </b></div></div> <div class="profile-acts"><button type="button" class="btn sm">编辑我的资料</button> <!></div> <!></div> <div class="me-right"><div class="card me-wide"><h3>我这个月</h3> <div class="card-sub"> </div> <!></div> <div class="card me-wide"><h3>开单默认值</h3> <div class="card-sub">新建单据时自动带出，省得每张单都重选一遍</div> <div class="grid2"><div class="field"><label>默认公司抬头</label> <select class="input"><option>不指定（用第一个公司抬头）</option><!></select></div> <div class="field"><label>默认经办人</label> <input class="input" maxlength="40" placeholder="如 李楠，送货单经办人自动填这个"/></div> <div class="field span2"><label>常用收货地址</label> <input class="input" maxlength="120" placeholder="新建合同时先垫在乙方地址，选了客户档案会自动换成客户自己的"/></div></div> <div class="me-actions"><button class="btn primary sm">保存默认值</button> <span class="tiny">条款模板在开单页的条款面板里设默认，新建时自动套用</span></div></div> <div class="card"><h3>界面偏好</h3> <div class="card-sub">改完立即生效，存在账号里，换电脑也是这套</div> <div class="ds-row"><span>字号</span> <div class="seg"></div></div> <div class="ds-row"><span>表格</span> <div class="seg"></div></div> <!></div> <!> <div class="card"><h3>我的文件</h3> <div class="card-sub"> </div> <div class="me-files"></div> <div class="me-actions"><a class="btn sm" href="#/files">去文件库</a><span class="tiny">删除入口在文件库里</span></div></div> <div class="card me-wide"><h3>皮肤配色</h3> <div class="card-sub">点一下立即换色，已保存到账号，换电脑登录还是这套颜色</div> <div class="skin-grid"></div></div></div></div>`);
-var root_18 = from_html(`<button class="btn">取消</button> <button class="btn primary">保存</button>`, 1);
-var root_19 = from_html(`<div class="field"><label>显示名称</label> <input class="input" maxlength="40" placeholder="留空就显示用户名"/></div> <div class="field" style="margin-top:10px"><label>电话</label> <input class="input" maxlength="60" placeholder="方便同事联系，也是开单默认联系电话"/></div> <div class="tiny" style="margin-top:10px"> </div>`, 1);
-var root_20 = from_html(`<!> <!> <!>`, 1);
+import { P as Page_head } from "./page-head.js";
+import { C as Card } from "./card.js";
+import { I as Input } from "./input.js";
+import { L as Label } from "./label.js";
+import { S as Select } from "./select.js";
+import { D as Dialog } from "./dialog.js";
+import { S as Segmented } from "./segmented.js";
+import { E as Empty } from "./empty.js";
+var root = from_html(`<img class="size-full object-cover"/>`);
+var root_1 = from_html(`<p class="mt-1 text-[11.5px] text-muted-foreground">正在上传…</p>`);
+var root_2 = from_html(`<div class="flex items-center justify-between gap-3"><dt class="text-muted-foreground"> </dt> <dd class="truncate font-medium text-foreground"> </dd></div>`);
+var root_3 = from_html(`<p class="mt-3 rounded-lg bg-warning/10 px-3 py-2 text-[11.5px] leading-relaxed text-foreground/75">你现在是游客身份，数据只跟这台浏览器绑定；注册后头像、皮肤和这些设置都会跟账号走。</p>`);
+var root_4 = from_html(`<div class="flex flex-col items-center"><button type="button" class="group relative size-[92px] overflow-hidden rounded-full border border-border bg-primary/10 text-[30px] font-semibold text-primary"><!> <span class="absolute inset-x-0 bottom-0 bg-[#0b1220]/55 py-1 text-[10.5px] font-normal text-white opacity-0 transition-opacity group-hover:opacity-100">换头像</span></button> <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden=""/> <p class="mt-2 text-center text-[11px] leading-relaxed text-muted-foreground">点图片换头像 · 支持 JPG / PNG / WebP / GIF，自动裁成 512×512 方图</p> <!> <!> <div class="mt-3.5 text-center"><div class="text-[15px] font-semibold text-foreground"> </div> <div class="mt-0.5 text-[12px] text-muted-foreground"> </div></div> <dl class="mt-3.5 w-full space-y-2 border-t border-border pt-3.5 text-[12.5px]"></dl> <div class="mt-3.5 flex w-full flex-col gap-2"><!> <!></div> <!></div>`);
+var root_5 = from_html(`<div class="mt-1 text-[11.5px] tabular-nums text-muted-foreground"> </div>`);
+var root_6 = from_html(`<div class="rounded-lg border border-border bg-muted/40 px-3 py-2.5"><div class="text-[11.5px] text-muted-foreground"> </div> <div class="mt-1 text-[19px] font-semibold leading-none tabular-nums text-foreground"> </div> <!></div>`);
+var root_7 = from_html(`<div class="flex items-center justify-between py-2"><span class="text-muted-foreground">仓库待接收 / 处理中</span> <b> </b></div>`);
+var root_8 = from_html(`<div class="grid grid-cols-2 gap-2.5 lg:grid-cols-4"><!> <div class="rounded-lg border border-primary/25 bg-primary/6 px-3 py-2.5"><div class="text-[11.5px] text-muted-foreground">合同累计</div> <div class="mt-1 text-[17px] font-semibold leading-none tabular-nums text-primary"> </div></div></div> <div class="mt-3 divide-y divide-border/70 text-[12.5px]"><div class="flex items-center justify-between py-2"><span class="text-muted-foreground">报价还没转合同</span> <b> </b></div> <div class="flex items-center justify-between py-2"><span class="text-muted-foreground">合同还没送货</span> <b> </b></div> <div class="flex items-center justify-between py-2"><span class="text-muted-foreground">我的客户 / 货品</span> <b class="tabular-nums text-foreground"> </b></div> <!></div>`, 1);
+var root_9 = from_html(`<option> </option>`);
+var root_10 = from_html(`<option>不指定（用第一个公司抬头）</option> <!>`, 1);
+var root_11 = from_html(`<div class="grid grid-cols-1 gap-3 sm:grid-cols-2"><div><!> <!></div> <div><!> <!></div> <div><!> <!></div></div> <div class="mt-3 flex flex-wrap items-center gap-3"><!> <span class="text-[11.5px] text-muted-foreground">条款模板在开单页的条款面板里设默认，新建时自动套用</span></div>`, 1);
+var root_12 = from_html(`<div class="flex flex-wrap items-center gap-3"><span class="w-14 text-[12.5px] text-muted-foreground">登录后</span> <!></div>`);
+var root_13 = from_html(`<div class="space-y-3"><div class="flex flex-wrap items-center gap-3"><span class="w-14 text-[12.5px] text-muted-foreground">字号</span> <!></div> <div class="flex flex-wrap items-center gap-3"><span class="w-14 text-[12.5px] text-muted-foreground">表格</span> <!></div> <!></div>`);
+var root_14 = from_html(`<div class="grid grid-cols-1 gap-3 sm:grid-cols-2"><div><!> <!></div> <div><!> <!></div></div> <!>`, 1);
+var root_15 = from_html(`<div class="flex items-center justify-between gap-3 rounded-lg bg-muted/40 px-3 py-2 text-[12.5px]"><span class="min-w-0 flex-1 truncate text-foreground"> </span> <b class="shrink-0 tabular-nums text-muted-foreground"> </b></div>`);
+var root_16 = from_html(`<div class="rounded-lg bg-muted/40 px-3 py-2 text-[12.5px] text-muted-foreground">还没有上传过文件</div>`);
+var root_17 = from_html(`<div class="space-y-1.5"></div> <div class="mt-3 flex items-center gap-3"><!> <span class="text-[11.5px] text-muted-foreground">删除入口在文件库里</span></div>`, 1);
+var root_18 = from_html(`<span class="absolute right-2 top-2 text-[10.5px] font-medium text-primary">已使用</span>`);
+var root_19 = from_html(`<button type="button"><span class="flex items-center gap-1"><i class="block size-3.5 rounded-[3px]"></i> <i class="block size-3.5 rounded-[3px] opacity-60"></i> <i class="block size-3.5 rounded-[3px] opacity-30"></i></span> <b class="mt-1.5 block text-[12.5px] font-medium text-foreground"> </b> <em class="mt-0.5 block text-[11px] not-italic text-muted-foreground"> </em> <!></button>`);
+var root_20 = from_html(`<div class="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5"></div>`);
+var root_21 = from_html(`<div class="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-[300px_minmax(0,1fr)]"><!> <div class="grid min-w-0 gap-3.5"><!> <!> <!> <!> <!> <!></div></div>`);
+var root_22 = from_html(`<!> <!>`, 1);
+var root_23 = from_html(`<div class="space-y-3"><div><!> <!></div> <div><!> <!></div> <p class="text-[11.5px] text-muted-foreground"> </p></div>`);
+var root_24 = from_html(`<div class="ui-v2"><!> <!> <!></div>`);
 function Profile($$anchor, $$props) {
   push($$props, true);
   let ctx = prop($$props, "ctx", 7);
@@ -273,370 +277,730 @@ function Profile($$anchor, $$props) {
       ctx().toast("皮肤已在本机生效，但没保存到账号：" + err.message, true);
     }
   }
-  var fragment = root_20();
-  var node = first_child(fragment);
-  PageHead(node, { title: "个人中心", desc: "头像、默认值和界面偏好都是你自己的，别人登录看到的是他们自己的设置" });
+  const fieldCls = "space-y-1.5";
+  var div = root_24();
+  var node = child(div);
+  Page_head(node, { title: "个人中心", desc: "头像、默认值和界面偏好都是你自己的，别人登录看到的是他们自己的设置" });
   var node_1 = sibling(node, 2);
   {
     var consequent = ($$anchor2) => {
-      var div = root();
-      append($$anchor2, div);
+      Card($$anchor2, {
+        children: ($$anchor3, $$slotProps) => {
+          Empty($$anchor3, { title: "正在加载…" });
+        },
+        $$slots: { default: true }
+      });
     };
     var alternate_3 = ($$anchor2) => {
-      var div_1 = root_17();
-      var div_2 = child(div_1);
-      var button = child(div_2);
-      let classes;
-      var node_2 = child(button);
-      {
-        var consequent_1 = ($$anchor3) => {
-          var img_1 = root_1();
-          template_effect(
-            ($0) => {
-              set_attribute(img_1, "src", $0);
-              set_attribute(img_1, "alt", get(u).name || get(u).username || "头像");
-            },
-            [() => ctx().avatarUrl(get(u).id, get(u).avatar)]
-          );
-          append($$anchor3, img_1);
-        };
-        var alternate = ($$anchor3) => {
-          var text$1 = text();
-          template_effect(($0) => set_text(text$1, $0), [() => initial()]);
-          append($$anchor3, text$1);
-        };
-        if_block(node_2, ($$render) => {
-          if (get(u).avatar) $$render(consequent_1);
-          else $$render(alternate, -1);
-        });
-      }
-      var input_1 = sibling(button, 2);
-      bind_this(input_1, ($$value) => set(avaInput, $$value), () => get(avaInput));
-      var node_3 = sibling(input_1, 4);
-      {
-        var consequent_2 = ($$anchor3) => {
-          var button_1 = root_2();
-          delegated("click", button_1, delAva);
-          append($$anchor3, button_1);
-        };
-        if_block(node_3, ($$render) => {
-          if (get(u).avatar) $$render(consequent_2);
-        });
-      }
-      var node_4 = sibling(node_3, 2);
-      {
-        var consequent_3 = ($$anchor3) => {
-          var div_3 = root_3();
-          append($$anchor3, div_3);
-        };
-        if_block(node_4, ($$render) => {
-          if (get(busyAva)) $$render(consequent_3);
-        });
-      }
-      var div_4 = sibling(node_4, 2);
-      var b_1 = child(div_4);
-      var text_1 = only_child(b_1, true);
-      var span = sibling(b_1, 2);
-      var text_2 = only_child(span);
-      var div_5 = sibling(div_4, 2);
-      var div_6 = child(div_5);
-      var b_2 = sibling(child(div_6));
-      var text_3 = only_child(b_2, true);
-      var div_7 = sibling(div_6, 2);
-      var b_3 = sibling(child(div_7));
-      var text_4 = only_child(b_3, true);
-      var div_8 = sibling(div_7, 2);
-      var b_4 = sibling(child(div_8));
-      var text_5 = only_child(b_4, true);
-      var div_9 = sibling(div_5, 2);
-      var button_2 = child(div_9);
-      var node_5 = sibling(button_2, 2);
-      {
-        var consequent_4 = ($$anchor3) => {
-          var a = root_4();
-          append($$anchor3, a);
-        };
-        var alternate_1 = ($$anchor3) => {
-          var button_3 = root_5();
-          delegated("click", button_3, () => ctx().logout());
-          append($$anchor3, button_3);
-        };
-        if_block(node_5, ($$render) => {
-          if (get(isGuest)) $$render(consequent_4);
-          else $$render(alternate_1, -1);
-        });
-      }
-      var node_6 = sibling(div_9, 2);
-      {
-        var consequent_5 = ($$anchor3) => {
-          var div_10 = root_6();
-          append($$anchor3, div_10);
-        };
-        if_block(node_6, ($$render) => {
-          if (get(isGuest)) $$render(consequent_5);
-        });
-      }
-      var div_11 = sibling(div_2, 2);
-      var div_12 = child(div_11);
-      var div_13 = sibling(child(div_12), 2);
-      var text_6 = only_child(div_13);
-      var node_7 = sibling(div_13, 2);
-      {
-        var consequent_7 = ($$anchor3) => {
-          var fragment_2 = root_8();
-          var div_14 = first_child(fragment_2);
-          var div_15 = child(div_14);
-          var b_5 = sibling(child(div_15));
-          var text_7 = child(b_5);
-          var em = sibling(b_5);
-          var text_8 = only_child(em, true);
-          var div_16 = sibling(div_15, 2);
-          var b_6 = sibling(child(div_16));
-          var text_9 = child(b_6);
-          var em_1 = sibling(b_6);
-          var text_10 = only_child(em_1, true);
-          var div_17 = sibling(div_16, 2);
-          var b_7 = sibling(child(div_17));
-          var text_11 = child(b_7);
-          var div_18 = sibling(div_17, 2);
-          var b_8 = sibling(child(div_18));
-          var text_12 = only_child(b_8);
-          var div_19 = sibling(div_14, 2);
-          var div_20 = child(div_19);
-          var b_9 = sibling(child(div_20));
-          let classes_1;
-          var text_13 = only_child(b_9);
-          var div_21 = sibling(div_20, 2);
-          var b_10 = sibling(child(div_21));
-          let classes_2;
-          var text_14 = only_child(b_10);
-          var div_22 = sibling(div_21, 2);
-          var b_11 = sibling(child(div_22));
-          var text_15 = only_child(b_11);
-          var node_8 = sibling(div_22, 2);
+      var div_1 = root_21();
+      var node_2 = child(div_1);
+      Card(node_2, {
+        children: ($$anchor3, $$slotProps) => {
+          var div_2 = root_4();
+          var button = child(div_2);
+          var node_3 = child(button);
           {
-            var consequent_6 = ($$anchor4) => {
-              var div_23 = root_7();
-              var b_12 = sibling(child(div_23));
-              let classes_3;
-              var text_16 = only_child(b_12);
-              template_effect(() => {
-                classes_3 = set_class(b_12, 1, "", null, classes_3, { warn: !!get(wh).pending });
-                set_text(text_16, `${get(wh).pending ?? ""} / ${get(wh).received ?? ""}`);
-              });
-              append($$anchor4, div_23);
+            var consequent_1 = ($$anchor4) => {
+              var img_1 = root();
+              template_effect(
+                ($0) => {
+                  set_attribute(img_1, "src", $0);
+                  set_attribute(img_1, "alt", get(u).name || get(u).username || "头像");
+                },
+                [() => ctx().avatarUrl(get(u).id, get(u).avatar)]
+              );
+              append($$anchor4, img_1);
             };
-            if_block(node_8, ($$render) => {
-              if (get(wh)) $$render(consequent_6);
+            var alternate = ($$anchor4) => {
+              var text$1 = text();
+              template_effect(($0) => set_text(text$1, $0), [() => initial()]);
+              append($$anchor4, text$1);
+            };
+            if_block(node_3, ($$render) => {
+              if (get(u).avatar) $$render(consequent_1);
+              else $$render(alternate, -1);
             });
           }
-          template_effect(
-            ($0, $1, $2) => {
-              set_text(text_7, get(m).quote.count);
-              set_text(text_8, $0);
-              set_text(text_9, get(m).contract.count);
-              set_text(text_10, $1);
-              set_text(text_11, get(m).delivery.count);
-              set_text(text_12, `¥ ${$2 ?? ""}`);
-              classes_1 = set_class(b_9, 1, "", null, classes_1, { warn: !!get(follow).quote_no_contract });
-              set_text(text_13, `${get(follow).quote_no_contract ?? ""} 张`);
-              classes_2 = set_class(b_10, 1, "", null, classes_2, { warn: !!get(follow).contract_no_delivery });
-              set_text(text_14, `${get(follow).contract_no_delivery ?? ""} 张`);
-              set_text(text_15, `${get(stats).customers ?? ""} / ${get(stats).products ?? ""}`);
-            },
-            [
-              () => get(m).quote.amount ? "¥ " + ctx().fmt(get(m).quote.amount) : "¥ 0",
-              () => get(m).contract.amount ? "¥ " + ctx().fmt(get(m).contract.amount) : "¥ 0",
-              () => ctx().fmt(get(stats).contract_total || 0)
-            ]
-          );
-          append($$anchor3, fragment_2);
-        };
-        var alternate_2 = ($$anchor3) => {
-          var div_24 = root_9();
-          append($$anchor3, div_24);
-        };
-        if_block(node_7, ($$render) => {
-          if (get(stats)) $$render(consequent_7);
-          else $$render(alternate_2, -1);
-        });
-      }
-      var div_25 = sibling(div_12, 2);
-      var div_26 = sibling(child(div_25), 4);
-      var div_27 = child(div_26);
-      var select = sibling(child(div_27), 2);
-      var option = child(select);
-      option.value = option.__value = "0";
-      var node_9 = sibling(option);
-      each(node_9, 17, () => get(companies), (c) => c.id, ($$anchor3, c) => {
-        var option_1 = root_10();
-        var text_17 = only_child(option_1, true);
-        var option_1_value = {};
-        template_effect(
-          ($0) => {
-            set_text(text_17, get(c).short_name || get(c).name);
-            if (option_1_value !== (option_1_value = $0)) {
-              option_1.value = (option_1.__value = option_1_value) ?? "";
-            }
-          },
-          [() => String(get(c).id)]
-        );
-        append($$anchor3, option_1);
-      });
-      init_select(select);
-      var div_28 = sibling(div_27, 2);
-      var input_2 = sibling(child(div_28), 2);
-      var div_29 = sibling(div_28, 2);
-      var input_3 = sibling(child(div_29), 2);
-      var div_30 = sibling(div_26, 2);
-      var button_4 = child(div_30);
-      var div_31 = sibling(div_25, 2);
-      var div_32 = sibling(child(div_31), 4);
-      var div_33 = sibling(child(div_32), 2);
-      each(div_33, 21, () => ctx().uiFonts, (it) => it.key, ($$anchor3, it) => {
-        var button_5 = root_11();
-        let classes_4;
-        var text_18 = only_child(button_5, true);
-        template_effect(() => {
-          classes_4 = set_class(button_5, 1, "seg-btn", null, classes_4, { on: get(it).key === (get(u).ui_font || "normal") });
-          set_attribute(button_5, "title", get(it).desc);
-          set_text(text_18, get(it).label);
-        });
-        delegated("click", button_5, () => pickSeg("font", get(it).key, get(u).ui_font || "normal"));
-        append($$anchor3, button_5);
-      });
-      var div_34 = sibling(div_32, 2);
-      var div_35 = sibling(child(div_34), 2);
-      each(div_35, 21, () => ctx().uiDensities, (it) => it.key, ($$anchor3, it) => {
-        var button_6 = root_11();
-        let classes_5;
-        var text_19 = only_child(button_6, true);
-        template_effect(() => {
-          classes_5 = set_class(button_6, 1, "seg-btn", null, classes_5, { on: get(it).key === (get(u).ui_density || "normal") });
-          set_attribute(button_6, "title", get(it).desc);
-          set_text(text_19, get(it).label);
-        });
-        delegated("click", button_6, () => pickSeg("density", get(it).key, get(u).ui_density || "normal"));
-        append($$anchor3, button_6);
-      });
-      var node_10 = sibling(div_34, 2);
-      {
-        var consequent_8 = ($$anchor3) => {
-          var div_36 = root_12();
-          var select_1 = sibling(child(div_36), 2);
-          each(select_1, 21, () => ctx().uiLandings, (l) => l.key, ($$anchor4, l) => {
-            var option_2 = root_10();
-            var text_20 = only_child(option_2, true);
-            var option_2_value = {};
-            template_effect(() => {
-              set_text(text_20, get(l).label);
-              if (option_2_value !== (option_2_value = get(l).key)) {
-                option_2.value = (option_2.__value = option_2_value) ?? "";
-              }
+          next(2);
+          reset(button);
+          var input_1 = sibling(button, 2);
+          bind_this(input_1, ($$value) => set(avaInput, $$value), () => get(avaInput));
+          var node_4 = sibling(input_1, 4);
+          {
+            var consequent_2 = ($$anchor4) => {
+              Button($$anchor4, {
+                variant: "ghost",
+                size: "xs",
+                class: "mt-1 text-destructive hover:bg-destructive/10 hover:text-destructive",
+                onclick: delAva,
+                children: ($$anchor5, $$slotProps2) => {
+                  next();
+                  var text_1 = text("移除头像");
+                  append($$anchor5, text_1);
+                },
+                $$slots: { default: true }
+              });
+            };
+            if_block(node_4, ($$render) => {
+              if (get(u).avatar) $$render(consequent_2);
             });
-            append($$anchor4, option_2);
+          }
+          var node_5 = sibling(node_4, 2);
+          {
+            var consequent_3 = ($$anchor4) => {
+              var p = root_1();
+              append($$anchor4, p);
+            };
+            if_block(node_5, ($$render) => {
+              if (get(busyAva)) $$render(consequent_3);
+            });
+          }
+          var div_3 = sibling(node_5, 2);
+          var div_4 = child(div_3);
+          var text_2 = only_child(div_4, true);
+          var div_5 = sibling(div_4, 2);
+          var text_3 = only_child(div_5);
+          reset(div_3);
+          var dl = sibling(div_3, 2);
+          each(
+            dl,
+            21,
+            () => [
+              ["用户名", get(u).username || "—"],
+              ["身份", ctx().roleLabel(get(u).role)],
+              ["电话", get(u).phone || "—"]
+            ],
+            ([k, v]) => k,
+            ($$anchor4, $$item) => {
+              var $$array = user_derived(() => to_array(get($$item), 2));
+              let k = () => get($$array)[0];
+              let v = () => get($$array)[1];
+              var div_6 = root_2();
+              var dt = child(div_6);
+              var text_4 = only_child(dt, true);
+              var dd = sibling(dt, 2);
+              var text_5 = only_child(dd, true);
+              reset(div_6);
+              template_effect(
+                ($0) => {
+                  set_text(text_4, k());
+                  set_attribute(dd, "title", $0);
+                  set_text(text_5, v());
+                },
+                [() => String(v())]
+              );
+              append($$anchor4, div_6);
+            }
+          );
+          reset(dl);
+          var div_7 = sibling(dl, 2);
+          var node_6 = child(div_7);
+          Button(node_6, {
+            variant: "outline",
+            size: "sm",
+            onclick: openEditMe,
+            children: ($$anchor4, $$slotProps2) => {
+              next();
+              var text_6 = text("编辑我的资料");
+              append($$anchor4, text_6);
+            },
+            $$slots: { default: true }
           });
-          init_select(select_1);
-          delegated("change", select_1, changeLanding);
-          bind_select_value(select_1, () => get(landing), ($$value) => set(landing, $$value));
-          append($$anchor3, div_36);
-        };
-        if_block(node_10, ($$render) => {
-          if (!get(isWarehouse)) $$render(consequent_8);
-        });
-      }
-      var node_11 = sibling(div_31, 2);
-      {
-        var consequent_9 = ($$anchor3) => {
-          var div_37 = root_13();
-          var div_38 = sibling(child(div_37), 4);
-          var input_4 = sibling(child(div_38));
-          var div_39 = sibling(div_38, 2);
-          var input_5 = sibling(child(div_39));
-          var button_7 = sibling(div_39, 2);
-          bind_value(input_4, () => get(pwdOld), ($$value) => set(pwdOld, $$value));
-          bind_value(input_5, () => get(pwdNew), ($$value) => set(pwdNew, $$value));
-          delegated("click", button_7, savePwd);
-          append($$anchor3, div_37);
-        };
-        if_block(node_11, ($$render) => {
-          if (get(needPwd)) $$render(consequent_9);
-        });
-      }
-      var div_40 = sibling(node_11, 2);
-      var div_41 = sibling(child(div_40), 2);
-      var text_21 = only_child(div_41);
-      var div_42 = sibling(div_41, 2);
-      each(
-        div_42,
-        21,
-        () => get(f).biggest || [],
-        index,
-        ($$anchor3, x) => {
-          var div_43 = root_14();
-          var span_1 = child(div_43);
-          var text_22 = only_child(span_1, true);
-          var b_13 = sibling(span_1);
-          var text_23 = only_child(b_13, true);
+          var node_7 = sibling(node_6, 2);
+          {
+            var consequent_4 = ($$anchor4) => {
+              Button($$anchor4, {
+                href: "#/login",
+                children: ($$anchor5, $$slotProps2) => {
+                  next();
+                  var text_7 = text("注册账号，保存这些数据");
+                  append($$anchor5, text_7);
+                },
+                $$slots: { default: true }
+              });
+            };
+            var alternate_1 = ($$anchor4) => {
+              Button($$anchor4, {
+                variant: "ghost",
+                size: "sm",
+                onclick: () => ctx().logout(),
+                children: ($$anchor5, $$slotProps2) => {
+                  next();
+                  var text_8 = text("退出登录");
+                  append($$anchor5, text_8);
+                },
+                $$slots: { default: true }
+              });
+            };
+            if_block(node_7, ($$render) => {
+              if (get(isGuest)) $$render(consequent_4);
+              else $$render(alternate_1, -1);
+            });
+          }
+          reset(div_7);
+          var node_8 = sibling(div_7, 2);
+          {
+            var consequent_5 = ($$anchor4) => {
+              var p_1 = root_3();
+              append($$anchor4, p_1);
+            };
+            if_block(node_8, ($$render) => {
+              if (get(isGuest)) $$render(consequent_5);
+            });
+          }
+          reset(div_2);
           template_effect(
             ($0) => {
-              set_attribute(span_1, "title", get(x).name);
-              set_text(text_22, get(x).name);
-              set_text(text_23, $0);
+              set_attribute(button, "title", get(u).avatar ? "点击更换头像" : "点击上传头像");
+              set_text(text_2, get(u).name || get(u).username || "");
+              set_text(text_3, `${$0 ?? ""}${get(isGuest) ? " · 临时身份" : ""}`);
             },
-            [() => fmtSize(get(x).size)]
+            [() => ctx().roleLabel(get(u).role)]
           );
-          append($$anchor3, div_43);
+          delegated("click", button, pickAva);
+          delegated("change", input_1, onAva);
+          append($$anchor3, div_2);
         },
-        ($$anchor3) => {
-          var div_44 = root_15();
-          append($$anchor3, div_44);
-        }
-      );
-      var div_45 = sibling(div_40, 2);
-      var div_46 = sibling(child(div_45), 4);
-      each(div_46, 21, () => get(skins), (s) => s.key, ($$anchor3, s) => {
-        var button_8 = root_16();
-        let classes_6;
-        var b_14 = sibling(child(button_8), 2);
-        var text_24 = only_child(b_14, true);
-        var em_2 = sibling(b_14, 2);
-        var text_25 = only_child(em_2, true);
-        template_effect(() => {
-          classes_6 = set_class(button_8, 1, "skin-card", null, classes_6, { on: get(s).key === get(cur) });
-          set_style(button_8, `--dot:${get(s).dot ?? ""}`);
-          set_text(text_24, get(s).label);
-          set_text(text_25, get(s).desc);
-        });
-        delegated("click", button_8, () => pickSkin(get(s).key));
-        append($$anchor3, button_8);
+        $$slots: { default: true }
       });
-      template_effect(
-        ($0, $1, $2) => {
-          classes = set_class(button, 1, "profile-ava", null, classes, { "has-img": !!get(u).avatar });
-          set_attribute(button, "title", get(u).avatar ? "点击更换头像" : "点击上传头像");
-          set_text(text_1, get(u).name || get(u).username || "");
-          set_text(text_2, `${$0 ?? ""}${get(isGuest) ? " · 临时身份" : ""}`);
-          set_text(text_3, get(u).username || "—");
-          set_text(text_4, $1);
-          set_text(text_5, get(u).phone || "—");
-          set_text(text_6, `${(get(stats) ? get(stats).month : "") ?? ""} · 只算我名下的单，已取消的不计入金额`);
-          button_4.disabled = get(savingPrefs);
-          set_text(text_21, `${get(f).count ?? ""} 个文件 · 共 ${$2 ?? ""}`);
+      var div_8 = sibling(node_2, 2);
+      var node_9 = child(div_8);
+      {
+        let $0 = user_derived(() => `${get(stats) ? get(stats).month : ""} · 只算我名下的单，已取消的不计入金额`);
+        Card(node_9, {
+          title: "我这个月",
+          get desc() {
+            return get($0);
+          },
+          children: ($$anchor3, $$slotProps) => {
+            var fragment_6 = comment();
+            var node_10 = first_child(fragment_6);
+            {
+              var consequent_8 = ($$anchor4) => {
+                var fragment_7 = root_8();
+                var div_9 = first_child(fragment_7);
+                var node_11 = child(div_9);
+                each(
+                  node_11,
+                  17,
+                  () => [
+                    [
+                      "报价单",
+                      `${get(m).quote.count} 张`,
+                      get(m).quote.amount ? "¥ " + ctx().fmt(get(m).quote.amount) : "¥ 0"
+                    ],
+                    [
+                      "销售合同",
+                      `${get(m).contract.count} 张`,
+                      get(m).contract.amount ? "¥ " + ctx().fmt(get(m).contract.amount) : "¥ 0"
+                    ],
+                    ["送货单", `${get(m).delivery.count} 张`, ""]
+                  ],
+                  ([k, v, s]) => k,
+                  ($$anchor5, $$item) => {
+                    var $$array_1 = user_derived(() => to_array(get($$item), 3));
+                    let k = () => get($$array_1)[0];
+                    let v = () => get($$array_1)[1];
+                    let s = () => get($$array_1)[2];
+                    var div_10 = root_6();
+                    var div_11 = child(div_10);
+                    var text_9 = only_child(div_11, true);
+                    var div_12 = sibling(div_11, 2);
+                    var text_10 = only_child(div_12, true);
+                    var node_12 = sibling(div_12, 2);
+                    {
+                      var consequent_6 = ($$anchor6) => {
+                        var div_13 = root_5();
+                        var text_11 = only_child(div_13, true);
+                        template_effect(() => set_text(text_11, s()));
+                        append($$anchor6, div_13);
+                      };
+                      if_block(node_12, ($$render) => {
+                        if (s()) $$render(consequent_6);
+                      });
+                    }
+                    reset(div_10);
+                    template_effect(() => {
+                      set_text(text_9, k());
+                      set_text(text_10, v());
+                    });
+                    append($$anchor5, div_10);
+                  }
+                );
+                var div_14 = sibling(node_11, 2);
+                var div_15 = sibling(child(div_14), 2);
+                var text_12 = only_child(div_15);
+                reset(div_14);
+                reset(div_9);
+                var div_16 = sibling(div_9, 2);
+                var div_17 = child(div_16);
+                var b_1 = sibling(child(div_17), 2);
+                var text_13 = only_child(b_1);
+                reset(div_17);
+                var div_18 = sibling(div_17, 2);
+                var b_2 = sibling(child(div_18), 2);
+                var text_14 = only_child(b_2);
+                reset(div_18);
+                var div_19 = sibling(div_18, 2);
+                var b_3 = sibling(child(div_19), 2);
+                var text_15 = only_child(b_3);
+                reset(div_19);
+                var node_13 = sibling(div_19, 2);
+                {
+                  var consequent_7 = ($$anchor5) => {
+                    var div_20 = root_7();
+                    var b_4 = sibling(child(div_20), 2);
+                    var text_16 = only_child(b_4);
+                    reset(div_20);
+                    template_effect(
+                      ($02) => {
+                        set_class(b_4, 1, $02);
+                        set_text(text_16, `${get(wh).pending ?? ""} / ${get(wh).received ?? ""}`);
+                      },
+                      [
+                        () => clsx(cn("tabular-nums", get(wh).pending ? "text-warning" : "text-foreground"))
+                      ]
+                    );
+                    append($$anchor5, div_20);
+                  };
+                  if_block(node_13, ($$render) => {
+                    if (get(wh)) $$render(consequent_7);
+                  });
+                }
+                reset(div_16);
+                template_effect(
+                  ($02, $1, $2) => {
+                    set_text(text_12, `¥ ${$02 ?? ""}`);
+                    set_class(b_1, 1, $1);
+                    set_text(text_13, `${get(follow).quote_no_contract ?? ""} 张`);
+                    set_class(b_2, 1, $2);
+                    set_text(text_14, `${get(follow).contract_no_delivery ?? ""} 张`);
+                    set_text(text_15, `${get(stats).customers ?? ""} / ${get(stats).products ?? ""}`);
+                  },
+                  [
+                    () => ctx().fmt(get(stats).contract_total || 0),
+                    () => clsx(cn("tabular-nums", get(follow).quote_no_contract ? "text-warning" : "text-foreground")),
+                    () => clsx(cn("tabular-nums", get(follow).contract_no_delivery ? "text-warning" : "text-foreground"))
+                  ]
+                );
+                append($$anchor4, fragment_7);
+              };
+              var alternate_2 = ($$anchor4) => {
+                Empty($$anchor4, { title: "统计数据读取失败", desc: "稍后刷新页面再试" });
+              };
+              if_block(node_10, ($$render) => {
+                if (get(stats)) $$render(consequent_8);
+                else $$render(alternate_2, -1);
+              });
+            }
+            append($$anchor3, fragment_6);
+          },
+          $$slots: { default: true }
+        });
+      }
+      var node_14 = sibling(node_9, 2);
+      Card(node_14, {
+        title: "开单默认值",
+        desc: "新建单据时自动带出，省得每张单都重选一遍",
+        children: ($$anchor3, $$slotProps) => {
+          var fragment_9 = root_11();
+          var div_21 = first_child(fragment_9);
+          var div_22 = child(div_21);
+          set_class(div_22, 1, clsx(fieldCls));
+          var node_15 = child(div_22);
+          Label(node_15, {
+            for: "pf-company",
+            children: ($$anchor4, $$slotProps2) => {
+              next();
+              var text_17 = text("默认公司抬头");
+              append($$anchor4, text_17);
+            },
+            $$slots: { default: true }
+          });
+          var node_16 = sibling(node_15, 2);
+          Select(node_16, {
+            id: "pf-company",
+            get value() {
+              return get(defCompany);
+            },
+            set value($$value) {
+              set(defCompany, $$value, true);
+            },
+            children: ($$anchor4, $$slotProps2) => {
+              var fragment_10 = root_10();
+              var option = first_child(fragment_10);
+              option.value = option.__value = "0";
+              var node_17 = sibling(option, 2);
+              each(node_17, 17, () => get(companies), (c) => c.id, ($$anchor5, c) => {
+                var option_1 = root_9();
+                var text_18 = only_child(option_1, true);
+                var option_1_value = {};
+                template_effect(
+                  ($0) => {
+                    set_text(text_18, get(c).short_name || get(c).name);
+                    if (option_1_value !== (option_1_value = $0)) {
+                      option_1.value = (option_1.__value = option_1_value) ?? "";
+                    }
+                  },
+                  [() => String(get(c).id)]
+                );
+                append($$anchor5, option_1);
+              });
+              append($$anchor4, fragment_10);
+            },
+            $$slots: { default: true }
+          });
+          reset(div_22);
+          var div_23 = sibling(div_22, 2);
+          set_class(div_23, 1, clsx(fieldCls));
+          var node_18 = child(div_23);
+          Label(node_18, {
+            for: "pf-agent",
+            children: ($$anchor4, $$slotProps2) => {
+              next();
+              var text_19 = text("默认经办人");
+              append($$anchor4, text_19);
+            },
+            $$slots: { default: true }
+          });
+          var node_19 = sibling(node_18, 2);
+          Input(node_19, {
+            id: "pf-agent",
+            maxlength: "40",
+            placeholder: "如 李楠，送货单经办人自动填这个",
+            get value() {
+              return get(defAgent);
+            },
+            set value($$value) {
+              set(defAgent, $$value, true);
+            }
+          });
+          reset(div_23);
+          var div_24 = sibling(div_23, 2);
+          var node_20 = child(div_24);
+          Label(node_20, {
+            for: "pf-addr",
+            children: ($$anchor4, $$slotProps2) => {
+              next();
+              var text_20 = text("常用收货地址");
+              append($$anchor4, text_20);
+            },
+            $$slots: { default: true }
+          });
+          var node_21 = sibling(node_20, 2);
+          Input(node_21, {
+            id: "pf-addr",
+            maxlength: "120",
+            placeholder: "新建合同时先垫在乙方地址，选了客户档案会自动换成客户自己的",
+            get value() {
+              return get(defAddr);
+            },
+            set value($$value) {
+              set(defAddr, $$value, true);
+            }
+          });
+          reset(div_24);
+          reset(div_21);
+          var div_25 = sibling(div_21, 2);
+          var node_22 = child(div_25);
+          Button(node_22, {
+            size: "sm",
+            get disabled() {
+              return get(savingPrefs);
+            },
+            onclick: saveDocPrefs,
+            children: ($$anchor4, $$slotProps2) => {
+              next();
+              var text_21 = text();
+              template_effect(() => set_text(text_21, get(savingPrefs) ? "保存中…" : "保存默认值"));
+              append($$anchor4, text_21);
+            },
+            $$slots: { default: true }
+          });
+          next(2);
+          reset(div_25);
+          template_effect(($0) => set_class(div_24, 1, $0), [() => clsx(cn(fieldCls, "sm:col-span-2"))]);
+          append($$anchor3, fragment_9);
         },
-        [
-          () => ctx().roleLabel(get(u).role),
-          () => ctx().roleLabel(get(u).role),
-          () => fmtSize(get(f).size)
-        ]
-      );
-      delegated("click", button, pickAva);
-      delegated("change", input_1, onAva);
-      delegated("click", button_2, openEditMe);
-      bind_select_value(select, () => get(defCompany), ($$value) => set(defCompany, $$value));
-      bind_value(input_2, () => get(defAgent), ($$value) => set(defAgent, $$value));
-      bind_value(input_3, () => get(defAddr), ($$value) => set(defAddr, $$value));
-      delegated("click", button_4, saveDocPrefs);
+        $$slots: { default: true }
+      });
+      var node_23 = sibling(node_14, 2);
+      Card(node_23, {
+        title: "界面偏好",
+        desc: "改完立即生效，存在账号里，换电脑也是这套",
+        children: ($$anchor3, $$slotProps) => {
+          var div_26 = root_13();
+          var div_27 = child(div_26);
+          var node_24 = sibling(child(div_27), 2);
+          {
+            let $0 = user_derived(() => get(u).ui_font || "normal");
+            let $1 = user_derived(() => ctx().uiFonts.map((it) => ({ value: it.key, label: it.label })));
+            Segmented(node_24, {
+              size: "sm",
+              get value() {
+                return get($0);
+              },
+              get options() {
+                return get($1);
+              },
+              onchange: (v) => pickSeg("font", v, get(u).ui_font || "normal")
+            });
+          }
+          reset(div_27);
+          var div_28 = sibling(div_27, 2);
+          var node_25 = sibling(child(div_28), 2);
+          {
+            let $0 = user_derived(() => get(u).ui_density || "normal");
+            let $1 = user_derived(() => ctx().uiDensities.map((it) => ({ value: it.key, label: it.label })));
+            Segmented(node_25, {
+              size: "sm",
+              get value() {
+                return get($0);
+              },
+              get options() {
+                return get($1);
+              },
+              onchange: (v) => pickSeg("density", v, get(u).ui_density || "normal")
+            });
+          }
+          reset(div_28);
+          var node_26 = sibling(div_28, 2);
+          {
+            var consequent_9 = ($$anchor4) => {
+              var div_29 = root_12();
+              var node_27 = sibling(child(div_29), 2);
+              Select(node_27, {
+                class: "w-[220px]",
+                onchange: changeLanding,
+                get value() {
+                  return get(landing);
+                },
+                set value($$value) {
+                  set(landing, $$value, true);
+                },
+                children: ($$anchor5, $$slotProps2) => {
+                  var fragment_12 = comment();
+                  var node_28 = first_child(fragment_12);
+                  each(node_28, 17, () => ctx().uiLandings, (l) => l.key, ($$anchor6, l) => {
+                    var option_2 = root_9();
+                    var text_22 = only_child(option_2, true);
+                    var option_2_value = {};
+                    template_effect(() => {
+                      set_text(text_22, get(l).label);
+                      if (option_2_value !== (option_2_value = get(l).key)) {
+                        option_2.value = (option_2.__value = option_2_value) ?? "";
+                      }
+                    });
+                    append($$anchor6, option_2);
+                  });
+                  append($$anchor5, fragment_12);
+                },
+                $$slots: { default: true }
+              });
+              reset(div_29);
+              append($$anchor4, div_29);
+            };
+            if_block(node_26, ($$render) => {
+              if (!get(isWarehouse)) $$render(consequent_9);
+            });
+          }
+          reset(div_26);
+          append($$anchor3, div_26);
+        },
+        $$slots: { default: true }
+      });
+      var node_29 = sibling(node_23, 2);
+      {
+        var consequent_10 = ($$anchor3) => {
+          Card($$anchor3, {
+            title: "登录密码",
+            desc: "改完下次登录就用新密码",
+            children: ($$anchor4, $$slotProps) => {
+              var fragment_14 = root_14();
+              var div_30 = first_child(fragment_14);
+              var div_31 = child(div_30);
+              set_class(div_31, 1, clsx(fieldCls));
+              var node_30 = child(div_31);
+              Label(node_30, {
+                for: "pw-old",
+                children: ($$anchor5, $$slotProps2) => {
+                  next();
+                  var text_23 = text("原密码");
+                  append($$anchor5, text_23);
+                },
+                $$slots: { default: true }
+              });
+              var node_31 = sibling(node_30, 2);
+              Input(node_31, {
+                id: "pw-old",
+                type: "password",
+                autocomplete: "current-password",
+                get value() {
+                  return get(pwdOld);
+                },
+                set value($$value) {
+                  set(pwdOld, $$value, true);
+                }
+              });
+              reset(div_31);
+              var div_32 = sibling(div_31, 2);
+              set_class(div_32, 1, clsx(fieldCls));
+              var node_32 = child(div_32);
+              Label(node_32, {
+                for: "pw-new",
+                children: ($$anchor5, $$slotProps2) => {
+                  next();
+                  var text_24 = text("新密码");
+                  append($$anchor5, text_24);
+                },
+                $$slots: { default: true }
+              });
+              var node_33 = sibling(node_32, 2);
+              Input(node_33, {
+                id: "pw-new",
+                type: "password",
+                autocomplete: "new-password",
+                placeholder: "至少 4 位",
+                get value() {
+                  return get(pwdNew);
+                },
+                set value($$value) {
+                  set(pwdNew, $$value, true);
+                }
+              });
+              reset(div_32);
+              reset(div_30);
+              var node_34 = sibling(div_30, 2);
+              Button(node_34, {
+                size: "sm",
+                class: "mt-3",
+                onclick: savePwd,
+                children: ($$anchor5, $$slotProps2) => {
+                  next();
+                  var text_25 = text("保存密码");
+                  append($$anchor5, text_25);
+                },
+                $$slots: { default: true }
+              });
+              append($$anchor4, fragment_14);
+            },
+            $$slots: { default: true }
+          });
+        };
+        if_block(node_29, ($$render) => {
+          if (get(needPwd)) $$render(consequent_10);
+        });
+      }
+      var node_35 = sibling(node_29, 2);
+      {
+        let $0 = user_derived(() => `${get(f).count} 个文件 · 共 ${fmtSize(get(f).size)}`);
+        Card(node_35, {
+          title: "我的文件",
+          get desc() {
+            return get($0);
+          },
+          children: ($$anchor3, $$slotProps) => {
+            var fragment_15 = root_17();
+            var div_33 = first_child(fragment_15);
+            each(
+              div_33,
+              21,
+              () => get(f).biggest || [],
+              index,
+              ($$anchor4, x) => {
+                var div_34 = root_15();
+                var span = child(div_34);
+                var text_26 = only_child(span, true);
+                var b_5 = sibling(span, 2);
+                var text_27 = only_child(b_5, true);
+                reset(div_34);
+                template_effect(
+                  ($02) => {
+                    set_attribute(span, "title", get(x).name);
+                    set_text(text_26, get(x).name);
+                    set_text(text_27, $02);
+                  },
+                  [() => fmtSize(get(x).size)]
+                );
+                append($$anchor4, div_34);
+              },
+              ($$anchor4) => {
+                var div_35 = root_16();
+                append($$anchor4, div_35);
+              }
+            );
+            reset(div_33);
+            var div_36 = sibling(div_33, 2);
+            var node_36 = child(div_36);
+            Button(node_36, {
+              variant: "outline",
+              size: "sm",
+              href: "#/files",
+              children: ($$anchor4, $$slotProps2) => {
+                next();
+                var text_28 = text("去文件库");
+                append($$anchor4, text_28);
+              },
+              $$slots: { default: true }
+            });
+            next(2);
+            reset(div_36);
+            append($$anchor3, fragment_15);
+          },
+          $$slots: { default: true }
+        });
+      }
+      var node_37 = sibling(node_35, 2);
+      Card(node_37, {
+        title: "皮肤配色",
+        desc: "点一下立即换色，已保存到账号，换电脑登录还是这套颜色",
+        children: ($$anchor3, $$slotProps) => {
+          var div_37 = root_20();
+          each(div_37, 21, () => get(skins), (s) => s.key, ($$anchor4, s) => {
+            var button_1 = root_19();
+            var span_1 = child(button_1);
+            var i_1 = child(span_1);
+            var i_2 = sibling(i_1, 2);
+            var i_3 = sibling(i_2, 2);
+            reset(span_1);
+            var b_6 = sibling(span_1, 2);
+            var text_29 = only_child(b_6, true);
+            var em = sibling(b_6, 2);
+            var text_30 = only_child(em, true);
+            var node_38 = sibling(em, 2);
+            {
+              var consequent_11 = ($$anchor5) => {
+                var span_2 = root_18();
+                append($$anchor5, span_2);
+              };
+              if_block(node_38, ($$render) => {
+                if (get(s).key === get(cur)) $$render(consequent_11);
+              });
+            }
+            reset(button_1);
+            template_effect(
+              ($0) => {
+                set_class(button_1, 1, $0);
+                set_style(i_1, `background:${get(s).dot ?? ""}`);
+                set_style(i_2, `background:${get(s).dot ?? ""}`);
+                set_style(i_3, `background:${get(s).dot ?? ""}`);
+                set_text(text_29, get(s).label);
+                set_text(text_30, get(s).desc);
+              },
+              [
+                () => clsx(cn("relative rounded-lg border px-3 py-2.5 text-left transition-all", get(s).key === get(cur) ? "border-primary bg-primary/6 shadow-[0_0_0_1px_var(--primary)]" : "border-border bg-card hover:border-ring/50 hover:bg-muted/40"))
+              ]
+            );
+            delegated("click", button_1, () => pickSkin(get(s).key));
+            append($$anchor4, button_1);
+          });
+          reset(div_37);
+          append($$anchor3, div_37);
+        },
+        $$slots: { default: true }
+      });
+      reset(div_8);
+      reset(div_1);
       append($$anchor2, div_1);
     };
     if_block(node_1, ($$render) => {
@@ -644,49 +1008,111 @@ function Profile($$anchor, $$props) {
       else $$render(alternate_3, -1);
     });
   }
-  var node_12 = sibling(node_1, 2);
+  var node_39 = sibling(node_1, 2);
   {
-    var consequent_10 = ($$anchor2) => {
+    var consequent_12 = ($$anchor2) => {
       {
         const footer = ($$anchor3) => {
-          var fragment_4 = root_18();
-          var button_9 = first_child(fragment_4);
-          var button_10 = sibling(button_9, 2);
-          template_effect(() => button_10.disabled = get(savingMe));
-          delegated("click", button_9, () => {
-            set(editingMe, false);
+          var fragment_17 = root_22();
+          var node_40 = first_child(fragment_17);
+          Button(node_40, {
+            variant: "outline",
+            onclick: () => set(editingMe, false),
+            children: ($$anchor4, $$slotProps) => {
+              next();
+              var text_31 = text("取消");
+              append($$anchor4, text_31);
+            },
+            $$slots: { default: true }
           });
-          delegated("click", button_10, saveMe);
-          append($$anchor3, fragment_4);
+          var node_41 = sibling(node_40, 2);
+          Button(node_41, {
+            get disabled() {
+              return get(savingMe);
+            },
+            onclick: saveMe,
+            children: ($$anchor4, $$slotProps) => {
+              next();
+              var text_32 = text();
+              template_effect(() => set_text(text_32, get(savingMe) ? "保存中…" : "保存"));
+              append($$anchor4, text_32);
+            },
+            $$slots: { default: true }
+          });
+          append($$anchor3, fragment_17);
         };
-        Modal($$anchor2, {
+        Dialog($$anchor2, {
           title: "编辑我的资料",
-          onclose: () => {
-            set(editingMe, false);
-          },
+          onclose: () => set(editingMe, false),
           footer,
           children: ($$anchor3, $$slotProps) => {
-            var fragment_5 = root_19();
-            var div_47 = first_child(fragment_5);
-            var input_6 = sibling(child(div_47), 2);
-            var div_48 = sibling(div_47, 2);
-            var input_7 = sibling(child(div_48), 2);
-            var div_49 = sibling(div_48, 2);
-            var text_26 = only_child(div_49);
-            template_effect(() => set_text(text_26, `用户名（${(get(u).username || "") ?? ""}）是登录标识，不能在这里改。`));
-            bind_value(input_6, () => get(meName), ($$value) => set(meName, $$value));
-            bind_value(input_7, () => get(mePhone), ($$value) => set(mePhone, $$value));
-            append($$anchor3, fragment_5);
+            var div_38 = root_23();
+            var div_39 = child(div_38);
+            set_class(div_39, 1, clsx(fieldCls));
+            var node_42 = child(div_39);
+            Label(node_42, {
+              for: "me-name",
+              children: ($$anchor4, $$slotProps2) => {
+                next();
+                var text_33 = text("显示名称");
+                append($$anchor4, text_33);
+              },
+              $$slots: { default: true }
+            });
+            var node_43 = sibling(node_42, 2);
+            Input(node_43, {
+              id: "me-name",
+              maxlength: "40",
+              placeholder: "留空就显示用户名",
+              get value() {
+                return get(meName);
+              },
+              set value($$value) {
+                set(meName, $$value, true);
+              }
+            });
+            reset(div_39);
+            var div_40 = sibling(div_39, 2);
+            set_class(div_40, 1, clsx(fieldCls));
+            var node_44 = child(div_40);
+            Label(node_44, {
+              for: "me-phone",
+              children: ($$anchor4, $$slotProps2) => {
+                next();
+                var text_34 = text("电话");
+                append($$anchor4, text_34);
+              },
+              $$slots: { default: true }
+            });
+            var node_45 = sibling(node_44, 2);
+            Input(node_45, {
+              id: "me-phone",
+              maxlength: "60",
+              placeholder: "方便同事联系，也是开单默认联系电话",
+              get value() {
+                return get(mePhone);
+              },
+              set value($$value) {
+                set(mePhone, $$value, true);
+              }
+            });
+            reset(div_40);
+            var p_2 = sibling(div_40, 2);
+            var text_35 = only_child(p_2);
+            reset(div_38);
+            template_effect(() => set_text(text_35, `用户名（${(get(u).username || "") ?? ""}）是登录标识，不能在这里改。`));
+            append($$anchor3, div_38);
           },
           $$slots: { footer: true, default: true }
         });
       }
     };
-    if_block(node_12, ($$render) => {
-      if (get(editingMe)) $$render(consequent_10);
+    if_block(node_39, ($$render) => {
+      if (get(editingMe)) $$render(consequent_12);
     });
   }
-  append($$anchor, fragment);
+  reset(div);
+  append($$anchor, div);
   pop();
 }
 delegate(["click", "change"]);

@@ -1,9 +1,18 @@
 <script lang="ts">
-  /* 客户档案 · 列表 · Svelte 5 */
+  /* 客户档案 · 列表 · shadcn-svelte 版 */
   import { untrack } from 'svelte';
   import type { Ctx } from '../lib/types';
-  import PageHead from '../lib/PageHead.svelte';
-  import Modal from '../lib/Modal.svelte';
+  import { cn } from '$lib/utils.js';
+  import PageHead from '$lib/components/ui/page-head.svelte';
+  import Card from '$lib/components/ui/card.svelte';
+  import Button from '$lib/components/ui/button.svelte';
+  import Input from '$lib/components/ui/input.svelte';
+  import Label from '$lib/components/ui/label.svelte';
+  import Select from '$lib/components/ui/select.svelte';
+  import Textarea from '$lib/components/ui/textarea.svelte';
+  import Empty from '$lib/components/ui/empty.svelte';
+  import Dialog from '$lib/components/ui/dialog.svelte';
+  import { tableCls, thCls, thRightCls, tdCls, tdRightCls, rowClickCls } from '$lib/components/ui/table.js';
 
   let { ctx, params, onReady }: { ctx: Ctx; params: URLSearchParams; onReady?: () => void } = $props();
 
@@ -23,9 +32,11 @@
   let editing = $state<any>(null);
   let cf = $state({ name: '', contact: '', phone: '', fax: '', addr: '', tax_no: '', note: '' });
   let saving = $state(false);
+  let invalid = $state(false);
 
   async function load() {
-    loading = true; error = '';
+    loading = true;
+    error = '';
     try {
       const p = new URLSearchParams();
       if (kw0) p.set('q', kw0);
@@ -39,7 +50,9 @@
     }
   }
 
-  $effect(() => { load(); });
+  $effect(() => {
+    load();
+  });
 
   function search(e: Event) {
     e.preventDefault();
@@ -51,10 +64,15 @@
 
   function openNew() {
     cf = { name: '', contact: '', phone: '', fax: '', addr: '', tax_no: '', note: '' };
+    invalid = false;
     editing = { id: 0 };
   }
 
   async function save() {
+    if (!cf.name.trim()) {
+      invalid = true;
+      return;
+    }
     saving = true;
     try {
       await ctx.api('/customers', { method: 'POST', body: { ...cf } });
@@ -72,108 +90,135 @@
   function openRow(c: any) {
     ctx.nav('#/customer?id=' + c.id + (owner ? '&owner=' + owner : ''));
   }
+
+  const total = $derived(list.reduce((s, c) => s + Number(c.total_amount || 0), 0));
+  const fieldCls = 'space-y-1.5';
 </script>
 
-<PageHead
-  title={owner ? '成员客户档案' : '客户档案'}
-  desc={`共 ${list.length} 家 · ${owner ? '管理员查看指定成员的客户' : '每个账号只看自己的客户；开单时填客户名会自动建档'}`}
-  raw={!!owner}
->
-  {#snippet actions()}
+<div class="ui-v2">
+  <PageHead
+    title={owner ? '成员客户档案' : '客户档案'}
+    desc={`共 ${list.length} 家 · 累计 ${ctx.fmt(total)} · ${owner ? '管理员查看指定成员的客户' : '每个账号只看自己的客户；开单时填客户名会自动建档'}`}
+  >
     {#if owner}
-      <div class="tiny">正在查看成员客户，新增客户请切回“全部成员”</div>
+      <span class="text-[12px] text-muted-foreground">正在查看成员客户，新增客户请切回“全部成员”</span>
     {:else}
-      <button class="btn primary" onclick={openNew}>+ 新增客户</button>
+      <Button onclick={openNew}>+ 新增客户</Button>
     {/if}
-  {/snippet}
-</PageHead>
+  </PageHead>
 
-<div class="card">
-  <div class="toolbar">
-    <form style="display:flex;gap:8px" onsubmit={search}>
-      <div class="search"><input class="input" bind:value={kw} placeholder="名称 / 联系人 / 电话 / 地址" /></div>
+  <Card padded={false}>
+    <form class="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3" onsubmit={search}>
+      <div class="relative min-w-[220px] flex-1">
+        <svg class="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></svg>
+        <Input class="pl-8" bind:value={kw} placeholder="名称 / 联系人 / 电话 / 地址" />
+      </div>
       {#if isAdmin}
-        <select class="input" style="width:150px" bind:value={ownerSel}>
+        <Select class="w-[158px]" bind:value={ownerSel}>
           <option value="">全部成员</option>
           {#each ctx.state.owners as o (o.id)}
             <option value={String(o.id)}>{o.display_name}{o.role === 'guest' ? '（游客）' : ''}</option>
           {/each}
-        </select>
+        </Select>
       {/if}
-      <button class="btn">搜索</button>
+      <Button type="submit" size="sm">搜索</Button>
+      {#if kw0 || owner}
+        <Button variant="ghost" size="sm" href="#/customers">重置</Button>
+      {/if}
     </form>
-  </div>
 
-  {#if error}
-    <div class="empty"><b>加载失败</b>{error}</div>
-  {:else if loading && !list.length}
-    <div class="empty" style="padding:24px">正在加载客户…</div>
-  {:else}
-    <table class="tb" style="table-layout:fixed">
-      {#if showOwner}
-        <colgroup>
-          <col style="width:24%" /><col style="width:12%" /><col style="width:14%" /><col style="width:11%" />
-          <col style="width:7%" /><col style="width:10%" /><col style="width:12%" /><col style="width:10%" />
-        </colgroup>
-      {:else}
-        <colgroup>
-          <col style="width:28%" /><col style="width:14%" /><col style="width:16%" /><col style="width:8%" />
-          <col style="width:11%" /><col style="width:12%" /><col style="width:11%" />
-        </colgroup>
-      {/if}
-      <thead>
-        <tr>
-          <th>客户名称</th><th>联系人</th><th>电话</th>
-          {#if showOwner}<th>归属人</th>{/if}
-          <th class="right">单据数</th><th class="right">累计金额</th><th>最近单据</th><th class="right">操作</th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each list as c (c.id)}
-          <tr class="clickable" onclick={() => openRow(c)}>
-            <td><b>{c.name}</b><div class="tiny">{c.addr || ''}</div></td>
-            <td>{c.contact || '—'}</td>
-            <td class="mono">{c.phone || '—'}</td>
-            {#if showOwner}<td class="tiny">{c.owner_name || c.owner_username || '—'}</td>{/if}
-            <td class="right">{c.doc_count}</td>
-            <td class="right">￥{ctx.fmt(c.total_amount)}</td>
-            <td class="tiny">{c.last_date || '—'}</td>
-            <td class="tiny right">
-              <a
-                href={`#/customer?id=${c.id}${owner ? '&owner=' + owner : ''}`}
-                onclick={(e) => e.stopPropagation()}
-              >详情</a>
-            </td>
-          </tr>
-        {:else}
-          <tr>
-            <td colspan={showOwner ? 8 : 7}>
-              <div class="empty"><b>还没有客户</b>新建单据时填客户名会自动建档</div>
-            </td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
+    {#if error}
+      <div class="p-4"><Empty title="加载失败" desc={error} icon /></div>
+    {:else if loading && !list.length}
+      <div class="p-4"><Empty title="正在加载客户…" /></div>
+    {:else if !list.length}
+      <div class="p-4"><Empty title="还没有客户" desc="新建单据时填客户名会自动建档，也可以点右上角新增" icon /></div>
+    {:else}
+      <div class="overflow-x-auto">
+        <table class={tableCls}>
+          <thead>
+            <tr>
+              <th class={thCls}>客户名称</th>
+              <th class={thCls}>联系人</th>
+              <th class={thCls}>电话</th>
+              {#if showOwner}<th class={thCls}>归属人</th>{/if}
+              <th class={thRightCls}>单据数</th>
+              <th class={thRightCls}>累计金额</th>
+              <th class={thCls}>最近单据</th>
+              <th class={thRightCls}>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each list as c (c.id)}
+              <tr class={rowClickCls} onclick={() => openRow(c)}>
+                <td class={tdCls}>
+                  <div class="font-medium text-foreground">{c.name}</div>
+                  {#if c.addr}<div class="mt-0.5 text-[11.5px] text-muted-foreground">{c.addr}</div>{/if}
+                </td>
+                <td class={tdCls}>{c.contact || '—'}</td>
+                <td class={cn(tdCls, 'tabular-nums text-foreground/80')}>{c.phone || '—'}</td>
+                {#if showOwner}<td class={cn(tdCls, 'text-[12px] text-muted-foreground')}>{c.owner_name || c.owner_username || '—'}</td>{/if}
+                <td class={cn(tdRightCls, 'tabular-nums')}>{c.doc_count}</td>
+                <td class={cn(tdRightCls, 'tabular-nums')}>{ctx.fmt(c.total_amount)}</td>
+                <td class={cn(tdCls, 'tabular-nums text-[12px] text-muted-foreground')}>{c.last_date || '—'}</td>
+                <td class={cn(tdRightCls, 'whitespace-nowrap')}>
+                  <a
+                    class="text-[12px] text-primary hover:underline"
+                    href={`#/customer?id=${c.id}${owner ? '&owner=' + owner : ''}`}
+                    onclick={(e) => e.stopPropagation()}
+                  >详情</a>
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {/if}
+  </Card>
+
+  {#if editing}
+    <Dialog
+      title="新增客户"
+      desc="名称必填，其余可后补；开单时按名称自动关联"
+      wide
+      onclose={() => (editing = null)}
+    >
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div class={fieldCls}>
+          <Label for="cf-name">客户名称 <span class="text-destructive">*</span></Label>
+          <Input id="cf-name" bind:value={cf.name} class={invalid && !cf.name.trim() ? 'border-destructive' : ''} />
+          {#if invalid && !cf.name.trim()}<p class="text-[11.5px] text-destructive">请填写客户名称</p>{/if}
+        </div>
+        <div class={fieldCls}>
+          <Label for="cf-contact">联系人</Label>
+          <Input id="cf-contact" bind:value={cf.contact} />
+        </div>
+        <div class={fieldCls}>
+          <Label for="cf-phone">电话</Label>
+          <Input id="cf-phone" bind:value={cf.phone} />
+        </div>
+        <div class={fieldCls}>
+          <Label for="cf-fax">传真</Label>
+          <Input id="cf-fax" bind:value={cf.fax} />
+        </div>
+        <div class={cn(fieldCls, 'sm:col-span-2')}>
+          <Label for="cf-addr">地址</Label>
+          <Input id="cf-addr" bind:value={cf.addr} />
+        </div>
+        <div class={fieldCls}>
+          <Label for="cf-tax">税号</Label>
+          <Input id="cf-tax" bind:value={cf.tax_no} />
+        </div>
+        <div class={cn(fieldCls, 'sm:col-span-2')}>
+          <Label for="cf-note">备注</Label>
+          <Textarea id="cf-note" rows={4} placeholder="例如：付款方式、账期、成本加点、开票要求等" bind:value={cf.note} />
+        </div>
+      </div>
+
+      {#snippet footer()}
+        <Button variant="outline" onclick={() => (editing = null)}>取消</Button>
+        <Button disabled={saving} onclick={save}>{saving ? '保存中…' : '保存'}</Button>
+      {/snippet}
+    </Dialog>
   {/if}
 </div>
-
-{#if editing}
-  <Modal title="新增客户" wide={true} onclose={() => { editing = null; }}>
-    <div class="grid2">
-      <div class="field"><label>客户名称 *</label><input class="input" bind:value={cf.name} /></div>
-      <div class="field"><label>联系人</label><input class="input" bind:value={cf.contact} /></div>
-      <div class="field"><label>电话</label><input class="input" bind:value={cf.phone} /></div>
-      <div class="field"><label>传真</label><input class="input" bind:value={cf.fax} /></div>
-      <div class="field" style="grid-column:1/-1"><label>地址</label><input class="input" bind:value={cf.addr} /></div>
-      <div class="field"><label>税号</label><input class="input" bind:value={cf.tax_no} /></div>
-      <div class="field" style="grid-column:1/-1">
-        <label>备注</label>
-        <textarea class="input" rows="4" style="min-height:90px;resize:vertical" placeholder="例如：付款方式、账期、成本加点、开票要求等" bind:value={cf.note}></textarea>
-      </div>
-    </div>
-    {#snippet footer()}
-      <button class="btn" onclick={() => { editing = null; }}>取消</button>
-      <button class="btn primary" disabled={saving} onclick={save}>保存</button>
-    {/snippet}
-  </Modal>
-{/if}

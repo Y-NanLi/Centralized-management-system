@@ -1,6 +1,6 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { a6 as append_child, a7 as create_anchor, C as block, a8 as EACH_IS_CONTROLLED, g as get, a9 as should_defer_append, a0 as current_batch, aa as EFFECT_OFFSCREEN, ab as branch, ac as each_key_duplicate, L as derived_safe_equal, a1 as is_array, ad as array_from, ae as EACH_ITEM_REACTIVE, af as EACH_ITEM_IMMUTABLE, ag as EACH_INDEX_REACTIVE, H as DESTROYED, ah as resume_effect, ai as pause_effect, aj as INERT, ak as queue_micro_task, W as insert_before, al as BRANCH_EFFECT, am as destroy_effect, an as EACH_IS_ANIMATED, ao as get_parent_node, ap as clear_text_content, aq as create_fragment, ar as move_effect, as as get_next_sibling } from "./mount.js";
-import { g as internal_set, m as mutable_source, h as source } from "./disclose-version.js";
+import { F as hydrating, G as set_hydrate_node, a5 as append_child, a6 as create_anchor, I as hydrate_next, a7 as block, a8 as EACH_IS_CONTROLLED, H as get_first_child, g as get, a9 as read_hydration_instruction, aa as HYDRATION_START_ELSE, ab as skip_nodes, $ as set_hydrating, ac as should_defer_append, P as node_type, O as hydrate_node, Q as COMMENT_NODE, N as get_node_value, ad as HYDRATION_END, a3 as current_batch, ae as EFFECT_OFFSCREEN, af as branch, ag as each_key_duplicate, ah as derived_safe_equal, ai as is_array, aj as array_from, ak as EACH_ITEM_REACTIVE, al as EACH_ITEM_IMMUTABLE, am as EACH_INDEX_REACTIVE, an as DESTROYED, ao as resume_effect, ap as pause_effect, aq as INERT, ar as queue_micro_task, W as insert_before, as as BRANCH_EFFECT, at as destroy_effect, au as EACH_IS_ANIMATED, av as get_parent_node, aw as clear_text_content, ax as create_fragment, ay as move_effect, R as get_next_sibling } from "./mount.js";
+import { t as internal_set, u as mutable_source, v as source } from "./button.js";
 function index(_, i) {
   return i;
 }
@@ -117,8 +117,13 @@ function each(node, flags, get_collection, get_key, render_fn, fallback_fn = nul
       /** @type {Element} */
       node
     );
-    anchor = /** @type {Text} */
-    append_child(parent_node, create_anchor());
+    anchor = hydrating ? set_hydrate_node(get_first_child(parent_node)) : (
+      /** @type {Text} */
+      append_child(parent_node, create_anchor())
+    );
+  }
+  if (hydrating) {
+    hydrate_next();
   }
   var fallback = null;
   var each_array = derived_safe_equal(() => {
@@ -184,6 +189,16 @@ function each(node, flags, get_collection, get_key, render_fn, fallback_fn = nul
       get(each_array)
     );
     var length = array.length;
+    let mismatch = false;
+    if (hydrating) {
+      var is_else = read_hydration_instruction(anchor) === HYDRATION_START_ELSE;
+      if (is_else !== (length === 0)) {
+        anchor = skip_nodes();
+        set_hydrate_node(anchor);
+        set_hydrating(false);
+        mismatch = true;
+      }
+    }
     var keys = /* @__PURE__ */ new Set();
     var batch = (
       /** @type {Batch} */
@@ -191,6 +206,12 @@ function each(node, flags, get_collection, get_key, render_fn, fallback_fn = nul
     );
     var defer = should_defer_append();
     for (var index2 = 0; index2 < length; index2 += 1) {
+      if (hydrating && node_type(hydrate_node) === COMMENT_NODE && get_node_value(hydrate_node) === HYDRATION_END) {
+        anchor = /** @type {Comment} */
+        hydrate_node;
+        mismatch = true;
+        set_hydrating(false);
+      }
       var value = array[index2];
       var key = get_key(value, index2);
       var item = first_run ? null : items.get(key);
@@ -240,6 +261,9 @@ function each(node, flags, get_collection, get_key, render_fn, fallback_fn = nul
         each_key_duplicate();
       }
     }
+    if (hydrating && length > 0) {
+      set_hydrate_node(skip_nodes());
+    }
     if (!first_run) {
       pending.set(batch, keys);
       if (defer) {
@@ -254,10 +278,16 @@ function each(node, flags, get_collection, get_key, render_fn, fallback_fn = nul
         commit(batch);
       }
     }
+    if (mismatch) {
+      set_hydrating(true);
+    }
     get(each_array);
   });
   var state = { effect, flags, items, pending, outrogroups: null, fallback };
   first_run = false;
+  if (hydrating) {
+    anchor = hydrate_node;
+  }
 }
 function skip_to_branch(effect) {
   while (effect !== null && (effect.f & BRANCH_EFFECT) === 0) {

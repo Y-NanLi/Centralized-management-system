@@ -1,8 +1,14 @@
 <script lang="ts">
-  /* 文件库 · Svelte 5 */
+  /* 文件库 · shadcn-svelte 版 */
   import { untrack } from 'svelte';
   import type { Ctx } from '../lib/types';
-  import PageHead from '../lib/PageHead.svelte';
+  import { cn } from '$lib/utils.js';
+  import PageHead from '$lib/components/ui/page-head.svelte';
+  import Card from '$lib/components/ui/card.svelte';
+  import Button from '$lib/components/ui/button.svelte';
+  import Input from '$lib/components/ui/input.svelte';
+  import Select from '$lib/components/ui/select.svelte';
+  import Empty from '$lib/components/ui/empty.svelte';
 
   let { ctx, params, onReady }: { ctx: Ctx; params: URLSearchParams; onReady?: () => void } = $props();
 
@@ -27,8 +33,6 @@
   let busy = $state(false);
   let fileInput: HTMLInputElement | undefined = $state();
 
-  const curCat = $derived(CATS.find((c) => c[0] === cat)?.[1] || '全部');
-
   function catHref(k: string) {
     const np = new URLSearchParams();
     if (k) np.set('cat', k);
@@ -37,7 +41,8 @@
   }
 
   async function load() {
-    loading = true; error = '';
+    loading = true;
+    error = '';
     try {
       const qs = new URLSearchParams();
       if (cat) qs.set('category', cat);
@@ -52,7 +57,9 @@
     }
   }
 
-  $effect(() => { load(); });
+  $effect(() => {
+    load();
+  });
 
   function onOwnerChange(e: Event) {
     const v = (e.currentTarget as HTMLSelectElement).value;
@@ -103,7 +110,10 @@
   }
 
   async function toStamp(f: any) {
-    if (isGuest) { ctx.needLogin('导入到章库'); return; }
+    if (isGuest) {
+      ctx.needLogin('导入到章库');
+      return;
+    }
     try {
       const s = await ctx.api('/stamps/from-file', { method: 'POST', body: { file_id: Number(f.id) } });
       ctx.toast(`已导入章库：${s && s.name ? s.name : '电子章'}（在「文件盖章」页可见）`);
@@ -128,89 +138,106 @@
   }
 </script>
 
-<PageHead
-  title={owner ? '成员文件库' : '文件库'}
-  desc={owner
-    ? '合同扫描件、发票、送货回单等；管理员查看指定成员的文件'
-    : '合同扫描件、发票、送货回单等；每个账号只看自己的文件，公司 Logo 共用；电子章请到「文件盖章」页管理'}
-  raw={!!owner}
->
-  {#snippet actions()}
+<div class="ui-v2">
+  <PageHead
+    title={owner ? '成员文件库' : '文件库'}
+    desc={owner
+      ? '合同扫描件、发票、送货回单等；管理员查看指定成员的文件'
+      : '合同扫描件、发票、送货回单等；每个账号只看自己的文件，公司 Logo 共用；电子章请到「文件盖章」页管理'}
+  >
     {#if owner}
-      <div class="tiny">正在查看成员文件，上传请切回“全部成员”</div>
+      <span class="text-[12px] text-muted-foreground">正在查看成员文件，上传请切回“全部成员”</span>
     {:else}
-      <button class="btn primary" disabled={busy} onclick={pickFile}>+ 上传文件</button>
+      <Button disabled={busy} onclick={pickFile}>{busy ? '上传中…' : '+ 上传文件'}</Button>
     {/if}
-  {/snippet}
-</PageHead>
+  </PageHead>
 
-<input
-  bind:this={fileInput}
-  type="file"
-  multiple
-  hidden
-  onchange={onUpload}
-/>
+  <input bind:this={fileInput} type="file" multiple hidden onchange={onUpload} />
 
-<div class="card">
-  <div class="toolbar">
-    {#each CATS as [k, l] (k)}
-      <a class="btn sm {k === cat ? 'primary' : ''}" href={catHref(k)}>{l}</a>
-    {/each}
-    <div class="spacer"></div>
-    {#if isAdmin}
-      <select class="input" style="width:150px" value={owner} onchange={onOwnerChange}>
-        <option value="">全部成员</option>
-        {#each ctx.state.owners as o (o.id)}
-          <option value={String(o.id)}>{o.display_name}{o.role === 'guest' ? '（游客）' : ''}</option>
-        {/each}
-      </select>
-    {/if}
-    <form style="display:flex;gap:8px" onsubmit={search}>
-      <div class="search"><input class="input" bind:value={kw} placeholder="文件名" /></div>
-      <button class="btn">搜索</button>
-    </form>
-  </div>
-</div>
-
-<div style="margin-top:14px">
-  {#if error}
-    <div class="card"><div class="empty"><b>加载失败</b>{error}</div></div>
-  {:else if loading && !list.length}
-    <div class="card"><div class="empty" style="padding:24px">正在加载文件…</div></div>
-  {:else if list.length}
-    <div class="file-grid">
-      {#each list as f (f.id)}
-        <div class="file-card">
-          <div class="thumb" role="button" tabindex="0" title="点击预览" onclick={() => ctx.previewFile(f)}>
-            {#if isImg(f)}
-              <img src={ctx.fileUrl(f.id)} loading="lazy" alt="" />
-            {:else}
-              <span class="ft">{extLabel(f.name)}</span>
-            {/if}
-          </div>
-          <div class="info">
-            <b title={f.name}>{f.name}</b>
-            <span>
-              {(f.size / 1024).toFixed(0)} KB · {String(f.created_at).slice(0, 10)}
-              {#if f.doc_count}· 关联 {f.doc_count}{/if}
-              {#if showOwner}· {f.owner_name || f.owner_username || '—'}{/if}
-            </span>
-          </div>
-          <div class="acts">
-            <button class="btn sm" onclick={() => ctx.previewFile(f)}>预览</button>
-            <a class="btn sm" href={`/api/files/${f.id}/download?token=${encodeURIComponent(ctx.state.token || '')}`}>下载</a>
-            {#if isImg(f) && mine(f)}
-              <button class="btn sm" onclick={() => toStamp(f)}>导入到章库</button>
-            {/if}
-            {#if mine(f)}
-              <button class="btn sm danger" onclick={() => del(f)}>删除</button>
-            {/if}
-          </div>
-        </div>
+  <Card>
+    <div class="flex flex-wrap items-center gap-2">
+      {#each CATS as [k, l] (k)}
+        <a
+          class={cn(
+            'inline-flex h-7 items-center rounded-full border px-3 text-[12px] transition-colors',
+            k === cat
+              ? 'border-primary bg-primary text-primary-foreground'
+              : 'border-border bg-card text-foreground/70 hover:bg-muted hover:text-foreground',
+          )}
+          href={catHref(k)}
+        >{l}</a>
       {/each}
+      <div class="ml-auto flex flex-wrap items-center gap-2">
+        {#if isAdmin}
+          <Select class="w-[158px]" value={owner} onchange={onOwnerChange}>
+            <option value="">全部成员</option>
+            {#each ctx.state.owners as o (o.id)}
+              <option value={String(o.id)}>{o.display_name}{o.role === 'guest' ? '（游客）' : ''}</option>
+            {/each}
+          </Select>
+        {/if}
+        <form class="flex items-center gap-2" onsubmit={search}>
+          <div class="relative w-[200px]">
+            <svg class="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></svg>
+            <Input class="pl-8" bind:value={kw} placeholder="文件名" />
+          </div>
+          <Button type="submit" size="sm" variant="outline">搜索</Button>
+        </form>
+      </div>
     </div>
-  {:else}
-    <div class="card"><div class="empty"><b>没有文件</b>点右上角上传，或到单据详情里添加附件</div></div>
-  {/if}
+  </Card>
+
+  <div class="mt-3.5">
+    {#if error}
+      <Card><Empty title="加载失败" desc={error} icon /></Card>
+    {:else if loading && !list.length}
+      <Card><Empty title="正在加载文件…" /></Card>
+    {:else if !list.length}
+      <Card><Empty title="没有文件" desc="点右上角上传，或到单据详情里添加附件" icon /></Card>
+    {:else}
+      <div class="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3.5">
+        {#each list as f (f.id)}
+          <div class="group flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(15,23,42,.04)] transition-shadow hover:shadow-[0_6px_18px_-8px_rgba(15,23,42,.22)]">
+            <div
+              class="relative grid h-[132px] cursor-pointer place-items-center overflow-hidden border-b border-border bg-[repeating-conic-gradient(#f2f4f7_0_25%,#fafbfc_0_50%)] bg-[length:14px_14px]"
+              role="button"
+              tabindex="0"
+              title="点击预览"
+              onclick={() => ctx.previewFile(f)}
+              onkeydown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  ctx.previewFile(f);
+                }
+              }}
+            >
+              {#if isImg(f)}
+                <img class="size-full object-contain p-2" src={ctx.fileUrl(f.id)} loading="lazy" alt="" />
+              {:else}
+                <span class="rounded-md bg-card px-2.5 py-1 text-[12px] font-semibold tracking-wide text-muted-foreground shadow-sm">{extLabel(f.name)}</span>
+              {/if}
+            </div>
+            <div class="min-w-0 px-3 pt-2.5">
+              <div class="truncate text-[12.5px] font-medium text-foreground" title={f.name}>{f.name}</div>
+              <div class="mt-1 truncate text-[11.5px] tabular-nums text-muted-foreground">
+                {(f.size / 1024).toFixed(0)} KB · {String(f.created_at).slice(0, 10)}
+                {#if f.doc_count} · 关联 {f.doc_count}{/if}
+                {#if showOwner} · {f.owner_name || f.owner_username || '—'}{/if}
+              </div>
+            </div>
+            <div class="mt-auto flex flex-wrap items-center gap-1 px-2.5 py-2.5">
+              <Button variant="outline" size="xs" onclick={() => ctx.previewFile(f)}>预览</Button>
+              <Button variant="outline" size="xs" href={`/api/files/${f.id}/download?token=${encodeURIComponent(ctx.state.token || '')}`}>下载</Button>
+              {#if isImg(f) && mine(f)}
+                <Button variant="ghost" size="xs" onclick={() => toStamp(f)}>导入章库</Button>
+              {/if}
+              {#if mine(f)}
+                <Button variant="ghost" size="xs" class="ml-auto text-destructive hover:bg-destructive/10 hover:text-destructive" onclick={() => del(f)}>删除</Button>
+              {/if}
+            </div>
+          </div>
+        {/each}
+      </div>
+    {/if}
+  </div>
 </div>

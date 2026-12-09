@@ -31,6 +31,9 @@ function to_array(value, n) {
   if (Array.isArray(value)) {
     return value;
   }
+  if (n === void 0) {
+    return Array.from(value);
+  }
   if (!(Symbol.iterator in Object(value))) {
     const length = Math.min(
       n,
@@ -90,6 +93,12 @@ const STYLE_CACHE = /* @__PURE__ */ Symbol("style");
 const TEXT_CACHE = /* @__PURE__ */ Symbol("text");
 const FORM_RESET_HANDLER = /* @__PURE__ */ Symbol("form reset");
 const HMR_ANCHOR = /* @__PURE__ */ Symbol("hmr anchor");
+const IS_XHTML = (
+  // We gotta write it like this because after downleveling the pure comment may end up in the wrong location
+  !!globalThis.document?.contentType && /* @__PURE__ */ globalThis.document.contentType.includes("xml")
+);
+const TEXT_NODE = 3;
+const COMMENT_NODE = 8;
 const EACH_ITEM_REACTIVE = 1;
 const EACH_INDEX_REACTIVE = 1 << 1;
 const EACH_IS_CONTROLLED = 1 << 2;
@@ -100,14 +109,24 @@ const PROPS_IS_UPDATED = 1 << 2;
 const PROPS_IS_BINDABLE = 1 << 3;
 const PROPS_IS_LAZY_INITIAL = 1 << 4;
 const TEMPLATE_FRAGMENT = 1;
+const HYDRATION_START = "[";
+const HYDRATION_START_ELSE = "[!";
+const HYDRATION_START_FAILED = "[?";
+const HYDRATION_END = "]";
 const HYDRATION_ERROR = {};
 const UNINITIALIZED = /* @__PURE__ */ Symbol("uninitialized");
 const NAMESPACE_HTML = "http://www.w3.org/1999/xhtml";
 const NAMESPACE_SVG = "http://www.w3.org/2000/svg";
 const NAMESPACE_MATHML = "http://www.w3.org/1998/Math/MathML";
+const ATTACHMENT_KEY = "@attach";
 function derived_inert() {
   {
     console.warn(`https://svelte.dev/e/derived_inert`);
+  }
+}
+function hydration_mismatch(location) {
+  {
+    console.warn(`https://svelte.dev/e/hydration_mismatch`);
   }
 }
 function select_multiple_invalid_value() {
@@ -119,6 +138,70 @@ function svelte_boundary_reset_noop() {
   {
     console.warn(`https://svelte.dev/e/svelte_boundary_reset_noop`);
   }
+}
+let hydrating = false;
+function set_hydrating(value) {
+  hydrating = value;
+}
+let hydrate_node;
+function set_hydrate_node(node) {
+  if (node === null) {
+    hydration_mismatch();
+    throw HYDRATION_ERROR;
+  }
+  return hydrate_node = node;
+}
+function hydrate_next() {
+  return set_hydrate_node(/* @__PURE__ */ get_next_sibling(hydrate_node));
+}
+function reset(node) {
+  if (!hydrating) return;
+  if (/* @__PURE__ */ get_next_sibling(hydrate_node) !== null) {
+    hydration_mismatch();
+    throw HYDRATION_ERROR;
+  }
+  hydrate_node = node;
+}
+function next(count = 1) {
+  if (hydrating) {
+    var i = count;
+    var node = hydrate_node;
+    while (i--) {
+      node = /** @type {TemplateNode} */
+      /* @__PURE__ */ get_next_sibling(node);
+    }
+    hydrate_node = node;
+  }
+}
+function skip_nodes(remove = true) {
+  var depth = 0;
+  var node = hydrate_node;
+  while (true) {
+    if (node_type(node) === COMMENT_NODE) {
+      var data = get_node_value(node) ?? "";
+      if (data === HYDRATION_END) {
+        if (depth === 0) return node;
+        depth -= 1;
+      } else if (data === HYDRATION_START || data === HYDRATION_START_ELSE || // "[?" followed by the serialized error, for failed boundaries
+      data.startsWith(HYDRATION_START_FAILED) || // "[1", "[2", etc. for if blocks
+      data[0] === "[" && !isNaN(Number(data.slice(1)))) {
+        depth += 1;
+      }
+    }
+    var next2 = (
+      /** @type {TemplateNode} */
+      /* @__PURE__ */ get_next_sibling(node)
+    );
+    if (remove) remove_node(node);
+    node = next2;
+  }
+}
+function read_hydration_instruction(node) {
+  if (!node || node_type(node) !== COMMENT_NODE) {
+    hydration_mismatch();
+    throw HYDRATION_ERROR;
+  }
+  return get_node_value(node) ?? "";
 }
 function equals(value) {
   return value === this.v;
@@ -875,9 +958,9 @@ class Batch {
         }
       }
       while (effect2 !== null) {
-        var next = effect2.next;
-        if (next !== null) {
-          effect2 = next;
+        var next2 = effect2.next;
+        if (next2 !== null) {
+          effect2 = next2;
           break;
         }
         effect2 = effect2.parent;
@@ -1291,16 +1374,16 @@ class Batch {
   #unlink() {
     if (!this.linked) return;
     var prev = this.prev;
-    var next = this.next;
+    var next2 = this.next;
     if (prev === null) {
-      first_batch = next;
+      first_batch = next2;
     } else {
-      prev.next = next;
+      prev.next = next2;
     }
-    if (next === null) {
+    if (next2 === null) {
       last_batch = prev;
     } else {
-      next.prev = prev;
+      next2.prev = prev;
     }
     this.linked = false;
     this.#release_records();
@@ -1465,6 +1548,9 @@ function init_operations() {
 function create_text(value) {
   return document.createTextNode(value);
 }
+function create_hydration_text() {
+  return document.createTextNode("");
+}
 function create_anchor() {
   return document.createTextNode("");
 }
@@ -1483,31 +1569,85 @@ function get_next_sibling(node) {
   );
 }
 function child(node, is_text) {
-  {
+  if (!hydrating) {
     return /* @__PURE__ */ get_first_child(node);
   }
+  var child2 = /* @__PURE__ */ get_first_child(hydrate_node);
+  if (child2 === null) {
+    child2 = /** @type {TemplateNode} */
+    append_child(hydrate_node, create_hydration_text());
+  } else if (is_text && node_type(child2) !== TEXT_NODE) {
+    var text2 = create_hydration_text();
+    insert_before(child2, text2);
+    set_hydrate_node(text2);
+    return text2;
+  }
+  if (is_text) {
+    merge_text_nodes(
+      /** @type {Text} */
+      child2
+    );
+  }
+  set_hydrate_node(child2);
+  return child2;
 }
 function first_child(node, is_text = false) {
-  {
+  if (!hydrating) {
     var first = /* @__PURE__ */ get_first_child(node);
     if (is_comment(first) && get_node_value(first) === "") return /* @__PURE__ */ get_next_sibling(first);
     return first;
   }
+  if (is_text) {
+    if (node_type(hydrate_node) !== TEXT_NODE) {
+      var text2 = create_hydration_text();
+      if (hydrate_node) insert_before(hydrate_node, text2);
+      set_hydrate_node(text2);
+      return text2;
+    }
+    merge_text_nodes(
+      /** @type {Text} */
+      hydrate_node
+    );
+  }
+  return hydrate_node;
 }
 function only_child(node, is_text = false) {
-  {
+  if (!hydrating) {
     return /* @__PURE__ */ get_first_child(node);
   }
+  var first = child(node, is_text);
+  reset(node);
+  return first;
 }
 function sibling(node, count = 1, is_text = false) {
-  let next_sibling = node;
+  let next_sibling = hydrating ? hydrate_node : node;
+  var last_sibling;
   while (count--) {
+    last_sibling = next_sibling;
     next_sibling = /** @type {TemplateNode} */
     /* @__PURE__ */ get_next_sibling(next_sibling);
   }
-  {
+  if (!hydrating) {
     return next_sibling;
   }
+  if (is_text) {
+    if (node_type(next_sibling) !== TEXT_NODE) {
+      var text2 = create_hydration_text();
+      if (next_sibling === null) {
+        if (last_sibling) insert_after(last_sibling, text2);
+      } else {
+        insert_before(next_sibling, text2);
+      }
+      set_hydrate_node(text2);
+      return text2;
+    }
+    merge_text_nodes(
+      /** @type {Text} */
+      next_sibling
+    );
+  }
+  set_hydrate_node(next_sibling);
+  return next_sibling;
 }
 function clear_text_content(node) {
   node.textContent = "";
@@ -1545,8 +1685,27 @@ function set_attribute(element, key, value = "") {
   }
   return element.setAttribute(key, value);
 }
+function merge_text_nodes(text2) {
+  if (
+    /** @type {string} */
+    text2.nodeValue.length < 65536
+  ) {
+    return;
+  }
+  let next2 = text2.nextSibling;
+  while (next2 !== null && node_type(next2) === TEXT_NODE) {
+    next2.remove();
+    text2.nodeValue += /** @type {string} */
+    next2.nodeValue;
+    next2 = text2.nextSibling;
+  }
+}
 function is_comment(node) {
   return node instanceof Comment;
+}
+function node_type(node) {
+  if (node == null) return void 0;
+  return node.nodeType;
 }
 function node_name(node) {
   return node.nodeName;
@@ -1569,6 +1728,9 @@ function append_child(parent, child2) {
 function insert_before(ref_node, new_node) {
   ref_node.before(new_node);
 }
+function insert_after(ref_node, new_node) {
+  ref_node.after(new_node);
+}
 function remove_node(node) {
   node.remove();
 }
@@ -1590,6 +1752,16 @@ function set_element_value(element, value) {
 function set_element_checked(element, checked) {
   element.checked = checked;
 }
+function set_element_default_value(element, value) {
+  const existing_value = element.value;
+  element.defaultValue = value;
+  element.value = existing_value;
+}
+function set_element_default_checked(element, checked) {
+  const existing_value = element.checked;
+  element.defaultChecked = checked;
+  element.checked = existing_value;
+}
 function get_attribute(element, name) {
   return element.getAttribute(name);
 }
@@ -1610,6 +1782,9 @@ function add_event_listener(target, type, handler, options) {
 }
 function remove_event_listener(target, type, handler, options) {
   target.removeEventListener(type, handler, options);
+}
+function dispatch_event(target, event2) {
+  return target.dispatchEvent(event2);
 }
 function style_set_property(element, property, value, priority) {
   element.style.setProperty(property, value, priority);
@@ -1801,6 +1976,10 @@ function block(fn, flags2 = 0) {
   var effect2 = create_effect(BLOCK_EFFECT | flags2, fn);
   return effect2;
 }
+function managed(fn, flags2 = 0) {
+  var effect2 = create_effect(MANAGED_EFFECT | flags2, fn);
+  return effect2;
+}
 function branch(fn) {
   return create_effect(BRANCH_EFFECT | EFFECT_PRESERVED, fn);
 }
@@ -1828,23 +2007,23 @@ function destroy_effect_children(signal, remove_dom = false) {
   var effect2 = signal.first;
   signal.first = signal.last = null;
   while (effect2 !== null) {
-    var next = effect2.next;
+    var next2 = effect2.next;
     if ((effect2.f & ROOT_EFFECT) !== 0) {
       effect2.parent = null;
     } else {
       destroy_effect(effect2, remove_dom);
     }
-    effect2 = next;
+    effect2 = next2;
   }
 }
 function destroy_block_effect_children(signal) {
   var effect2 = signal.first;
   while (effect2 !== null) {
-    var next = effect2.next;
+    var next2 = effect2.next;
     if ((effect2.f & BRANCH_EFFECT) === 0) {
       destroy_effect(effect2);
     }
-    effect2 = next;
+    effect2 = next2;
   }
 }
 function destroy_effect(effect2, remove_dom = true) {
@@ -1880,22 +2059,22 @@ function destroy_effect(effect2, remove_dom = true) {
 }
 function remove_effect_dom(node, end) {
   while (node !== null) {
-    var next = node === end ? null : /* @__PURE__ */ get_next_sibling(node);
+    var next2 = node === end ? null : /* @__PURE__ */ get_next_sibling(node);
     remove_node(
       /** @type {ChildNode} */
       node
     );
-    node = next;
+    node = next2;
   }
 }
 function unlink_effect(effect2) {
   var parent = effect2.parent;
   var prev = effect2.prev;
-  var next = effect2.next;
-  if (prev !== null) prev.next = next;
-  if (next !== null) next.prev = prev;
+  var next2 = effect2.next;
+  if (prev !== null) prev.next = next2;
+  if (next2 !== null) next2.prev = prev;
   if (parent !== null) {
-    if (parent.first === effect2) parent.first = next;
+    if (parent.first === effect2) parent.first = next2;
     if (parent.last === effect2) parent.last = prev;
   }
 }
@@ -1989,11 +2168,27 @@ function move_effect(effect2, fragment) {
     var node = effect2.nodes.start;
     var end = effect2.nodes.end;
     while (node !== null) {
-      var next = node === end ? null : /* @__PURE__ */ get_next_sibling(node);
+      var next2 = node === end ? null : /* @__PURE__ */ get_next_sibling(node);
       append_child(fragment, node);
-      node = next;
+      node = next2;
     }
   } finally {
+  }
+}
+function autofocus(dom, value) {
+  if (value) {
+    const body = document.body;
+    dom.autofocus = true;
+    queue_micro_task(() => {
+      if (document.activeElement === body) {
+        dom.focus();
+      }
+    });
+  }
+}
+function remove_textarea_child(dom) {
+  if (hydrating && /* @__PURE__ */ get_first_child(dom) !== null) {
+    clear_text_content(dom);
   }
 }
 let listening_to_form_reset = false;
@@ -2488,14 +2683,14 @@ function update_record(reaction, flags2, length, value, error) {
         for (dep of b.records?.get(reaction)?.deps ?? []) added.add(dep);
       }
     }
-    var next = keep ? Array.from(added) : read;
+    var next2 = keep ? Array.from(added) : read;
     for (dep of edges ?? []) {
       if (!added.delete(dep)) remove_reaction(reaction, dep);
     }
     if (tracking) {
       for (dep of added) (dep.reactions ??= []).push(reaction);
     }
-    reaction.edges = next;
+    reaction.edges = next2;
   }
   if (should_record) {
     var batch = (
@@ -2860,6 +3055,56 @@ function untrack(fn) {
     untracking = previous_untracking;
   }
 }
+function is_capture_event(name) {
+  return name.endsWith("capture") && name !== "gotpointercapture" && name !== "lostpointercapture";
+}
+const DELEGATED_EVENTS = [
+  "beforeinput",
+  "click",
+  "change",
+  "dblclick",
+  "contextmenu",
+  "focusin",
+  "focusout",
+  "input",
+  "keydown",
+  "keyup",
+  "mousedown",
+  "mousemove",
+  "mouseout",
+  "mouseover",
+  "mouseup",
+  "pointerdown",
+  "pointermove",
+  "pointerout",
+  "pointerover",
+  "pointerup",
+  "touchend",
+  "touchmove",
+  "touchstart"
+];
+function can_delegate_event(event_name) {
+  return DELEGATED_EVENTS.includes(event_name);
+}
+const ATTRIBUTE_ALIASES = {
+  // no `class: 'className'` because we handle that separately
+  formnovalidate: "formNoValidate",
+  ismap: "isMap",
+  nomodule: "noModule",
+  playsinline: "playsInline",
+  readonly: "readOnly",
+  defaultvalue: "defaultValue",
+  defaultchecked: "defaultChecked",
+  srcobject: "srcObject",
+  novalidate: "noValidate",
+  allowfullscreen: "allowFullscreen",
+  disablepictureinpicture: "disablePictureInPicture",
+  disableremoteplayback: "disableRemotePlayback"
+};
+function normalize_attribute(name) {
+  name = name.toLowerCase();
+  return ATTRIBUTE_ALIASES[name] ?? name;
+}
 const PASSIVE_EVENTS = ["touchstart", "touchmove"];
 function is_passive_event(name) {
   return PASSIVE_EVENTS.includes(name);
@@ -2868,6 +3113,20 @@ const event_symbol = /* @__PURE__ */ Symbol("events");
 const propagation_stopped_at = /* @__PURE__ */ Symbol("propagation stopped at");
 const all_registered_events = /* @__PURE__ */ new Set();
 const root_event_handles = /* @__PURE__ */ new Set();
+function replay_events(dom) {
+  if (!hydrating) return;
+  remove_attribute(dom, "onload");
+  remove_attribute(dom, "onerror");
+  const event2 = dom.__e;
+  if (event2 !== void 0) {
+    dom.__e = void 0;
+    queueMicrotask(() => {
+      if (dom.isConnected) {
+        dispatch_event(dom, event2);
+      }
+    });
+  }
+}
 function create_event(event_name, dom, handler, options = {}) {
   function target_handler(...args) {
     var event2 = (
@@ -3069,6 +3328,161 @@ function handle_event_propagation(event2) {
     set_active_effect(previous_effect);
   }
 }
+const policy = (
+  // We gotta write it like this because after downleveling the pure comment may end up in the wrong location
+  globalThis?.window?.trustedTypes && /* @__PURE__ */ globalThis.window.trustedTypes.createPolicy("svelte-trusted-html", {
+    /** @param {string} html */
+    createHTML: (html) => {
+      return html;
+    }
+  })
+);
+function create_trusted_html(html) {
+  return (
+    /** @type {string} */
+    policy?.createHTML(html) ?? html
+  );
+}
+function create_fragment_from_html(html) {
+  var elem = create_element("template");
+  set_inner_html(elem, create_trusted_html(html.replaceAll("<!>", "<!---->")));
+  return elem.content;
+}
+function assign_nodes(start, end) {
+  var effect2 = (
+    /** @type {Effect} */
+    active_effect
+  );
+  if (effect2.nodes === null) {
+    effect2.nodes = { start, end, a: null, t: null };
+  }
+}
+// @__NO_SIDE_EFFECTS__
+function from_html(content, flags2) {
+  var is_fragment = (flags2 & TEMPLATE_FRAGMENT) !== 0;
+  var node;
+  var has_start = !content.startsWith("<!>");
+  return () => {
+    if (hydrating) {
+      assign_nodes(hydrate_node, null);
+      return hydrate_node;
+    }
+    if (node === void 0) {
+      node = create_fragment_from_html(has_start ? content : "<!>" + content);
+      if (!is_fragment) node = /** @type {TemplateNode} */
+      /* @__PURE__ */ get_first_child(node);
+    }
+    var clone = (
+      /** @type {TemplateNode} */
+      import_node(node, true)
+    );
+    if (is_fragment) {
+      var start = (
+        /** @type {TemplateNode} */
+        /* @__PURE__ */ get_first_child(clone)
+      );
+      var end = (
+        /** @type {TemplateNode} */
+        get_last_child(clone)
+      );
+      assign_nodes(start, end);
+    } else {
+      assign_nodes(clone, clone);
+    }
+    return clone;
+  };
+}
+// @__NO_SIDE_EFFECTS__
+function from_namespace(content, flags2, ns = "svg") {
+  var has_start = !content.startsWith("<!>");
+  var wrapped = `<${ns}>${has_start ? content : "<!>" + content}</${ns}>`;
+  var node;
+  return () => {
+    if (hydrating) {
+      assign_nodes(hydrate_node, null);
+      return hydrate_node;
+    }
+    if (!node) {
+      var fragment = (
+        /** @type {DocumentFragment} */
+        create_fragment_from_html(wrapped)
+      );
+      var root = (
+        /** @type {Element} */
+        /* @__PURE__ */ get_first_child(fragment)
+      );
+      {
+        node = /** @type {Element} */
+        /* @__PURE__ */ get_first_child(root);
+      }
+    }
+    var clone = (
+      /** @type {TemplateNode} */
+      import_node(node, true)
+    );
+    {
+      assign_nodes(clone, clone);
+    }
+    return clone;
+  };
+}
+// @__NO_SIDE_EFFECTS__
+function from_svg(content, flags2) {
+  return /* @__PURE__ */ from_namespace(content, flags2, "svg");
+}
+function text(value = "") {
+  if (!hydrating) {
+    var t = create_text(value + "");
+    assign_nodes(t, t);
+    return t;
+  }
+  var node = hydrate_node;
+  if (node_type(node) !== TEXT_NODE) {
+    insert_before(node, node = create_hydration_text());
+    set_hydrate_node(node);
+  } else {
+    merge_text_nodes(
+      /** @type {Text} */
+      node
+    );
+  }
+  assign_nodes(node, node);
+  return node;
+}
+function comment() {
+  if (hydrating) {
+    assign_nodes(hydrate_node, null);
+    return hydrate_node;
+  }
+  var frag = create_fragment();
+  var start = create_comment("");
+  var anchor = create_anchor();
+  append_child(frag, start);
+  append_child(frag, anchor);
+  assign_nodes(start, anchor);
+  return frag;
+}
+function append(anchor, dom) {
+  if (hydrating) {
+    var effect2 = (
+      /** @type {Effect & { nodes: EffectNodes }} */
+      active_effect
+    );
+    if ((effect2.f & REACTION_RAN) === 0 || effect2.nodes.end === null) {
+      effect2.nodes.end = hydrate_node;
+    }
+    hydrate_next();
+    return;
+  }
+  if (anchor === null) {
+    return;
+  }
+  insert_before(
+    anchor,
+    /** @type {Node} */
+    dom
+  );
+}
 var flags = EFFECT_TRANSPARENT | EFFECT_PRESERVED;
 class Boundary {
   /** @type {Boundary | null} */
@@ -3083,7 +3497,7 @@ class Boundary {
   /** @type {TemplateNode} */
   #anchor;
   /** @type {TemplateNode | null} */
-  #hydrate_open = null;
+  #hydrate_open = hydrating ? hydrate_node : null;
   /** @type {BoundaryProps} */
   #props;
   /** @type {((anchor: Node) => void)} */
@@ -3145,15 +3559,33 @@ class Boundary {
     active_effect.b;
     this.transform_error = transform_error ?? this.parent?.transform_error ?? ((e) => e);
     this.#effect = block(() => {
-      {
+      if (hydrating) {
+        const comment_data = read_hydration_instruction(
+          /** @type {TemplateNode} */
+          this.#hydrate_open
+        );
+        hydrate_next();
+        const server_rendered_failed = comment_data.startsWith(HYDRATION_START_FAILED);
+        if (server_rendered_failed) {
+          const serialized_error = JSON.parse(comment_data.slice(HYDRATION_START_FAILED.length));
+          this.#hydrate_failed_content(serialized_error);
+        } else {
+          this.#hydrate_resolved_content();
+        }
+      } else {
         this.#render();
       }
     }, flags);
+    if (hydrating) {
+      this.#anchor = hydrate_node;
+    }
   }
   #hydrate_resolved_content() {
+    var was_hydrating = hydrating;
     try {
       this.#main_effect = branch(() => this.#children(this.#anchor));
     } catch (error) {
+      if (was_hydrating) set_hydrating(true);
       this.error(error);
     }
   }
@@ -3162,14 +3594,14 @@ class Boundary {
    */
   #hydrate_failed_content(error) {
     const failed = this.#props.failed;
-    const { reset, invoke_onerror } = this.#create_reset(error);
+    const { reset: reset2, invoke_onerror } = this.#create_reset(error);
     queue_micro_task(invoke_onerror);
     if (!failed) return;
     this.#failed_effect = branch(() => {
       failed(
         this.#anchor,
         () => error,
-        () => reset
+        () => reset2
       );
     });
   }
@@ -3182,7 +3614,7 @@ class Boundary {
   #create_reset(error) {
     var did_reset = false;
     var calling_on_error = false;
-    const reset = () => {
+    const reset2 = () => {
       if (this.#is_destroyed()) return;
       if (did_reset) {
         svelte_boundary_reset_noop();
@@ -3205,13 +3637,13 @@ class Boundary {
       if (this.#is_destroyed()) return;
       try {
         calling_on_error = true;
-        this.#props.onerror?.(error, reset);
+        this.#props.onerror?.(error, reset2);
         calling_on_error = false;
       } catch (err) {
         invoke_error_boundary(err, this.#effect && this.#effect.parent);
       }
     };
-    return { reset, invoke_onerror };
+    return { reset: reset2, invoke_onerror };
   }
   #is_destroyed() {
     return (this.#effect.f & (DESTROYED | DESTROYING)) !== 0;
@@ -3319,12 +3751,12 @@ class Boundary {
     return;
   }
 }
-function set_text(text, value) {
+function set_text(text2, value) {
   var str = value == null ? "" : typeof value === "object" ? `${value}` : value;
   if (str !== /** @type {any} */
-  (text[TEXT_CACHE] ??= get_node_value(text))) {
-    text[TEXT_CACHE] = str;
-    set_node_value(text, `${str}`);
+  (text2[TEXT_CACHE] ??= get_node_value(text2))) {
+    text2[TEXT_CACHE] = str;
+    set_node_value(text2, `${str}`);
   }
 }
 function mount(component, options) {
@@ -3359,7 +3791,21 @@ function _mount_inner(Component, { target, anchor, props = {}, events, context, 
         if (events) {
           props.$$events = events;
         }
+        if (hydrating) {
+          assign_nodes(
+            /** @type {TemplateNode} */
+            anchor_node2,
+            null
+          );
+        }
         component = Component(anchor_node2, props) || mark_as_component();
+        if (hydrating) {
+          active_effect.nodes.end = hydrate_node;
+          if (hydrate_node === null || node_type(hydrate_node) !== COMMENT_NODE || get_node_value(hydrate_node) !== HYDRATION_END) {
+            hydration_mismatch();
+            throw HYDRATION_ERROR;
+          }
+        }
         pop();
       },
       transformError
@@ -3434,144 +3880,180 @@ async function mountPage(name, target, ctx, params, onReady) {
   };
 }
 export {
-  $window as $,
-  style_remove_property as A,
-  style_set_property as B,
-  block as C,
-  DESTROYING as D,
-  EFFECT_TRANSPARENT as E,
-  get_descriptor as F,
-  props_invalid_value as G,
-  DESTROYED as H,
-  PROPS_IS_BINDABLE as I,
-  PROPS_IS_IMMUTABLE as J,
-  derived as K,
-  derived_safe_equal as L,
-  PROPS_IS_LAZY_INITIAL as M,
-  is_destroying_effect as N,
-  LEGACY_PROPS as O,
-  PROPS_IS_UPDATED as P,
-  set_inner_html as Q,
-  get_last_child as R,
+  set_hydrating as $,
+  effect as A,
+  mark_as_component as B,
+  render_effect as C,
+  active_effect as D,
+  DESTROYING as E,
+  hydrating as F,
+  set_hydrate_node as G,
+  get_first_child as H,
+  hydrate_next as I,
+  set_inner_html as J,
+  assign_nodes as K,
+  get_last_child as L,
+  remove_effect_dom as M,
+  get_node_value as N,
+  hydrate_node as O,
+  node_type as P,
+  COMMENT_NODE as Q,
+  get_next_sibling as R,
   STATE_SYMBOL as S,
-  get_first_child as T,
-  remove_effect_dom as U,
+  hydration_mismatch as T,
+  HYDRATION_ERROR as U,
   create_element as V,
   insert_before as W,
   NAMESPACE_SVG as X,
   NAMESPACE_MATHML as Y,
-  teardown as Z,
-  listen_to_event_and_reset_event as _,
+  from_svg as Z,
+  replay_events as _,
   user_effect as a,
-  COMPONENT_SYMBOL as a$,
-  current_batch as a0,
-  is_array as a1,
-  select_multiple_invalid_value as a2,
-  has_attribute as a3,
-  set_attribute as a4,
-  view_batch as a5,
-  append_child as a6,
-  create_anchor as a7,
+  state_prototype_fixed as a$,
+  create_comment as a0,
+  create_trusted_html as a1,
+  listen_to_event_and_reset_event as a2,
+  current_batch as a3,
+  view_batch as a4,
+  append_child as a5,
+  create_anchor as a6,
+  block as a7,
   EACH_IS_CONTROLLED as a8,
-  should_defer_append as a9,
-  get_descriptors as aA,
-  set_element_checked as aB,
-  set_element_value as aC,
-  equals as aD,
-  ERROR_VALUE as aE,
-  Batch as aF,
-  DERIVED as aG,
-  DIRTY as aH,
-  ASSIGNED as aI,
-  execute_derived as aJ,
-  batch_values as aK,
-  push_reaction_value as aL,
-  legacy_updates as aM,
-  CLEAN as aN,
-  ROOT_EFFECT as aO,
-  untracked_writes as aP,
-  set_untracked_writes as aQ,
-  teardown_write as aR,
-  active_reaction as aS,
-  untracking as aT,
-  EAGER_EFFECT as aU,
-  is_runes as aV,
-  BLOCK_EFFECT as aW,
-  ASYNC as aX,
-  current_sources as aY,
-  state_unsafe_mutation as aZ,
-  safe_equals as a_,
-  EFFECT_OFFSCREEN as aa,
-  branch as ab,
-  each_key_duplicate as ac,
-  array_from as ad,
-  EACH_ITEM_REACTIVE as ae,
-  EACH_ITEM_IMMUTABLE as af,
-  EACH_INDEX_REACTIVE as ag,
-  resume_effect as ah,
-  pause_effect as ai,
-  INERT as aj,
-  queue_micro_task as ak,
-  BRANCH_EFFECT as al,
-  destroy_effect as am,
-  EACH_IS_ANIMATED as an,
-  get_parent_node as ao,
-  clear_text_content as ap,
-  create_fragment as aq,
-  move_effect as ar,
-  get_next_sibling as as,
-  CLASS_CACHE as at,
-  class_list_toggle as au,
-  ATTRIBUTES_CACHE as av,
-  NAMESPACE_HTML as aw,
-  node_name as ax,
-  get_attribute as ay,
-  get_prototype_of as az,
-  push as b,
-  object_prototype as b0,
-  array_prototype as b1,
-  state_prototype_fixed as b2,
-  UNINITIALIZED as b3,
-  state_descriptors_fixed as b4,
-  teardown_version as b5,
-  teardown_context as b6,
-  update_version as b7,
-  set_active_reaction as b8,
-  set_update_version as b9,
-  create_comment as ba,
-  import_node as bb,
-  TEMPLATE_FRAGMENT as bc,
-  create_text as bd,
-  current_renderer as be,
-  DEV as bf,
-  HMR_ANCHOR as bg,
-  remove_node as bh,
-  init_operations as bi,
-  hasPage as bj,
-  mountPage as bk,
-  pageNames as bl,
-  user_derived as c,
-  delegate as d,
+  read_hydration_instruction as a9,
+  ERROR_VALUE as aA,
+  Batch as aB,
+  DERIVED as aC,
+  DIRTY as aD,
+  ASSIGNED as aE,
+  execute_derived as aF,
+  batch_values as aG,
+  push_reaction_value as aH,
+  legacy_updates as aI,
+  CLEAN as aJ,
+  ROOT_EFFECT as aK,
+  untracked_writes as aL,
+  set_untracked_writes as aM,
+  is_destroying_effect as aN,
+  teardown_write as aO,
+  active_reaction as aP,
+  untracking as aQ,
+  EAGER_EFFECT as aR,
+  is_runes as aS,
+  BLOCK_EFFECT as aT,
+  ASYNC as aU,
+  current_sources as aV,
+  state_unsafe_mutation as aW,
+  safe_equals as aX,
+  COMPONENT_SYMBOL as aY,
+  object_prototype as aZ,
+  array_prototype as a_,
+  HYDRATION_START_ELSE as aa,
+  skip_nodes as ab,
+  should_defer_append as ac,
+  HYDRATION_END as ad,
+  EFFECT_OFFSCREEN as ae,
+  branch as af,
+  each_key_duplicate as ag,
+  derived_safe_equal as ah,
+  is_array as ai,
+  array_from as aj,
+  EACH_ITEM_REACTIVE as ak,
+  EACH_ITEM_IMMUTABLE as al,
+  EACH_INDEX_REACTIVE as am,
+  DESTROYED as an,
+  resume_effect as ao,
+  pause_effect as ap,
+  INERT as aq,
+  queue_micro_task as ar,
+  BRANCH_EFFECT as as,
+  destroy_effect as at,
+  EACH_IS_ANIMATED as au,
+  get_parent_node as av,
+  clear_text_content as aw,
+  create_fragment as ax,
+  move_effect as ay,
+  equals as az,
+  append as b,
+  UNINITIALIZED as b0,
+  get_descriptor as b1,
+  state_descriptors_fixed as b2,
+  get_prototype_of as b3,
+  teardown_version as b4,
+  teardown_context as b5,
+  update_version as b6,
+  set_active_reaction as b7,
+  set_update_version as b8,
+  current_renderer as b9,
+  is_capture_event as bA,
+  remove_event_listener as bB,
+  create_event as bC,
+  autofocus as bD,
+  set_element_value as bE,
+  normalize_attribute as bF,
+  set_element_default_value as bG,
+  set_element_default_checked as bH,
+  set_element_checked as bI,
+  FORM_RESET_HANDLER as bJ,
+  add_form_reset_listener as bK,
+  props_invalid_value as bL,
+  PROPS_IS_UPDATED as bM,
+  PROPS_IS_BINDABLE as bN,
+  PROPS_IS_IMMUTABLE as bO,
+  derived as bP,
+  PROPS_IS_LAZY_INITIAL as bQ,
+  LEGACY_PROPS as bR,
+  init_operations as bS,
+  hasPage as bT,
+  mountPage as bU,
+  pageNames as bV,
+  DEV as ba,
+  HMR_ANCHOR as bb,
+  remove_node as bc,
+  EFFECT_TRANSPARENT as bd,
+  managed as be,
+  CLASS_CACHE as bf,
+  custom_renderers_flag as bg,
+  remove_attribute as bh,
+  get_attribute as bi,
+  set_attribute as bj,
+  class_list_toggle as bk,
+  STYLE_CACHE as bl,
+  set_css_text as bm,
+  style_remove_property as bn,
+  style_set_property as bo,
+  select_multiple_invalid_value as bp,
+  teardown as bq,
+  has_attribute as br,
+  flatten as bs,
+  node_name as bt,
+  IS_XHTML as bu,
+  ATTRIBUTES_CACHE as bv,
+  NAMESPACE_HTML as bw,
+  ATTACHMENT_KEY as bx,
+  get_descriptors as by,
+  can_delegate_event as bz,
+  push as c,
+  user_derived as d,
   child as e,
-  first_child as f,
+  from_html as f,
   get as g,
-  set_text as h,
-  delegated as i,
-  event as j,
-  to_array as k,
-  tick as l,
-  component_context as m,
-  effect as n,
+  delegate as h,
+  first_child as i,
+  set_text as j,
+  text as k,
+  comment as l,
+  delegated as m,
+  next as n,
   only_child as o,
   pop as p,
-  mark_as_component as q,
-  render_effect as r,
+  event as q,
+  reset as r,
   sibling as s,
   template_effect as t,
   untrack as u,
-  active_effect as v,
-  STYLE_CACHE as w,
-  custom_renderers_flag as x,
-  remove_attribute as y,
-  set_css_text as z
+  to_array as v,
+  remove_textarea_child as w,
+  tick as x,
+  noop as y,
+  component_context as z
 };

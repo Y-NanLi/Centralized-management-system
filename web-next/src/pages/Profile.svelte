@@ -1,9 +1,17 @@
 <script lang="ts">
-  /* 个人中心 · Svelte 5 */
+  /* 个人中心 · shadcn-svelte 版 */
   import { onMount } from 'svelte';
   import type { Ctx } from '../lib/types';
-  import PageHead from '../lib/PageHead.svelte';
-  import Modal from '../lib/Modal.svelte';
+  import { cn } from '$lib/utils.js';
+  import PageHead from '$lib/components/ui/page-head.svelte';
+  import Card from '$lib/components/ui/card.svelte';
+  import Button from '$lib/components/ui/button.svelte';
+  import Input from '$lib/components/ui/input.svelte';
+  import Label from '$lib/components/ui/label.svelte';
+  import Select from '$lib/components/ui/select.svelte';
+  import Dialog from '$lib/components/ui/dialog.svelte';
+  import Segmented from '$lib/components/ui/segmented.svelte';
+  import Empty from '$lib/components/ui/empty.svelte';
 
   let { ctx, onReady }: { ctx: Ctx; params: URLSearchParams; onReady?: () => void } = $props();
 
@@ -34,7 +42,7 @@
   const isGuest = $derived(u.role === 'guest');
   const isWarehouse = $derived(u.role === 'warehouse');
   const needPwd = $derived(
-    String(((ctx.state.meta && ctx.state.meta.brand) || ctx.state.brand || {}).auth_mode || '') === 'password'
+    String(((ctx.state.meta && ctx.state.meta.brand) || ctx.state.brand || {}).auth_mode || '') === 'password',
   );
   const companies = $derived((ctx.state as any).companies || []);
 
@@ -46,7 +54,6 @@
     return v + ' B';
   }
 
-  /* 把用户选的图居中裁成 512×512 JPEG，手机直出的大图也能一次传上去 */
   function squareBlob(file: File, size = 512): Promise<Blob> {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(file);
@@ -57,20 +64,33 @@
           const sx = (img.naturalWidth - s) / 2;
           const sy = (img.naturalHeight - s) / 2;
           const c = document.createElement('canvas');
-          c.width = size; c.height = size;
+          c.width = size;
+          c.height = size;
           const g = c.getContext('2d') as CanvasRenderingContext2D;
           g.fillStyle = '#ffffff';
           g.fillRect(0, 0, size, size);
           g.drawImage(img, sx, sy, s, s, 0, 0, size, size);
-          c.toBlob((b) => { URL.revokeObjectURL(url); b ? resolve(b) : reject(new Error('图片处理失败')); }, 'image/jpeg', 0.9);
-        } catch (e) { URL.revokeObjectURL(url); reject(e); }
+          c.toBlob(
+            (b) => {
+              URL.revokeObjectURL(url);
+              b ? resolve(b) : reject(new Error('图片处理失败'));
+            },
+            'image/jpeg',
+            0.9,
+          );
+        } catch (e) {
+          URL.revokeObjectURL(url);
+          reject(e);
+        }
       };
-      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('这个文件不是能识别的图片')); };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('这个文件不是能识别的图片'));
+      };
       img.src = url;
     });
   }
 
-  /* 把 state.user 里的默认值整体带上，避免只改一项把别的清空 */
   async function savePrefs(patch: Record<string, any>) {
     const cur0 = ctx.state.user || {};
     const body = {
@@ -93,7 +113,7 @@
     loading = true;
     try {
       u = { ...(ctx.state.user || {}) };
-      cur = skins.some((s) => s.key === (u.skin || 'blue')) ? (u.skin || 'blue') : 'blue';
+      cur = skins.some((s) => s.key === (u.skin || 'blue')) ? u.skin || 'blue' : 'blue';
       defCompany = String(u.def_company || 0);
       defAgent = String(u.def_agent || '');
       defAddr = String(u.def_addr || '');
@@ -105,14 +125,18 @@
     }
   }
 
-  onMount(() => { load(); });
+  onMount(() => {
+    load();
+  });
 
-  const m = $derived((stats && stats.mine) || { quote: {}, contract: {}, delivery: {} });
+  const m = $derived((stats && stats.mine) || { quote: {}, contract: {}, delivery: {} }) as any;
   const follow = $derived((stats && stats.follow) || { quote_no_contract: 0, contract_no_delivery: 0 });
   const wh = $derived(stats && stats.warehouse);
   const f = $derived((stats && stats.files) || { count: 0, size: 0, biggest: [] });
 
-  function initial() { return String(u.name || u.username || '?').slice(0, 1); }
+  function initial() {
+    return String(u.name || u.username || '?').slice(0, 1);
+  }
 
   async function pickAva() {
     avaInput?.click();
@@ -123,7 +147,10 @@
     const file = input.files && input.files[0];
     input.value = '';
     if (!file) return;
-    if (!/^image\//.test(file.type)) { ctx.toast('请选择图片文件', true); return; }
+    if (!/^image\//.test(file.type)) {
+      ctx.toast('请选择图片文件', true);
+      return;
+    }
     busyAva = true;
     try {
       const blob = await squareBlob(file);
@@ -215,10 +242,14 @@
   }
 
   async function savePwd() {
-    if (pwdNew.length < 4) { ctx.toast('新密码至少 4 位', true); return; }
+    if (pwdNew.length < 4) {
+      ctx.toast('新密码至少 4 位', true);
+      return;
+    }
     try {
       await ctx.api('/auth/password', { method: 'PUT', body: { old_password: pwdOld, password: pwdNew } });
-      pwdOld = ''; pwdNew = '';
+      pwdOld = '';
+      pwdNew = '';
       ctx.toast('密码已更新，下次登录用新密码');
     } catch (err: any) {
       ctx.toast(err.message, true);
@@ -240,214 +271,258 @@
       ctx.toast('皮肤已在本机生效，但没保存到账号：' + err.message, true);
     }
   }
+
+  const fieldCls = 'space-y-1.5';
 </script>
 
-<PageHead title="个人中心" desc="头像、默认值和界面偏好都是你自己的，别人登录看到的是他们自己的设置" />
+<div class="ui-v2">
+  <PageHead title="个人中心" desc="头像、默认值和界面偏好都是你自己的，别人登录看到的是他们自己的设置" />
 
-{#if loading && !stats}
-  <div class="card"><div class="empty" style="padding:24px">正在加载…</div></div>
-{:else}
-  <div class="profile-grid">
-    <div class="card profile-card">
-      <button type="button" class="profile-ava" class:has-img={!!u.avatar} title={u.avatar ? '点击更换头像' : '点击上传头像'} onclick={pickAva}>
-        {#if u.avatar}
-          <img src={ctx.avatarUrl(u.id, u.avatar)} alt={u.name || u.username || '头像'} />
-        {:else}
-          {initial()}
-        {/if}
-        <span class="ava-mask">换头像</span>
-      </button>
-      <input
-        bind:this={avaInput}
-        type="file"
-        accept="image/jpeg,image/png,image/webp,image/gif"
-        hidden
-        onchange={onAva}
-      />
-      <div class="ava-hint">点图片换头像 · 支持 JPG / PNG / WebP / GIF，自动裁成 512×512 方图</div>
-      {#if u.avatar}
-        <button type="button" class="ava-del" onclick={delAva}>移除头像</button>
-      {/if}
-      {#if busyAva}<div class="tiny" style="margin-top:6px">正在上传…</div>{/if}
+  {#if loading && !stats}
+    <Card><Empty title="正在加载…" /></Card>
+  {:else}
+    <div class="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-[300px_minmax(0,1fr)]">
+      <!-- 左：头像与身份 -->
+      <Card>
+        <div class="flex flex-col items-center">
+          <button
+            type="button"
+            class="group relative size-[92px] overflow-hidden rounded-full border border-border bg-primary/10 text-[30px] font-semibold text-primary"
+            title={u.avatar ? '点击更换头像' : '点击上传头像'}
+            onclick={pickAva}
+          >
+            {#if u.avatar}
+              <img class="size-full object-cover" src={ctx.avatarUrl(u.id, u.avatar)} alt={u.name || u.username || '头像'} />
+            {:else}
+              {initial()}
+            {/if}
+            <span class="absolute inset-x-0 bottom-0 bg-[#0b1220]/55 py-1 text-[10.5px] font-normal text-white opacity-0 transition-opacity group-hover:opacity-100">换头像</span>
+          </button>
+          <input bind:this={avaInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onchange={onAva} />
+          <p class="mt-2 text-center text-[11px] leading-relaxed text-muted-foreground">点图片换头像 · 支持 JPG / PNG / WebP / GIF，自动裁成 512×512 方图</p>
+          {#if u.avatar}
+            <Button variant="ghost" size="xs" class="mt-1 text-destructive hover:bg-destructive/10 hover:text-destructive" onclick={delAva}>移除头像</Button>
+          {/if}
+          {#if busyAva}<p class="mt-1 text-[11.5px] text-muted-foreground">正在上传…</p>{/if}
 
-      <div class="profile-who">
-        <b>{u.name || u.username || ''}</b>
-        <span>{ctx.roleLabel(u.role)}{isGuest ? ' · 临时身份' : ''}</span>
-      </div>
-      <div class="profile-kv">
-        <div><span>用户名</span><b>{u.username || '—'}</b></div>
-        <div><span>身份</span><b>{ctx.roleLabel(u.role)}</b></div>
-        <div><span>电话</span><b>{u.phone || '—'}</b></div>
-      </div>
-      <div class="profile-acts">
-        <button type="button" class="btn sm" onclick={openEditMe}>编辑我的资料</button>
-        {#if isGuest}
-          <a class="btn primary" href="#/login">注册账号，保存这些数据</a>
-        {:else}
-          <button type="button" class="btn sm" onclick={() => ctx.logout()}>退出登录</button>
-        {/if}
-      </div>
-      {#if isGuest}
-        <div class="profile-tip">你现在是游客身份，数据只跟这台浏览器绑定；注册后头像、皮肤和这些设置都会跟账号走。</div>
-      {/if}
-    </div>
-
-    <div class="me-right">
-      <div class="card me-wide">
-        <h3>我这个月</h3>
-        <div class="card-sub">{stats ? stats.month : ''} · 只算我名下的单，已取消的不计入金额</div>
-        {#if stats}
-          <div class="me-kpis">
-            <div class="me-kpi"><span>报价单</span><b>{m.quote.count}<i>张</i></b><em>{m.quote.amount ? '¥ ' + ctx.fmt(m.quote.amount) : '¥ 0'}</em></div>
-            <div class="me-kpi"><span>销售合同</span><b>{m.contract.count}<i>张</i></b><em>{m.contract.amount ? '¥ ' + ctx.fmt(m.contract.amount) : '¥ 0'}</em></div>
-            <div class="me-kpi"><span>送货单</span><b>{m.delivery.count}<i>张</i></b><em></em></div>
-            <div class="me-kpi"><span>合同累计</span><b class="big">¥ {ctx.fmt(stats.contract_total || 0)}</b></div>
+          <div class="mt-3.5 text-center">
+            <div class="text-[15px] font-semibold text-foreground">{u.name || u.username || ''}</div>
+            <div class="mt-0.5 text-[12px] text-muted-foreground">{ctx.roleLabel(u.role)}{isGuest ? ' · 临时身份' : ''}</div>
           </div>
-          <div class="me-rows">
-            <div><span>报价还没转合同</span><b class:warn={!!follow.quote_no_contract}>{follow.quote_no_contract} 张</b></div>
-            <div><span>合同还没送货</span><b class:warn={!!follow.contract_no_delivery}>{follow.contract_no_delivery} 张</b></div>
-            <div><span>我的客户 / 货品</span><b>{stats.customers} / {stats.products}</b></div>
-            {#if wh}
-              <div><span>仓库待接收 / 处理中</span><b class:warn={!!wh.pending}>{wh.pending} / {wh.received}</b></div>
+
+          <dl class="mt-3.5 w-full space-y-2 border-t border-border pt-3.5 text-[12.5px]">
+            {#each [['用户名', u.username || '—'], ['身份', ctx.roleLabel(u.role)], ['电话', u.phone || '—']] as [k, v] (k)}
+              <div class="flex items-center justify-between gap-3">
+                <dt class="text-muted-foreground">{k}</dt>
+                <dd class="truncate font-medium text-foreground" title={String(v)}>{v}</dd>
+              </div>
+            {/each}
+          </dl>
+
+          <div class="mt-3.5 flex w-full flex-col gap-2">
+            <Button variant="outline" size="sm" onclick={openEditMe}>编辑我的资料</Button>
+            {#if isGuest}
+              <Button href="#/login">注册账号，保存这些数据</Button>
+            {:else}
+              <Button variant="ghost" size="sm" onclick={() => ctx.logout()}>退出登录</Button>
             {/if}
           </div>
-        {:else}
-          <div class="empty"><b>统计数据读取失败</b>稍后刷新页面再试</div>
-        {/if}
-      </div>
 
-      <div class="card me-wide">
-        <h3>开单默认值</h3>
-        <div class="card-sub">新建单据时自动带出，省得每张单都重选一遍</div>
-        <div class="grid2">
-          <div class="field">
-            <label>默认公司抬头</label>
-            <select class="input" bind:value={defCompany}>
-              <option value="0">不指定（用第一个公司抬头）</option>
-              {#each companies as c (c.id)}
-                <option value={String(c.id)}>{c.short_name || c.name}</option>
+          {#if isGuest}
+            <p class="mt-3 rounded-lg bg-warning/10 px-3 py-2 text-[11.5px] leading-relaxed text-foreground/75">
+              你现在是游客身份，数据只跟这台浏览器绑定；注册后头像、皮肤和这些设置都会跟账号走。
+            </p>
+          {/if}
+        </div>
+      </Card>
+
+      <!-- 右：统计与各项设置 -->
+      <div class="grid min-w-0 gap-3.5">
+        <Card title="我这个月" desc={`${stats ? stats.month : ''} · 只算我名下的单，已取消的不计入金额`}>
+          {#if stats}
+            <div class="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+              {#each [
+                ['报价单', `${m.quote.count} 张`, m.quote.amount ? '¥ ' + ctx.fmt(m.quote.amount) : '¥ 0'],
+                ['销售合同', `${m.contract.count} 张`, m.contract.amount ? '¥ ' + ctx.fmt(m.contract.amount) : '¥ 0'],
+                ['送货单', `${m.delivery.count} 张`, ''],
+              ] as [k, v, s] (k)}
+                <div class="rounded-lg border border-border bg-muted/40 px-3 py-2.5">
+                  <div class="text-[11.5px] text-muted-foreground">{k}</div>
+                  <div class="mt-1 text-[19px] font-semibold leading-none tabular-nums text-foreground">{v}</div>
+                  {#if s}<div class="mt-1 text-[11.5px] tabular-nums text-muted-foreground">{s}</div>{/if}
+                </div>
               {/each}
-            </select>
-          </div>
-          <div class="field">
-            <label>默认经办人</label>
-            <input class="input" maxlength="40" placeholder="如 李楠，送货单经办人自动填这个" bind:value={defAgent} />
-          </div>
-          <div class="field span2">
-            <label>常用收货地址</label>
-            <input class="input" maxlength="120" placeholder="新建合同时先垫在乙方地址，选了客户档案会自动换成客户自己的" bind:value={defAddr} />
-          </div>
-        </div>
-        <div class="me-actions">
-          <button class="btn primary sm" disabled={savingPrefs} onclick={saveDocPrefs}>保存默认值</button>
-          <span class="tiny">条款模板在开单页的条款面板里设默认，新建时自动套用</span>
-        </div>
-      </div>
+              <div class="rounded-lg border border-primary/25 bg-primary/6 px-3 py-2.5">
+                <div class="text-[11.5px] text-muted-foreground">合同累计</div>
+                <div class="mt-1 text-[17px] font-semibold leading-none tabular-nums text-primary">¥ {ctx.fmt(stats.contract_total || 0)}</div>
+              </div>
+            </div>
 
-      <div class="card">
-        <h3>界面偏好</h3>
-        <div class="card-sub">改完立即生效，存在账号里，换电脑也是这套</div>
-        <div class="ds-row">
-          <span>字号</span>
-          <div class="seg">
-            {#each ctx.uiFonts as it (it.key)}
-              <button
-                type="button"
-                class="seg-btn"
-                class:on={it.key === (u.ui_font || 'normal')}
-                title={it.desc}
-                onclick={() => pickSeg('font', it.key, u.ui_font || 'normal')}
-              >{it.label}</button>
-            {/each}
-          </div>
-        </div>
-        <div class="ds-row">
-          <span>表格</span>
-          <div class="seg">
-            {#each ctx.uiDensities as it (it.key)}
-              <button
-                type="button"
-                class="seg-btn"
-                class:on={it.key === (u.ui_density || 'normal')}
-                title={it.desc}
-                onclick={() => pickSeg('density', it.key, u.ui_density || 'normal')}
-              >{it.label}</button>
-            {/each}
-          </div>
-        </div>
-        {#if !isWarehouse}
-          <div class="ds-row">
-            <span>登录后</span>
-            <select class="input ds-select" bind:value={landing} onchange={changeLanding}>
-              {#each ctx.uiLandings as l (l.key)}
-                <option value={l.key}>{l.label}</option>
-              {/each}
-            </select>
-          </div>
-        {/if}
-      </div>
-
-      {#if needPwd}
-        <div class="card">
-          <h3>登录密码</h3>
-          <div class="card-sub">改完下次登录就用新密码</div>
-          <div class="field"><label>原密码</label><input class="input" type="password" autocomplete="current-password" bind:value={pwdOld} /></div>
-          <div class="field"><label>新密码</label><input class="input" type="password" autocomplete="new-password" placeholder="至少 4 位" bind:value={pwdNew} /></div>
-          <button class="btn sm primary" onclick={savePwd}>保存密码</button>
-        </div>
-      {/if}
-
-      <div class="card">
-        <h3>我的文件</h3>
-        <div class="card-sub">{f.count} 个文件 · 共 {fmtSize(f.size)}</div>
-        <div class="me-files">
-          {#each f.biggest || [] as x, i (i)}
-            <div class="me-file"><span class="nm" title={x.name}>{x.name}</span><b>{fmtSize(x.size)}</b></div>
+            <div class="mt-3 divide-y divide-border/70 text-[12.5px]">
+              <div class="flex items-center justify-between py-2">
+                <span class="text-muted-foreground">报价还没转合同</span>
+                <b class={cn('tabular-nums', follow.quote_no_contract ? 'text-warning' : 'text-foreground')}>{follow.quote_no_contract} 张</b>
+              </div>
+              <div class="flex items-center justify-between py-2">
+                <span class="text-muted-foreground">合同还没送货</span>
+                <b class={cn('tabular-nums', follow.contract_no_delivery ? 'text-warning' : 'text-foreground')}>{follow.contract_no_delivery} 张</b>
+              </div>
+              <div class="flex items-center justify-between py-2">
+                <span class="text-muted-foreground">我的客户 / 货品</span>
+                <b class="tabular-nums text-foreground">{stats.customers} / {stats.products}</b>
+              </div>
+              {#if wh}
+                <div class="flex items-center justify-between py-2">
+                  <span class="text-muted-foreground">仓库待接收 / 处理中</span>
+                  <b class={cn('tabular-nums', wh.pending ? 'text-warning' : 'text-foreground')}>{wh.pending} / {wh.received}</b>
+                </div>
+              {/if}
+            </div>
           {:else}
-            <div class="me-file empty-line">还没有上传过文件</div>
-          {/each}
-        </div>
-        <div class="me-actions"><a class="btn sm" href="#/files">去文件库</a><span class="tiny">删除入口在文件库里</span></div>
-      </div>
+            <Empty title="统计数据读取失败" desc="稍后刷新页面再试" />
+          {/if}
+        </Card>
 
-      <div class="card me-wide">
-        <h3>皮肤配色</h3>
-        <div class="card-sub">点一下立即换色，已保存到账号，换电脑登录还是这套颜色</div>
-        <div class="skin-grid">
-          {#each skins as s (s.key)}
-            <button
-              type="button"
-              class="skin-card"
-              class:on={s.key === cur}
-              style="--dot:{s.dot}"
-              onclick={() => pickSkin(s.key)}
-            >
-              <span class="skin-swatch"><i></i><i></i><i></i></span>
-              <b>{s.label}</b>
-              <em>{s.desc}</em>
-              <span class="skin-check">已使用</span>
-            </button>
-          {/each}
-        </div>
+        <Card title="开单默认值" desc="新建单据时自动带出，省得每张单都重选一遍">
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div class={fieldCls}>
+              <Label for="pf-company">默认公司抬头</Label>
+              <Select id="pf-company" bind:value={defCompany}>
+                <option value="0">不指定（用第一个公司抬头）</option>
+                {#each companies as c (c.id)}
+                  <option value={String(c.id)}>{c.short_name || c.name}</option>
+                {/each}
+              </Select>
+            </div>
+            <div class={fieldCls}>
+              <Label for="pf-agent">默认经办人</Label>
+              <Input id="pf-agent" maxlength="40" placeholder="如 李楠，送货单经办人自动填这个" bind:value={defAgent} />
+            </div>
+            <div class={cn(fieldCls, 'sm:col-span-2')}>
+              <Label for="pf-addr">常用收货地址</Label>
+              <Input id="pf-addr" maxlength="120" placeholder="新建合同时先垫在乙方地址，选了客户档案会自动换成客户自己的" bind:value={defAddr} />
+            </div>
+          </div>
+          <div class="mt-3 flex flex-wrap items-center gap-3">
+            <Button size="sm" disabled={savingPrefs} onclick={saveDocPrefs}>{savingPrefs ? '保存中…' : '保存默认值'}</Button>
+            <span class="text-[11.5px] text-muted-foreground">条款模板在开单页的条款面板里设默认，新建时自动套用</span>
+          </div>
+        </Card>
+
+        <Card title="界面偏好" desc="改完立即生效，存在账号里，换电脑也是这套">
+          <div class="space-y-3">
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="w-14 text-[12.5px] text-muted-foreground">字号</span>
+              <Segmented
+                size="sm"
+                value={u.ui_font || 'normal'}
+                options={ctx.uiFonts.map((it: any) => ({ value: it.key, label: it.label }))}
+                onchange={(v) => pickSeg('font', v, u.ui_font || 'normal')}
+              />
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="w-14 text-[12.5px] text-muted-foreground">表格</span>
+              <Segmented
+                size="sm"
+                value={u.ui_density || 'normal'}
+                options={ctx.uiDensities.map((it: any) => ({ value: it.key, label: it.label }))}
+                onchange={(v) => pickSeg('density', v, u.ui_density || 'normal')}
+              />
+            </div>
+            {#if !isWarehouse}
+              <div class="flex flex-wrap items-center gap-3">
+                <span class="w-14 text-[12.5px] text-muted-foreground">登录后</span>
+                <Select class="w-[220px]" bind:value={landing} onchange={changeLanding}>
+                  {#each ctx.uiLandings as l (l.key)}
+                    <option value={l.key}>{l.label}</option>
+                  {/each}
+                </Select>
+              </div>
+            {/if}
+          </div>
+        </Card>
+
+        {#if needPwd}
+          <Card title="登录密码" desc="改完下次登录就用新密码">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div class={fieldCls}>
+                <Label for="pw-old">原密码</Label>
+                <Input id="pw-old" type="password" autocomplete="current-password" bind:value={pwdOld} />
+              </div>
+              <div class={fieldCls}>
+                <Label for="pw-new">新密码</Label>
+                <Input id="pw-new" type="password" autocomplete="new-password" placeholder="至少 4 位" bind:value={pwdNew} />
+              </div>
+            </div>
+            <Button size="sm" class="mt-3" onclick={savePwd}>保存密码</Button>
+          </Card>
+        {/if}
+
+        <Card title="我的文件" desc={`${f.count} 个文件 · 共 ${fmtSize(f.size)}`}>
+          <div class="space-y-1.5">
+            {#each f.biggest || [] as x, i (i)}
+              <div class="flex items-center justify-between gap-3 rounded-lg bg-muted/40 px-3 py-2 text-[12.5px]">
+                <span class="min-w-0 flex-1 truncate text-foreground" title={x.name}>{x.name}</span>
+                <b class="shrink-0 tabular-nums text-muted-foreground">{fmtSize(x.size)}</b>
+              </div>
+            {:else}
+              <div class="rounded-lg bg-muted/40 px-3 py-2 text-[12.5px] text-muted-foreground">还没有上传过文件</div>
+            {/each}
+          </div>
+          <div class="mt-3 flex items-center gap-3">
+            <Button variant="outline" size="sm" href="#/files">去文件库</Button>
+            <span class="text-[11.5px] text-muted-foreground">删除入口在文件库里</span>
+          </div>
+        </Card>
+
+        <Card title="皮肤配色" desc="点一下立即换色，已保存到账号，换电脑登录还是这套颜色">
+          <div class="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5">
+            {#each skins as s (s.key)}
+              <button
+                type="button"
+                class={cn(
+                  'relative rounded-lg border px-3 py-2.5 text-left transition-all',
+                  s.key === cur
+                    ? 'border-primary bg-primary/6 shadow-[0_0_0_1px_var(--primary)]'
+                    : 'border-border bg-card hover:border-ring/50 hover:bg-muted/40',
+                )}
+                onclick={() => pickSkin(s.key)}
+              >
+                <span class="flex items-center gap-1">
+                  <i class="block size-3.5 rounded-[3px]" style="background:{s.dot}"></i>
+                  <i class="block size-3.5 rounded-[3px] opacity-60" style="background:{s.dot}"></i>
+                  <i class="block size-3.5 rounded-[3px] opacity-30" style="background:{s.dot}"></i>
+                </span>
+                <b class="mt-1.5 block text-[12.5px] font-medium text-foreground">{s.label}</b>
+                <em class="mt-0.5 block text-[11px] not-italic text-muted-foreground">{s.desc}</em>
+                {#if s.key === cur}
+                  <span class="absolute right-2 top-2 text-[10.5px] font-medium text-primary">已使用</span>
+                {/if}
+              </button>
+            {/each}
+          </div>
+        </Card>
       </div>
     </div>
-  </div>
-{/if}
+  {/if}
 
-{#if editingMe}
-  <Modal title="编辑我的资料" onclose={() => { editingMe = false; }}>
-    <div class="field">
-      <label>显示名称</label>
-      <input class="input" maxlength="40" placeholder="留空就显示用户名" bind:value={meName} />
-    </div>
-    <div class="field" style="margin-top:10px">
-      <label>电话</label>
-      <input class="input" maxlength="60" placeholder="方便同事联系，也是开单默认联系电话" bind:value={mePhone} />
-    </div>
-    <div class="tiny" style="margin-top:10px">用户名（{u.username || ''}）是登录标识，不能在这里改。</div>
-    {#snippet footer()}
-      <button class="btn" onclick={() => { editingMe = false; }}>取消</button>
-      <button class="btn primary" disabled={savingMe} onclick={saveMe}>保存</button>
-    {/snippet}
-  </Modal>
-{/if}
+  {#if editingMe}
+    <Dialog title="编辑我的资料" onclose={() => (editingMe = false)}>
+      <div class="space-y-3">
+        <div class={fieldCls}>
+          <Label for="me-name">显示名称</Label>
+          <Input id="me-name" maxlength="40" placeholder="留空就显示用户名" bind:value={meName} />
+        </div>
+        <div class={fieldCls}>
+          <Label for="me-phone">电话</Label>
+          <Input id="me-phone" maxlength="60" placeholder="方便同事联系，也是开单默认联系电话" bind:value={mePhone} />
+        </div>
+        <p class="text-[11.5px] text-muted-foreground">用户名（{u.username || ''}）是登录标识，不能在这里改。</p>
+      </div>
+      {#snippet footer()}
+        <Button variant="outline" onclick={() => (editingMe = false)}>取消</Button>
+        <Button disabled={savingMe} onclick={saveMe}>{savingMe ? '保存中…' : '保存'}</Button>
+      {/snippet}
+    </Dialog>
+  {/if}
+</div>

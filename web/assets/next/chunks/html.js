@@ -1,6 +1,5 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { t as template_effect, v as active_effect, Q as set_inner_html, R as get_last_child, T as get_first_child, U as remove_effect_dom, V as create_element, W as insert_before, X as NAMESPACE_SVG, Y as NAMESPACE_MATHML } from "./mount.js";
-import { d as assign_nodes } from "./disclose-version.js";
+import { F as hydrating, G as set_hydrate_node, t as template_effect, H as get_first_child, I as hydrate_next, D as active_effect, J as set_inner_html, K as assign_nodes, L as get_last_child, M as remove_effect_dom, N as get_node_value, O as hydrate_node, P as node_type, Q as COMMENT_NODE, R as get_next_sibling, T as hydration_mismatch, U as HYDRATION_ERROR, V as create_element, W as insert_before, X as NAMESPACE_SVG, Y as NAMESPACE_MATHML } from "./mount.js";
 function html(node, get_value, is_controlled = false, svg = false, mathml = false, skip_warning = false, location) {
   var anchor = node;
   var value = "";
@@ -9,6 +8,9 @@ function html(node, get_value, is_controlled = false, svg = false, mathml = fals
       /** @type {Element} */
       node
     );
+    if (hydrating) {
+      anchor = set_hydrate_node(get_first_child(parent_node));
+    }
   }
   template_effect(() => {
     var effect = (
@@ -16,9 +18,10 @@ function html(node, get_value, is_controlled = false, svg = false, mathml = fals
       active_effect
     );
     if (value === (value = get_value() ?? "")) {
+      if (hydrating) hydrate_next();
       return;
     }
-    if (is_controlled && true) {
+    if (is_controlled && !hydrating) {
       effect.nodes = null;
       set_inner_html(
         parent_node,
@@ -44,6 +47,22 @@ function html(node, get_value, is_controlled = false, svg = false, mathml = fals
       effect.nodes = null;
     }
     if (value === "") return;
+    if (hydrating) {
+      get_node_value(hydrate_node);
+      var next = hydrate_next();
+      var last = next;
+      while (next !== null && (node_type(next) !== COMMENT_NODE || get_node_value(next) !== "")) {
+        last = next;
+        next = get_next_sibling(next);
+      }
+      if (next === null) {
+        hydration_mismatch();
+        throw HYDRATION_ERROR;
+      }
+      assign_nodes(hydrate_node, last);
+      anchor = set_hydrate_node(next);
+      return;
+    }
     var ns = svg ? NAMESPACE_SVG : mathml ? NAMESPACE_MATHML : void 0;
     var wrapper = (
       /** @type {HTMLTemplateElement | SVGElement | MathMLElement} */

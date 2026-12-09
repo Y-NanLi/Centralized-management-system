@@ -1,10 +1,19 @@
 <script lang="ts">
-  /* 工作台 · Svelte 5 试点
+  /* 工作台 · shadcn-svelte 版
      - 数据：props 进来的 ctx.api，和老页面打同一组接口
      - 交互：切成员、新建单据、点单据进详情，全部走 ctx.nav（改 hash，老路由接管）
-     - 样式：只复用 app.css 里的现成类名，不加组件私有样式，保证和 v1.79.2 的样子一模一样 */
+     - 样式：Tailwind + src/lib/components/ui 里的组件，页面根节点带 .ui-v2 作用域 */
   import { untrack } from 'svelte';
   import type { Ctx, DashboardData, TaskItem } from '../lib/types';
+  import { cn, money, dash } from '$lib/utils.js';
+  import PageHead from '$lib/components/ui/page-head.svelte';
+  import Card from '$lib/components/ui/card.svelte';
+  import Stat from '$lib/components/ui/stat.svelte';
+  import Badge from '$lib/components/ui/badge.svelte';
+  import Button from '$lib/components/ui/button.svelte';
+  import Empty from '$lib/components/ui/empty.svelte';
+  import Select from '$lib/components/ui/select.svelte';
+  import { tableCls, thCls, thRightCls, tdCls, tdRightCls, rowClickCls } from '$lib/components/ui/table.js';
 
   let {
     ctx,
@@ -16,7 +25,6 @@
     onReady?: () => void;
   } = $props();
 
-  /* props 是挂载时一次给定的，用 $derived 读，别在组件顶层直接取值（Svelte 5 会 warn） */
   const me = $derived(ctx.state.user);
   const isAdmin = $derived(me?.role === 'admin');
   const isGuest = $derived(me?.role === 'guest');
@@ -35,11 +43,7 @@
     (async () => {
       try {
         const path = '/dashboard' + (ownerFromUrl ? '?owner=' + encodeURIComponent(ownerFromUrl) : '');
-        /* 今日毒鸡汤是锦上添花，取不到就不显示那张卡，不能连累整个工作台 */
-        const [d, qt] = await Promise.all([
-          ctx.api(path),
-          ctx.api('/daily-quote').catch(() => null),
-        ]);
+        const [d, qt] = await Promise.all([ctx.api(path), ctx.api('/daily-quote').catch(() => null)]);
         if (!alive) return;
         data = d as DashboardData;
         quote = qt as { text?: string } | null;
@@ -61,10 +65,10 @@
   const maxAmt = $derived(data ? Math.max(...data.trend.map((t) => t.contract_amount), 1) : 1);
   const showOwnerCol = $derived(isAdmin && !ownerFromUrl);
   const taskTotal = $derived(
-    data ? data.tasks.quote_no_contract.length + data.tasks.contract_no_delivery.length : 0
+    data ? data.tasks.quote_no_contract.length + data.tasks.contract_no_delivery.length : 0,
   );
   const title = $derived(
-    ownerFromUrl ? `${data?.owner_name || '成员'}的工作台` : isAdmin ? '工作台' : '我的工作台'
+    ownerFromUrl ? `${data?.owner_name || '成员'}的工作台` : isAdmin ? '工作台' : '我的工作台',
   );
   const desc = $derived.by(() => {
     if (!data) return '';
@@ -81,171 +85,227 @@
     ctx.nav('#/dashboard' + (v ? '?owner=' + encodeURIComponent(v) : ''));
   }
 
-  function ageTag(days: number) {
+  function ageTone(days: number) {
     const n = Math.max(0, Number(days) || 0);
-    return { cls: n >= 15 ? 'age-tag danger' : n >= 7 ? 'age-tag warn' : 'age-tag', n };
+    if (n >= 15) return { cls: 'bg-destructive/10 text-destructive', n };
+    if (n >= 7) return { cls: 'bg-warning/14 text-warning', n };
+    return { cls: 'bg-muted text-muted-foreground', n };
   }
 
   function barHeight(amount: number) {
-    return Math.max(3, Math.round((Number(amount) || 0) / maxAmt * 118));
+    return Math.max(3, Math.round(((Number(amount) || 0) / maxAmt) * 118));
   }
 
   function wan(amount: number) {
     return amount ? Math.round((amount / 10000) * 10) / 10 + '万' : '';
   }
+
+  const typeTone: Record<string, string> = {
+    quote: 'border-transparent bg-[#2f6fd0]/10 text-[#2f6fd0]',
+    contract: 'border-transparent bg-primary/10 text-primary',
+    delivery: 'border-transparent bg-success/12 text-success',
+  };
+
+  function statusTone(type: string, status: string) {
+    const s = String(status || '');
+    if (/(cancel|void|作废|取消)/.test(s)) return 'border-transparent bg-destructive/10 text-destructive';
+    if (/(signed|done|completed|已完成|已签订|已完成)/.test(s)) return 'border-transparent bg-success/12 text-success';
+    if (/(pending|待|delivering|交货)/.test(s)) return 'border-transparent bg-warning/14 text-warning';
+    return 'border-transparent bg-muted text-muted-foreground';
+  }
 </script>
 
-{#if error}
-  <div class="card"><div class="empty"><b>加载失败</b>{error}</div></div>
-{:else if loading && !data}
-  <div class="card"><div class="empty">正在加载工作台…</div></div>
-{:else if data}
-  <div class="page-head">
-    <div>
-      <h2>{title}</h2>
-      <div class="desc">{desc}</div>
-    </div>
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+<div class="ui-v2">
+  {#if error}
+    <Card><Empty title="加载失败" desc={error} icon /></Card>
+  {:else if loading && !data}
+    <Card><Empty title="正在加载工作台…" /></Card>
+  {:else if data}
+    <PageHead {title} {desc}>
       {#if isAdmin}
-        <select class="input" style="width:150px" bind:value={owner} onchange={onOwnerChange}>
+        <Select class="w-[150px]" bind:value={owner} onchange={onOwnerChange}>
           <option value="">全部成员</option>
           {#each ctx.state.owners as o (o.id)}
             <option value={String(o.id)}>{o.display_name}{o.role === 'guest' ? '（游客）' : ''}</option>
           {/each}
-        </select>
+        </Select>
       {/if}
       {#if ownerFromUrl}
-        <div class="tiny">查看成员工作台时不提供新建入口，切回“全部成员”再新建</div>
+        <span class="text-[12px] text-muted-foreground">查看成员工作台时不提供新建入口，切回“全部成员”再新建</span>
       {:else}
-        <div class="actions">
-          <a class="btn" href="#/cost">配置成本表</a>
-          <button class="btn primary" onclick={() => ctx.nav('#/doc/new?type=quote')}>+ 报价单</button>
-          <button class="btn" onclick={() => ctx.nav('#/doc/new?type=contract')}>+ 合同</button>
-          <button class="btn" onclick={() => ctx.nav('#/doc/new?type=delivery')}>+ 送货单</button>
-        </div>
+        <Button variant="outline" href="#/cost">配置成本表</Button>
+        <Button onclick={() => ctx.nav('#/doc/new?type=quote')}>+ 报价单</Button>
+        <Button variant="outline" onclick={() => ctx.nav('#/doc/new?type=contract')}>+ 合同</Button>
+        <Button variant="outline" onclick={() => ctx.nav('#/doc/new?type=delivery')}>+ 送货单</Button>
       {/if}
-    </div>
-  </div>
+    </PageHead>
 
-  {#if quote && quote.text}
-    <div class="quote-card">
-      <div class="q-mark">“</div>
-      <div class="q-body"><div class="q-text">{quote.text}</div></div>
-    </div>
-  {/if}
-
-  <div class="stat-grid">
-    <div class="stat">
-      <div class="k">本月单据</div>
-      <div class="v">{data.counts.quote + data.counts.contract + data.counts.delivery}</div>
-      <div class="s">报价 {data.counts.quote} · 合同 {data.counts.contract} · 送货 {data.counts.delivery}</div>
-      <div class="bar"></div>
-    </div>
-    <div class="stat alt">
-      <div class="k">合同金额（累计）</div>
-      <div class="v">￥{ctx.fmt(data.amount.contract)}</div>
-      <div class="s">报价累计 ￥{ctx.fmt(data.amount.quote)}</div>
-      <div class="bar"></div>
-    </div>
-    <div class="stat">
-      <div class="k">客户 / 货品</div>
-      <div class="v">{data.customers} / {data.products}</div>
-      <div class="s">{ownerFromUrl || !isAdmin ? '本人名下客户与货品' : '全部成员客户与货品'}</div>
-      <div class="bar"></div>
-    </div>
-    <div class="stat">
-      <div class="k">待跟进</div>
-      <div class="v">{taskTotal}</div>
-      <div class="s">报价未转合同 {data.tasks.quote_no_contract.length} · 合同待跟进 {data.tasks.contract_no_delivery.length}</div>
-      <div class="bar"></div>
-    </div>
-  </div>
-
-  <div class="dash-grid">
-    <div class="card">
-      <h3>近 6 个月合同金额</h3>
-      <div class="card-sub">按合同日期统计，已取消的不计</div>
-      <div class="trend">
-        {#each data.trend as t (t.month)}
-          <div class="col">
-            <div class="amt">{wan(t.contract_amount)}</div>
-            <div class="b" style="height:{barHeight(t.contract_amount)}px"></div>
-            <div class="m">{t.month.slice(5)}月</div>
-          </div>
-        {/each}
+    {#if quote && quote.text}
+      <div class="mb-3.5 rounded-lg border border-border border-l-[3px] border-l-primary/70 bg-card px-4 py-3 shadow-[0_1px_2px_rgba(16,24,40,.04)]">
+        <p class="text-[13px] leading-relaxed text-foreground/75">{quote.text}</p>
       </div>
+    {/if}
+
+    <div class="mb-4 grid grid-cols-4 gap-3.5 max-[1180px]:grid-cols-2">
+      <Stat
+        label="本月单据"
+        value={data.counts.quote + data.counts.contract + data.counts.delivery}
+        sub={`报价 ${data.counts.quote} · 合同 ${data.counts.contract} · 送货 ${data.counts.delivery}`}
+      />
+      <Stat
+        label="合同金额（累计）"
+        value={money(data.amount.contract)}
+        sub={`报价累计 ${money(data.amount.quote)}`}
+        tone="warning"
+      />
+      <Stat
+        label="客户 / 货品"
+        value={`${data.customers} / ${data.products}`}
+        sub={ownerFromUrl || !isAdmin ? '本人名下客户与货品' : '全部成员客户与货品'}
+        tone="success"
+      />
+      <Stat
+        label="待跟进"
+        value={taskTotal}
+        sub={`报价未转合同 ${data.tasks.quote_no_contract.length} · 合同待跟进 ${data.tasks.contract_no_delivery.length}`}
+      />
     </div>
-    <div class="card">
-      <h3>待跟进</h3>
-      <div class="card-sub">报价还没转合同；合同没结束的列在这里（草稿、已签订、交货中），已完成和已取消的自动收起</div>
-      <div class="task-list">
-        {#each data.tasks.quote_no_contract as x (x.id)}
-          <div class="task" role="button" tabindex="0"
-               onclick={() => ctx.nav('#/doc?id=' + x.id)}
-               onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') ctx.nav('#/doc?id=' + x.id); }}>
-            <span class="type-tag">{x.doc_no.split('-')[1] || ''}</span>
-            <div class="t">
-              <div class="t-row"><b>{x.customer_name || '未填客户'}</b>
-                <span class={ageTag(x.days).cls}>已放 {ageTag(x.days).n} 天</span>
-              </div>
-              <span>{x.doc_no} · {x.doc_date} · ￥{ctx.fmt(x.amount)}</span>
+
+    <div class="grid grid-cols-[1.25fr_1fr] gap-3.5 max-[1180px]:grid-cols-1">
+      <Card>
+        <div class="mb-1 flex items-center gap-2">
+          <span class="h-[15px] w-[3px] rounded-full bg-primary"></span>
+          <h3 class="text-[14.5px] font-semibold text-foreground">近 6 个月合同金额</h3>
+        </div>
+        <p class="mb-4 text-[12px] text-muted-foreground">按合同日期统计，已取消的不计</p>
+        <div class="flex h-[172px] items-end gap-3 px-1">
+          {#each data.trend as t (t.month)}
+            <div class="flex flex-1 flex-col items-center justify-end gap-1.5">
+              <span class="text-[10.5px] text-muted-foreground">{wan(t.contract_amount)}</span>
+              <div
+                class="w-full max-w-[46px] rounded-t-[6px] rounded-b-[2px] bg-gradient-to-b from-[#5f9bf0] to-primary shadow-[0_10px_18px_-14px_rgba(30,75,143,.9)]"
+                style="height:{barHeight(t.contract_amount)}px"
+              ></div>
+              <span class="text-[10.5px] text-muted-foreground">{t.month.slice(5)}月</span>
             </div>
-            <span class="tiny">查看 →</span>
-          </div>
-        {:else}
-          <div class="empty" style="padding:18px">没有待转合同的报价单</div>
-        {/each}
-      </div>
-      <div class="task-list" style="margin-top:8px">
-        {#each data.tasks.contract_no_delivery as x (x.id)}
-          <div class="task" role="button" tabindex="0"
-               onclick={() => ctx.nav('#/doc?id=' + x.id)}
-               onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') ctx.nav('#/doc?id=' + x.id); }}>
-            <span class="type-tag">{x.doc_no.split('-')[1] || ''}</span>
-            <div class="t">
-              <div class="t-row"><b>{x.customer_name || '未填客户'}</b>
-                <span class={ageTag(x.days).cls}>已放 {ageTag(x.days).n} 天</span>
-              </div>
-              <span>{x.doc_no} · {x.doc_date} · ￥{ctx.fmt(x.amount)}</span>
-            </div>
-            <span class="tiny">查看 →</span>
-          </div>
-        {:else}
-          <div class="empty" style="padding:18px">没有待跟进的合同</div>
-        {/each}
-      </div>
-    </div>
-  </div>
-
-  <div class="card" style="margin-top:16px">
-    <h3>最近单据</h3>
-    <table class="tb">
-      <thead>
-        <tr>
-          <th>类型</th><th>编号</th><th>客户</th>
-          {#if showOwnerCol}<th>归属人</th>{/if}
-          <th class="right">金额</th><th>状态</th><th>日期</th>
-        </tr>
-      </thead>
-      <tbody>
-        {#if data.recent.length}
-          {#each data.recent as x (x.id)}
-            <tr class="clickable"
-                onclick={() => ctx.nav('#/doc?id=' + x.id)}
-                onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') ctx.nav('#/doc?id=' + x.id); }}>
-              <td><span class="type-tag {x.type}">{ctx.typeLabel(x.type)}</span></td>
-              <td class="mono">{x.doc_no}</td>
-              <td>{x.customer_name || '—'}</td>
-              {#if showOwnerCol}<td class="tiny">{x.owner_name || x.owner_username || '—'}</td>{/if}
-              <td class="right">￥{ctx.fmt(x.amount)}</td>
-              <td><span class="badge {x.status}">{ctx.statusLabel(x.type, x.status)}</span></td>
-              <td class="tiny">{x.doc_date}</td>
-            </tr>
           {/each}
-        {:else}
-          <tr><td colspan={showOwnerCol ? 7 : 6}><div class="empty">还没有单据，点右上角新建一张</div></td></tr>
-        {/if}
-      </tbody>
-    </table>
-  </div>
-{/if}
+        </div>
+      </Card>
+
+      <Card>
+        <div class="mb-1 flex items-center gap-2">
+          <span class="h-[15px] w-[3px] rounded-full bg-primary"></span>
+          <h3 class="text-[14.5px] font-semibold text-foreground">待跟进</h3>
+        </div>
+        <p class="mb-3 text-[12px] leading-relaxed text-muted-foreground">
+          报价还没转合同；合同没结束的列在这里（草稿、已签订、交货中），已完成和已取消的自动收起
+        </p>
+        <div class="thin-scroll flex max-h-[560px] flex-col gap-2 overflow-y-auto pr-0.5">
+          {#each data.tasks.quote_no_contract as x (x.id)}
+            <button
+              type="button"
+              class="group flex w-full items-center gap-2.5 rounded-[9px] border border-border/70 px-3 py-2.5 text-left transition-colors hover:border-border hover:bg-muted/60"
+              onclick={() => ctx.nav('#/doc?id=' + x.id)}
+            >
+              <span class="shrink-0 rounded-[5px] bg-[#2f6fd0]/10 px-1.5 py-0.5 text-[10.5px] font-semibold text-[#2f6fd0]">
+                {x.doc_no.split('-')[1] || ''}
+              </span>
+              <span class="min-w-0 flex-1">
+                <span class="flex items-center gap-2">
+                  <b class="truncate text-[13px] font-medium text-foreground">{x.customer_name || '未填客户'}</b>
+                  <span class={cn('shrink-0 rounded-full px-1.5 py-0.5 text-[10.5px]', ageTone(x.days).cls)}>
+                    已放 {ageTone(x.days).n} 天
+                  </span>
+                </span>
+                <span class="mt-0.5 block truncate text-[11.5px] text-muted-foreground tabular-nums">
+                  {x.doc_no} · {x.doc_date} · {money(x.amount)}
+                </span>
+              </span>
+              <span class="shrink-0 text-[11.5px] text-muted-foreground transition-colors group-hover:text-primary">查看 →</span>
+            </button>
+          {:else}
+            <Empty class="py-5" title="没有待转合同的报价单" />
+          {/each}
+        </div>
+        <div class="mt-2 flex flex-col gap-2">
+          {#each data.tasks.contract_no_delivery as x (x.id)}            <button
+              type="button"
+              class="group flex w-full items-center gap-2.5 rounded-[9px] border border-border/70 px-3 py-2.5 text-left transition-colors hover:border-border hover:bg-muted/60"
+              onclick={() => ctx.nav('#/doc?id=' + x.id)}
+            >
+              <span class="shrink-0 rounded-[5px] bg-primary/10 px-1.5 py-0.5 text-[10.5px] font-semibold text-primary">
+                {x.doc_no.split('-')[1] || ''}
+              </span>
+              <span class="min-w-0 flex-1">
+                <span class="flex items-center gap-2">
+                  <b class="truncate text-[13px] font-medium text-foreground">{x.customer_name || '未填客户'}</b>
+                  <span class={cn('shrink-0 rounded-full px-1.5 py-0.5 text-[10.5px]', ageTone(x.days).cls)}>
+                    已放 {ageTone(x.days).n} 天
+                  </span>
+                </span>
+                <span class="mt-0.5 block truncate text-[11.5px] text-muted-foreground tabular-nums">
+                  {x.doc_no} · {x.doc_date} · {money(x.amount)}
+                </span>
+              </span>
+              <span class="shrink-0 text-[11.5px] text-muted-foreground transition-colors group-hover:text-primary">查看 →</span>
+            </button>
+          {:else}
+            <Empty class="py-5" title="没有待跟进的合同" />
+          {/each}
+        </div>
+      </Card>
+    </div>
+
+    <Card class="mt-4" padded={false}>
+      <div class="flex items-center gap-2 px-[18px] pt-4">
+        <span class="h-[15px] w-[3px] rounded-full bg-primary"></span>
+        <h3 class="text-[14.5px] font-semibold text-foreground">最近单据</h3>
+      </div>
+      <div class="mt-3 overflow-x-auto">
+        <table class={tableCls}>
+          <thead>
+            <tr>
+              <th class={thCls}>类型</th>
+              <th class={thCls}>编号</th>
+              <th class={thCls}>客户</th>
+              {#if showOwnerCol}<th class={thCls}>归属人</th>{/if}
+              <th class={thRightCls}>金额</th>
+              <th class={thCls}>状态</th>
+              <th class={thCls}>日期</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#if data.recent.length}
+              {#each data.recent as x (x.id)}
+                <tr class={rowClickCls} onclick={() => ctx.nav('#/doc?id=' + x.id)}>
+                  <td class={tdCls}>
+                    <span class={cn('inline-flex rounded-[5px] px-1.5 py-0.5 text-[11px] font-medium', typeTone[x.type] || 'bg-muted text-muted-foreground')}>
+                      {ctx.typeLabel(x.type)}
+                    </span>
+                  </td>
+                  <td class={cn(tdCls, 'font-mono text-[12px] text-muted-foreground')}>{x.doc_no}</td>
+                  <td class={tdCls}>{x.customer_name || '—'}</td>
+                  {#if showOwnerCol}<td class={cn(tdCls, 'text-[12px] text-muted-foreground')}>{x.owner_name || x.owner_username || '—'}</td>{/if}
+                  <td class={tdRightCls}>{money(x.amount)}</td>
+                  <td class={tdCls}>
+                    <span class={cn('inline-flex items-center gap-1 rounded-[5px] px-1.5 py-0.5 text-[11px] font-medium', statusTone(x.type, x.status))}>
+                      <span class="size-1 rounded-full bg-current opacity-70"></span>
+                      {ctx.statusLabel(x.type, x.status)}
+                    </span>
+                  </td>
+                  <td class={cn(tdCls, 'text-[12px] text-muted-foreground')}>{x.doc_date}</td>
+                </tr>
+              {/each}
+            {:else}
+              <tr>
+                <td colspan={showOwnerCol ? 7 : 6} class="px-3 py-3">
+                  <Empty title="还没有单据" desc="点右上角新建一张" />
+                </td>
+              </tr>
+            {/if}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  {/if}
+</div>

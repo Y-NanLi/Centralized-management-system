@@ -1,7 +1,10 @@
 <script lang="ts">
-  /* 打印视图 · Svelte 5：工具条与页面骨架在这里，A4 纸面仍由老的 print.js 生成（三套模板一行没改） */
+  /* 打印视图 · 工具条走 shadcn 组件，A4 纸面仍由老的 print.js 生成（三套模板没动） */
   import { onMount } from 'svelte';
   import type { Ctx } from '../lib/types';
+  import Button from '$lib/components/ui/button.svelte';
+  import Card from '$lib/components/ui/card.svelte';
+  import Empty from '$lib/components/ui/empty.svelte';
 
   let { ctx, params, onReady }: { ctx: Ctx; params?: URLSearchParams; onReady?: () => void } = $props();
 
@@ -34,7 +37,11 @@
 
   onMount(async () => {
     const id = params?.get('id') || '';
-    if (!id) { err = '缺少单据编号'; onReady?.(); return; }
+    if (!id) {
+      err = '缺少单据编号';
+      onReady?.();
+      return;
+    }
     try {
       const d = await ctx.api('/documents/' + id);
       doc = d;
@@ -54,16 +61,22 @@
 </script>
 
 {#if err}
-  <div class="card"><div class="tiny" style="color:#c0392b">打印页读取失败：{err}</div></div>
+  <div class="ui-v2">
+    <Card><Empty title="打印页读取失败" desc={err} icon /></Card>
+  </div>
 {:else if !sheet}
-  <div class="card"><div class="tiny">正在准备打印视图…</div></div>
+  <div class="ui-v2">
+    <Card><Empty title="正在准备打印视图…" /></Card>
+  </div>
 {:else}
   <div class="print-wrap">
-    <div class="print-bar no-print">
-      <button class="btn primary" onclick={printNow}>打印 / 另存为 PDF</button>
-      <button class="btn" onclick={back}>返回</button>
+    <div class="print-bar no-print ui-v2">
+      <Button onclick={printNow}>打印 / 另存为 PDF</Button>
+      <Button variant="outline" onclick={back}>返回</Button>
       <div class="spacer"></div>
-      <span class="tiny">纸张 A4 · 纵向 · 缩放 100% · 页边距「无」· 关闭页眉页脚 · 默认文件名 <b>{fname}</b></span>
+      <span class="text-[11.5px] text-muted-foreground">
+        纸张 A4 · 纵向 · 缩放 100% · 页边距「无」· 关闭页眉页脚 · 默认文件名 <b class="text-foreground">{fname}</b>
+      </span>
     </div>
     {@html sheet}
   </div>

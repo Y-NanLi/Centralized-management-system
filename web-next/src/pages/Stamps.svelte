@@ -1,18 +1,25 @@
 <script lang="ts">
-  /* 文件盖章 · Svelte 5（章图处理与盖章弹窗仍复用老模块，见下方 legacy()） */
+  /* 文件盖章 · shadcn-svelte 版（章图处理与盖章弹窗仍复用老模块 legacy()） */
   import { onMount } from 'svelte';
   import type { Ctx } from '../lib/types';
-  import PageHead from '../lib/PageHead.svelte';
-  import Modal from '../lib/Modal.svelte';
+  import { cn } from '$lib/utils.js';
+  import PageHead from '$lib/components/ui/page-head.svelte';
+  import Card from '$lib/components/ui/card.svelte';
+  import Button from '$lib/components/ui/button.svelte';
+  import Input from '$lib/components/ui/input.svelte';
+  import Label from '$lib/components/ui/label.svelte';
+  import Badge from '$lib/components/ui/badge.svelte';
+  import Dialog from '$lib/components/ui/dialog.svelte';
+  import Empty from '$lib/components/ui/empty.svelte';
+  import { tableCls, thCls, tdCls, rowCls } from '$lib/components/ui/table.js';
 
   let { ctx, onReady }: { ctx: Ctx; params?: URLSearchParams; onReady?: () => void } = $props();
 
   const isAdmin = $derived(ctx.state.user?.role === 'admin');
   const canManage = (s: any) => isAdmin || Number(s.owner_id) === Number(ctx.state.user?.id);
   const canUseDoc = (d: any) => isAdmin || Number(d.owner_id) === Number(ctx.state.user?.id);
-  const sizeText = (n: any) => (Number(n) >= 1048576
-    ? `${(Number(n) / 1048576).toFixed(1)} MB`
-    : `${Math.max(1, Math.round(Number(n) / 1024))} KB`);
+  const sizeText = (n: any) =>
+    Number(n) >= 1048576 ? `${(Number(n) / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(Number(n) / 1024))} KB`;
 
   let stamps = $state<any[]>([]);
   let docs = $state<any[]>([]);
@@ -23,8 +30,9 @@
   let renameDoc = $state<any>(null);
   let renameDocTitle = $state('');
 
-  /* 老模块：prepareStamp / uploadStamps / cropForm / stampForm 都在 web/assets/js/pages/stamps.js 里，
-     和老路由用的是同一份实例（同一个 state、同一个 api）。 */
+  let stampInput: HTMLInputElement | undefined = $state();
+  let pdfInput: HTMLInputElement | undefined = $state();
+
   let legacyCache: any = null;
   async function legacy() {
     if (!legacyCache) {
@@ -86,7 +94,7 @@
     const done = !!d.result_file_id;
     ctx.previewFile({
       id: done ? d.result_file_id : d.file_id,
-      name: (done ? (d.result_file_name || d.file_name) : d.file_name) || d.title || '合同.pdf',
+      name: (done ? d.result_file_name || d.file_name : d.file_name) || d.title || '合同.pdf',
       mime: 'application/pdf',
       size: done ? d.result_size : d.file_size,
       created_at: d.created_at,
@@ -99,7 +107,10 @@
   }
   async function doRenameStamp() {
     const name = String(renameName || '').trim();
-    if (!name) { ctx.toast('名称不能为空', true); return; }
+    if (!name) {
+      ctx.toast('名称不能为空', true);
+      return;
+    }
     try {
       await ctx.api('/stamps/' + renameStamp.id, { method: 'PUT', body: { name } });
       renameStamp = null;
@@ -116,7 +127,10 @@
   }
   async function doRenameDoc() {
     const title = String(renameDocTitle || '').trim();
-    if (!title) { ctx.toast('名称不能为空', true); return; }
+    if (!title) {
+      ctx.toast('名称不能为空', true);
+      return;
+    }
     try {
       await ctx.api('/stampdocs/' + renameDoc.id, { method: 'PUT', body: { title } });
       renameDoc = null;
@@ -189,136 +203,168 @@
   });
 </script>
 
-<PageHead title="文件盖章" desc="电子章全系统共用；客户发来的合同在这里上传后，选一枚章盖单章或骑缝章，盖完可直接下载">
-  {#snippet actions()}
-    <label class="btn primary" for="upStampFile">+ 上传电子章（可多选）</label>
-    <input type="file" id="upStampFile" multiple accept="image/png,image/jpeg,image/webp" hidden onchange={onUploadStamps} />
-  {/snippet}
-</PageHead>
+<div class="ui-v2">
+  <PageHead title="文件盖章" desc="电子章全系统共用；客户发来的合同在这里上传后，选一枚章盖单章或骑缝章，盖完可直接下载">
+    <Button onclick={() => stampInput?.click()}>+ 上传电子章（可多选）</Button>
+    <input bind:this={stampInput} type="file" multiple accept="image/png,image/jpeg,image/webp" hidden onchange={onUploadStamps} />
+  </PageHead>
 
-<div class="card">
-  <div class="toolbar stamp-lib-head" title="点这里展开或收起章库" role="presentation" onclick={toggleLib}>
-    <span class="stamp-lib-caret" style:transform={libOpen ? '' : 'rotate(-90deg)'}>▾</span>
-    <span>电子章库 · 共 <b>{stamps.length}</b> 枚</span>
-    <div class="spacer"></div>
-    <span class="tiny">上传时会自动去白底、裁掉空白边，统一成透明 PNG</span>
-    <span class="stamp-lib-toggle">{libOpen ? '收起' : '展开'}</span>
-  </div>
-  {#if libOpen}
-    <div style="padding:0 16px 16px">
-      {#if stamps.length}
-        <div class="stamp-grid">
-          {#each stamps as s (s.id)}
-            <div class="stamp-card">
-              <div class="stamp-thumb" title="点击预览章图" role="presentation" onclick={() => previewStamp(s)}>
-                <img src={ctx.fileUrl(s.file_id)} alt={s.name} loading="lazy" />
-              </div>
-              <div class="stamp-meta">
-                <b title={s.name}>{s.name}</b>
-                <span>
-                  {isAdmin ? `上传人：${s.owner_name || s.owner_username || '—'} · ` : ''}{String(s.created_at || '').slice(0, 10)}
-                </span>
-              </div>
-              {#if canManage(s)}
-                <div class="stamp-acts">
-                  <button class="btn sm" onclick={() => askRenameStamp(s)}>重命名</button>
-                  <button class="btn sm" onclick={() => crop(s)}>裁剪</button>
-                  <label class="btn sm" for={`img${s.id}`}>换图</label>
-                  <input type="file" id={`img${s.id}`} accept="image/png,image/jpeg,image/webp" hidden onchange={(e) => changeImage(s, e)} />
-                  <button class="btn sm danger" onclick={() => delStamp(s)}>删除</button>
-                </div>
-              {:else}
-                <div class="tiny" style="margin-top:8px">仅上传人和管理员可修改 / 删除</div>
-              {/if}
-            </div>
-          {/each}
-        </div>
-      {:else}
-        <div class="empty"><b>还没有共享电子章</b>点右上角上传，报价单和合同盖章时就能选择</div>
-      {/if}
+  <Card padded={false}>
+    <div
+      class="flex cursor-pointer items-center gap-2 px-4 py-3 transition-colors hover:bg-muted/40"
+      title="点这里展开或收起章库"
+      role="presentation"
+      onclick={toggleLib}
+    >
+      <svg
+        class={cn('size-3.5 text-muted-foreground transition-transform', !libOpen && '-rotate-90')}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.5"
+        stroke-linecap="round"
+        ><path d="m6 9 6 6 6-6" /></svg
+      >
+      <span class="text-[13px] font-semibold text-foreground">电子章库</span>
+      <Badge variant="secondary">{stamps.length} 枚</Badge>
+      <span class="ml-auto text-[11.5px] text-muted-foreground">上传时会自动去白底、裁掉空白边，统一成透明 PNG</span>
+      <span class="text-[11.5px] text-primary">{libOpen ? '收起' : '展开'}</span>
     </div>
+
+    {#if libOpen}
+      <div class="border-t border-border px-4 py-3.5">
+        {#if stamps.length}
+          <div class="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-3">
+            {#each stamps as s (s.id)}
+              <div class="flex flex-col overflow-hidden rounded-xl border border-border bg-card transition-shadow hover:shadow-[0_6px_18px_-10px_rgba(15,23,42,.22)]">
+                <div
+                  class="grid h-[92px] cursor-pointer place-items-center border-b border-border bg-[repeating-conic-gradient(#f2f4f7_0_25%,#fafbfc_0_50%)] bg-[length:12px_12px] p-2"
+                  title="点击预览章图"
+                  role="presentation"
+                  onclick={() => previewStamp(s)}
+                >
+                  <img class="max-h-full max-w-full object-contain" src={ctx.fileUrl(s.file_id)} alt={s.name} loading="lazy" />
+                </div>
+                <div class="min-w-0 px-2.5 pt-2">
+                  <div class="truncate text-[12.5px] font-medium text-foreground" title={s.name}>{s.name}</div>
+                  <div class="mt-0.5 truncate text-[11px] text-muted-foreground">
+                    {isAdmin ? `上传人：${s.owner_name || s.owner_username || '—'} · ` : ''}{String(s.created_at || '').slice(0, 10)}
+                  </div>
+                </div>
+                {#if canManage(s)}
+                  <div class="mt-auto flex flex-wrap items-center gap-1 px-2 py-2">
+                    <Button variant="outline" size="xs" onclick={() => askRenameStamp(s)}>重命名</Button>
+                    <Button variant="outline" size="xs" onclick={() => crop(s)}>裁剪</Button>
+                    <Button variant="outline" size="xs" onclick={() => document.getElementById(`img${s.id}`)?.click()}>换图</Button>
+                    <input id={`img${s.id}`} type="file" accept="image/png,image/jpeg,image/webp" hidden onchange={(e) => changeImage(s, e)} />
+                    <Button variant="ghost" size="xs" class="ml-auto text-destructive hover:bg-destructive/10 hover:text-destructive" onclick={() => delStamp(s)}>删除</Button>
+                  </div>
+                {:else}
+                  <div class="mt-auto px-2.5 pb-2 pt-1.5 text-[11px] text-muted-foreground">仅上传人和管理员可修改 / 删除</div>
+                {/if}
+              </div>
+            {/each}
+          </div>
+        {:else}
+          <Empty title="还没有共享电子章" desc="点右上角上传，报价单和合同盖章时就能选择" icon />
+        {/if}
+      </div>
+    {/if}
+  </Card>
+
+  <Card padded={false} class="mt-4">
+    <div class="flex flex-wrap items-start gap-3 border-b border-border px-4 py-3.5">
+      <div class="min-w-0 flex-1">
+        <div class="flex items-center gap-2">
+          <span class="text-[13px] font-semibold text-foreground">合同盖章</span>
+          <Badge variant="secondary">{docs.length}</Badge>
+        </div>
+        <p class="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">
+          上传客户发来的合同 PDF → 选章 → 盖单章或骑缝章；文件保存在上传人自己的文件库里，可重命名、可下载。只支持 PDF，Word 请先另存为 PDF。
+        </p>
+      </div>
+      <Button onclick={() => pdfInput?.click()}>+ 上传待盖章 PDF</Button>
+      <input bind:this={pdfInput} type="file" multiple accept="application/pdf,.pdf" hidden onchange={onUploadPdfs} />
+    </div>
+
+    {#if !docs.length}
+      <div class="p-4"><Empty title="还没有上传合同" desc="点上面「上传待盖章 PDF」，上传后就能盖单章或骑缝章" icon /></div>
+    {:else}
+      <div class="overflow-x-auto">
+        <table class={tableCls}>
+          <thead>
+            <tr>
+              <th class={thCls}>文件</th>
+              <th class={thCls}>页数</th>
+              {#if isAdmin}<th class={thCls}>上传人</th>{/if}
+              <th class={thCls}>状态</th>
+              <th class={thCls}>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each docs as d (d.id)}
+              <tr class={rowCls}>
+                <td class={tdCls}>
+                  <div class="font-medium text-foreground">{d.title}</div>
+                  <div class="mt-0.5 text-[11.5px] text-muted-foreground">{d.file_name} · {sizeText(d.file_size)}</div>
+                </td>
+                <td class={cn(tdCls, 'whitespace-nowrap text-[12px] tabular-nums text-muted-foreground')}>{d.pages || '—'} 页</td>
+                {#if isAdmin}<td class={cn(tdCls, 'text-[12px] text-muted-foreground')}>{d.owner_name || d.owner_username || '—'}</td>{/if}
+                <td class={tdCls}>
+                  {#if d.result_file_id}
+                    <Badge variant="success" dot>已盖章</Badge>
+                    <div class="mt-1 text-[11px] text-muted-foreground">
+                      {d.stamp_name || ''} · {d.mode === 'seam' ? '骑缝章' : '单章'} · {String(d.stamped_at || '').slice(0, 16).replace('T', ' ')}
+                    </div>
+                  {:else}
+                    <Badge variant="secondary" dot>待盖章</Badge>
+                  {/if}
+                </td>
+                <td class={cn(tdCls, 'whitespace-nowrap')}>
+                  <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px]">
+                    <button type="button" class="text-primary hover:underline" onclick={() => previewDoc(d)}>预览</button>
+                    {#if canUseDoc(d)}
+                      <button type="button" class="text-foreground/75 hover:underline" onclick={() => stampDoc(d, 'single')}>盖章</button>
+                      <button type="button" class="text-foreground/75 hover:underline" onclick={() => stampDoc(d, 'seam')}>盖骑缝章</button>
+                      <button type="button" class="text-foreground/75 hover:underline" onclick={() => askRenameDoc(d)}>重命名</button>
+                      <a class="text-foreground/75 hover:underline" href={`/api/stampdocs/${d.id}/download?token=${encodeURIComponent(ctx.state.token || '')}`}>下载</a>
+                      <button type="button" class="text-destructive hover:underline" onclick={() => delDoc(d)}>删除</button>
+                    {:else}
+                      <a class="text-foreground/75 hover:underline" href={`/api/stampdocs/${d.id}/download?token=${encodeURIComponent(ctx.state.token || '')}`}>下载</a>
+                    {/if}
+                  </div>
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {/if}
+  </Card>
+
+  {#if renameStamp}
+    <Dialog title="重命名电子章" onclose={() => (renameStamp = null)}>
+      <div class="space-y-1.5">
+        <Label for="rs-name">名称</Label>
+        <Input id="rs-name" maxlength="40" bind:value={renameName} />
+      </div>
+      {#snippet footer()}
+        <Button variant="outline" onclick={() => (renameStamp = null)}>取消</Button>
+        <Button onclick={doRenameStamp}>保存</Button>
+      {/snippet}
+    </Dialog>
+  {/if}
+
+  {#if renameDoc}
+    <Dialog title="重命名" onclose={() => (renameDoc = null)}>
+      <div class="space-y-1.5">
+        <Label for="rd-title">名称</Label>
+        <Input id="rd-title" maxlength="80" bind:value={renameDocTitle} />
+      </div>
+      {#snippet footer()}
+        <Button variant="outline" onclick={() => (renameDoc = null)}>取消</Button>
+        <Button onclick={doRenameDoc}>保存</Button>
+      {/snippet}
+    </Dialog>
   {/if}
 </div>
-
-<div class="card" style="margin-top:16px">
-  <div class="card-sub" style="padding:14px 16px 0">
-    <b>合同盖章（{docs.length}）</b>
-    <div class="tiny" style="margin-top:4px">
-      上传客户发来的合同 PDF → 选章 → 盖单章或骑缝章；文件保存在上传人自己的文件库里，可重命名、可下载。只支持 PDF，Word 请先另存为 PDF。
-    </div>
-  </div>
-  <div class="toolbar" style="padding:10px 16px">
-    <label class="btn primary" for="upPdfFile">+ 上传待盖章 PDF</label>
-    <input type="file" id="upPdfFile" multiple accept="application/pdf,.pdf" hidden onchange={onUploadPdfs} />
-  </div>
-  <table class="tb">
-    <thead>
-      <tr>
-        <th>文件</th>
-        <th>页数</th>
-        {#if isAdmin}<th>上传人</th>{/if}
-        <th>状态</th>
-        <th>操作</th>
-      </tr>
-    </thead>
-    <tbody>
-      {#each docs as d (d.id)}
-        <tr>
-          <td><b>{d.title}</b><div class="tiny">{d.file_name} · {sizeText(d.file_size)}</div></td>
-          <td class="tiny">{d.pages || '—'} 页</td>
-          {#if isAdmin}<td class="tiny">{d.owner_name || d.owner_username || '—'}</td>{/if}
-          <td class="tiny">
-            {#if d.result_file_id}
-              <span class="badge accepted">已盖章</span>
-              <div class="tiny" style="margin-top:4px">
-                {d.stamp_name || ''} · {d.mode === 'seam' ? '骑缝章' : '单章'} · {String(d.stamped_at || '').slice(0, 16).replace('T', ' ')}
-              </div>
-            {:else}
-              <span class="badge closed">待盖章</span>
-            {/if}
-          </td>
-          <td class="nowrap">
-            <a href="#" onclick={(e) => { e.preventDefault(); previewDoc(d); }}>预览</a>
-            {#if canUseDoc(d)}
-              <a href="#" style="margin-left:8px" onclick={(e) => { e.preventDefault(); stampDoc(d, 'single'); }}>盖章</a>
-              <a href="#" style="margin-left:8px" onclick={(e) => { e.preventDefault(); stampDoc(d, 'seam'); }}>盖骑缝章</a>
-              <a href="#" style="margin-left:8px" onclick={(e) => { e.preventDefault(); askRenameDoc(d); }}>重命名</a>
-              <a href={`/api/stampdocs/${d.id}/download?token=${encodeURIComponent(ctx.state.token || '')}`} style="margin-left:8px">下载</a>
-              <a href="#" style="color:#c0392b;margin-left:8px" onclick={(e) => { e.preventDefault(); delDoc(d); }}>删除</a>
-            {:else}
-              <a href={`/api/stampdocs/${d.id}/download?token=${encodeURIComponent(ctx.state.token || '')}`} style="margin-left:8px">下载</a>
-            {/if}
-          </td>
-        </tr>
-      {:else}
-        {#if !loading}
-          <tr>
-            <td colspan={isAdmin ? 5 : 4}>
-              <div class="empty"><b>还没有上传合同</b>点上面「上传待盖章 PDF」，上传后就能盖单章或骑缝章</div>
-            </td>
-          </tr>
-        {/if}
-      {/each}
-    </tbody>
-  </table>
-</div>
-
-{#if renameStamp}
-  <Modal title="重命名电子章" onclose={() => { renameStamp = null; }}>
-    <div class="field" style="margin:0"><label>名称</label><input class="input" maxlength="40" bind:value={renameName} /></div>
-    {#snippet footer()}
-      <button class="btn" onclick={() => { renameStamp = null; }}>取消</button>
-      <button class="btn primary" onclick={doRenameStamp}>保存</button>
-    {/snippet}
-  </Modal>
-{/if}
-
-{#if renameDoc}
-  <Modal title="重命名" onclose={() => { renameDoc = null; }}>
-    <div class="field" style="margin:0"><label>名称</label><input class="input" maxlength="80" bind:value={renameDocTitle} /></div>
-    {#snippet footer()}
-      <button class="btn" onclick={() => { renameDoc = null; }}>取消</button>
-      <button class="btn primary" onclick={doRenameDoc}>保存</button>
-    {/snippet}
-  </Modal>
-{/if}

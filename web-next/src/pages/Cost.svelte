@@ -1,8 +1,15 @@
 <script lang="ts">
-  /* 配置成本表 · 列表 · Svelte 5 */
+  /* 配置成本表 · 列表 · shadcn-svelte 版 */
   import { onMount } from 'svelte';
   import type { Ctx } from '../lib/types';
-  import PageHead from '../lib/PageHead.svelte';
+  import { cn } from '$lib/utils.js';
+  import PageHead from '$lib/components/ui/page-head.svelte';
+  import Card from '$lib/components/ui/card.svelte';
+  import Button from '$lib/components/ui/button.svelte';
+  import Input from '$lib/components/ui/input.svelte';
+  import Select from '$lib/components/ui/select.svelte';
+  import Empty from '$lib/components/ui/empty.svelte';
+  import { tableCls, thCls, thRightCls, tdCls, tdRightCls, rowClickCls } from '$lib/components/ui/table.js';
 
   let { ctx, params, onReady }: { ctx: Ctx; params: URLSearchParams; onReady?: () => void } = $props();
 
@@ -17,7 +24,8 @@
   let loading = $state(true);
 
   async function load() {
-    loading = true; error = '';
+    loading = true;
+    error = '';
     try {
       const p = new URLSearchParams();
       if (kw0) p.set('q', kw0);
@@ -31,7 +39,9 @@
     }
   }
 
-  onMount(() => { load(); });
+  onMount(() => {
+    load();
+  });
 
   function search(e: Event) {
     e.preventDefault();
@@ -41,7 +51,9 @@
     ctx.nav('#/cost' + (p.toString() ? '?' + p.toString() : ''));
   }
 
-  function openEdit(id: any) { ctx.nav('#/cost/edit?id=' + id); }
+  function openEdit(id: any) {
+    ctx.nav('#/cost/edit?id=' + id);
+  }
 
   async function del(c: any, e: Event) {
     e.preventDefault();
@@ -57,76 +69,86 @@
   }
 </script>
 
-<PageHead
-  title="配置成本表"
-  desc={`整机配件成本核算 · 共 ${list.length} 张 · 客户与货品库自动带出，加点后可直接生成报价单`}
->
-  {#snippet actions()}
-    <button class="btn" onclick={() => ctx.nav('#/docs')}>返回单据中心</button>
-    <button class="btn primary" onclick={() => ctx.nav('#/cost/edit')}>+ 配置成本表</button>
-  {/snippet}
-</PageHead>
+<div class="ui-v2">
+  <PageHead title="配置成本表" desc={`整机配件成本核算 · 共 ${list.length} 张 · 客户与货品库自动带出，加点后可直接生成报价单`}>
+    <Button variant="outline" href="#/docs">返回单据中心</Button>
+    <Button onclick={() => ctx.nav('#/cost/edit')}>+ 配置成本表</Button>
+  </PageHead>
 
-<div class="card">
-  <div class="toolbar">
-    <form style="display:flex;gap:8px;flex-wrap:wrap" onsubmit={search}>
-      <div class="search"><input class="input" bind:value={kw} placeholder="配置名称 / 客户" /></div>
+  <Card padded={false}>
+    <form class="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3" onsubmit={search}>
+      <div class="relative min-w-[220px] flex-1">
+        <svg class="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></svg>
+        <Input class="pl-8" bind:value={kw} placeholder="配置名称 / 客户" />
+      </div>
       {#if isAdmin}
-        <select class="input" name="owner" style="width:150px" bind:value={owner}>
+        <Select class="w-[158px]" name="owner" bind:value={owner}>
           <option value="">全部成员</option>
           {#each ctx.state.owners as o (o.id)}
             <option value={String(o.id)}>{o.display_name}</option>
           {/each}
-        </select>
+        </Select>
       {/if}
-      <button class="btn">搜索</button>
+      <Button type="submit" size="sm">搜索</Button>
+      {#if kw0 || owner0}
+        <Button variant="ghost" size="sm" href="#/cost">重置</Button>
+      {/if}
     </form>
-  </div>
 
-  {#if error}
-    <div class="empty"><b>加载失败</b>{error}</div>
-  {:else if loading && !list.length}
-    <div class="empty" style="padding:24px">正在加载成本表…</div>
-  {:else}
-    <table class="tb" style="table-layout:fixed">
-      <colgroup>
-        <col style="width:26%" /><col style="width:16%" /><col style="width:12%" /><col style="width:12%" />
-        <col style="width:14%" /><col style="width:12%" /><col style="width:8%" />
-      </colgroup>
-      <thead>
-        <tr>
-          <th>配置名称</th><th>客户</th><th class="right">合计（未税）</th><th class="right">合计（含税）</th>
-          <th>关联报价单</th><th>更新时间</th><th class="right">操作</th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each list as c (c.id)}
-          <tr class="clickable" onclick={() => openEdit(c.id)}>
-            <td><b>{c.name}</b><div class="tiny">{c.owner_name || c.owner_username || ''}</div></td>
-            <td>{c.customer_name || '—'}</td>
-            <td class="right">{ctx.fmt(c.total_net)}</td>
-            <td class="right"><b>{ctx.fmt(c.total_gross)}</b></td>
-            <td class="tiny">
-              {#if c.quote_no}
-                <a href={`#/doc?id=${c.quote_id}`} onclick={(e) => e.stopPropagation()}>{c.quote_no}</a>
-              {:else}
-                <span class="muted">未生成</span>
-              {/if}
-            </td>
-            <td class="tiny">{(c.updated_at || '').slice(0, 16).replace('T', ' ')}</td>
-            <td class="tiny nowrap right">
-              <a href="#" onclick={(e) => { e.preventDefault(); e.stopPropagation(); openEdit(c.id); }}>编辑</a>
-              <a href="#" style="color:#c0392b;margin-left:8px" onclick={(e) => del(c, e)}>删除</a>
-            </td>
-          </tr>
-        {:else}
-          <tr>
-            <td colspan="7">
-              <div class="empty"><b>还没有成本表</b>点右上角「配置成本表」新建，配件和单价可从货品库直接带出</div>
-            </td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
-  {/if}
+    {#if error}
+      <div class="p-4"><Empty title="加载失败" desc={error} icon /></div>
+    {:else if loading && !list.length}
+      <div class="p-4"><Empty title="正在加载成本表…" /></div>
+    {:else if !list.length}
+      <div class="p-4"><Empty title="还没有成本表" desc="点右上角「配置成本表」新建，配件和单价可从货品库直接带出" icon /></div>
+    {:else}
+      <div class="overflow-x-auto">
+        <table class={tableCls}>
+          <thead>
+            <tr>
+              <th class={thCls}>配置名称</th>
+              <th class={thCls}>客户</th>
+              <th class={thRightCls}>合计（未税）</th>
+              <th class={thRightCls}>合计（含税）</th>
+              <th class={thCls}>关联报价单</th>
+              <th class={thCls}>更新时间</th>
+              <th class={thRightCls}>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each list as c (c.id)}
+              <tr class={rowClickCls} onclick={() => openEdit(c.id)}>
+                <td class={tdCls}>
+                  <div class="font-medium text-foreground">{c.name}</div>
+                  <div class="mt-0.5 text-[11.5px] text-muted-foreground">{c.owner_name || c.owner_username || ''}</div>
+                </td>
+                <td class={tdCls}>{c.customer_name || '—'}</td>
+                <td class={cn(tdRightCls, 'text-foreground/75')}>{ctx.fmt(c.total_net)}</td>
+                <td class={cn(tdRightCls, 'font-semibold')}>{ctx.fmt(c.total_gross)}</td>
+                <td class={cn(tdCls, 'whitespace-nowrap text-[12px]')}>
+                  {#if c.quote_no}
+                    <a class="font-mono text-primary hover:underline" href={`#/doc?id=${c.quote_id}`} onclick={(e) => e.stopPropagation()}>{c.quote_no}</a>
+                  {:else}
+                    <span class="text-muted-foreground">未生成</span>
+                  {/if}
+                </td>
+                <td class={cn(tdCls, 'whitespace-nowrap text-[12px] tabular-nums text-muted-foreground')}>{(c.updated_at || '').slice(0, 16).replace('T', ' ')}</td>
+                <td class={cn(tdRightCls, 'whitespace-nowrap')}>
+                  <button
+                    type="button"
+                    class="text-[12px] text-primary hover:underline"
+                    onclick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      openEdit(c.id);
+                    }}>编辑</button>
+                  <button type="button" class="ml-2.5 text-[12px] text-destructive hover:underline" onclick={(e) => del(c, e)}>删除</button>
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {/if}
+  </Card>
 </div>

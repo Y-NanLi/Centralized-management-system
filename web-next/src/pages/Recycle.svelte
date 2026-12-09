@@ -1,9 +1,17 @@
 <script lang="ts">
-  /* 回收站 · Svelte 5（单据 / 文件 / 管理员保管区 三个子页） */
+  /* 回收站 · shadcn-svelte 版（单据 / 文件 / 管理员保管区） */
   import { untrack } from 'svelte';
   import type { Ctx } from '../lib/types';
-  import PageHead from '../lib/PageHead.svelte';
-  import Modal from '../lib/Modal.svelte';
+  import { cn } from '$lib/utils.js';
+  import PageHead from '$lib/components/ui/page-head.svelte';
+  import Card from '$lib/components/ui/card.svelte';
+  import Button from '$lib/components/ui/button.svelte';
+  import Select from '$lib/components/ui/select.svelte';
+  import Badge from '$lib/components/ui/badge.svelte';
+  import Dialog from '$lib/components/ui/dialog.svelte';
+  import Empty from '$lib/components/ui/empty.svelte';
+  import Segmented from '$lib/components/ui/segmented.svelte';
+  import { tableCls, thCls, thRightCls, tdCls, tdRightCls, rowCls } from '$lib/components/ui/table.js';
 
   let { ctx, params, onReady }: { ctx: Ctx; params: URLSearchParams; onReady?: () => void } = $props();
 
@@ -17,21 +25,26 @@
   let data = $state<any>(null);
   let error = $state('');
   let loading = $state(true);
-  let preview = $state<any>(null);      // 预览中的回收站单据
+  let preview = $state<any>(null);
   let previewLoading = $state(false);
 
   const purgeLabel = $derived(isAdmin ? '移出回收站' : '永久删除');
-  const purgeAskDoc = $derived(isAdmin
-    ? `移出回收站后，这张单据会转给管理员再保管 ${data?.vault_days ?? 30} 天，期间只有管理员能恢复，${data?.vault_days ?? 30} 天后才彻底删除。确定继续？`
-    : '立即永久删除这张单据？删除后不可恢复，建议先点「查看」核对内容。');
-  const purgeAskFile = $derived(isAdmin
-    ? `移出回收站后，这个文件会转给管理员再保管 ${data?.vault_days ?? 30} 天，期间只有管理员能恢复，${data?.vault_days ?? 30} 天后才彻底删除。确定继续？`
-    : '立即永久删除这个文件？删除后不可恢复。');
+  const purgeAskDoc = $derived(
+    isAdmin
+      ? `移出回收站后，这张单据会转给管理员再保管 ${data?.vault_days ?? 30} 天，期间只有管理员能恢复，${data?.vault_days ?? 30} 天后才彻底删除。确定继续？`
+      : '立即永久删除这张单据？删除后不可恢复，建议先点「查看」核对内容。',
+  );
+  const purgeAskFile = $derived(
+    isAdmin
+      ? `移出回收站后，这个文件会转给管理员再保管 ${data?.vault_days ?? 30} 天，期间只有管理员能恢复，${data?.vault_days ?? 30} 天后才彻底删除。确定继续？`
+      : '立即永久删除这个文件？删除后不可恢复。',
+  );
   const purgeDone = $derived(isAdmin ? `已移出回收站，转管理员保管 ${data?.vault_days ?? 30} 天` : '已永久删除');
-  const vaultCount = $derived(((data?.vault_documents || []).length) + ((data?.vault_files || []).length));
+  const vaultCount = $derived((data?.vault_documents || []).length + (data?.vault_files || []).length);
 
   async function load() {
-    loading = true; error = '';
+    loading = true;
+    error = '';
     try {
       const p = new URLSearchParams();
       if (owner) p.set('owner', owner);
@@ -44,7 +57,9 @@
     }
   }
 
-  $effect(() => { load(); });
+  $effect(() => {
+    load();
+  });
 
   function tabHref(k: string) {
     const p = new URLSearchParams();
@@ -63,7 +78,9 @@
     ctx.nav('#/recycle' + (p.toString() ? '?' + p.toString() : ''));
   }
 
-  function kb(n: any) { return (Number(n) / 1024).toFixed(0) + ' KB'; }
+  function kb(n: any) {
+    return (Number(n) / 1024).toFixed(0) + ' KB';
+  }
 
   function fileMark(f: any) {
     if (/^image\//.test(f.mime || '')) return 'IMG';
@@ -94,233 +111,335 @@
     }
   }
 
-  const pv = $derived(preview || {});
-  const pvPayload = $derived(pv.payload || {});
+  const pv = $derived(preview || {}) as any;
+  const pvPayload = $derived((pv as any).payload || {});
   const pvItems = $derived(
-    (Array.isArray(pvPayload.items) ? pvPayload.items : []).filter((it: any) => it && (it.name || it.spec))
+    (Array.isArray(pvPayload.items) ? pvPayload.items : []).filter((it: any) => it && (it.name || it.spec)),
   );
+
+  const typeTone: Record<string, string> = {
+    quote: 'bg-[#2f6fd0]/10 text-[#2f6fd0]',
+    contract: 'bg-primary/10 text-primary',
+    delivery: 'bg-success/12 text-success',
+  };
+  const kindValue = $derived(kind);
 </script>
 
-<PageHead title="回收站" raw={true}>
-  {#snippet actions()}
-    <div style="display:flex;gap:8px;align-items:center">
-      {#if isAdmin}
-        <select class="input" style="width:150px" value={owner} onchange={onOwnerChange}>
-          <option value="">全部成员</option>
-          {#each ctx.state.owners as o (o.id)}
-            <option value={String(o.id)}>{o.display_name}{o.role === 'guest' ? '（游客）' : ''}</option>
-          {/each}
-        </select>
-      {/if}
-    </div>
-  {/snippet}
-</PageHead>
+<div class="ui-v2">
+  <PageHead title="回收站" desc="删除的单据和文件会先进这里，到期由系统每 6 小时自动处理一次">
+    {#if isAdmin}
+      <Select class="w-[158px]" value={owner} onchange={onOwnerChange}>
+        <option value="">全部成员</option>
+        {#each ctx.state.owners as o (o.id)}
+          <option value={String(o.id)}>{o.display_name}{o.role === 'guest' ? '（游客）' : ''}</option>
+        {/each}
+      </Select>
+    {/if}
+  </PageHead>
 
-{#if error}
-  <div class="card"><div class="empty"><b>加载失败</b>{error}</div></div>
-{:else if loading && !data}
-  <div class="card"><div class="empty" style="padding:24px">正在加载回收站…</div></div>
-{:else if data}
-  <div class="card">
-    <div class="toolbar">
-      <div style="display:flex;gap:4px;background:#f3f6fb;border-radius:9px;padding:3px">
-        <a class="btn ghost {kind === 'doc' ? 'primary' : ''}" style="border:0;padding:5px 14px" href={tabHref('doc')}>单据 {data.documents.length}</a>
-        <a class="btn ghost {kind === 'file' ? 'primary' : ''}" style="border:0;padding:5px 14px" href={tabHref('file')}>文件 {data.files.length}</a>
-        {#if isAdmin}
-          <a class="btn ghost {kind === 'vault' ? 'primary' : ''}" style="border:0;padding:5px 14px" href={tabHref('vault')}>管理员保管区 {vaultCount}</a>
+  {#if error}
+    <Card><Empty title="加载失败" desc={error} icon /></Card>
+  {:else if loading && !data}
+    <Card><Empty title="正在加载回收站…" /></Card>
+  {:else if data}
+    <Card padded={false}>
+      <div class="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3">
+        <Segmented
+          value={kindValue}
+          options={[
+            { value: 'doc', label: `单据 ${data.documents.length}` },
+            { value: 'file', label: `文件 ${data.files.length}` },
+            ...(isAdmin ? [{ value: 'vault', label: `管理员保管区 ${vaultCount}` }] : []),
+          ]}
+          onchange={(v) => ctx.nav(tabHref(v || 'doc'))}
+        />
+        <span class="ml-auto text-[11.5px] text-muted-foreground">
+          {isAdmin ? `${purgeLabel}后转管理员保管 ${data.vault_days} 天` : '删除后不可恢复，建议先查看再删'}
+        </span>
+      </div>
+
+      {#if kind === 'vault'}
+        <div class="border-b border-border bg-muted/50 px-4 py-2.5 text-[11.5px] leading-relaxed text-muted-foreground">
+          这里的条目已经从回收站「永久删除」，磁盘文件仍在服务器上再保留 {data.vault_days} 天，只有管理员能看到和恢复，到期后自动彻底删除。
+        </div>
+
+        <div class="flex items-center gap-2 px-4 pb-2 pt-3">
+          <span class="text-[13px] font-semibold text-foreground">单据</span>
+          <Badge variant="secondary">{data.vault_documents.length} 张</Badge>
+        </div>
+        {#if !data.vault_documents.length}
+          <div class="px-4 pb-3"><Empty title="保管区里没有单据" /></div>
+        {:else}
+          <div class="overflow-x-auto">
+            <table class={tableCls}>
+              <thead>
+                <tr>
+                  <th class={thCls}>类型</th><th class={thCls}>编号</th><th class={thCls}>客户 / 标题</th>
+                  <th class={thCls}>制单人</th><th class={thCls}>删除时间</th>
+                  <th class={thCls}>保管</th><th class={thRightCls}>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {#each data.vault_documents as d (d.id)}
+                  <tr class={rowCls}>
+                    <td class={tdCls}>
+                      <span class={cn('inline-flex rounded-[5px] px-1.5 py-0.5 text-[11px] font-medium', typeTone[d.type] || 'bg-muted text-muted-foreground')}>{ctx.typeLabel(d.type)}</span>
+                    </td>
+                    <td class={cn(tdCls, 'whitespace-nowrap font-mono text-[12px] text-foreground/75')}>{d.doc_no}</td>
+                    <td class={tdCls}>{d.customer_name || d.title || '—'}</td>
+                    <td class={cn(tdCls, 'text-[12px] text-muted-foreground')}>{d.owner_name || d.owner_username || '—'}</td>
+                    <td class={cn(tdCls, 'whitespace-nowrap text-[12px] tabular-nums text-muted-foreground')}>{ctx.dt(d.deleted_at)}</td>
+                    <td class={tdCls}><Badge variant="danger">剩 {d.days_left} 天</Badge></td>
+                    <td class={cn(tdRightCls, 'whitespace-nowrap')}>
+                      <div class="flex justify-end gap-1.5">
+                        <Button variant="outline" size="xs" onclick={() => viewDoc(d)}>查看</Button>
+                        <Button variant="outline" size="xs" onclick={() => act('/recycle/vault/documents/' + d.id + '/restore', 'POST', '单据已恢复回正常列表')}>恢复</Button>
+                        <Button variant="ghost" size="xs" class="text-destructive hover:bg-destructive/10 hover:text-destructive" onclick={() => act('/recycle/vault/documents/' + d.id, 'DELETE', '已彻底删除', '跳过剩余保管期，立刻彻底删除这张单据和它的明细？删除后无法恢复。')}>彻底删除</Button>
+                      </div>
+                    </td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
         {/if}
-      </div>
-      <div class="spacer"></div>
-      <div class="tiny">到期由系统每 6 小时自动处理一次</div>
-    </div>
 
-    {#if kind === 'vault'}
-      <div class="tiny" style="padding:0 0 10px">这里的条目已经从回收站「永久删除」，磁盘文件仍在服务器上再保留 {data.vault_days} 天，只有管理员能看到和恢复，到期后自动彻底删除。</div>
-      <h3 style="font-size:14px;margin:0 0 8px">单据 <span class="tiny">{data.vault_documents.length} 张</span></h3>
-      <table class="tb">
-        <thead><tr><th>类型</th><th>编号</th><th>客户 / 标题</th><th>制单人</th><th>删除时间</th><th>保管</th><th>操作</th></tr></thead>
-        <tbody>
-          {#each data.vault_documents as d (d.id)}
-            <tr>
-              <td><span class="type-tag {d.type}">{ctx.typeLabel(d.type)}</span></td>
-              <td class="mono">{d.doc_no}</td>
-              <td>{d.customer_name || d.title || '—'}</td>
-              <td class="tiny">{d.owner_name || d.owner_username || '—'}</td>
-              <td class="tiny nowrap">{ctx.dt(d.deleted_at)}</td>
-              <td><span class="badge" style="background:#fdecea;color:#b3261e">剩 {d.days_left} 天</span></td>
-              <td class="nowrap">
-                <button class="btn sm" onclick={() => viewDoc(d)}>查看</button>
-                <button class="btn sm" onclick={() => act('/recycle/vault/documents/' + d.id + '/restore', 'POST', '单据已恢复回正常列表')}>恢复</button>
-                <button class="btn sm danger" onclick={() => act('/recycle/vault/documents/' + d.id, 'DELETE', '已彻底删除', '跳过剩余保管期，立刻彻底删除这张单据和它的明细？删除后无法恢复。')}>彻底删除</button>
-              </td>
-            </tr>
-          {:else}
-            <tr><td colspan="7"><div class="empty">保管区里没有单据</div></td></tr>
-          {/each}
-        </tbody>
-      </table>
-      <h3 style="font-size:14px;margin:18px 0 8px">文件 <span class="tiny">{data.vault_files.length} 个</span></h3>
-      <table class="tb">
-        <thead><tr><th>文件名</th><th>大小</th><th>类别</th><th>归属人</th><th>删除时间</th><th>保管</th><th>操作</th></tr></thead>
-        <tbody>
-          {#each data.vault_files as f (f.id)}
-            <tr>
-              <td><b>{f.name}</b></td>
-              <td class="tiny">{kb(f.size)}</td>
-              <td class="tiny">{f.category || 'other'}</td>
-              <td class="tiny">{f.owner_name || f.owner_username || '—'}</td>
-              <td class="tiny nowrap">{ctx.dt(f.deleted_at)}</td>
-              <td><span class="badge" style="background:#fdecea;color:#b3261e">剩 {f.days_left} 天</span></td>
-              <td class="nowrap">
-                <button class="btn sm" onclick={() => act('/recycle/vault/files/' + f.id + '/restore', 'POST', '文件已恢复回文件库')}>恢复</button>
-                <button class="btn sm danger" onclick={() => act('/recycle/vault/files/' + f.id, 'DELETE', '已彻底删除', '跳过剩余保管期，立刻彻底删除这个文件和磁盘上的实体？删除后无法恢复。')}>彻底删除</button>
-              </td>
-            </tr>
-          {:else}
-            <tr><td colspan="7"><div class="empty">保管区里没有文件</div></td></tr>
-          {/each}
-        </tbody>
-      </table>
-    {:else if kind === 'doc'}
-      <table class="tb">
-        <thead><tr><th>类型</th><th>编号</th><th>客户 / 标题</th><th>制单人</th><th>删除时间</th><th>保留</th><th>操作</th></tr></thead>
-        <tbody>
-          {#each data.documents as d (d.id)}
-            <tr>
-              <td><span class="type-tag {d.type}">{ctx.typeLabel(d.type)}</span></td>
-              <td class="mono">{d.doc_no}</td>
-              <td>{d.customer_name || d.title || '—'}</td>
-              <td class="tiny">{d.owner_name || d.owner_username || '—'}</td>
-              <td class="tiny nowrap">{ctx.dt(d.deleted_at)}</td>
-              <td><span class="badge" style="background:#fff3e0;color:#a15c00">剩 {d.days_left} 天</span></td>
-              <td class="nowrap">
-                <button class="btn sm" onclick={() => viewDoc(d)}>查看</button>
-                <button class="btn sm" onclick={() => act('/recycle/documents/' + d.id + '/restore', 'POST', '单据已恢复')}>恢复</button>
-                <button class="btn sm danger" onclick={() => act('/recycle/documents/' + d.id, 'DELETE', purgeDone, purgeAskDoc)}>{purgeLabel}</button>
-              </td>
-            </tr>
-          {:else}
-            <tr><td colspan="7"><div class="empty">回收站里没有单据</div></td></tr>
-          {/each}
-        </tbody>
-      </table>
-    {:else}
-      <table class="tb">
-        <thead><tr><th>文件名</th><th>大小</th><th>类别</th><th>归属人</th><th>删除时间</th><th>保留</th><th>操作</th></tr></thead>
-        <tbody>
-          {#each data.files as f (f.id)}
-            <tr>
-              <td><b>{f.name}</b></td>
-              <td class="tiny">{kb(f.size)}</td>
-              <td class="tiny">{f.category || 'other'}</td>
-              <td class="tiny">{f.owner_name || f.owner_username || '—'}</td>
-              <td class="tiny nowrap">{ctx.dt(f.deleted_at)}</td>
-              <td><span class="badge" style="background:#fff3e0;color:#a15c00">剩 {f.days_left} 天</span></td>
-              <td class="nowrap">
-                <button class="btn sm" onclick={() => act('/recycle/files/' + f.id + '/restore', 'POST', '文件已恢复')}>恢复</button>
-                <button class="btn sm danger" onclick={() => act('/recycle/files/' + f.id, 'DELETE', purgeDone, purgeAskFile)}>{purgeLabel}</button>
-              </td>
-            </tr>
-          {:else}
-            <tr><td colspan="7"><div class="empty">回收站里没有文件</div></td></tr>
-          {/each}
-        </tbody>
-      </table>
-    {/if}
-  </div>
-{/if}
-
-{#if preview}
-  <Modal title={'回收站单据 · ' + (pv.doc_no || '查看')} wide={true} onclose={() => { preview = null; }}>
-    {#if previewLoading}
-      <div class="empty" style="padding:24px">正在读取…</div>
-    {:else}
-      <div class="lock-note">
-        <b>{pv.in_vault ? '已移出回收站 · 管理员保管中' : '已删除 · 只读查看'}</b>
-        <span>删除于 {ctx.dt(pv.deleted_at)}，操作人 {pv.deleted_by_name || pv.deleted_by_username || '—'}；{pv.in_vault
-          ? `保管区剩 ${pv.days_left} 天，到期彻底删除。`
-          : `剩 ${pv.days_left} 天到期自动永久删除。`}恢复后才能编辑或继续流转。</span>
-      </div>
-      <div style="display:flex;gap:16px;align-items:flex-start;margin-bottom:13px">
-        <div style="flex:1;min-width:0">
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-            <span class="type-tag {pv.type}">{ctx.typeLabel(pv.type)}</span>
-            <b style="font-size:18px">{pv.doc_no}</b>
-            <span class="badge">{ctx.statusLabel(pv.type, pv.status)}</span>
+        <div class="flex items-center gap-2 px-4 pb-2 pt-4">
+          <span class="text-[13px] font-semibold text-foreground">文件</span>
+          <Badge variant="secondary">{data.vault_files.length} 个</Badge>
+        </div>
+        {#if !data.vault_files.length}
+          <div class="px-4 pb-3"><Empty title="保管区里没有文件" /></div>
+        {:else}
+          <div class="overflow-x-auto">
+            <table class={tableCls}>
+              <thead>
+                <tr>
+                  <th class={thCls}>文件名</th><th class={thCls}>大小</th><th class={thCls}>类别</th>
+                  <th class={thCls}>归属人</th><th class={thCls}>删除时间</th>
+                  <th class={thCls}>保管</th><th class={thRightCls}>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {#each data.vault_files as f (f.id)}
+                  <tr class={rowCls}>
+                    <td class={cn(tdCls, 'font-medium text-foreground')}>{f.name}</td>
+                    <td class={cn(tdCls, 'whitespace-nowrap text-[12px] tabular-nums text-muted-foreground')}>{kb(f.size)}</td>
+                    <td class={cn(tdCls, 'text-[12px] text-muted-foreground')}>{f.category || 'other'}</td>
+                    <td class={cn(tdCls, 'text-[12px] text-muted-foreground')}>{f.owner_name || f.owner_username || '—'}</td>
+                    <td class={cn(tdCls, 'whitespace-nowrap text-[12px] tabular-nums text-muted-foreground')}>{ctx.dt(f.deleted_at)}</td>
+                    <td class={tdCls}><Badge variant="danger">剩 {f.days_left} 天</Badge></td>
+                    <td class={cn(tdRightCls, 'whitespace-nowrap')}>
+                      <div class="flex justify-end gap-1.5">
+                        <Button variant="outline" size="xs" onclick={() => act('/recycle/vault/files/' + f.id + '/restore', 'POST', '文件已恢复回文件库')}>恢复</Button>
+                        <Button variant="ghost" size="xs" class="text-destructive hover:bg-destructive/10 hover:text-destructive" onclick={() => act('/recycle/vault/files/' + f.id, 'DELETE', '已彻底删除', '跳过剩余保管期，立刻彻底删除这个文件和磁盘上的实体？删除后无法恢复。')}>彻底删除</Button>
+                      </div>
+                    </td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
           </div>
-          <div class="tiny" style="margin-top:6px;line-height:1.8">
-            {pv.customer_name || pvPayload.customer || '未填客户'} · {pv.doc_date} · 制单 {pv.owner_name || pv.owner_username || '—'} · 主体 {pv.company_name || '—'}
+        {/if}
+      {:else if kind === 'doc'}
+        {#if !data.documents.length}
+          <div class="p-4"><Empty title="回收站里没有单据" desc="删除的单据会先在这里保留一段时间，可随时恢复" icon /></div>
+        {:else}
+          <div class="overflow-x-auto">
+            <table class={tableCls}>
+              <thead>
+                <tr>
+                  <th class={thCls}>类型</th><th class={thCls}>编号</th><th class={thCls}>客户 / 标题</th>
+                  <th class={thCls}>制单人</th><th class={thCls}>删除时间</th>
+                  <th class={thCls}>保留</th><th class={thRightCls}>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {#each data.documents as d (d.id)}
+                  <tr class={rowCls}>
+                    <td class={tdCls}>
+                      <span class={cn('inline-flex rounded-[5px] px-1.5 py-0.5 text-[11px] font-medium', typeTone[d.type] || 'bg-muted text-muted-foreground')}>{ctx.typeLabel(d.type)}</span>
+                    </td>
+                    <td class={cn(tdCls, 'whitespace-nowrap font-mono text-[12px] text-foreground/75')}>{d.doc_no}</td>
+                    <td class={tdCls}>{d.customer_name || d.title || '—'}</td>
+                    <td class={cn(tdCls, 'text-[12px] text-muted-foreground')}>{d.owner_name || d.owner_username || '—'}</td>
+                    <td class={cn(tdCls, 'whitespace-nowrap text-[12px] tabular-nums text-muted-foreground')}>{ctx.dt(d.deleted_at)}</td>
+                    <td class={tdCls}><Badge variant="warning">剩 {d.days_left} 天</Badge></td>
+                    <td class={cn(tdRightCls, 'whitespace-nowrap')}>
+                      <div class="flex justify-end gap-1.5">
+                        <Button variant="outline" size="xs" onclick={() => viewDoc(d)}>查看</Button>
+                        <Button variant="outline" size="xs" onclick={() => act('/recycle/documents/' + d.id + '/restore', 'POST', '单据已恢复')}>恢复</Button>
+                        <Button variant="ghost" size="xs" class="text-destructive hover:bg-destructive/10 hover:text-destructive" onclick={() => act('/recycle/documents/' + d.id, 'DELETE', purgeDone, purgeAskDoc)}>{purgeLabel}</Button>
+                      </div>
+                    </td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
           </div>
-          {#if pv.parent}
-            <div class="tiny" style="margin-top:2px">上游单据：{ctx.typeLabel(pv.parent.type)} {pv.parent.doc_no}</div>
-          {/if}
-        </div>
-        <div style="flex:none;text-align:right">
-          <div class="tiny">金额</div>
-          <div style="font-size:20px;font-weight:700">￥{ctx.fmt(pv.amount)}</div>
-        </div>
-      </div>
-      <div class="kv">
-        <div><div class="k">客户</div><div class="v">{pv.customer_name || pvPayload.customer || '未填客户'}</div></div>
-        <div><div class="k">联系人</div><div class="v">{(pvPayload.cust && (pvPayload.cust.contact || pvPayload.cust.rep)) || pv.customer_contact || '—'}</div></div>
-        <div><div class="k">电话</div><div class="v">{(pvPayload.cust && pvPayload.cust.phone) || pv.customer_phone || '—'}</div></div>
-        <div><div class="k">地址</div><div class="v">{(pvPayload.cust && pvPayload.cust.addr) || pv.customer_addr || '—'}</div></div>
-        <div><div class="k">交货 / 有效期</div><div class="v">{(pvPayload.terms && (pvPayload.terms.delivery || pvPayload.terms.validDays)) || (pvPayload.validDays ? pvPayload.validDays + ' 天' : '—')}</div></div>
-        <div><div class="k">税率</div><div class="v">{pvPayload.taxRate != null ? pvPayload.taxRate + '%' : '—'}</div></div>
-      </div>
-      <h3 style="font-size:14px;margin:16px 0 8px">明细（{pvItems.length} 行）</h3>
-      <table class="tb">
-        <thead>
-          <tr>
-            <th style="width:40px">#</th><th>品名</th><th>规格型号</th><th style="width:60px">数量</th>
-            {#if pv.type === 'delivery'}
-              <th style="width:55px">单位</th>
-            {:else}
-              <th class="right" style="width:90px">单价</th><th class="right" style="width:100px">金额</th>
-            {/if}
-          </tr>
-        </thead>
-        <tbody>
-          {#each pvItems as it, i}
-            <tr>
-              <td class="c">{i + 1}</td>
-              <td>{it.name}</td>
-              <td>{it.spec}</td>
-              <td class="c">{it.qty}</td>
-              {#if pv.type === 'delivery'}
-                <td class="c">{it.unit || ''}</td>
-              {:else}
-                <td class="right">￥{ctx.fmt(it.price)}</td>
-                <td class="right">￥{ctx.fmt((Number(it.qty) || 0) * (Number(it.price) || 0))}</td>
-              {/if}
-            </tr>
-          {:else}
-            <tr><td colspan="6"><div class="empty">没有明细</div></td></tr>
-          {/each}
-        </tbody>
-      </table>
-      {#if pv.type !== 'delivery'}
-        <div class="total-line">
-          <span class="upper">大写：{ctx.cnyUpper(pv.amount)}</span>
-          <span>合计 <span class="sum">￥{ctx.fmt(pv.amount)}</span></span>
-        </div>
-      {/if}
-      {#if pv.remark || pvPayload.remark}
-        <p class="tiny" style="margin-top:9px">备注：{pv.remark || pvPayload.remark}</p>
-      {/if}
-      <h3 style="font-size:14px;margin:16px 0 4px">附件 <span class="tiny">{(pv.files || []).length} 个</span></h3>
-      {#each pv.files || [] as f (f.id)}
-        <div class="file-row" style="margin-top:7px">
-          <div class="fi">{fileMark(f)}</div>
-          <div class="t"><b>{f.name}</b><span>{kb(f.size)}</span></div>
-          <a class="btn sm" href={ctx.fileUrl(f.id)} target="_blank">查看</a>
-        </div>
+        {/if}
       {:else}
-        <div class="tiny" style="padding:6px 0">没有附件</div>
-      {/each}
-    {/if}
-    {#snippet footer()}
-      <button class="btn primary" onclick={() => { preview = null; }}>关闭</button>
-    {/snippet}
-  </Modal>
-{/if}
+        {#if !data.files.length}
+          <div class="p-4"><Empty title="回收站里没有文件" icon /></div>
+        {:else}
+          <div class="overflow-x-auto">
+            <table class={tableCls}>
+              <thead>
+                <tr>
+                  <th class={thCls}>文件名</th><th class={thCls}>大小</th><th class={thCls}>类别</th>
+                  <th class={thCls}>归属人</th><th class={thCls}>删除时间</th>
+                  <th class={thCls}>保留</th><th class={thRightCls}>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {#each data.files as f (f.id)}
+                  <tr class={rowCls}>
+                    <td class={cn(tdCls, 'font-medium text-foreground')}>{f.name}</td>
+                    <td class={cn(tdCls, 'whitespace-nowrap text-[12px] tabular-nums text-muted-foreground')}>{kb(f.size)}</td>
+                    <td class={cn(tdCls, 'text-[12px] text-muted-foreground')}>{f.category || 'other'}</td>
+                    <td class={cn(tdCls, 'text-[12px] text-muted-foreground')}>{f.owner_name || f.owner_username || '—'}</td>
+                    <td class={cn(tdCls, 'whitespace-nowrap text-[12px] tabular-nums text-muted-foreground')}>{ctx.dt(f.deleted_at)}</td>
+                    <td class={tdCls}><Badge variant="warning">剩 {f.days_left} 天</Badge></td>
+                    <td class={cn(tdRightCls, 'whitespace-nowrap')}>
+                      <div class="flex justify-end gap-1.5">
+                        <Button variant="outline" size="xs" onclick={() => act('/recycle/files/' + f.id + '/restore', 'POST', '文件已恢复')}>恢复</Button>
+                        <Button variant="ghost" size="xs" class="text-destructive hover:bg-destructive/10 hover:text-destructive" onclick={() => act('/recycle/files/' + f.id, 'DELETE', purgeDone, purgeAskFile)}>{purgeLabel}</Button>
+                      </div>
+                    </td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        {/if}
+      {/if}
+    </Card>
+  {/if}
+
+  {#if preview}
+    <Dialog title={'回收站单据 · ' + (pv.doc_no || '查看')} wide onclose={() => (preview = null)}>
+      {#if previewLoading}
+        <Empty title="正在读取…" />
+      {:else}
+        <div class="rounded-lg border border-warning/30 bg-warning/8 px-3.5 py-2.5 text-[12px] leading-relaxed">
+          <b class="text-foreground">{pv.in_vault ? '已移出回收站 · 管理员保管中' : '已删除 · 只读查看'}</b>
+          <p class="mt-1 text-muted-foreground">
+            删除于 {ctx.dt(pv.deleted_at)}，操作人 {pv.deleted_by_name || pv.deleted_by_username || '—'}；{pv.in_vault
+              ? `保管区剩 ${pv.days_left} 天，到期彻底删除。`
+              : `剩 ${pv.days_left} 天到期自动永久删除。`}恢复后才能编辑或继续流转。
+          </p>
+        </div>
+
+        <div class="mt-3.5 flex items-start gap-4">
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class={cn('inline-flex rounded-[5px] px-1.5 py-0.5 text-[11px] font-medium', typeTone[pv.type] || 'bg-muted text-muted-foreground')}>{ctx.typeLabel(pv.type)}</span>
+              <b class="font-mono text-[16px] text-foreground">{pv.doc_no}</b>
+              <Badge variant="secondary">{ctx.statusLabel(pv.type, pv.status)}</Badge>
+            </div>
+            <div class="mt-1.5 text-[12px] leading-relaxed text-muted-foreground">
+              {pv.customer_name || pvPayload.customer || '未填客户'} · {pv.doc_date} · 制单 {pv.owner_name || pv.owner_username || '—'} · 主体 {pv.company_name || '—'}
+            </div>
+            {#if pv.parent}
+              <div class="mt-0.5 text-[12px] text-muted-foreground">上游单据：{ctx.typeLabel(pv.parent.type)} {pv.parent.doc_no}</div>
+            {/if}
+          </div>
+          <div class="shrink-0 text-right">
+            <div class="text-[11.5px] text-muted-foreground">金额</div>
+            <div class="text-[20px] font-bold tabular-nums text-foreground">￥{ctx.fmt(pv.amount)}</div>
+          </div>
+        </div>
+
+        <div class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-lg border border-border bg-muted/40 px-3.5 py-3 sm:grid-cols-3">
+          {#each [
+            ['客户', pv.customer_name || pvPayload.customer || '未填客户'],
+            ['联系人', (pvPayload.cust && (pvPayload.cust.contact || pvPayload.cust.rep)) || pv.customer_contact || '—'],
+            ['电话', (pvPayload.cust && pvPayload.cust.phone) || pv.customer_phone || '—'],
+            ['地址', (pvPayload.cust && pvPayload.cust.addr) || pv.customer_addr || '—'],
+            ['交货 / 有效期', (pvPayload.terms && (pvPayload.terms.delivery || pvPayload.terms.validDays)) || (pvPayload.validDays ? pvPayload.validDays + ' 天' : '—')],
+            ['税率', pvPayload.taxRate != null ? pvPayload.taxRate + '%' : '—'],
+          ] as [k, v] (k)}
+            <div class="min-w-0">
+              <div class="text-[11px] text-muted-foreground">{k}</div>
+              <div class="truncate text-[12.5px] text-foreground" title={String(v)}>{v}</div>
+            </div>
+          {/each}
+        </div>
+
+        <div class="mt-4 flex items-center gap-2">
+          <span class="text-[13px] font-semibold text-foreground">明细</span>
+          <Badge variant="secondary">{pvItems.length} 行</Badge>
+        </div>
+        <div class="mt-2 overflow-hidden rounded-lg border border-border">
+          <table class={tableCls}>
+            <thead>
+              <tr>
+                <th class={cn(thCls, 'w-10 text-center')}>#</th>
+                <th class={thCls}>品名</th>
+                <th class={thCls}>规格型号</th>
+                <th class={cn(thCls, 'w-[70px] text-center')}>数量</th>
+                {#if pv.type === 'delivery'}
+                  <th class={cn(thCls, 'w-[70px] text-center')}>单位</th>
+                {:else}
+                  <th class={cn(thRightCls, 'w-[100px]')}>单价</th>
+                  <th class={cn(thRightCls, 'w-[110px]')}>金额</th>
+                {/if}
+              </tr>
+            </thead>
+            <tbody>
+              {#each pvItems as it, i}
+                <tr>
+                  <td class={cn(tdCls, 'text-center tabular-nums text-muted-foreground')}>{i + 1}</td>
+                  <td class={tdCls}>{it.name}</td>
+                  <td class={cn(tdCls, 'text-foreground/80')}>{it.spec}</td>
+                  <td class={cn(tdCls, 'text-center tabular-nums')}>{it.qty}</td>
+                  {#if pv.type === 'delivery'}
+                    <td class={cn(tdCls, 'text-center')}>{it.unit || ''}</td>
+                  {:else}
+                    <td class={tdRightCls}>￥{ctx.fmt(it.price)}</td>
+                    <td class={tdRightCls}>￥{ctx.fmt((Number(it.qty) || 0) * (Number(it.price) || 0))}</td>
+                  {/if}
+                </tr>
+              {:else}
+                <tr><td colspan="6" class="p-3"><Empty title="没有明细" /></td></tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+
+        {#if pv.type !== 'delivery'}
+          <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-[12px]">
+            <span class="text-muted-foreground">大写：{ctx.cnyUpper(pv.amount)}</span>
+            <span class="text-foreground/80">合计 <span class="ml-1 text-[15px] font-bold tabular-nums text-foreground">￥{ctx.fmt(pv.amount)}</span></span>
+          </div>
+        {/if}
+        {#if pv.remark || pvPayload.remark}
+          <p class="mt-2 text-[12px] text-muted-foreground">备注：{pv.remark || pvPayload.remark}</p>
+        {/if}
+
+        <div class="mt-4 flex items-center gap-2">
+          <span class="text-[13px] font-semibold text-foreground">附件</span>
+          <Badge variant="secondary">{(pv.files || []).length} 个</Badge>
+        </div>
+        <div class="mt-2 space-y-1.5">
+          {#each pv.files || [] as f (f.id)}
+            <div class="flex items-center gap-2.5 rounded-lg border border-border px-2.5 py-2">
+              <div class="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-[10px] font-semibold text-muted-foreground">{fileMark(f)}</div>
+              <div class="min-w-0 flex-1">
+                <div class="truncate text-[12.5px] text-foreground">{f.name}</div>
+                <div class="text-[11px] tabular-nums text-muted-foreground">{kb(f.size)}</div>
+              </div>
+              <Button variant="outline" size="xs" href={ctx.fileUrl(f.id)}>查看</Button>
+            </div>
+          {:else}
+            <div class="text-[12px] text-muted-foreground">没有附件</div>
+          {/each}
+        </div>
+      {/if}
+
+      {#snippet footer()}
+        <Button onclick={() => (preview = null)}>关闭</Button>
+      {/snippet}
+    </Dialog>
+  {/if}
+</div>

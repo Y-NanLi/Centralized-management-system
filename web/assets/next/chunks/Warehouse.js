@@ -1,27 +1,25 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { s as state, p as proxy, i as if_block, a as append, f as from_html, b as set, c as comment } from "./disclose-version.js";
-import { u as untrack, a as user_effect, f as first_child, p as pop, b as push, g as get, c as user_derived, s as sibling, d as delegate, i as delegated, e as child, t as template_effect, h as set_text, o as only_child, j as event, k as to_array } from "./mount.js";
+import { s as state, p as proxy, i as if_block, a as set, B as Button, c as clsx, d as cn, e as set_class, f as set_attribute } from "./button.js";
+import { u as untrack, a as user_effect, b as append, p as pop, c as push, l as comment, i as first_child, g as get, f as from_html, d as user_derived, e as child, n as next, k as text, s as sibling, r as reset, h as delegate, o as only_child, t as template_effect, j as set_text, q as event, m as delegated } from "./mount.js";
 import { e as each } from "./each.js";
 import { h as html } from "./html.js";
-import { s as set_attribute } from "./attributes2.js";
-import { s as set_class } from "./class.js";
-import { b as bind_value } from "./input.js";
-import { P as PageHead } from "./PageHead.js";
-var root = from_html(`<button class="btn primary" type="button">＋ 新建送货单</button>`);
-var root_1 = from_html(`<div style="display:contents"></div>`);
-var root_2 = from_html(`<div class="card"><div class="empty"><b>加载失败</b> </div></div>`);
-var root_3 = from_html(`<div class="card"><div class="empty" style="padding:24px">正在加载仓库队列…</div></div>`);
-var root_4 = from_html(`<a style="border:0;padding:5px 14px"> </a>`);
-var root_5 = from_html(`<a class="btn sm">上一页</a>`);
-var root_6 = from_html(`<a class="btn sm">下一页</a>`);
-var root_7 = from_html(`<a class="btn sm">查看</a>`);
-var root_8 = from_html(`<button class="btn sm primary">接收并编辑</button> <button class="btn sm">打印</button> <a class="btn sm">查看</a>`, 1);
-var root_9 = from_html(`<a class="btn sm">编辑</a> <button class="btn sm">打印</button> <button class="btn sm primary">完成</button>`, 1);
-var root_10 = from_html(`<a class="btn sm">查看</a> <button class="btn sm">打印</button>`, 1);
-var root_11 = from_html(`<tr class="clickable"><td class="mono"> </td><td><b> </b></td><td class="tiny"> </td><td class="tiny nowrap"> </td><td class="right nowrap"> </td><td class="tiny nowrap"> </td><td><span> </span></td><td class="nowrap"><!></td></tr>`);
-var root_12 = from_html(`<tr><td colspan="8"><div class="empty"> </div></td></tr>`);
-var root_13 = from_html(`<div class="stat-grid" style="grid-template-columns:repeat(3,1fr)"><div class="stat"><div class="k">待接收</div><div class="v"> </div><div class="s">其他用户刚提交的送货单</div><div class="bar"></div></div> <div class="stat"><div class="k">处理中</div><div class="v"> </div><div class="s">已接收，可编辑和打印</div><div class="bar"></div></div> <div class="stat"><div class="k">已完成</div><div class="v"> </div><div class="s">仓库已完成打单</div><div class="bar"></div></div></div> <div class="card"><div class="toolbar"><div style="display:flex;gap:4px;background:#f3f6fb;border-radius:9px;padding:3px"></div> <div class="spacer"></div> <form style="display:flex;gap:8px"><div class="search"><input class="input" placeholder="单号 / 客户 / 标题"/></div> <button class="btn">搜索</button></form> <div class="tiny"> </div> <!> <!></div> <table class="tb"><thead><tr><th>送货单号</th><th>客户</th><th>制单人</th><th>送货日期</th><th class="right">金额</th><th>提交仓库</th><th>状态</th><th>操作</th></tr></thead><tbody></tbody></table></div>`, 1);
-var root_14 = from_html(`<!> <!> <!>`, 1);
+import { P as Page_head } from "./page-head.js";
+import { C as Card } from "./card.js";
+import { I as Input } from "./input.js";
+import { B as Badge } from "./badge.js";
+import { S as Stat } from "./stat.js";
+import { S as Segmented } from "./segmented.js";
+import { E as Empty } from "./empty.js";
+import { c as tdCls, d as tdRightCls, r as rowClickCls, t as tableCls, a as thCls, b as thRightCls } from "./table.js";
+var root = from_html(`<div class="contents"></div>`);
+var root_1 = from_html(`<div class="p-4"><!></div>`);
+var root_2 = from_html(`<!> <!> <!>`, 1);
+var root_3 = from_html(`<!> <!>`, 1);
+var root_4 = from_html(`<tr><td> </td><td> </td><td> </td><td> </td><td> </td><td> </td><td><!></td><td><div class="flex flex-wrap justify-end gap-1.5"><!></div></td></tr>`);
+var root_5 = from_html(`<div class="overflow-x-auto"><table><thead><tr><th>送货单号</th><th>客户</th><th>制单人</th><th>送货日期</th><th>金额</th><th>提交仓库</th><th>状态</th><th>操作</th></tr></thead><tbody></tbody></table></div>`);
+var root_6 = from_html(`<div class="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3"><!> <form class="ml-auto flex items-center gap-2"><div class="relative w-[220px]"><svg class="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 21 21"></path></svg> <!></div> <!></form> <div class="flex items-center gap-2"><span class="text-[12px] tabular-nums text-muted-foreground"> </span> <!> <!></div></div> <!>`, 1);
+var root_7 = from_html(`<div class="grid grid-cols-1 gap-3 sm:grid-cols-3"><!> <!> <!></div> <!>`, 1);
+var root_8 = from_html(`<div class="ui-v2"><!> <!> <!></div>`);
 function Warehouse($$anchor, $$props) {
   push($$props, true);
   const me = user_derived(() => $$props.ctx.state.user);
@@ -42,12 +40,10 @@ function Warehouse($$anchor, $$props) {
   ];
   const pages = user_derived(() => Math.max(1, Math.ceil((get(data)?.total || 0) / (get(data)?.page_size || 20))));
   const labels = user_derived(() => get(data) && get(data).labels || {});
-  function badgeCls(s) {
-    return s === "done" ? "accepted" : s === "received" ? "sent" : "draft";
-  }
+  const tabValue = user_derived(() => status0 === "all" ? "" : status0);
   function tabHref(s) {
     const p = new URLSearchParams();
-    if (s && s !== "all") p.set("status", s);
+    if (s !== "all") p.set("status", s);
     if (kw0) p.set("q", kw0);
     return "#/warehouse" + (p.toString() ? "?" + p.toString() : "");
   }
@@ -161,40 +157,49 @@ function Warehouse($$anchor, $$props) {
     timers.forEach((t) => clearTimeout(t));
     timers.clear();
   });
-  var fragment = root_14();
-  var node = first_child(fragment);
+  function whVariant(s) {
+    return s === "done" ? "success" : s === "received" ? "info" : "warning";
+  }
+  var div = root_8();
+  var node = child(div);
   {
-    const actions = ($$anchor2) => {
-      var fragment_1 = comment();
-      var node_1 = first_child(fragment_1);
-      {
-        var consequent = ($$anchor3) => {
-          var button = root();
-          delegated("click", button, () => $$props.ctx.nav("#/doc/new?type=delivery"));
-          append($$anchor3, button);
-        };
-        if_block(node_1, ($$render) => {
-          if (get(isWh)) $$render(consequent);
-        });
-      }
-      append($$anchor2, fragment_1);
-    };
     let $0 = user_derived(() => get(isWh) ? "业务员提交送货单后，在这里接收、编辑、打印并完成；列表单击查看、双击编辑；也可以不接收，直接手动新建送货单" : "管理员只读查看仓库队列；单击可查看；接收、编辑、打印和完成由仓库账号操作");
-    PageHead(node, {
+    Page_head(node, {
       title: "仓库打单",
       get desc() {
         return get($0);
       },
-      actions,
-      $$slots: { actions: true }
+      children: ($$anchor2, $$slotProps) => {
+        var fragment = comment();
+        var node_1 = first_child(fragment);
+        {
+          var consequent = ($$anchor3) => {
+            Button($$anchor3, {
+              onclick: () => $$props.ctx.nav("#/doc/new?type=delivery"),
+              children: ($$anchor4, $$slotProps2) => {
+                next();
+                var text$1 = text("＋ 新建送货单");
+                append($$anchor4, text$1);
+              },
+              $$slots: { default: true }
+            });
+          };
+          if_block(node_1, ($$render) => {
+            if (get(isWh)) $$render(consequent);
+          });
+        }
+        append($$anchor2, fragment);
+      },
+      $$slots: { default: true }
     });
   }
   var node_2 = sibling(node, 2);
   {
     var consequent_1 = ($$anchor2) => {
-      var div = root_1();
-      html(div, () => $$props.ctx.quoteCard(get(quote)), true);
-      append($$anchor2, div);
+      var div_1 = root();
+      html(div_1, () => $$props.ctx.quoteCard(get(quote)), true);
+      reset(div_1);
+      append($$anchor2, div_1);
     };
     if_block(node_2, ($$render) => {
       if (get(quote)) $$render(consequent_1);
@@ -203,190 +208,449 @@ function Warehouse($$anchor, $$props) {
   var node_3 = sibling(node_2, 2);
   {
     var consequent_2 = ($$anchor2) => {
-      var div_1 = root_2();
-      var div_2 = child(div_1);
-      var text = sibling(child(div_2), 1, true);
-      template_effect(() => set_text(text, get(error)));
-      append($$anchor2, div_1);
+      Card($$anchor2, {
+        children: ($$anchor3, $$slotProps) => {
+          Empty($$anchor3, {
+            title: "加载失败",
+            get desc() {
+              return get(error);
+            },
+            icon: true
+          });
+        },
+        $$slots: { default: true }
+      });
     };
     var consequent_3 = ($$anchor2) => {
-      var div_3 = root_3();
-      append($$anchor2, div_3);
-    };
-    var consequent_9 = ($$anchor2) => {
-      var fragment_2 = root_13();
-      var div_4 = first_child(fragment_2);
-      var div_5 = child(div_4);
-      var div_6 = sibling(child(div_5));
-      var text_1 = only_child(div_6, true);
-      var div_7 = sibling(div_5, 2);
-      var div_8 = sibling(child(div_7));
-      var text_2 = only_child(div_8, true);
-      var div_9 = sibling(div_7, 2);
-      var div_10 = sibling(child(div_9));
-      var text_3 = only_child(div_10, true);
-      var div_11 = sibling(div_4, 2);
-      var div_12 = child(div_11);
-      var div_13 = child(div_12);
-      each(div_13, 21, () => TABS, ([s, l]) => s, ($$anchor3, $$item) => {
-        var $$array = user_derived(() => to_array(get($$item), 2));
-        let s = () => get($$array)[0];
-        let l = () => get($$array)[1];
-        var a = root_4();
-        var text_4 = only_child(a, true);
-        template_effect(
-          ($0) => {
-            set_class(a, 1, `btn ghost ${s() === status0 ? "primary" : ""}`);
-            set_attribute(a, "href", $0);
-            set_text(text_4, l());
-          },
-          [() => tabHref(s())]
-        );
-        append($$anchor3, a);
+      Card($$anchor2, {
+        children: ($$anchor3, $$slotProps) => {
+          Empty($$anchor3, { title: "正在加载仓库队列…" });
+        },
+        $$slots: { default: true }
       });
-      var form = sibling(div_13, 4);
-      var div_14 = child(form);
-      var input = child(div_14);
-      var div_15 = sibling(form, 2);
-      var text_5 = only_child(div_15);
-      var node_4 = sibling(div_15, 2);
-      {
-        var consequent_4 = ($$anchor3) => {
-          var a_1 = root_5();
-          template_effect(($0) => set_attribute(a_1, "href", $0), [() => pageHref(page0 - 1)]);
-          append($$anchor3, a_1);
-        };
-        if_block(node_4, ($$render) => {
-          if (page0 > 1) $$render(consequent_4);
-        });
-      }
+    };
+    var consequent_10 = ($$anchor2) => {
+      var fragment_6 = root_7();
+      var div_2 = first_child(fragment_6);
+      var node_4 = child(div_2);
+      Stat(node_4, {
+        label: "待接收",
+        get value() {
+          return get(data).stats.pending;
+        },
+        sub: "其他用户刚提交的送货单",
+        tone: "warning"
+      });
       var node_5 = sibling(node_4, 2);
-      {
-        var consequent_5 = ($$anchor3) => {
-          var a_2 = root_6();
-          template_effect(($0) => set_attribute(a_2, "href", $0), [() => pageHref(page0 + 1)]);
-          append($$anchor3, a_2);
-        };
-        if_block(node_5, ($$render) => {
-          if (page0 < get(pages)) $$render(consequent_5);
-        });
-      }
-      var table = sibling(div_12, 2);
-      var tbody = sibling(child(table));
-      each(
-        tbody,
-        21,
-        () => get(data).items,
-        (d) => d.id,
-        ($$anchor3, d) => {
-          var tr = root_11();
-          var td = child(tr);
-          var text_6 = only_child(td, true);
-          var td_1 = sibling(td);
-          var b = child(td_1);
-          var text_7 = only_child(b, true);
-          var td_2 = sibling(td_1);
-          var text_8 = only_child(td_2, true);
-          var td_3 = sibling(td_2);
-          var text_9 = only_child(td_3, true);
-          var td_4 = sibling(td_3);
-          var text_10 = only_child(td_4);
-          var td_5 = sibling(td_4);
-          var text_11 = only_child(td_5, true);
-          var td_6 = sibling(td_5);
-          var span = child(td_6);
-          var text_12 = only_child(span, true);
-          var td_7 = sibling(td_6);
-          var node_6 = child(td_7);
+      Stat(node_5, {
+        label: "处理中",
+        get value() {
+          return get(data).stats.received;
+        },
+        sub: "已接收，可编辑和打印",
+        tone: "primary"
+      });
+      var node_6 = sibling(node_5, 2);
+      Stat(node_6, {
+        label: "已完成",
+        get value() {
+          return get(data).stats.done;
+        },
+        sub: "仓库已完成打单",
+        tone: "success"
+      });
+      reset(div_2);
+      var node_7 = sibling(div_2, 2);
+      Card(node_7, {
+        padded: false,
+        class: "mt-3.5",
+        children: ($$anchor3, $$slotProps) => {
+          var fragment_7 = root_6();
+          var div_3 = first_child(fragment_7);
+          var node_8 = child(div_3);
           {
-            var consequent_6 = ($$anchor4) => {
-              var a_3 = root_7();
-              template_effect(() => set_attribute(a_3, "href", `#/doc?id=${get(d).id}`));
-              append($$anchor4, a_3);
-            };
-            var consequent_7 = ($$anchor4) => {
-              var fragment_3 = root_8();
-              var button_1 = first_child(fragment_3);
-              var button_2 = sibling(button_1, 2);
-              var a_4 = sibling(button_2, 2);
-              template_effect(() => set_attribute(a_4, "href", `#/doc?id=${get(d).id}`));
-              delegated("click", button_1, () => receiveAndEdit(get(d).id));
-              delegated("click", button_2, () => printDoc(get(d)));
-              append($$anchor4, fragment_3);
-            };
-            var consequent_8 = ($$anchor4) => {
-              var fragment_4 = root_9();
-              var a_5 = first_child(fragment_4);
-              var button_3 = sibling(a_5, 2);
-              var button_4 = sibling(button_3, 2);
-              template_effect(() => set_attribute(a_5, "href", `#/doc/edit?id=${get(d).id}`));
-              delegated("click", button_3, () => printDoc(get(d)));
-              delegated("click", button_4, () => done(get(d).id));
-              append($$anchor4, fragment_4);
-            };
-            var alternate = ($$anchor4) => {
-              var fragment_5 = root_10();
-              var a_6 = first_child(fragment_5);
-              var button_5 = sibling(a_6, 2);
-              template_effect(() => set_attribute(a_6, "href", `#/doc?id=${get(d).id}`));
-              delegated("click", button_5, () => printDoc(get(d)));
-              append($$anchor4, fragment_5);
-            };
-            if_block(node_6, ($$render) => {
-              if (!get(isWh)) $$render(consequent_6);
-              else if (get(d).warehouse_status === "pending") $$render(consequent_7, 1);
-              else if (get(d).warehouse_status === "received") $$render(consequent_8, 2);
-              else $$render(alternate, -1);
+            let $0 = user_derived(() => TABS.map(([s, l]) => ({ value: s === "all" ? "" : s, label: l })));
+            Segmented(node_8, {
+              get value() {
+                return get(tabValue);
+              },
+              get options() {
+                return get($0);
+              },
+              onchange: (v) => $$props.ctx.nav(tabHref(v || "all"))
             });
           }
-          template_effect(
-            ($0, $1, $2) => {
-              set_attribute(tr, "title", get(isWh) ? "单击查看详情，双击进入编辑" : "单击查看详情");
-              set_text(text_6, get(d).doc_no);
-              set_text(text_7, get(d).customer_name || get(d).title || "—");
-              set_text(text_8, get(d).owner_name || get(d).owner_username || "—");
-              set_text(text_9, get(d).doc_date);
-              set_text(text_10, `￥${$0 ?? ""}`);
-              set_text(text_11, $1);
-              set_class(span, 1, `badge ${$2 ?? ""}`);
-              set_text(text_12, get(labels)[get(d).warehouse_status] || get(d).warehouse_status);
+          var form = sibling(node_8, 2);
+          var div_4 = child(form);
+          var node_9 = sibling(child(div_4), 2);
+          Input(node_9, {
+            class: "pl-8",
+            placeholder: "单号 / 客户 / 标题",
+            get value() {
+              return get(kw);
             },
-            [
-              () => $$props.ctx.fmt(get(d).amount),
-              () => get(d).warehouse_at ? $$props.ctx.dt(get(d).warehouse_at) : "—",
-              () => badgeCls(get(d).warehouse_status)
-            ]
-          );
-          delegated("click", tr, (e) => rowClick(e, get(d)));
-          delegated("dblclick", tr, (e) => rowDbl(e, get(d)));
-          append($$anchor3, tr);
+            set value($$value) {
+              set(kw, $$value, true);
+            }
+          });
+          reset(div_4);
+          var node_10 = sibling(div_4, 2);
+          Button(node_10, {
+            type: "submit",
+            size: "sm",
+            variant: "outline",
+            children: ($$anchor4, $$slotProps2) => {
+              next();
+              var text_1 = text("搜索");
+              append($$anchor4, text_1);
+            },
+            $$slots: { default: true }
+          });
+          reset(form);
+          var div_5 = sibling(form, 2);
+          var span = child(div_5);
+          var text_2 = only_child(span);
+          var node_11 = sibling(span, 2);
+          {
+            var consequent_4 = ($$anchor4) => {
+              {
+                let $0 = user_derived(() => pageHref(page0 - 1));
+                Button($$anchor4, {
+                  variant: "outline",
+                  size: "xs",
+                  get href() {
+                    return get($0);
+                  },
+                  children: ($$anchor5, $$slotProps2) => {
+                    next();
+                    var text_3 = text("上一页");
+                    append($$anchor5, text_3);
+                  },
+                  $$slots: { default: true }
+                });
+              }
+            };
+            if_block(node_11, ($$render) => {
+              if (page0 > 1) $$render(consequent_4);
+            });
+          }
+          var node_12 = sibling(node_11, 2);
+          {
+            var consequent_5 = ($$anchor4) => {
+              {
+                let $0 = user_derived(() => pageHref(page0 + 1));
+                Button($$anchor4, {
+                  variant: "outline",
+                  size: "xs",
+                  get href() {
+                    return get($0);
+                  },
+                  children: ($$anchor5, $$slotProps2) => {
+                    next();
+                    var text_4 = text("下一页");
+                    append($$anchor5, text_4);
+                  },
+                  $$slots: { default: true }
+                });
+              }
+            };
+            if_block(node_12, ($$render) => {
+              if (page0 < get(pages)) $$render(consequent_5);
+            });
+          }
+          reset(div_5);
+          reset(div_3);
+          var node_13 = sibling(div_3, 2);
+          {
+            var consequent_6 = ($$anchor4) => {
+              var div_6 = root_1();
+              var node_14 = child(div_6);
+              {
+                let $0 = user_derived(() => status0 === "pending" ? "没有待接收的送货单" : "这个状态下没有送货单");
+                Empty(node_14, {
+                  get title() {
+                    return get($0);
+                  },
+                  icon: true
+                });
+              }
+              reset(div_6);
+              append($$anchor4, div_6);
+            };
+            var alternate_1 = ($$anchor4) => {
+              var div_7 = root_5();
+              var table = child(div_7);
+              var thead = child(table);
+              var tr = child(thead);
+              var th = child(tr);
+              var th_1 = sibling(th);
+              var th_2 = sibling(th_1);
+              var th_3 = sibling(th_2);
+              var th_4 = sibling(th_3);
+              var th_5 = sibling(th_4);
+              var th_6 = sibling(th_5);
+              var th_7 = sibling(th_6);
+              reset(tr);
+              reset(thead);
+              var tbody = sibling(thead);
+              each(tbody, 21, () => get(data).items, (d) => d.id, ($$anchor5, d) => {
+                var tr_1 = root_4();
+                var td = child(tr_1);
+                var text_5 = only_child(td, true);
+                var td_1 = sibling(td);
+                var text_6 = only_child(td_1, true);
+                var td_2 = sibling(td_1);
+                var text_7 = only_child(td_2, true);
+                var td_3 = sibling(td_2);
+                var text_8 = only_child(td_3, true);
+                var td_4 = sibling(td_3);
+                var text_9 = only_child(td_4);
+                var td_5 = sibling(td_4);
+                var text_10 = only_child(td_5, true);
+                var td_6 = sibling(td_5);
+                var node_15 = child(td_6);
+                {
+                  let $0 = user_derived(() => whVariant(get(d).warehouse_status));
+                  Badge(node_15, {
+                    get variant() {
+                      return get($0);
+                    },
+                    dot: true,
+                    children: ($$anchor6, $$slotProps2) => {
+                      next();
+                      var text_11 = text();
+                      template_effect(() => set_text(text_11, get(labels)[get(d).warehouse_status] || get(d).warehouse_status));
+                      append($$anchor6, text_11);
+                    },
+                    $$slots: { default: true }
+                  });
+                }
+                reset(td_6);
+                var td_7 = sibling(td_6);
+                var div_8 = child(td_7);
+                var node_16 = child(div_8);
+                {
+                  var consequent_7 = ($$anchor6) => {
+                    {
+                      let $0 = user_derived(() => `#/doc?id=${get(d).id}`);
+                      Button($$anchor6, {
+                        variant: "outline",
+                        size: "xs",
+                        get href() {
+                          return get($0);
+                        },
+                        children: ($$anchor7, $$slotProps2) => {
+                          next();
+                          var text_12 = text("查看");
+                          append($$anchor7, text_12);
+                        },
+                        $$slots: { default: true }
+                      });
+                    }
+                  };
+                  var consequent_8 = ($$anchor6) => {
+                    var fragment_12 = root_2();
+                    var node_17 = first_child(fragment_12);
+                    Button(node_17, {
+                      size: "xs",
+                      onclick: () => receiveAndEdit(get(d).id),
+                      children: ($$anchor7, $$slotProps2) => {
+                        next();
+                        var text_13 = text("接收并编辑");
+                        append($$anchor7, text_13);
+                      },
+                      $$slots: { default: true }
+                    });
+                    var node_18 = sibling(node_17, 2);
+                    Button(node_18, {
+                      variant: "outline",
+                      size: "xs",
+                      onclick: () => printDoc(get(d)),
+                      children: ($$anchor7, $$slotProps2) => {
+                        next();
+                        var text_14 = text("打印");
+                        append($$anchor7, text_14);
+                      },
+                      $$slots: { default: true }
+                    });
+                    var node_19 = sibling(node_18, 2);
+                    {
+                      let $0 = user_derived(() => `#/doc?id=${get(d).id}`);
+                      Button(node_19, {
+                        variant: "ghost",
+                        size: "xs",
+                        get href() {
+                          return get($0);
+                        },
+                        children: ($$anchor7, $$slotProps2) => {
+                          next();
+                          var text_15 = text("查看");
+                          append($$anchor7, text_15);
+                        },
+                        $$slots: { default: true }
+                      });
+                    }
+                    append($$anchor6, fragment_12);
+                  };
+                  var consequent_9 = ($$anchor6) => {
+                    var fragment_13 = root_2();
+                    var node_20 = first_child(fragment_13);
+                    {
+                      let $0 = user_derived(() => `#/doc/edit?id=${get(d).id}`);
+                      Button(node_20, {
+                        variant: "outline",
+                        size: "xs",
+                        get href() {
+                          return get($0);
+                        },
+                        children: ($$anchor7, $$slotProps2) => {
+                          next();
+                          var text_16 = text("编辑");
+                          append($$anchor7, text_16);
+                        },
+                        $$slots: { default: true }
+                      });
+                    }
+                    var node_21 = sibling(node_20, 2);
+                    Button(node_21, {
+                      variant: "outline",
+                      size: "xs",
+                      onclick: () => printDoc(get(d)),
+                      children: ($$anchor7, $$slotProps2) => {
+                        next();
+                        var text_17 = text("打印");
+                        append($$anchor7, text_17);
+                      },
+                      $$slots: { default: true }
+                    });
+                    var node_22 = sibling(node_21, 2);
+                    Button(node_22, {
+                      size: "xs",
+                      onclick: () => done(get(d).id),
+                      children: ($$anchor7, $$slotProps2) => {
+                        next();
+                        var text_18 = text("完成");
+                        append($$anchor7, text_18);
+                      },
+                      $$slots: { default: true }
+                    });
+                    append($$anchor6, fragment_13);
+                  };
+                  var alternate = ($$anchor6) => {
+                    var fragment_14 = root_3();
+                    var node_23 = first_child(fragment_14);
+                    {
+                      let $0 = user_derived(() => `#/doc?id=${get(d).id}`);
+                      Button(node_23, {
+                        variant: "outline",
+                        size: "xs",
+                        get href() {
+                          return get($0);
+                        },
+                        children: ($$anchor7, $$slotProps2) => {
+                          next();
+                          var text_19 = text("查看");
+                          append($$anchor7, text_19);
+                        },
+                        $$slots: { default: true }
+                      });
+                    }
+                    var node_24 = sibling(node_23, 2);
+                    Button(node_24, {
+                      variant: "ghost",
+                      size: "xs",
+                      onclick: () => printDoc(get(d)),
+                      children: ($$anchor7, $$slotProps2) => {
+                        next();
+                        var text_20 = text("打印");
+                        append($$anchor7, text_20);
+                      },
+                      $$slots: { default: true }
+                    });
+                    append($$anchor6, fragment_14);
+                  };
+                  if_block(node_16, ($$render) => {
+                    if (!get(isWh)) $$render(consequent_7);
+                    else if (get(d).warehouse_status === "pending") $$render(consequent_8, 1);
+                    else if (get(d).warehouse_status === "received") $$render(consequent_9, 2);
+                    else $$render(alternate, -1);
+                  });
+                }
+                reset(div_8);
+                reset(td_7);
+                reset(tr_1);
+                template_effect(
+                  ($0, $1, $2, $3, $4, $5, $6, $7, $8) => {
+                    set_class(tr_1, 1, clsx(rowClickCls));
+                    set_attribute(tr_1, "title", get(isWh) ? "单击查看详情，双击进入编辑" : "单击查看详情");
+                    set_class(td, 1, $0);
+                    set_text(text_5, get(d).doc_no);
+                    set_class(td_1, 1, $1);
+                    set_text(text_6, get(d).customer_name || get(d).title || "—");
+                    set_class(td_2, 1, $2);
+                    set_text(text_7, get(d).owner_name || get(d).owner_username || "—");
+                    set_class(td_3, 1, $3);
+                    set_text(text_8, get(d).doc_date);
+                    set_class(td_4, 1, $4);
+                    set_text(text_9, `￥${$5 ?? ""}`);
+                    set_class(td_5, 1, $6);
+                    set_text(text_10, $7);
+                    set_class(td_6, 1, clsx(tdCls));
+                    set_class(td_7, 1, $8);
+                  },
+                  [
+                    () => clsx(cn(tdCls, "whitespace-nowrap font-mono text-[12px] text-foreground/75")),
+                    () => clsx(cn(tdCls, "font-medium text-foreground")),
+                    () => clsx(cn(tdCls, "whitespace-nowrap text-[12px] text-muted-foreground")),
+                    () => clsx(cn(tdCls, "whitespace-nowrap text-[12px] tabular-nums text-muted-foreground")),
+                    () => clsx(cn(tdRightCls, "whitespace-nowrap")),
+                    () => $$props.ctx.fmt(get(d).amount),
+                    () => clsx(cn(tdCls, "whitespace-nowrap text-[12px] tabular-nums text-muted-foreground")),
+                    () => get(d).warehouse_at ? $$props.ctx.dt(get(d).warehouse_at) : "—",
+                    () => clsx(cn(tdRightCls, "whitespace-nowrap"))
+                  ]
+                );
+                delegated("click", tr_1, (e) => rowClick(e, get(d)));
+                delegated("dblclick", tr_1, (e) => rowDbl(e, get(d)));
+                append($$anchor5, tr_1);
+              });
+              reset(tbody);
+              reset(table);
+              reset(div_7);
+              template_effect(() => {
+                set_class(table, 1, clsx(tableCls));
+                set_class(th, 1, clsx(thCls));
+                set_class(th_1, 1, clsx(thCls));
+                set_class(th_2, 1, clsx(thCls));
+                set_class(th_3, 1, clsx(thCls));
+                set_class(th_4, 1, clsx(thRightCls));
+                set_class(th_5, 1, clsx(thCls));
+                set_class(th_6, 1, clsx(thCls));
+                set_class(th_7, 1, clsx(thRightCls));
+              });
+              append($$anchor4, div_7);
+            };
+            if_block(node_13, ($$render) => {
+              if (!get(data).items.length) $$render(consequent_6);
+              else $$render(alternate_1, -1);
+            });
+          }
+          template_effect(() => set_text(text_2, `第 ${get(data).page ?? ""} / ${get(pages) ?? ""} 页 · 共 ${get(data).total ?? ""} 张`));
+          event("submit", form, search);
+          append($$anchor3, fragment_7);
         },
-        ($$anchor3) => {
-          var tr_1 = root_12();
-          var td_8 = child(tr_1);
-          var div_16 = child(td_8);
-          var text_13 = only_child(div_16, true);
-          template_effect(() => set_text(text_13, status0 === "pending" ? "没有待接收的送货单" : "这个状态下没有送货单"));
-          append($$anchor3, tr_1);
-        }
-      );
-      template_effect(() => {
-        set_text(text_1, get(data).stats.pending);
-        set_text(text_2, get(data).stats.received);
-        set_text(text_3, get(data).stats.done);
-        set_text(text_5, `第 ${get(data).page ?? ""} / ${get(pages) ?? ""} 页 · 共 ${get(data).total ?? ""} 张`);
+        $$slots: { default: true }
       });
-      event("submit", form, search);
-      bind_value(input, () => get(kw), ($$value) => set(kw, $$value));
-      append($$anchor2, fragment_2);
+      append($$anchor2, fragment_6);
     };
     if_block(node_3, ($$render) => {
       if (get(error)) $$render(consequent_2);
       else if (get(loading) && !get(data)) $$render(consequent_3, 1);
-      else if (get(data)) $$render(consequent_9, 2);
+      else if (get(data)) $$render(consequent_10, 2);
     });
   }
-  append($$anchor, fragment);
+  reset(div);
+  append($$anchor, div);
   pop();
 }
 delegate(["click", "dblclick"]);

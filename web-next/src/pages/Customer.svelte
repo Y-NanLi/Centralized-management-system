@@ -1,9 +1,19 @@
 <script lang="ts">
-  /* 客户详情 · Svelte 5 */
+  /* 客户详情 · shadcn-svelte 版 */
   import { untrack } from 'svelte';
   import type { Ctx } from '../lib/types';
-  import PageHead from '../lib/PageHead.svelte';
-  import Modal from '../lib/Modal.svelte';
+  import { cn } from '$lib/utils.js';
+  import PageHead from '$lib/components/ui/page-head.svelte';
+  import Card from '$lib/components/ui/card.svelte';
+  import Button from '$lib/components/ui/button.svelte';
+  import Input from '$lib/components/ui/input.svelte';
+  import Label from '$lib/components/ui/label.svelte';
+  import Textarea from '$lib/components/ui/textarea.svelte';
+  import Stat from '$lib/components/ui/stat.svelte';
+  import Badge from '$lib/components/ui/badge.svelte';
+  import Dialog from '$lib/components/ui/dialog.svelte';
+  import Empty from '$lib/components/ui/empty.svelte';
+  import { tableCls, thCls, thRightCls, tdCls, tdRightCls, rowClickCls } from '$lib/components/ui/table.js';
 
   let { ctx, params, onReady }: { ctx: Ctx; params: URLSearchParams; onReady?: () => void } = $props();
 
@@ -18,6 +28,7 @@
   let editing = $state<any>(null);
   let cf = $state({ name: '', contact: '', phone: '', fax: '', addr: '', tax_no: '', note: '' });
   let saving = $state(false);
+  let invalid = $state(false);
 
   let fileInput: HTMLInputElement | undefined = $state();
   let dragOn = $state(false);
@@ -26,7 +37,8 @@
   const subLine = $derived(d ? [d.addr, d.contact, d.phone].filter(Boolean).join(' · ') : '');
 
   async function load() {
-    loading = true; error = '';
+    loading = true;
+    error = '';
     try {
       d = await ctx.api('/customers/' + id);
     } catch (e: any) {
@@ -37,17 +49,29 @@
     }
   }
 
-  $effect(() => { load(); });
+  $effect(() => {
+    load();
+  });
 
   function openEdit() {
     cf = {
-      name: String(d.name || ''), contact: String(d.contact || ''), phone: String(d.phone || ''),
-      fax: String(d.fax || ''), addr: String(d.addr || ''), tax_no: String(d.tax_no || ''), note: String(d.note || ''),
+      name: String(d.name || ''),
+      contact: String(d.contact || ''),
+      phone: String(d.phone || ''),
+      fax: String(d.fax || ''),
+      addr: String(d.addr || ''),
+      tax_no: String(d.tax_no || ''),
+      note: String(d.note || ''),
     };
+    invalid = false;
     editing = d;
   }
 
   async function save() {
+    if (!cf.name.trim()) {
+      invalid = true;
+      return;
+    }
     saving = true;
     try {
       await ctx.api('/customers/' + d.id, { method: 'PUT', body: { ...cf } });
@@ -105,115 +129,179 @@
     return String((f.name || '').split('.').pop() || 'FILE').slice(0, 4).toUpperCase();
   }
 
-  function stampOf(v: any) { return String(v || '').slice(0, 16).replace('T', ' '); }
+  function stampOf(v: any) {
+    return String(v || '').slice(0, 16).replace('T', ' ');
+  }
+
+  const typeTone: Record<string, string> = {
+    quote: 'bg-[#2f6fd0]/10 text-[#2f6fd0]',
+    contract: 'bg-primary/10 text-primary',
+    delivery: 'bg-success/12 text-success',
+  };
+  function statusVariant(status: string): 'secondary' | 'success' | 'danger' | 'warning' {
+    const s = String(status || '');
+    if (/(cancel|void)/.test(s)) return 'danger';
+    if (/(signed|done|completed)/.test(s)) return 'success';
+    if (/(pending|delivering)/.test(s)) return 'warning';
+    return 'secondary';
+  }
+  const fieldCls = 'space-y-1.5';
 </script>
 
-{#if error}
-  <div class="card"><div class="empty"><b>加载失败</b>{error}</div></div>
-{:else if loading && !d}
-  <div class="card"><div class="empty" style="padding:24px">正在加载客户…</div></div>
-{:else if d}
-  <PageHead title={d.name} desc={subLine}>
-    {#snippet actions()}
+<div class="ui-v2">
+  {#if error}
+    <Card><Empty title="加载失败" desc={error} icon /></Card>
+  {:else if loading && !d}
+    <Card><Empty title="正在加载客户…" /></Card>
+  {:else if d}
+    <PageHead title={d.name} desc={subLine}>
+      <Button variant="outline" onclick={openEdit}>编辑资料</Button>
       {#if owner}
-        <button class="btn" onclick={openEdit}>编辑资料</button>
-        <div class="tiny">查看成员客户时不提供新建单据入口</div>
+        <span class="text-[12px] text-muted-foreground">查看成员客户时不提供新建单据入口</span>
       {:else}
-        <button class="btn" onclick={openEdit}>编辑资料</button>
-        <button class="btn primary" onclick={() => ctx.nav('#/doc/new?type=quote')}>给该客户报价</button>
-        <button class="btn" onclick={() => ctx.nav('#/doc/new?type=contract')}>新建合同</button>
+        <Button variant="outline" onclick={() => ctx.nav('#/doc/new?type=contract')}>新建合同</Button>
+        <Button onclick={() => ctx.nav('#/doc/new?type=quote')}>给该客户报价</Button>
       {/if}
-    {/snippet}
-  </PageHead>
+    </PageHead>
 
-  <div class="stat-grid" style="grid-template-columns:repeat(4,1fr)">
-    <div class="stat"><div class="k">单据总数</div><div class="v">{d.stats.documents}</div><div class="bar"></div></div>
-    <div class="stat"><div class="k">合同金额</div><div class="v">￥{ctx.fmt(d.stats.contract_amount)}</div><div class="bar"></div></div>
-    <div class="stat"><div class="k">报价单</div><div class="v">{d.stats.quote_count}</div><div class="bar"></div></div>
-    <div class="stat"><div class="k">送货单</div><div class="v">{d.stats.delivery_count}</div><div class="bar"></div></div>
-  </div>
+    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <Stat label="单据总数" value={d.stats.documents} tone="primary" />
+      <Stat label="合同金额" value={`￥${ctx.fmt(d.stats.contract_amount)}`} />
+      <Stat label="报价单" value={d.stats.quote_count} tone="muted" />
+      <Stat label="送货单" value={d.stats.delivery_count} tone="success" />
+    </div>
 
-  <div class="card" style="margin-top:14px">
-    <h3>客户备注</h3>
-    {#if d.note}
-      <div style="white-space:pre-wrap;line-height:1.85;font-size:14px">{d.note}</div>
-    {:else}
-      <div class="empty" style="padding:16px">还没有备注，点右上角“编辑资料”添加付款方式、账期、成本加点等信息</div>
-    {/if}
-  </div>
-
-  <div class="card" style="margin-top:14px">
-    <h3>客户附件 <span class="tiny">付款资料 / 客户信息 / 合同扫描件等</span></h3>
-    <div class="files">
-      {#each d.files || [] as f (f.id)}
-        <div class="file-row">
-          <div class="fi">{fileMark(f)}</div>
-          <div class="t"><b>{f.name}</b><span>{(Number(f.size) / 1024).toFixed(0)} KB · {stampOf(f.created_at)}</span></div>
-          <a class="btn sm" href={ctx.fileUrl(f.id)} target="_blank">查看</a>
-          <a class="btn sm" href={`/api/files/${f.id}/download?token=${encodeURIComponent(ctx.state.token || '')}`}>下载</a>
-          {#if canManage}
-            <button class="btn sm danger" onclick={() => removeFile(f)}>移除</button>
-          {/if}
-        </div>
+    <Card class="mt-3.5" title="客户备注">
+      {#if d.note}
+        <div class="whitespace-pre-wrap text-[13.5px] leading-[1.85] text-foreground/85">{d.note}</div>
       {:else}
-        <div class="empty" style="padding:14px">还没有附件</div>
-      {/each}
-    </div>
-    {#if canManage}
-      <div
-        class="drop"
-        class:on={dragOn}
-        style="margin-top:12px"
-        role="button"
-        tabindex="0"
-        onclick={() => fileInput?.click()}
-        ondragover={(e) => { e.preventDefault(); dragOn = true; }}
-        ondragleave={() => { dragOn = false; }}
-        ondrop={onDrop}
-      >点击或拖入文件上传（单个 ≤ 100MB）</div>
-      <input bind:this={fileInput} type="file" multiple hidden onchange={onPick} />
-    {/if}
-  </div>
+        <Empty title="还没有备注" desc="点右上角“编辑资料”添加付款方式、账期、成本加点等信息" />
+      {/if}
+    </Card>
 
-  <div class="card" style="margin-top:14px">
-    <h3>往来单据</h3>
-    <table class="tb">
-      <thead><tr><th>类型</th><th>编号</th><th>标题</th><th class="right">金额</th><th>状态</th><th>日期</th></tr></thead>
-      <tbody>
-        {#each d.documents as x (x.id)}
-          <tr class="clickable" onclick={() => ctx.nav('#/doc?id=' + x.id)}>
-            <td><span class="type-tag {x.type}">{ctx.typeLabel(x.type)}</span></td>
-            <td class="mono">{x.doc_no}</td>
-            <td>{x.title}</td>
-            <td class="right">￥{ctx.fmt(x.amount)}</td>
-            <td><span class="badge {x.status}">{ctx.statusLabel(x.type, x.status)}</span></td>
-            <td class="tiny">{x.doc_date}</td>
-          </tr>
+    <Card class="mt-3.5" title="客户附件" desc="付款资料 / 客户信息 / 合同扫描件等">
+      <div class="space-y-1.5">
+        {#each d.files || [] as f (f.id)}
+          <div class="flex items-center gap-2.5 rounded-lg border border-border px-2.5 py-2">
+            <div class="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-[10px] font-semibold text-muted-foreground">{fileMark(f)}</div>
+            <div class="min-w-0 flex-1">
+              <div class="truncate text-[12.5px] text-foreground">{f.name}</div>
+              <div class="text-[11px] tabular-nums text-muted-foreground">{(Number(f.size) / 1024).toFixed(0)} KB · {stampOf(f.created_at)}</div>
+            </div>
+            <Button variant="outline" size="xs" href={ctx.fileUrl(f.id)}>查看</Button>
+            <Button variant="outline" size="xs" href={`/api/files/${f.id}/download?token=${encodeURIComponent(ctx.state.token || '')}`}>下载</Button>
+            {#if canManage}
+              <Button variant="ghost" size="xs" class="text-destructive hover:bg-destructive/10 hover:text-destructive" onclick={() => removeFile(f)}>移除</Button>
+            {/if}
+          </div>
         {:else}
-          <tr><td colspan="6"><div class="empty">还没有单据</div></td></tr>
+          <Empty title="还没有附件" />
         {/each}
-      </tbody>
-    </table>
-  </div>
-{/if}
-
-{#if editing}
-  <Modal title="编辑客户" wide={true} onclose={() => { editing = null; }}>
-    <div class="grid2">
-      <div class="field"><label>客户名称 *</label><input class="input" bind:value={cf.name} /></div>
-      <div class="field"><label>联系人</label><input class="input" bind:value={cf.contact} /></div>
-      <div class="field"><label>电话</label><input class="input" bind:value={cf.phone} /></div>
-      <div class="field"><label>传真</label><input class="input" bind:value={cf.fax} /></div>
-      <div class="field" style="grid-column:1/-1"><label>地址</label><input class="input" bind:value={cf.addr} /></div>
-      <div class="field"><label>税号</label><input class="input" bind:value={cf.tax_no} /></div>
-      <div class="field" style="grid-column:1/-1">
-        <label>备注</label>
-        <textarea class="input" rows="4" style="min-height:90px;resize:vertical" placeholder="例如：付款方式、账期、成本加点、开票要求等" bind:value={cf.note}></textarea>
       </div>
-    </div>
-    {#snippet footer()}
-      <button class="btn" onclick={() => { editing = null; }}>取消</button>
-      <button class="btn primary" disabled={saving} onclick={save}>保存</button>
-    {/snippet}
-  </Modal>
-{/if}
+
+      {#if canManage}
+        <div
+          class={cn(
+            'mt-3 grid cursor-pointer place-items-center rounded-lg border border-dashed px-3 py-5 text-[12.5px] transition-colors',
+            dragOn ? 'border-primary bg-primary/5 text-primary' : 'border-border bg-muted/40 text-muted-foreground hover:border-ring/60 hover:text-foreground',
+          )}
+          role="button"
+          tabindex="0"
+          onclick={() => fileInput?.click()}
+          onkeydown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              fileInput?.click();
+            }
+          }}
+          ondragover={(e) => {
+            e.preventDefault();
+            dragOn = true;
+          }}
+          ondragleave={() => {
+            dragOn = false;
+          }}
+          ondrop={onDrop}
+        >点击或拖入文件上传（单个 ≤ 100MB）</div>
+        <input bind:this={fileInput} type="file" multiple hidden onchange={onPick} />
+      {/if}
+    </Card>
+
+    <Card padded={false} class="mt-3.5">
+      <div class="border-b border-border px-4 py-3 text-[13px] font-semibold text-foreground">往来单据</div>
+      {#if !(d.documents || []).length}
+        <div class="p-4"><Empty title="还没有单据" icon /></div>
+      {:else}
+        <div class="overflow-x-auto">
+          <table class={tableCls}>
+            <thead>
+              <tr>
+                <th class={thCls}>类型</th>
+                <th class={thCls}>编号</th>
+                <th class={thCls}>标题</th>
+                <th class={thRightCls}>金额</th>
+                <th class={thCls}>状态</th>
+                <th class={thCls}>日期</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each d.documents as x (x.id)}
+                <tr class={rowClickCls} onclick={() => ctx.nav('#/doc?id=' + x.id)}>
+                  <td class={tdCls}>
+                    <span class={cn('inline-flex rounded-[5px] px-1.5 py-0.5 text-[11px] font-medium', typeTone[x.type] || 'bg-muted text-muted-foreground')}>{ctx.typeLabel(x.type)}</span>
+                  </td>
+                  <td class={cn(tdCls, 'whitespace-nowrap font-mono text-[12px] text-foreground/75')}>{x.doc_no}</td>
+                  <td class={tdCls}>{x.title}</td>
+                  <td class={cn(tdRightCls, 'whitespace-nowrap')}>￥{ctx.fmt(x.amount)}</td>
+                  <td class={tdCls}><Badge variant={statusVariant(x.status)} dot>{ctx.statusLabel(x.type, x.status)}</Badge></td>
+                  <td class={cn(tdCls, 'whitespace-nowrap text-[12px] tabular-nums text-muted-foreground')}>{x.doc_date}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+      {/if}
+    </Card>
+  {/if}
+
+  {#if editing}
+    <Dialog title="编辑客户" desc="名称必填，其余可后补" wide onclose={() => (editing = null)}>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div class={fieldCls}>
+          <Label for="ec-name">客户名称 <span class="text-destructive">*</span></Label>
+          <Input id="ec-name" bind:value={cf.name} class={invalid && !cf.name.trim() ? 'border-destructive' : ''} />
+          {#if invalid && !cf.name.trim()}<p class="text-[11.5px] text-destructive">请填写客户名称</p>{/if}
+        </div>
+        <div class={fieldCls}>
+          <Label for="ec-contact">联系人</Label>
+          <Input id="ec-contact" bind:value={cf.contact} />
+        </div>
+        <div class={fieldCls}>
+          <Label for="ec-phone">电话</Label>
+          <Input id="ec-phone" bind:value={cf.phone} />
+        </div>
+        <div class={fieldCls}>
+          <Label for="ec-fax">传真</Label>
+          <Input id="ec-fax" bind:value={cf.fax} />
+        </div>
+        <div class={cn(fieldCls, 'sm:col-span-2')}>
+          <Label for="ec-addr">地址</Label>
+          <Input id="ec-addr" bind:value={cf.addr} />
+        </div>
+        <div class={fieldCls}>
+          <Label for="ec-tax">税号</Label>
+          <Input id="ec-tax" bind:value={cf.tax_no} />
+        </div>
+        <div class={cn(fieldCls, 'sm:col-span-2')}>
+          <Label for="ec-note">备注</Label>
+          <Textarea id="ec-note" rows={4} placeholder="例如：付款方式、账期、成本加点、开票要求等" bind:value={cf.note} />
+        </div>
+      </div>
+
+      {#snippet footer()}
+        <Button variant="outline" onclick={() => (editing = null)}>取消</Button>
+        <Button disabled={saving} onclick={save}>{saving ? '保存中…' : '保存'}</Button>
+      {/snippet}
+    </Dialog>
+  {/if}
+</div>

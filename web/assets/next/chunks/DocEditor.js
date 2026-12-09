@@ -1,15 +1,15 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { c as comment, i as if_block, a as append, b as set, s as state, f as from_html } from "./disclose-version.js";
+import { i as if_block, a as set, s as state, B as Button, e as set_class, f as set_attribute } from "./button.js";
 import { o as onMount } from "./index-client.js";
-import { a as user_effect, f as first_child, p as pop, b as push, g as get, d as delegate, s as sibling, t as template_effect, h as set_text, i as delegated, e as child, o as only_child, j as event } from "./mount.js";
-import { s as set_attribute } from "./attributes2.js";
-import { s as set_class } from "./class.js";
-var root = from_html(`<div class="card"><div class="tiny" style="color:#c0392b"> </div> <div style="margin-top:10px;display:flex;gap:8px"><button class="btn sm">重新加载</button> <button class="btn sm">返回单据列表</button></div></div>`);
-var root_1 = from_html(`<iframe class="tpl-frame" allow="clipboard-write; clipboard-read"></iframe>`);
-var root_2 = from_html(`<div class="tiny" style="text-align:center;line-height:1.9;max-width:420px">生成器 12 秒还没打开，多半是浏览器还在用旧页面缓存。<br/> 按 <b>Ctrl + F5</b> 强制刷新一次通常就好；还不行就点下面『返回单据列表』再来。 <div style="margin-top:10px;display:flex;gap:8px;justify-content:center"><button class="btn sm">强制重试</button> <button class="btn sm">返回单据列表</button></div></div>`);
-var root_3 = from_html(`<span class="tpl-spin"></span><span> </span>`, 1);
-var root_4 = from_html(`<div> </div>`);
-var root_5 = from_html(`<div class="tpl-overlay"><!> <div><!></div> <!></div>`);
+import { a as user_effect, l as comment, i as first_child, b as append, p as pop, c as push, g as get, e as child, s as sibling, o as only_child, n as next, k as text, r as reset, t as template_effect, j as set_text, f as from_html, q as event, _ as replay_events } from "./mount.js";
+import { C as Card } from "./card.js";
+var root = from_html(`<div class="flex items-start gap-3"><div class="grid size-9 shrink-0 place-items-center rounded-full bg-destructive/10 text-destructive"><svg class="size-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16.5v.01"></path></svg></div> <div class="min-w-0 flex-1"><div class="text-[13.5px] font-semibold text-foreground">编辑器打不开</div> <p class="mt-1 text-[12px] leading-relaxed text-muted-foreground"> </p> <div class="mt-3 flex flex-wrap gap-2"><!> <!></div></div></div>`);
+var root_1 = from_html(`<div class="ui-v2"><!></div>`);
+var root_2 = from_html(`<iframe class="tpl-frame" allow="clipboard-write; clipboard-read"></iframe>`);
+var root_3 = from_html(`<div class="ui-v2 w-full max-w-[460px] rounded-xl border border-border bg-card px-5 py-4 text-center shadow-[0_18px_50px_-24px_rgba(15,23,42,.35)]"><div class="text-[13.5px] font-semibold text-foreground">生成器 12 秒还没打开</div> <p class="mt-1.5 text-[12px] leading-relaxed text-muted-foreground">多半是浏览器还在用旧页面缓存。按 <b class="text-foreground">Ctrl + F5</b> 强制刷新一次通常就好；还不行就返回单据列表再来。</p> <div class="mt-3 flex justify-center gap-2"><!> <!></div></div>`);
+var root_4 = from_html(`<span class="tpl-spin"></span><span> </span>`, 1);
+var root_5 = from_html(`<div> </div>`);
+var root_6 = from_html(`<div class="tpl-overlay"><!> <div><!></div> <!></div>`);
 function DocEditor($$anchor, $$props) {
   push($$props, true);
   let label = state("单据");
@@ -244,80 +244,136 @@ function DocEditor($$anchor, $$props) {
   var node = first_child(fragment);
   {
     var consequent = ($$anchor2) => {
-      var div = root();
-      var div_1 = child(div);
-      var text = only_child(div_1);
-      var div_2 = sibling(div_1, 2);
-      var button = child(div_2);
-      var button_1 = sibling(button, 2);
-      template_effect(() => set_text(text, `编辑器打不开：${get(failed) ?? ""}`));
-      delegated("click", button, () => location.reload());
-      delegated("click", button_1, () => $$props.ctx.nav("#/docs"));
+      var div = root_1();
+      var node_1 = child(div);
+      Card(node_1, {
+        children: ($$anchor3, $$slotProps) => {
+          var div_1 = root();
+          var div_2 = sibling(child(div_1), 2);
+          var p_1 = sibling(child(div_2), 2);
+          var text$1 = only_child(p_1, true);
+          var div_3 = sibling(p_1, 2);
+          var node_2 = child(div_3);
+          Button(node_2, {
+            size: "sm",
+            onclick: () => location.reload(),
+            children: ($$anchor4, $$slotProps2) => {
+              next();
+              var text_1 = text("重新加载");
+              append($$anchor4, text_1);
+            },
+            $$slots: { default: true }
+          });
+          var node_3 = sibling(node_2, 2);
+          Button(node_3, {
+            variant: "outline",
+            size: "sm",
+            onclick: () => $$props.ctx.nav("#/docs"),
+            children: ($$anchor4, $$slotProps2) => {
+              next();
+              var text_2 = text("返回单据列表");
+              append($$anchor4, text_2);
+            },
+            $$slots: { default: true }
+          });
+          reset(div_3);
+          reset(div_2);
+          reset(div_1);
+          template_effect(() => set_text(text$1, get(failed)));
+          append($$anchor3, div_1);
+        },
+        $$slots: { default: true }
+      });
+      reset(div);
       append($$anchor2, div);
     };
     var alternate_1 = ($$anchor2) => {
-      var div_3 = root_5();
-      var node_1 = child(div_3);
+      var div_4 = root_6();
+      var node_4 = child(div_4);
       {
         var consequent_1 = ($$anchor3) => {
-          var iframe = root_1();
+          var iframe = root_2();
           template_effect(() => {
             set_attribute(iframe, "title", `${get(label)}生成器`);
             set_attribute(iframe, "src", get(frameSrc));
           });
           event("load", iframe, onFrameLoad);
+          replay_events(iframe);
           append($$anchor3, iframe);
         };
-        if_block(node_1, ($$render) => {
+        if_block(node_4, ($$render) => {
           if (get(frameSrc)) $$render(consequent_1);
         });
       }
-      var div_4 = sibling(node_1, 2);
+      var div_5 = sibling(node_4, 2);
       let classes;
-      var node_2 = child(div_4);
+      var node_5 = child(div_5);
       {
         var consequent_2 = ($$anchor3) => {
-          var div_5 = root_2();
-          var div_6 = sibling(child(div_5), 5);
-          var button_2 = child(div_6);
-          var button_3 = sibling(button_2, 2);
-          delegated("click", button_2, () => location.reload());
-          delegated("click", button_3, () => $$props.ctx.nav("#/docs"));
-          append($$anchor3, div_5);
+          var div_6 = root_3();
+          var div_7 = sibling(child(div_6), 4);
+          var node_6 = child(div_7);
+          Button(node_6, {
+            size: "sm",
+            onclick: () => location.reload(),
+            children: ($$anchor4, $$slotProps) => {
+              next();
+              var text_3 = text("强制重试");
+              append($$anchor4, text_3);
+            },
+            $$slots: { default: true }
+          });
+          var node_7 = sibling(node_6, 2);
+          Button(node_7, {
+            variant: "outline",
+            size: "sm",
+            onclick: () => $$props.ctx.nav("#/docs"),
+            children: ($$anchor4, $$slotProps) => {
+              next();
+              var text_4 = text("返回单据列表");
+              append($$anchor4, text_4);
+            },
+            $$slots: { default: true }
+          });
+          reset(div_7);
+          reset(div_6);
+          append($$anchor3, div_6);
         };
         var alternate = ($$anchor3) => {
-          var fragment_1 = root_3();
+          var fragment_1 = root_4();
           var span = sibling(first_child(fragment_1));
-          var text_1 = only_child(span);
-          template_effect(() => set_text(text_1, `正在打开${get(label) ?? ""}生成器…`));
+          var text_5 = only_child(span);
+          template_effect(() => set_text(text_5, `正在打开${get(label) ?? ""}生成器…`));
           append($$anchor3, fragment_1);
         };
-        if_block(node_2, ($$render) => {
+        if_block(node_5, ($$render) => {
           if (get(stalled)) $$render(consequent_2);
           else $$render(alternate, -1);
         });
       }
-      var node_3 = sibling(div_4, 2);
+      reset(div_5);
+      var node_8 = sibling(div_5, 2);
       {
         var consequent_3 = ($$anchor3) => {
-          var div_7 = root_4();
+          var div_8 = root_5();
           let classes_1;
-          var text_2 = only_child(div_7, true);
+          var text_6 = only_child(div_8, true);
           template_effect(() => {
-            classes_1 = set_class(div_7, 1, "draft-badge", null, classes_1, {
+            classes_1 = set_class(div_8, 1, "draft-badge", null, classes_1, {
               restored: get(badgeCls) === "restored",
               saved: get(badgeCls) === "saved"
             });
-            set_text(text_2, get(badge));
+            set_text(text_6, get(badge));
           });
-          append($$anchor3, div_7);
+          append($$anchor3, div_8);
         };
-        if_block(node_3, ($$render) => {
+        if_block(node_8, ($$render) => {
           if (get(badge)) $$render(consequent_3);
         });
       }
-      template_effect(() => classes = set_class(div_4, 1, "tpl-loading", null, classes, { hide: !get(loading) && !get(stalled) }));
-      append($$anchor2, div_3);
+      reset(div_4);
+      template_effect(() => classes = set_class(div_5, 1, "tpl-loading", null, classes, { hide: !get(loading) && !get(stalled) }));
+      append($$anchor2, div_4);
     };
     if_block(node, ($$render) => {
       if (get(failed)) $$render(consequent);
@@ -327,7 +383,6 @@ function DocEditor($$anchor, $$props) {
   append($$anchor, fragment);
   pop();
 }
-delegate(["click"]);
 export {
   DocEditor as default
 };

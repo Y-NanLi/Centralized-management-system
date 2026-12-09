@@ -1,36 +1,46 @@
 <script lang="ts">
-  /* 用户管理 · Svelte 5 */
+  /* 用户管理 · shadcn-svelte 版 */
   import type { Ctx } from '../lib/types';
-  import PageHead from '../lib/PageHead.svelte';
-  import Modal from '../lib/Modal.svelte';
+  import { cn } from '$lib/utils.js';
+  import PageHead from '$lib/components/ui/page-head.svelte';
+  import Card from '$lib/components/ui/card.svelte';
+  import Button from '$lib/components/ui/button.svelte';
+  import Input from '$lib/components/ui/input.svelte';
+  import Label from '$lib/components/ui/label.svelte';
+  import Select from '$lib/components/ui/select.svelte';
+  import Badge from '$lib/components/ui/badge.svelte';
+  import Dialog from '$lib/components/ui/dialog.svelte';
+  import Empty from '$lib/components/ui/empty.svelte';
+  import { tableCls, thCls, thRightCls, tdCls, tdRightCls, rowCls } from '$lib/components/ui/table.js';
 
   let { ctx, onReady }: { ctx: Ctx; params: URLSearchParams; onReady?: () => void } = $props();
 
   const me = $derived(ctx.state.user);
   const needPwd = $derived(
-    String(((ctx.state.meta && ctx.state.meta.brand) || ctx.state.brand || {}).auth_mode || '') === 'password'
+    String(((ctx.state.meta && ctx.state.meta.brand) || ctx.state.brand || {}).auth_mode || '') === 'password',
   );
-  const roles = $derived(
-    ((ctx.state.meta && ctx.state.meta.roles) || []).filter((r: any) => r.key !== 'guest')
-  );
+  const roles = $derived(((ctx.state.meta && ctx.state.meta.roles) || []).filter((r: any) => r.key !== 'guest'));
 
   let list = $state<any[]>([]);
   let guests = $state<any[]>([]);
   let error = $state('');
   let loading = $state(true);
 
-  let editing = $state<any>(null);          // null 关闭；{} 新增；{id} 编辑
+  let editing = $state<any>(null);
   let uf = $state({ username: '', name: '', role: '', phone: '', password: '', active: '1' });
   let saving = $state(false);
+  let invalid = $state('');
 
-  let transferTo = $state<any>(null);       // 要转移数据的游客
+  let transferTo = $state<any>(null);
   let tfUser = $state('');
 
   async function load() {
-    loading = true; error = '';
+    loading = true;
+    error = '';
     try {
       const [u, g] = await Promise.all([ctx.api('/users'), ctx.api('/guests')]);
-      list = u; guests = g;
+      list = u;
+      guests = g;
     } catch (e: any) {
       error = String(e?.message || e || '加载失败');
     } finally {
@@ -39,10 +49,13 @@
     }
   }
 
-  $effect(() => { load(); });
+  $effect(() => {
+    load();
+  });
 
   function openNew() {
     uf = { username: '', name: '', role: (roles[0] && roles[0].key) || 'sales', phone: '', password: '', active: '1' };
+    invalid = '';
     editing = { id: 0 };
   }
 
@@ -55,10 +68,19 @@
       password: '',
       active: u.active ? '1' : '0',
     };
+    invalid = '';
     editing = u;
   }
 
   async function save() {
+    if (!editing.id && !uf.username.trim()) {
+      invalid = 'username';
+      return;
+    }
+    if (needPwd && !editing.id && uf.password.length < 4) {
+      invalid = 'password';
+      return;
+    }
     saving = true;
     const body: any = { username: uf.username, name: uf.name, role: uf.role, phone: uf.phone };
     if (needPwd) body.password = uf.password;
@@ -116,160 +138,231 @@
     }
   }
 
-  function day(v: any) { return String(v || '').slice(0, 10); }
-  function minute(v: any) { return String(v || '').slice(0, 16).replace('T', ' '); }
+  function day(v: any) {
+    return String(v || '').slice(0, 10);
+  }
+  function minute(v: any) {
+    return String(v || '').slice(0, 16).replace('T', ' ');
+  }
   function guestTotal(g: any) {
     return (g.doc_count || 0) + (g.customer_count || 0) + (g.product_count || 0) + (g.file_count || 0);
   }
+
+  const fieldCls = 'space-y-1.5';
 </script>
 
-<PageHead
-  title="用户管理"
-  desc="用户名支持中文，登录免密码；每个人只看自己的工作台，管理员可查看任意成员"
->
-  {#snippet actions()}
-    <button class="btn primary" onclick={openNew}>+ 新增用户</button>
-  {/snippet}
-</PageHead>
+<div class="ui-v2">
+  <PageHead title="用户管理" desc="用户名支持中文，登录免密码；每个人只看自己的工作台，管理员可查看任意成员">
+    <Button onclick={openNew}>+ 新增用户</Button>
+  </PageHead>
 
-{#if error}
-  <div class="card"><div class="empty"><b>加载失败</b>{error}</div></div>
-{:else}
-  <div class="card">
-    <table class="tb">
-      <thead>
-        <tr><th>姓名 / 用户名</th><th>角色</th><th>电话</th><th>状态</th><th>创建</th><th></th></tr>
-      </thead>
-      <tbody>
-        {#each list as u (u.id)}
-          <tr>
-            <td><b>{u.name}</b><div class="tiny">{u.username}</div></td>
-            <td>{ctx.roleLabel(u.role)}</td>
-            <td class="mono">{u.phone || '—'}</td>
-            <td><span class="badge {u.active ? 'accepted' : 'closed'}">{u.active ? '启用' : '停用'}</span></td>
-            <td class="tiny">{day(u.created_at)}</td>
-            <td class="nowrap">
-              <a href="#" onclick={(e) => { e.preventDefault(); openEdit(u); }}>编辑</a>
-              <a href={`#/dashboard?owner=${u.id}`}>查看工作台</a>
-              {#if u.active}
-                <a href="#" style="color:#c0392b" onclick={(e) => { e.preventDefault(); disable(u); }}>停用</a>
-              {/if}
-            </td>
-          </tr>
+  {#if error}
+    <Card><Empty title="加载失败" desc={error} icon /></Card>
+  {:else}
+    <Card padded={false}>
+      {#if !list.length && !loading}
+        <div class="p-4"><Empty title="还没有用户" desc="点右上角新增" icon /></div>
+      {:else}
+        <div class="overflow-x-auto">
+          <table class={tableCls}>
+            <thead>
+              <tr>
+                <th class={thCls}>姓名 / 用户名</th>
+                <th class={thCls}>角色</th>
+                <th class={thCls}>电话</th>
+                <th class={thCls}>状态</th>
+                <th class={thCls}>创建</th>
+                <th class={thRightCls}>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each list as u (u.id)}
+                <tr class={rowCls}>
+                  <td class={tdCls}>
+                    <div class="font-medium text-foreground">
+                      {u.name}
+                      {#if Number(u.id) === Number(me?.id)}<span class="ml-1.5 text-[11px] text-muted-foreground">（我）</span>{/if}
+                    </div>
+                    <div class="mt-0.5 text-[11.5px] text-muted-foreground">{u.username}</div>
+                  </td>
+                  <td class={tdCls}>{ctx.roleLabel(u.role)}</td>
+                  <td class={cn(tdCls, 'tabular-nums text-foreground/80')}>{u.phone || '—'}</td>
+                  <td class={tdCls}>
+                    <Badge variant={u.active ? 'success' : 'danger'} dot>{u.active ? '启用' : '停用'}</Badge>
+                  </td>
+                  <td class={cn(tdCls, 'whitespace-nowrap text-[12px] tabular-nums text-muted-foreground')}>{day(u.created_at)}</td>
+                  <td class={cn(tdRightCls, 'whitespace-nowrap')}>
+                    <button type="button" class="text-[12px] text-primary hover:underline" onclick={() => openEdit(u)}>编辑</button>
+                    <a class="ml-2.5 text-[12px] text-foreground/70 hover:underline" href={`#/dashboard?owner=${u.id}`}>工作台</a>
+                    {#if u.active}
+                      <button type="button" class="ml-2.5 text-[12px] text-destructive hover:underline" onclick={() => disable(u)}>停用</button>
+                    {/if}
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+      {/if}
+    </Card>
+
+    <Card padded={false} class="mt-3.5">
+      <div class="border-b border-border px-4 py-3">
+        <div class="flex items-center gap-2">
+          <span class="text-[13px] font-semibold text-foreground">临时游客</span>
+          <Badge variant="secondary">{guests.length}</Badge>
+        </div>
+        <p class="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">
+          免登录身份不进账号列表；这里按最近活动排序，可看到每个游客的 ID 和数据量。游客注册或登录后，数据会自动并入账号。
+        </p>
+      </div>
+      {#if !guests.length}
+        <div class="p-4"><Empty title="还没有游客使用过系统" /></div>
+      {:else}
+        <div class="overflow-x-auto">
+          <table class={tableCls}>
+            <thead>
+              <tr>
+                <th class={thCls}>游客 ID</th>
+                <th class={thCls}>状态</th>
+                <th class={thRightCls}>单据</th>
+                <th class={thRightCls}>客户</th>
+                <th class={thRightCls}>货品</th>
+                <th class={thRightCls}>文件</th>
+                <th class={thCls}>最近活动</th>
+                <th class={thRightCls}>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each guests as g (g.id)}
+                <tr class={rowCls}>
+                  <td class={tdCls}>
+                    <div class="font-medium text-foreground">{g.display_name}</div>
+                    <div class="mt-0.5 font-mono text-[11px] text-muted-foreground">#{g.id}</div>
+                  </td>
+                  <td class={tdCls}>
+                    <Badge variant={g.active ? 'success' : 'danger'} dot>{g.active ? '活跃' : '停用'}</Badge>
+                  </td>
+                  <td class={cn(tdRightCls, 'tabular-nums')}>{g.doc_count}</td>
+                  <td class={cn(tdRightCls, 'tabular-nums')}>{g.customer_count}</td>
+                  <td class={cn(tdRightCls, 'tabular-nums')}>{g.product_count}</td>
+                  <td class={cn(tdRightCls, 'tabular-nums')}>{g.file_count}</td>
+                  <td class={cn(tdCls, 'whitespace-nowrap text-[12px] tabular-nums text-muted-foreground')}>{minute(g.last_active || g.created_at)}</td>
+                  <td class={cn(tdRightCls, 'whitespace-nowrap')}>
+                    {#if guestTotal(g)}
+                      <a class="text-[12px] text-foreground/70 hover:underline" href={`#/dashboard?owner=${g.id}`}>工作台</a>
+                    {/if}
+                    <button type="button" class="ml-2.5 text-[12px] text-primary hover:underline" onclick={() => openTransfer(g)}>转移数据</button>
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+      {/if}
+    </Card>
+  {/if}
+
+  {#if editing}
+    <Dialog title={editing.id ? '编辑用户' : '新增用户'} onclose={() => (editing = null)}>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div class={fieldCls}>
+          <Label for="u-name">用户名{#if !editing.id} <span class="text-destructive">*</span>{/if}</Label>
+          <Input
+            id="u-name"
+            bind:value={uf.username}
+            disabled={!!editing.id}
+            placeholder="支持中文，2–24 位"
+            class={invalid === 'username' ? 'border-destructive' : ''}
+          />
+          {#if editing.id}<p class="text-[11.5px] text-muted-foreground">用户名创建后不可修改</p>{/if}
+        </div>
+        <div class={fieldCls}>
+          <Label for="u-real">姓名</Label>
+          <Input id="u-real" bind:value={uf.name} />
+        </div>
+        <div class={fieldCls}>
+          <Label for="u-role">角色</Label>
+          <Select id="u-role" bind:value={uf.role}>
+            {#each roles as r (r.key)}<option value={r.key}>{r.label}</option>{/each}
+          </Select>
+        </div>
+        <div class={fieldCls}>
+          <Label for="u-phone">电话</Label>
+          <Input id="u-phone" bind:value={uf.phone} />
+        </div>
+        {#if needPwd}
+          <div class={cn(fieldCls, 'sm:col-span-2')}>
+            <Label for="u-pwd">{editing.id ? '重置密码（留空则不修改）' : '登录密码 *'}</Label>
+            <Input
+              id="u-pwd"
+              type="password"
+              maxlength="64"
+              autocomplete="new-password"
+              placeholder="至少 4 位"
+              bind:value={uf.password}
+              class={invalid === 'password' ? 'border-destructive' : ''}
+            />
+            {#if invalid === 'password'}<p class="text-[11.5px] text-destructive">密码至少 4 位</p>{/if}
+          </div>
+        {/if}
+        {#if editing.id}
+          <div class={fieldCls}>
+            <Label for="u-active">状态</Label>
+            <Select id="u-active" bind:value={uf.active}>
+              <option value="1">启用</option>
+              <option value="0">停用</option>
+            </Select>
+          </div>
+        {/if}
+        <div class={cn(fieldCls, 'sm:col-span-2')}>
+          <p class="rounded-lg bg-muted/70 px-3 py-2 text-[11.5px] leading-relaxed text-muted-foreground">
+            {needPwd
+              ? '当前是需要密码登录：新用户必须设密码，用户自己可以在个人中心改密码；忘记密码就由管理员在这里重置。'
+              : '当前是免密码登录，凭用户名识别身份。用户名可用中文、字母、数字、下划线、点或短横。'}
+          </p>
+        </div>
+      </div>
+
+      {#snippet footer()}
+        <Button variant="outline" onclick={() => (editing = null)}>取消</Button>
+        <Button disabled={saving} onclick={save}>{saving ? '保存中…' : '保存'}</Button>
+      {/snippet}
+    </Dialog>
+  {/if}
+
+  {#if transferTo}
+    <Dialog title="转移游客数据" onclose={() => (transferTo = null)}>
+      <div class="space-y-3 text-[13px] leading-relaxed text-foreground/85">
+        <p>
+          把 <b class="text-foreground">{transferTo.display_name}</b>（#{transferTo.id}）名下的
+          单据 {transferTo.doc_count} 张、客户 {transferTo.customer_count} 个、货品 {transferTo.product_count} 条、文件 {transferTo.file_count} 个，全部转移给下面这个账号。
+        </p>
+        <p class="rounded-lg bg-muted/70 px-3 py-2 text-[12px] text-muted-foreground">
+          {guestTotal(transferTo) === 0
+            ? '这个游客名下没有数据，确认后只删除这个游客身份。'
+            : '同名客户和同款货品会自动合并；转移完成后这个游客身份被删除，游客本人下次访问就是一个全新的空游客。'}
+        </p>
+        {#if activeUsers().length}
+          <div class={fieldCls}>
+            <Label for="tf-user">接收数据的账号 <span class="text-destructive">*</span></Label>
+            <Select id="tf-user" bind:value={tfUser}>
+              {#each activeUsers() as u (u.id)}
+                <option value={String(u.id)}>{u.name}（{u.username}）· {ctx.roleLabel(u.role)}</option>
+              {/each}
+            </Select>
+          </div>
         {:else}
-          <tr><td colspan="6"><div class="empty"><b>还没有用户</b>点右上角新增</div></td></tr>
-        {/each}
-      </tbody>
-    </table>
-  </div>
+          <Empty title="还没有可接收数据的账号" />
+        {/if}
+      </div>
 
-  <div class="card" style="margin-top:14px">
-    <div class="card-sub" style="padding:14px 16px 0">
-      <b>临时游客（{guests.length}）</b>
-      <div class="tiny" style="margin-top:4px">免登录身份不进账号列表；这里按最近活动排序，可看到每个游客的 ID 和数据量。游客注册或登录后，数据会自动并入账号。</div>
-    </div>
-    <table class="tb">
-      <thead>
-        <tr>
-          <th>游客 ID</th><th>状态</th>
-          <th class="right">单据</th><th class="right">客户</th><th class="right">货品</th><th class="right">文件</th>
-          <th>最近活动</th><th></th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each guests as g (g.id)}
-          <tr>
-            <td><b>{g.display_name}</b><div class="tiny mono">#{g.id}</div></td>
-            <td class="tiny">{#if g.active}<span class="badge accepted">活跃</span>{:else}<span class="badge closed">停用</span>{/if}</td>
-            <td class="right">{g.doc_count}</td>
-            <td class="right">{g.customer_count}</td>
-            <td class="right">{g.product_count}</td>
-            <td class="right">{g.file_count}</td>
-            <td class="tiny nowrap">{minute(g.last_active || g.created_at)}</td>
-            <td class="nowrap">
-              {#if guestTotal(g)}<a href={`#/dashboard?owner=${g.id}`}>查看工作台</a>{/if}
-              <a href="#" onclick={(e) => { e.preventDefault(); openTransfer(g); }}>转移数据</a>
-            </td>
-          </tr>
-        {:else}
-          <tr><td colspan="8"><div class="empty">还没有游客使用过系统</div></td></tr>
-        {/each}
-      </tbody>
-    </table>
-  </div>
-{/if}
-
-{#if editing}
-  <Modal title={editing.id ? '编辑用户' : '新增用户'} onclose={() => { editing = null; }}>
-    <div class="grid2">
-      <div class="field">
-        <label>用户名 {editing.id ? '（不可改）' : '*'}</label>
-        <input class="input" bind:value={uf.username} disabled={!!editing.id} placeholder="支持中文，2–24 位" />
-      </div>
-      <div class="field"><label>姓名</label><input class="input" bind:value={uf.name} /></div>
-      <div class="field">
-        <label>角色</label>
-        <select class="input" bind:value={uf.role}>
-          {#each roles as r (r.key)}<option value={r.key}>{r.label}</option>{/each}
-        </select>
-      </div>
-      <div class="field"><label>电话</label><input class="input" bind:value={uf.phone} /></div>
-      {#if needPwd}
-        <div class="field" style="grid-column:1/-1">
-          <label>{editing.id ? '重置密码（留空则不修改）' : '登录密码 *'}</label>
-          <input class="input" type="password" maxlength="64" autocomplete="new-password" placeholder="至少 4 位" bind:value={uf.password} />
-        </div>
-      {/if}
-      <div class="field" style="grid-column:1/-1">
-        <div class="tiny" style="color:#6b7688">
-          {needPwd
-            ? '当前是需要密码登录：新用户必须设密码，用户自己可以在个人中心改密码；忘记密码就由管理员在这里重置。'
-            : '当前是免密码登录，凭用户名识别身份。用户名可用中文、字母、数字、下划线、点或短横。'}
-        </div>
-      </div>
-      {#if editing.id}
-        <div class="field">
-          <label>状态</label>
-          <select class="input" bind:value={uf.active}>
-            <option value="1">启用</option>
-            <option value="0">停用</option>
-          </select>
-        </div>
-      {/if}
-    </div>
-    {#snippet footer()}
-      <button class="btn" onclick={() => { editing = null; }}>取消</button>
-      <button class="btn primary" disabled={saving} onclick={save}>保存</button>
-    {/snippet}
-  </Modal>
-{/if}
-
-{#if transferTo}
-  <Modal title="转移游客数据" onclose={() => { transferTo = null; }}>
-    <div class="tiny" style="line-height:1.8;margin-bottom:10px">
-      把 <b>{transferTo.display_name}</b>（#{transferTo.id}）名下的
-      单据 {transferTo.doc_count} 张、客户 {transferTo.customer_count} 个、货品 {transferTo.product_count} 条、文件 {transferTo.file_count} 个，全部转移给下面这个账号。
-      <br>{guestTotal(transferTo) === 0
-        ? '这个游客名下没有数据，确认后只删除这个游客身份。'
-        : '同名客户和同款货品会自动合并；转移完成后这个游客身份被删除，游客本人下次访问就是一个全新的空游客。'}
-    </div>
-    {#if activeUsers().length}
-      <div class="field">
-        <label>接收数据的账号 *</label>
-        <select class="input" bind:value={tfUser}>
-          {#each activeUsers() as u (u.id)}
-            <option value={String(u.id)}>{u.name}（{u.username}）· {ctx.roleLabel(u.role)}</option>
-          {/each}
-        </select>
-      </div>
-    {:else}
-      <div class="empty">还没有可接收数据的账号</div>
-    {/if}
-    {#snippet footer()}
-      <button class="btn" onclick={() => { transferTo = null; }}>取消</button>
-      {#if activeUsers().length}
-        <button class="btn primary" onclick={doTransfer}>确认转移</button>
-      {/if}
-    {/snippet}
-  </Modal>
-{/if}
+      {#snippet footer()}
+        <Button variant="outline" onclick={() => (transferTo = null)}>取消</Button>
+        {#if activeUsers().length}
+          <Button onclick={doTransfer}>确认转移</Button>
+        {/if}
+      {/snippet}
+    </Dialog>
+  {/if}
+</div>

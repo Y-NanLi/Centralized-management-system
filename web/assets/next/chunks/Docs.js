@@ -1,29 +1,28 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { s as state, p as proxy, i as if_block, a as append, b as set, f as from_html } from "./disclose-version.js";
-import { u as untrack, g as get, a as user_effect, f as first_child, t as template_effect, i as delegated, j as event, p as pop, b as push, e as child, s as sibling, c as user_derived, h as set_text, o as only_child, d as delegate, k as to_array } from "./mount.js";
+import { s as state, p as proxy, i as if_block, B as Button, a as set, c as clsx, d as cn, e as set_class, h as set_selected, m as money } from "./button.js";
+import { u as untrack, g as get, a as user_effect, b as append, p as pop, c as push, i as first_child, k as text, t as template_effect, l as comment, q as event, e as child, d as user_derived, s as sibling, f as from_html, n as next, j as set_text, o as only_child, r as reset, v as to_array, m as delegated, h as delegate } from "./mount.js";
 import { e as each, i as index } from "./each.js";
-import { s as set_attribute } from "./attributes2.js";
-import { s as set_class } from "./class.js";
-import { b as bind_value } from "./input.js";
-import { i as init_select, b as bind_select_value, a as set_selected } from "./select.js";
-import { P as PageHead } from "./PageHead.js";
-var root = from_html(`<a class="btn ghost"> </a>`);
-var root_1 = from_html(`<a class="btn" href="#/cost">配置成本表</a> <button class="btn">+ 报价单</button> <button class="btn">+ 合同</button> <button class="btn primary">+ 送货单</button>`, 1);
-var root_2 = from_html(`<!> <!>`, 1);
-var root_3 = from_html(`<a style="border:0;padding:5px 12px"> </a>`);
-var root_4 = from_html(`<a class="btn sm">上一页</a>`);
-var root_5 = from_html(`<a class="btn sm">下一页</a>`);
-var root_6 = from_html(`<option> </option>`);
-var root_7 = from_html(`<select class="input" name="owner"><option>我的单据</option><option>全部成员</option><!></select>`);
-var root_8 = from_html(`<button type="button"> </button>`);
-var root_9 = from_html(`<div class="empty"><b>加载失败</b> </div>`);
-var root_10 = from_html(`<div class="empty" style="padding:24px">正在加载单据…</div>`);
-var root_11 = from_html(`<tr class="chain-group"><td colspan="8"><div class="chain-group-head"><span class="cg-label">关联单据</span> <b> </b> <span class="badge"> </span> <span class="cg-cust"> </span> <span class="cg-path"> </span></div></td></tr>`);
-var root_12 = from_html(`<div style="margin-top:3px"><span> </span></div>`);
-var root_13 = from_html(`<tr title="单击查看详情，双击进入编辑"><td><span> </span></td><td class="mono"> </td><td> </td><td class="tiny"> </td><td class="right nowrap"> </td><td><span> </span> <!></td><td class="tiny nowrap"> </td><td class="tiny nowrap"> </td></tr>`);
-var root_14 = from_html(`<tr><td colspan="8"><div class="empty"><b>暂无单据</b> </div></td></tr>`);
-var root_15 = from_html(`<table class="tb"><thead><tr><th>类型</th><th>编号</th><th>客户</th><th>关联</th><th class="right">金额</th><th>状态</th><th>日期</th><th>制单人</th></tr></thead><tbody></tbody></table>`);
-var root_16 = from_html(`<!> <div class="card"><div class="doc-top"><div class="doc-tabs"></div> <div class="doc-pager"><span class="tiny"> </span> <!> <!> <button class="btn sm" type="button" title="按当前筛选条件导出，最多 2 万行"> </button></div></div> <form id="fDoc" class="doc-filter"><div class="df-line"><div class="search"><input class="input" placeholder="单号 / 客户 / 标题"/></div> <select class="input" name="quick" title="快捷筛选"></select> <div class="df-dates"><div><input class="input" type="date" title="开始日期"/> <span class="df-ph">开始日期</span></div> <span class="df-tilde">至</span> <div><input class="input" type="date" title="结束日期"/> <span class="df-ph">结束日期</span></div></div> <select class="input" name="customer_id" title="按客户筛选"><option>全部客户</option><!></select> <select class="input" name="status"><option>全部状态</option><!></select> <!></div> <div class="df-chips"><button class="btn">筛选</button> <a class="btn ghost sm" href="#/docs">重置</a> <span class="df-sep"></span> <span class="tiny">日期快选</span> <!> <span class="spacer"></span> <span class="tiny df-hint">导出会带上当前筛选条件</span></div></form> <!></div>`, 1);
+import { P as Page_head } from "./page-head.js";
+import { C as Card } from "./card.js";
+import { I as Input } from "./input.js";
+import { S as Select } from "./select.js";
+import { B as Badge } from "./badge.js";
+import { S as Segmented } from "./segmented.js";
+import { E as Empty } from "./empty.js";
+import { c as tdCls, d as tdRightCls, t as tableCls, a as thCls, b as thRightCls } from "./table.js";
+var root = from_html(`<!> <!> <!> <!>`, 1);
+var root_1 = from_html(`<!> <!>`, 1);
+var root_2 = from_html(`<option> </option>`);
+var root_3 = from_html(`<option>全部客户</option> <!>`, 1);
+var root_4 = from_html(`<option>全部状态</option> <!>`, 1);
+var root_5 = from_html(`<option>我的单据</option> <option>全部成员</option> <!>`, 1);
+var root_6 = from_html(`<button type="button"> </button>`);
+var root_7 = from_html(`<div class="p-4"><!></div>`);
+var root_8 = from_html(`<tr class="bg-[#f5f9ff]"><td colspan="8" class="border-y border-[#dce7f7] px-3 py-2"><div class="flex flex-wrap items-center gap-2 text-[12px]"><span class="rounded-[5px] bg-primary/10 px-1.5 py-0.5 font-medium text-primary">关联单据</span> <b class="font-mono text-[12.5px] text-foreground"> </b> <!> <span class="text-foreground/70"> </span> <span class="ml-auto text-[11.5px] text-muted-foreground"> </span></div></td></tr>`);
+var root_9 = from_html(`<tr title="单击查看详情，双击进入编辑"><td><span> </span></td><td> </td><td> </td><td> </td><td> </td><td><div class="flex flex-wrap items-center gap-1.5"><!> <!></div></td><td> </td><td> </td></tr>`);
+var root_10 = from_html(`<div class="overflow-x-auto"><table><thead><tr><th>类型</th><th>编号</th><th>客户</th><th>关联</th><th>金额</th><th>状态</th><th>日期</th><th>制单人</th></tr></thead><tbody></tbody></table></div>`);
+var root_11 = from_html(`<div class="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3"><!> <div class="ml-auto flex flex-wrap items-center gap-2"><span class="text-[12px] text-muted-foreground tabular-nums"> </span> <!> <!> <!></div></div> <form class="border-b border-border px-4 pb-3 pt-3"><div class="flex flex-wrap items-center gap-2"><div class="relative min-w-[190px] flex-1"><svg class="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 21 21"></path></svg> <!></div> <!> <div class="flex items-center gap-1.5"><!> <span class="text-[12px] text-muted-foreground">至</span> <!></div> <!> <!> <!></div> <div class="mt-2.5 flex flex-wrap items-center gap-1.5"><!> <!> <span class="mx-1 h-4 w-px bg-border"></span> <span class="text-[12px] text-muted-foreground">日期快选</span> <!> <span class="ml-auto text-[11.5px] text-muted-foreground">导出会带上当前筛选条件</span></div></form> <!>`, 1);
+var root_12 = from_html(`<div class="ui-v2"><!> <!></div>`);
 function Docs($$anchor, $$props) {
   push($$props, true);
   const me = user_derived(() => $$props.ctx.state.user);
@@ -177,8 +176,8 @@ function Docs($$anchor, $$props) {
   function whText(s) {
     return { pending: "待接收", received: "处理中", done: "已完成" }[s] || s;
   }
-  function whCls(s) {
-    return s === "done" ? "accepted" : s === "received" ? "sent" : "draft";
+  function whVariant(s) {
+    return s === "done" ? "success" : s === "received" ? "info" : "warning";
   }
   const timers = /* @__PURE__ */ new Map();
   function rowClick(e, x) {
@@ -284,390 +283,683 @@ function Docs($$anchor, $$props) {
       set(exporting, false);
     }
   }
-  var fragment = root_16();
-  var node = first_child(fragment);
+  const typeTone = {
+    quote: "bg-[#2f6fd0]/10 text-[#2f6fd0]",
+    contract: "bg-primary/10 text-primary",
+    delivery: "bg-success/12 text-success"
+  };
+  function statusVariant(type, status) {
+    const s = String(status || "");
+    if (/(cancel|void)/.test(s)) return "danger";
+    if (/(signed|done|completed)/.test(s)) return "success";
+    if (/(pending|delivering)/.test(s)) return "warning";
+    return "secondary";
+  }
+  const tabValue = user_derived(() => type0 || "");
+  var div = root_12();
+  var node = child(div);
   {
-    const actions = ($$anchor2) => {
-      var fragment_1 = root_2();
-      var node_1 = first_child(fragment_1);
-      {
-        var consequent = ($$anchor3) => {
-          var a_1 = root();
-          var text = only_child(a_1, true);
-          template_effect(
-            ($02) => {
-              set_attribute(a_1, "href", $02);
-              set_text(text, get(allMode) ? "只看我的单据" : "显示所有成员单据");
-            },
-            [() => switchHref()]
-          );
-          append($$anchor3, a_1);
-        };
-        if_block(node_1, ($$render) => {
-          if (get(isAdmin)) $$render(consequent);
-        });
-      }
-      var node_2 = sibling(node_1, 2);
-      {
-        var consequent_1 = ($$anchor3) => {
-          var fragment_2 = root_1();
-          var button = sibling(first_child(fragment_2), 2);
-          var button_1 = sibling(button, 2);
-          var button_2 = sibling(button_1, 2);
-          delegated("click", button, () => $$props.ctx.nav("#/doc/new?type=quote"));
-          delegated("click", button_1, () => $$props.ctx.nav("#/doc/new?type=contract"));
-          delegated("click", button_2, () => $$props.ctx.nav("#/doc/new?type=delivery"));
-          append($$anchor3, fragment_2);
-        };
-        if_block(node_2, ($$render) => {
-          if (!get(viewingOther)) $$render(consequent_1);
-        });
-      }
-      append($$anchor2, fragment_1);
-    };
     let $0 = user_derived(() => `共 ${get(data)?.total ?? 0} 张 · 编号全系统共用，遇到已占用号自动跳过 · 单击查看，双击编辑${get(isAdmin) && get(allMode) ? " · 当前显示所有成员的单据" : ""}${get(viewingOther) ? " · 正在查看成员单据，新建请先切回“我的单据”" : ""}`);
-    PageHead(node, {
+    Page_head(node, {
       get title() {
         return get(title);
       },
       get desc() {
         return get($0);
       },
-      actions,
-      $$slots: { actions: true }
-    });
-  }
-  var div = sibling(node, 2);
-  var div_1 = child(div);
-  var div_2 = child(div_1);
-  each(div_2, 20, () => ["", "quote", "contract", "delivery"], (t) => t, ($$anchor2, t) => {
-    var a_2 = root_3();
-    var text_1 = only_child(a_2, true);
-    template_effect(
-      ($0, $1) => {
-        set_class(a_2, 1, `btn ghost ${t === type0 ? "primary" : ""}`);
-        set_attribute(a_2, "href", $0);
-        set_text(text_1, $1);
-      },
-      [() => tabHref(t), () => t ? $$props.ctx.typeLabel(t) : "全部"]
-    );
-    append($$anchor2, a_2);
-  });
-  var div_3 = sibling(div_2, 2);
-  var span = child(div_3);
-  var text_2 = only_child(span);
-  var node_3 = sibling(span, 2);
-  {
-    var consequent_2 = ($$anchor2) => {
-      var a_3 = root_4();
-      template_effect(($0) => set_attribute(a_3, "href", $0), [() => pageHref((get(data)?.page ?? 1) - 1)]);
-      append($$anchor2, a_3);
-    };
-    if_block(node_3, ($$render) => {
-      if ((get(data)?.page ?? 1) > 1) $$render(consequent_2);
-    });
-  }
-  var node_4 = sibling(node_3, 2);
-  {
-    var consequent_3 = ($$anchor2) => {
-      var a_4 = root_5();
-      template_effect(($0) => set_attribute(a_4, "href", $0), [() => pageHref((get(data)?.page ?? 1) + 1)]);
-      append($$anchor2, a_4);
-    };
-    if_block(node_4, ($$render) => {
-      if ((get(data)?.page ?? 1) < get(pages)) $$render(consequent_3);
-    });
-  }
-  var button_3 = sibling(node_4, 2);
-  var text_3 = only_child(button_3, true);
-  var form = sibling(div_1, 2);
-  var div_4 = child(form);
-  var div_5 = child(div_4);
-  var input = child(div_5);
-  var select = sibling(div_5, 2);
-  each(select, 21, () => quickOpts, ([k, l]) => k, ($$anchor2, $$item) => {
-    var $$array = user_derived(() => to_array(get($$item), 2));
-    let k = () => get($$array)[0];
-    let l = () => get($$array)[1];
-    var option = root_6();
-    var text_4 = only_child(option, true);
-    var option_value = {};
-    template_effect(() => {
-      set_text(text_4, l());
-      if (option_value !== (option_value = k())) {
-        option.value = (option.__value = option_value) ?? "";
-      }
-    });
-    append($$anchor2, option);
-  });
-  init_select(select);
-  var div_6 = sibling(select, 2);
-  var div_7 = child(div_6);
-  let classes;
-  var input_1 = child(div_7);
-  var div_8 = sibling(div_7, 4);
-  let classes_1;
-  var input_2 = child(div_8);
-  var select_1 = sibling(div_6, 2);
-  var option_1 = child(select_1);
-  option_1.value = option_1.__value = "";
-  var node_5 = sibling(option_1);
-  each(node_5, 17, () => $$props.ctx.state.customers, (c) => c.id, ($$anchor2, c) => {
-    var option_2 = root_6();
-    var text_5 = only_child(option_2, true);
-    var option_2_value = {};
-    template_effect(
-      ($0) => {
-        set_text(text_5, get(c).name);
-        if (option_2_value !== (option_2_value = $0)) {
-          option_2.value = (option_2.__value = option_2_value) ?? "";
-        }
-      },
-      [() => String(get(c).id)]
-    );
-    append($$anchor2, option_2);
-  });
-  init_select(select_1);
-  var select_2 = sibling(select_1, 2);
-  var option_3 = child(select_2);
-  option_3.value = option_3.__value = "";
-  var node_6 = sibling(option_3);
-  each(node_6, 17, () => get(statusOpts), (s) => s.key, ($$anchor2, s) => {
-    var option_4 = root_6();
-    var text_6 = only_child(option_4, true);
-    var option_4_value = {};
-    template_effect(() => {
-      set_text(text_6, get(s).label);
-      if (option_4_value !== (option_4_value = get(s).key)) {
-        option_4.value = (option_4.__value = option_4_value) ?? "";
-      }
-    });
-    append($$anchor2, option_4);
-  });
-  init_select(select_2);
-  var node_7 = sibling(select_2, 2);
-  {
-    var consequent_4 = ($$anchor2) => {
-      var select_3 = root_7();
-      var option_5 = child(select_3);
-      option_5.value = option_5.__value = "";
-      var option_6 = sibling(option_5);
-      option_6.value = option_6.__value = "all";
-      var node_8 = sibling(option_6);
-      each(node_8, 17, () => $$props.ctx.state.owners.filter((o) => String(o.id) !== get(selfId)), (o) => o.id, ($$anchor3, o) => {
-        var option_7 = root_6();
-        var text_7 = only_child(option_7);
-        var option_7_value = {};
-        template_effect(
-          ($0) => {
-            set_text(text_7, `${get(o).display_name ?? ""}${get(o).role === "guest" ? "（游客）" : ""}`);
-            if (option_7_value !== (option_7_value = $0)) {
-              option_7.value = (option_7.__value = option_7_value) ?? "";
-            }
-          },
-          [() => String(get(o).id)]
-        );
-        append($$anchor3, option_7);
-      });
-      init_select(select_3);
-      template_effect(($0) => set_selected(option_5, $0), [
-        () => !get(allMode) && String(get(owner)) === get(selfId)
-      ]);
-      bind_select_value(select_3, () => get(ownerSel), ($$value) => set(ownerSel, $$value));
-      append($$anchor2, select_3);
-    };
-    if_block(node_7, ($$render) => {
-      if (get(isAdmin)) $$render(consequent_4);
-    });
-  }
-  var div_9 = sibling(div_4, 2);
-  var node_9 = sibling(child(div_9), 8);
-  each(
-    node_9,
-    16,
-    () => [
-      ["thisMonth", "本月"],
-      ["lastMonth", "上月"],
-      ["last7", "近 7 天"],
-      ["last30", "近 30 天"],
-      ["last90", "近 90 天"],
-      ["clear", "不限日期"]
-    ],
-    ([k, l]) => k,
-    ($$anchor2, $$item) => {
-      var $$array_1 = user_derived(() => to_array($$item, 2));
-      let k = () => get($$array_1)[0];
-      let l = () => get($$array_1)[1];
-      var button_4 = root_8();
-      let classes_2;
-      var text_8 = only_child(button_4, true);
-      template_effect(
-        ($0) => {
-          classes_2 = set_class(button_4, 1, "chip", null, classes_2, { on: $0 });
-          set_text(text_8, l());
-        },
-        [
-          () => !!(dateRange(k())[0] && dateRange(k())[0] === from0 && dateRange(k())[1] === to0)
-        ]
-      );
-      delegated("click", button_4, () => applyChip(k()));
-      append($$anchor2, button_4);
-    }
-  );
-  var node_10 = sibling(form, 2);
-  {
-    var consequent_5 = ($$anchor2) => {
-      var div_10 = root_9();
-      var text_9 = sibling(child(div_10), 1, true);
-      template_effect(() => set_text(text_9, get(error)));
-      append($$anchor2, div_10);
-    };
-    var consequent_6 = ($$anchor2) => {
-      var div_11 = root_10();
-      append($$anchor2, div_11);
-    };
-    var alternate = ($$anchor2) => {
-      var table = root_15();
-      var tbody = sibling(child(table));
-      each(
-        tbody,
-        21,
-        () => get(groups),
-        index,
-        ($$anchor3, g) => {
-          var fragment_3 = root_2();
-          var node_11 = first_child(fragment_3);
-          {
-            var consequent_7 = ($$anchor4) => {
-              var tr = root_11();
-              var td = child(tr);
-              var div_12 = child(td);
-              var b_1 = sibling(child(div_12), 2);
-              var text_10 = only_child(b_1, true);
-              var span_1 = sibling(b_1, 2);
-              var text_11 = only_child(span_1, true);
-              var span_2 = sibling(span_1, 2);
-              var text_12 = only_child(span_2, true);
-              var span_3 = sibling(span_2, 2);
-              var text_13 = only_child(span_3, true);
-              template_effect(() => {
-                set_text(text_10, get(g).root.root_doc_no || get(g).root.doc_no);
-                set_text(text_11, get(g).countText);
-                set_text(text_12, get(g).root.customer_name || "");
-                set_text(text_13, get(g).pathText);
+      children: ($$anchor2, $$slotProps) => {
+        var fragment = root_1();
+        var node_1 = first_child(fragment);
+        {
+          var consequent = ($$anchor3) => {
+            {
+              let $02 = user_derived(switchHref);
+              Button($$anchor3, {
+                variant: "ghost",
+                get href() {
+                  return get($02);
+                },
+                children: ($$anchor4, $$slotProps2) => {
+                  next();
+                  var text$1 = text();
+                  template_effect(() => set_text(text$1, get(allMode) ? "只看我的单据" : "显示所有成员单据"));
+                  append($$anchor4, text$1);
+                },
+                $$slots: { default: true }
               });
-              append($$anchor4, tr);
-            };
-            if_block(node_11, ($$render) => {
-              if (get(g).chain) $$render(consequent_7);
+            }
+          };
+          if_block(node_1, ($$render) => {
+            if (get(isAdmin)) $$render(consequent);
+          });
+        }
+        var node_2 = sibling(node_1, 2);
+        {
+          var consequent_1 = ($$anchor3) => {
+            var fragment_3 = root();
+            var node_3 = first_child(fragment_3);
+            Button(node_3, {
+              variant: "outline",
+              href: "#/cost",
+              children: ($$anchor4, $$slotProps2) => {
+                next();
+                var text_1 = text("配置成本表");
+                append($$anchor4, text_1);
+              },
+              $$slots: { default: true }
+            });
+            var node_4 = sibling(node_3, 2);
+            Button(node_4, {
+              variant: "outline",
+              onclick: () => $$props.ctx.nav("#/doc/new?type=quote"),
+              children: ($$anchor4, $$slotProps2) => {
+                next();
+                var text_2 = text("+ 报价单");
+                append($$anchor4, text_2);
+              },
+              $$slots: { default: true }
+            });
+            var node_5 = sibling(node_4, 2);
+            Button(node_5, {
+              variant: "outline",
+              onclick: () => $$props.ctx.nav("#/doc/new?type=contract"),
+              children: ($$anchor4, $$slotProps2) => {
+                next();
+                var text_3 = text("+ 合同");
+                append($$anchor4, text_3);
+              },
+              $$slots: { default: true }
+            });
+            var node_6 = sibling(node_5, 2);
+            Button(node_6, {
+              onclick: () => $$props.ctx.nav("#/doc/new?type=delivery"),
+              children: ($$anchor4, $$slotProps2) => {
+                next();
+                var text_4 = text("+ 送货单");
+                append($$anchor4, text_4);
+              },
+              $$slots: { default: true }
+            });
+            append($$anchor3, fragment_3);
+          };
+          if_block(node_2, ($$render) => {
+            if (!get(viewingOther)) $$render(consequent_1);
+          });
+        }
+        append($$anchor2, fragment);
+      },
+      $$slots: { default: true }
+    });
+  }
+  var node_7 = sibling(node, 2);
+  Card(node_7, {
+    padded: false,
+    children: ($$anchor2, $$slotProps) => {
+      var fragment_4 = root_11();
+      var div_1 = first_child(fragment_4);
+      var node_8 = child(div_1);
+      {
+        let $0 = user_derived(() => [
+          { value: "", label: "全部" },
+          { value: "quote", label: $$props.ctx.typeLabel("quote") },
+          { value: "contract", label: $$props.ctx.typeLabel("contract") },
+          { value: "delivery", label: $$props.ctx.typeLabel("delivery") }
+        ]);
+        Segmented(node_8, {
+          get value() {
+            return get(tabValue);
+          },
+          get options() {
+            return get($0);
+          },
+          onchange: (v) => $$props.ctx.nav(tabHref(v))
+        });
+      }
+      var div_2 = sibling(node_8, 2);
+      var span = child(div_2);
+      var text_5 = only_child(span);
+      var node_9 = sibling(span, 2);
+      {
+        var consequent_2 = ($$anchor3) => {
+          {
+            let $0 = user_derived(() => pageHref((get(data)?.page ?? 1) - 1));
+            Button($$anchor3, {
+              variant: "outline",
+              size: "sm",
+              get href() {
+                return get($0);
+              },
+              children: ($$anchor4, $$slotProps2) => {
+                next();
+                var text_6 = text("上一页");
+                append($$anchor4, text_6);
+              },
+              $$slots: { default: true }
             });
           }
-          var node_12 = sibling(node_11, 2);
-          each(node_12, 17, () => get(g).rows, (r) => r.doc.id, ($$anchor4, r) => {
-            var tr_1 = root_13();
-            let classes_3;
-            var td_1 = child(tr_1);
-            var span_4 = child(td_1);
-            var text_14 = only_child(span_4, true);
-            var td_2 = sibling(td_1);
-            var text_15 = only_child(td_2, true);
-            var td_3 = sibling(td_2);
-            var text_16 = only_child(td_3, true);
-            var td_4 = sibling(td_3);
-            var text_17 = only_child(td_4, true);
-            var td_5 = sibling(td_4);
-            var text_18 = only_child(td_5);
-            var td_6 = sibling(td_5);
-            var span_5 = child(td_6);
-            var text_19 = only_child(span_5, true);
-            var node_13 = sibling(span_5, 2);
-            {
-              var consequent_8 = ($$anchor5) => {
-                var div_13 = root_12();
-                var span_6 = child(div_13);
-                var text_20 = only_child(span_6);
-                template_effect(
-                  ($0, $1) => {
-                    set_class(span_6, 1, `badge ${$0 ?? ""}`);
-                    set_text(text_20, `仓 ${$1 ?? ""}`);
-                  },
-                  [
-                    () => whCls(get(r).doc.warehouse_status),
-                    () => whText(get(r).doc.warehouse_status)
-                  ]
-                );
-                append($$anchor5, div_13);
-              };
-              if_block(node_13, ($$render) => {
-                if (get(r).doc.type === "delivery" && get(r).doc.warehouse_status && get(r).doc.warehouse_status !== "none") $$render(consequent_8);
-              });
-            }
-            var td_7 = sibling(td_6);
-            var text_21 = only_child(td_7, true);
-            var td_8 = sibling(td_7);
-            var text_22 = only_child(td_8, true);
-            template_effect(
-              ($0, $1, $2) => {
-                classes_3 = set_class(tr_1, 1, "clickable", null, classes_3, { "chain-member": get(g).chain });
-                set_class(span_4, 1, `type-tag ${get(r).doc.type ?? ""}`);
-                set_text(text_14, $0);
-                set_text(text_15, get(r).doc.doc_no);
-                set_text(text_16, get(r).doc.customer_name || "—");
-                set_text(text_17, get(r).relation || "—");
-                set_text(text_18, `￥${$1 ?? ""}`);
-                set_class(span_5, 1, `badge ${get(r).doc.status ?? ""}`);
-                set_text(text_19, $2);
-                set_text(text_21, get(r).doc.doc_date);
-                set_text(text_22, get(r).doc.owner_name || get(r).doc.owner_username || "");
+        };
+        if_block(node_9, ($$render) => {
+          if ((get(data)?.page ?? 1) > 1) $$render(consequent_2);
+        });
+      }
+      var node_10 = sibling(node_9, 2);
+      {
+        var consequent_3 = ($$anchor3) => {
+          {
+            let $0 = user_derived(() => pageHref((get(data)?.page ?? 1) + 1));
+            Button($$anchor3, {
+              variant: "outline",
+              size: "sm",
+              get href() {
+                return get($0);
               },
-              [
-                () => $$props.ctx.typeLabel(get(r).doc.type),
-                () => $$props.ctx.fmt(get(r).doc.amount),
-                () => $$props.ctx.statusLabel(get(r).doc.type, get(r).doc.status)
-              ]
-            );
-            delegated("click", tr_1, (e) => rowClick(e, get(r).doc));
-            delegated("dblclick", tr_1, (e) => rowDbl(e, get(r).doc));
-            append($$anchor4, tr_1);
-          });
-          append($$anchor3, fragment_3);
+              children: ($$anchor4, $$slotProps2) => {
+                next();
+                var text_7 = text("下一页");
+                append($$anchor4, text_7);
+              },
+              $$slots: { default: true }
+            });
+          }
+        };
+        if_block(node_10, ($$render) => {
+          if ((get(data)?.page ?? 1) < get(pages)) $$render(consequent_3);
+        });
+      }
+      var node_11 = sibling(node_10, 2);
+      Button(node_11, {
+        variant: "outline",
+        size: "sm",
+        get disabled() {
+          return get(exporting);
         },
-        ($$anchor3) => {
-          var tr_2 = root_14();
-          var td_9 = child(tr_2);
-          var div_14 = child(td_9);
-          var text_23 = sibling(child(div_14), 1, true);
-          template_effect(() => set_text(text_23, get(viewingOther) ? "该成员还没有单据" : get(allMode) ? "所有成员都还没有单据" : "点右上角新建，或从旧系统导入备份"));
-          append($$anchor3, tr_2);
+        onclick: exportCsv,
+        title: "按当前筛选条件导出，最多 2 万行",
+        children: ($$anchor3, $$slotProps2) => {
+          next();
+          var text_8 = text();
+          template_effect(() => set_text(text_8, get(exporting) ? "导出中…" : "导出 CSV"));
+          append($$anchor3, text_8);
+        },
+        $$slots: { default: true }
+      });
+      reset(div_2);
+      reset(div_1);
+      var form = sibling(div_1, 2);
+      var div_3 = child(form);
+      var div_4 = child(div_3);
+      var node_12 = sibling(child(div_4), 2);
+      Input(node_12, {
+        class: "pl-8",
+        placeholder: "单号 / 客户 / 标题",
+        get value() {
+          return get(kw);
+        },
+        set value($$value) {
+          set(kw, $$value, true);
+        }
+      });
+      reset(div_4);
+      var node_13 = sibling(div_4, 2);
+      Select(node_13, {
+        class: "w-[132px]",
+        title: "快捷筛选",
+        get value() {
+          return get(quickSel);
+        },
+        set value($$value) {
+          set(quickSel, $$value, true);
+        },
+        children: ($$anchor3, $$slotProps2) => {
+          var fragment_8 = comment();
+          var node_14 = first_child(fragment_8);
+          each(node_14, 17, () => quickOpts, ([k, l]) => k, ($$anchor4, $$item) => {
+            var $$array = user_derived(() => to_array(get($$item), 2));
+            let k = () => get($$array)[0];
+            let l = () => get($$array)[1];
+            var option = root_2();
+            var text_9 = only_child(option, true);
+            var option_value = {};
+            template_effect(() => {
+              set_text(text_9, l());
+              if (option_value !== (option_value = k())) {
+                option.value = (option.__value = option_value) ?? "";
+              }
+            });
+            append($$anchor4, option);
+          });
+          append($$anchor3, fragment_8);
+        },
+        $$slots: { default: true }
+      });
+      var div_5 = sibling(node_13, 2);
+      var node_15 = child(div_5);
+      Input(node_15, {
+        class: "w-[136px]",
+        type: "date",
+        title: "开始日期",
+        get value() {
+          return get(from);
+        },
+        set value($$value) {
+          set(from, $$value, true);
+        }
+      });
+      var node_16 = sibling(node_15, 4);
+      Input(node_16, {
+        class: "w-[136px]",
+        type: "date",
+        title: "结束日期",
+        get value() {
+          return get(to);
+        },
+        set value($$value) {
+          set(to, $$value, true);
+        }
+      });
+      reset(div_5);
+      var node_17 = sibling(div_5, 2);
+      Select(node_17, {
+        class: "w-[150px]",
+        title: "按客户筛选",
+        get value() {
+          return get(customerSel);
+        },
+        set value($$value) {
+          set(customerSel, $$value, true);
+        },
+        children: ($$anchor3, $$slotProps2) => {
+          var fragment_9 = root_3();
+          var option_1 = first_child(fragment_9);
+          option_1.value = option_1.__value = "";
+          var node_18 = sibling(option_1, 2);
+          each(node_18, 17, () => $$props.ctx.state.customers, (c) => c.id, ($$anchor4, c) => {
+            var option_2 = root_2();
+            var text_10 = only_child(option_2, true);
+            var option_2_value = {};
+            template_effect(
+              ($0) => {
+                set_text(text_10, get(c).name);
+                if (option_2_value !== (option_2_value = $0)) {
+                  option_2.value = (option_2.__value = option_2_value) ?? "";
+                }
+              },
+              [() => String(get(c).id)]
+            );
+            append($$anchor4, option_2);
+          });
+          append($$anchor3, fragment_9);
+        },
+        $$slots: { default: true }
+      });
+      var node_19 = sibling(node_17, 2);
+      Select(node_19, {
+        class: "w-[124px]",
+        get value() {
+          return get(statusSel);
+        },
+        set value($$value) {
+          set(statusSel, $$value, true);
+        },
+        children: ($$anchor3, $$slotProps2) => {
+          var fragment_10 = root_4();
+          var option_3 = first_child(fragment_10);
+          option_3.value = option_3.__value = "";
+          var node_20 = sibling(option_3, 2);
+          each(node_20, 17, () => get(statusOpts), (s) => s.key, ($$anchor4, s) => {
+            var option_4 = root_2();
+            var text_11 = only_child(option_4, true);
+            var option_4_value = {};
+            template_effect(() => {
+              set_text(text_11, get(s).label);
+              if (option_4_value !== (option_4_value = get(s).key)) {
+                option_4.value = (option_4.__value = option_4_value) ?? "";
+              }
+            });
+            append($$anchor4, option_4);
+          });
+          append($$anchor3, fragment_10);
+        },
+        $$slots: { default: true }
+      });
+      var node_21 = sibling(node_19, 2);
+      {
+        var consequent_4 = ($$anchor3) => {
+          Select($$anchor3, {
+            class: "w-[140px]",
+            get value() {
+              return get(ownerSel);
+            },
+            set value($$value) {
+              set(ownerSel, $$value, true);
+            },
+            children: ($$anchor4, $$slotProps2) => {
+              var fragment_12 = root_5();
+              var option_5 = first_child(fragment_12);
+              option_5.value = option_5.__value = "";
+              var option_6 = sibling(option_5, 2);
+              option_6.value = option_6.__value = "all";
+              var node_22 = sibling(option_6, 2);
+              each(node_22, 17, () => $$props.ctx.state.owners.filter((o) => String(o.id) !== get(selfId)), (o) => o.id, ($$anchor5, o) => {
+                var option_7 = root_2();
+                var text_12 = only_child(option_7);
+                var option_7_value = {};
+                template_effect(
+                  ($0) => {
+                    set_text(text_12, `${get(o).display_name ?? ""}${get(o).role === "guest" ? "（游客）" : ""}`);
+                    if (option_7_value !== (option_7_value = $0)) {
+                      option_7.value = (option_7.__value = option_7_value) ?? "";
+                    }
+                  },
+                  [() => String(get(o).id)]
+                );
+                append($$anchor5, option_7);
+              });
+              template_effect(($0) => set_selected(option_5, $0), [
+                () => !get(allMode) && String(get(owner)) === get(selfId)
+              ]);
+              append($$anchor4, fragment_12);
+            },
+            $$slots: { default: true }
+          });
+        };
+        if_block(node_21, ($$render) => {
+          if (get(isAdmin)) $$render(consequent_4);
+        });
+      }
+      reset(div_3);
+      var div_6 = sibling(div_3, 2);
+      var node_23 = child(div_6);
+      Button(node_23, {
+        type: "submit",
+        size: "sm",
+        children: ($$anchor3, $$slotProps2) => {
+          next();
+          var text_13 = text("筛选");
+          append($$anchor3, text_13);
+        },
+        $$slots: { default: true }
+      });
+      var node_24 = sibling(node_23, 2);
+      Button(node_24, {
+        variant: "ghost",
+        size: "sm",
+        href: "#/docs",
+        children: ($$anchor3, $$slotProps2) => {
+          next();
+          var text_14 = text("重置");
+          append($$anchor3, text_14);
+        },
+        $$slots: { default: true }
+      });
+      var node_25 = sibling(node_24, 6);
+      each(
+        node_25,
+        16,
+        () => [
+          ["thisMonth", "本月"],
+          ["lastMonth", "上月"],
+          ["last7", "近 7 天"],
+          ["last30", "近 30 天"],
+          ["last90", "近 90 天"],
+          ["clear", "不限日期"]
+        ],
+        ([k, l]) => k,
+        ($$anchor3, $$item) => {
+          var $$array_1 = user_derived(() => to_array($$item, 2));
+          let k = () => get($$array_1)[0];
+          let l = () => get($$array_1)[1];
+          var button = root_6();
+          var text_15 = only_child(button, true);
+          template_effect(
+            ($0) => {
+              set_class(button, 1, $0);
+              set_text(text_15, l());
+            },
+            [
+              () => clsx(cn("h-6 rounded-full border px-2.5 text-[11.5px] transition-colors", dateRange(k())[0] && dateRange(k())[0] === from0 && dateRange(k())[1] === to0 ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground/70 hover:border-border hover:bg-muted"))
+            ]
+          );
+          delegated("click", button, () => applyChip(k()));
+          append($$anchor3, button);
         }
       );
-      append($$anchor2, table);
-    };
-    if_block(node_10, ($$render) => {
-      if (get(error)) $$render(consequent_5);
-      else if (get(loading) && !get(data)) $$render(consequent_6, 1);
-      else $$render(alternate, -1);
-    });
-  }
-  template_effect(() => {
-    set_text(text_2, `第 ${get(data)?.page ?? 1 ?? ""} / ${get(pages) ?? ""} 页 · 共 ${get(data)?.total ?? 0 ?? ""} 张`);
-    button_3.disabled = get(exporting);
-    set_text(text_3, get(exporting) ? "导出中…" : "导出 CSV");
-    classes = set_class(div_7, 1, "df-date", null, classes, { "is-empty": !get(from) });
-    classes_1 = set_class(div_8, 1, "df-date", null, classes_1, { "is-empty": !get(to) });
+      next(2);
+      reset(div_6);
+      reset(form);
+      var node_26 = sibling(form, 2);
+      {
+        var consequent_5 = ($$anchor3) => {
+          var div_7 = root_7();
+          var node_27 = child(div_7);
+          Empty(node_27, {
+            title: "加载失败",
+            get desc() {
+              return get(error);
+            },
+            icon: true
+          });
+          reset(div_7);
+          append($$anchor3, div_7);
+        };
+        var consequent_6 = ($$anchor3) => {
+          var div_8 = root_7();
+          var node_28 = child(div_8);
+          Empty(node_28, { title: "正在加载单据…" });
+          reset(div_8);
+          append($$anchor3, div_8);
+        };
+        var consequent_7 = ($$anchor3) => {
+          var div_9 = root_7();
+          var node_29 = child(div_9);
+          {
+            let $0 = user_derived(() => get(viewingOther) ? "该成员还没有单据" : get(allMode) ? "所有成员都还没有单据" : "点右上角新建，或从旧系统导入备份");
+            Empty(node_29, {
+              title: "暂无单据",
+              get desc() {
+                return get($0);
+              },
+              icon: true
+            });
+          }
+          reset(div_9);
+          append($$anchor3, div_9);
+        };
+        var alternate = ($$anchor3) => {
+          var div_10 = root_10();
+          var table = child(div_10);
+          var thead = child(table);
+          var tr = child(thead);
+          var th = child(tr);
+          var th_1 = sibling(th);
+          var th_2 = sibling(th_1);
+          var th_3 = sibling(th_2);
+          var th_4 = sibling(th_3);
+          var th_5 = sibling(th_4);
+          var th_6 = sibling(th_5);
+          var th_7 = sibling(th_6);
+          reset(tr);
+          reset(thead);
+          var tbody = sibling(thead);
+          each(tbody, 21, () => get(groups), index, ($$anchor4, g) => {
+            var fragment_13 = root_1();
+            var node_30 = first_child(fragment_13);
+            {
+              var consequent_8 = ($$anchor5) => {
+                var tr_1 = root_8();
+                var td = child(tr_1);
+                var div_11 = child(td);
+                var b_1 = sibling(child(div_11), 2);
+                var text_16 = only_child(b_1, true);
+                var node_31 = sibling(b_1, 2);
+                Badge(node_31, {
+                  variant: "secondary",
+                  children: ($$anchor6, $$slotProps2) => {
+                    next();
+                    var text_17 = text();
+                    template_effect(() => set_text(text_17, get(g).countText));
+                    append($$anchor6, text_17);
+                  },
+                  $$slots: { default: true }
+                });
+                var span_1 = sibling(node_31, 2);
+                var text_18 = only_child(span_1, true);
+                var span_2 = sibling(span_1, 2);
+                var text_19 = only_child(span_2, true);
+                reset(div_11);
+                reset(td);
+                reset(tr_1);
+                template_effect(() => {
+                  set_text(text_16, get(g).root.root_doc_no || get(g).root.doc_no);
+                  set_text(text_18, get(g).root.customer_name || "");
+                  set_text(text_19, get(g).pathText);
+                });
+                append($$anchor5, tr_1);
+              };
+              if_block(node_30, ($$render) => {
+                if (get(g).chain) $$render(consequent_8);
+              });
+            }
+            var node_32 = sibling(node_30, 2);
+            each(node_32, 17, () => get(g).rows, (r) => r.doc.id, ($$anchor5, r) => {
+              var tr_2 = root_9();
+              var td_1 = child(tr_2);
+              var span_3 = child(td_1);
+              var text_20 = only_child(span_3, true);
+              reset(td_1);
+              var td_2 = sibling(td_1);
+              var text_21 = only_child(td_2, true);
+              var td_3 = sibling(td_2);
+              var text_22 = only_child(td_3, true);
+              var td_4 = sibling(td_3);
+              var text_23 = only_child(td_4, true);
+              var td_5 = sibling(td_4);
+              var text_24 = only_child(td_5, true);
+              var td_6 = sibling(td_5);
+              var div_12 = child(td_6);
+              var node_33 = child(div_12);
+              {
+                let $0 = user_derived(() => statusVariant(get(r).doc.type, get(r).doc.status));
+                Badge(node_33, {
+                  get variant() {
+                    return get($0);
+                  },
+                  dot: true,
+                  children: ($$anchor6, $$slotProps2) => {
+                    next();
+                    var text_25 = text();
+                    template_effect(($02) => set_text(text_25, $02), [
+                      () => $$props.ctx.statusLabel(get(r).doc.type, get(r).doc.status)
+                    ]);
+                    append($$anchor6, text_25);
+                  },
+                  $$slots: { default: true }
+                });
+              }
+              var node_34 = sibling(node_33, 2);
+              {
+                var consequent_9 = ($$anchor6) => {
+                  {
+                    let $0 = user_derived(() => whVariant(get(r).doc.warehouse_status));
+                    Badge($$anchor6, {
+                      get variant() {
+                        return get($0);
+                      },
+                      dot: true,
+                      children: ($$anchor7, $$slotProps2) => {
+                        next();
+                        var text_26 = text();
+                        template_effect(($02) => set_text(text_26, `仓 ${$02 ?? ""}`), [() => whText(get(r).doc.warehouse_status)]);
+                        append($$anchor7, text_26);
+                      },
+                      $$slots: { default: true }
+                    });
+                  }
+                };
+                if_block(node_34, ($$render) => {
+                  if (get(r).doc.type === "delivery" && get(r).doc.warehouse_status && get(r).doc.warehouse_status !== "none") $$render(consequent_9);
+                });
+              }
+              reset(div_12);
+              reset(td_6);
+              var td_7 = sibling(td_6);
+              var text_27 = only_child(td_7, true);
+              var td_8 = sibling(td_7);
+              var text_28 = only_child(td_8, true);
+              reset(tr_2);
+              template_effect(
+                ($0, $1, $2, $3, $4, $5, $6, $7, $8, $9) => {
+                  set_class(tr_2, 1, $0);
+                  set_class(td_1, 1, $1);
+                  set_class(span_3, 1, $2);
+                  set_text(text_20, $3);
+                  set_class(td_2, 1, $4);
+                  set_text(text_21, get(r).doc.doc_no);
+                  set_class(td_3, 1, clsx(tdCls));
+                  set_text(text_22, get(r).doc.customer_name || "—");
+                  set_class(td_4, 1, $5);
+                  set_text(text_23, get(r).relation || "—");
+                  set_class(td_5, 1, $6);
+                  set_text(text_24, $7);
+                  set_class(td_6, 1, clsx(tdCls));
+                  set_class(td_7, 1, $8);
+                  set_text(text_27, get(r).doc.doc_date);
+                  set_class(td_8, 1, $9);
+                  set_text(text_28, get(r).doc.owner_name || get(r).doc.owner_username || "");
+                },
+                [
+                  () => clsx(cn("cursor-pointer transition-colors hover:bg-accent/60", get(g).chain && "bg-[#fcfdff]")),
+                  () => clsx(cn(tdCls, get(g).chain && "border-l-[3px] border-l-primary/20 pl-3.5")),
+                  () => clsx(cn("inline-flex rounded-[5px] px-1.5 py-0.5 text-[11px] font-medium", typeTone[get(r).doc.type] || "bg-muted text-muted-foreground")),
+                  () => $$props.ctx.typeLabel(get(r).doc.type),
+                  () => clsx(cn(tdCls, "whitespace-nowrap font-mono text-[12px] text-foreground/70")),
+                  () => clsx(cn(tdCls, "whitespace-nowrap text-[12px] text-muted-foreground")),
+                  () => clsx(cn(tdRightCls, "whitespace-nowrap")),
+                  () => money(get(r).doc.amount),
+                  () => clsx(cn(tdCls, "whitespace-nowrap text-[12px] text-muted-foreground")),
+                  () => clsx(cn(tdCls, "whitespace-nowrap text-[12px] text-muted-foreground"))
+                ]
+              );
+              delegated("click", tr_2, (e) => rowClick(e, get(r).doc));
+              delegated("dblclick", tr_2, (e) => rowDbl(e, get(r).doc));
+              append($$anchor5, tr_2);
+            });
+            append($$anchor4, fragment_13);
+          });
+          reset(tbody);
+          reset(table);
+          reset(div_10);
+          template_effect(() => {
+            set_class(table, 1, clsx(tableCls));
+            set_class(th, 1, clsx(thCls));
+            set_class(th_1, 1, clsx(thCls));
+            set_class(th_2, 1, clsx(thCls));
+            set_class(th_3, 1, clsx(thCls));
+            set_class(th_4, 1, clsx(thRightCls));
+            set_class(th_5, 1, clsx(thCls));
+            set_class(th_6, 1, clsx(thCls));
+            set_class(th_7, 1, clsx(thCls));
+          });
+          append($$anchor3, div_10);
+        };
+        if_block(node_26, ($$render) => {
+          if (get(error)) $$render(consequent_5);
+          else if (get(loading) && !get(data)) $$render(consequent_6, 1);
+          else if (!get(groups).length) $$render(consequent_7, 2);
+          else $$render(alternate, -1);
+        });
+      }
+      template_effect(() => set_text(text_5, `第 ${get(data)?.page ?? 1 ?? ""} / ${get(pages) ?? ""} 页 · 共 ${get(data)?.total ?? 0 ?? ""} 张`));
+      event("submit", form, (e) => {
+        e.preventDefault();
+        submit();
+      });
+      append($$anchor2, fragment_4);
+    },
+    $$slots: { default: true }
   });
-  delegated("click", button_3, exportCsv);
-  event("submit", form, (e) => {
-    e.preventDefault();
-    submit();
-  });
-  bind_value(input, () => get(kw), ($$value) => set(kw, $$value));
-  bind_select_value(select, () => get(quickSel), ($$value) => set(quickSel, $$value));
-  bind_value(input_1, () => get(from), ($$value) => set(from, $$value));
-  bind_value(input_2, () => get(to), ($$value) => set(to, $$value));
-  bind_select_value(select_1, () => get(customerSel), ($$value) => set(customerSel, $$value));
-  bind_select_value(select_2, () => get(statusSel), ($$value) => set(statusSel, $$value));
-  append($$anchor, fragment);
+  reset(div);
+  append($$anchor, div);
   pop();
 }
 delegate(["click", "dblclick"]);
