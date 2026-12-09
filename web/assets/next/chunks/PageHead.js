@@ -1,7 +1,8 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
 import { i as if_block, a as append, f as from_html, c as comment } from "./disclose-version.js";
 import { s as sibling, e as child, f as first_child } from "./mount.js";
-import { p as prop, h as html, s as snippet } from "./props.js";
+import { p as prop, s as snippet } from "./props.js";
+import { h as html } from "./html.js";
 var root = from_html(`<div class="desc"></div>`);
 var root_1 = from_html(`<div class="actions"><!></div>`);
 var root_2 = from_html(`<div class="page-head"><div><h2></h2> <!></div> <!></div>`);

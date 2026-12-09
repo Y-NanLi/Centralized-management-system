@@ -1,7 +1,8 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
 import { i as if_block, a as append, c as comment, f as from_html } from "./disclose-version.js";
 import { d as delegate, b as push, j as event, $ as $window, s as sibling, t as template_effect, i as delegated, p as pop, e as child, f as first_child } from "./mount.js";
-import { p as prop, h as html, s as snippet } from "./props.js";
+import { p as prop, s as snippet } from "./props.js";
+import { h as html } from "./html.js";
 import { s as set_class } from "./class.js";
 var root = from_html(`<button class="btn">关闭</button>`);
 var root_1 = from_html(`<div class="overlay" role="presentation"><div role="dialog" aria-modal="true"><div class="m-head"><h3></h3> <div class="x" role="button" tabindex="-1" aria-label="关闭">×</div></div> <div class="m-body"><!></div> <div class="m-foot"><!></div></div></div>`);

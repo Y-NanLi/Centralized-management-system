@@ -26,7 +26,7 @@ const routes = {
   '/doc/new': pageDocNew,
   '/doc': nextPage('doc', { nav: 'docs', crumb: '单据详情', head: false, fallback: pageDocDetail }),
   '/doc/edit': pageDocEdit,
-  '/print': pagePrint,
+  '/print': nextPage('print', { nav: 'docs', crumb: '打印', head: false, fallback: pagePrint }),
   '/customers': nextPage('customers', { nav: 'customers', fallback: pageCustomers }),
   '/customer': nextPage('customer', { nav: 'customers', crumb: '客户详情', fallback: pageCustomer }),
   '/products': nextPage('products', { nav: 'products', fallback: pageProducts }),

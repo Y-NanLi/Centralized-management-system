@@ -1,82 +1,6 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { t as template_effect, v as active_effect, W as set_inner_html, X as get_last_child, Y as get_first_child, Z as remove_effect_dom, _ as create_element, a0 as insert_before, a1 as NAMESPACE_SVG, a2 as NAMESPACE_MATHML, a3 as block, a4 as EFFECT_TRANSPARENT, a5 as get_descriptor, a6 as props_invalid_value, a7 as PROPS_IS_UPDATED, g as get, a8 as DESTROYED, a9 as PROPS_IS_BINDABLE, u as untrack, aa as PROPS_IS_IMMUTABLE, ab as derived, ac as derived_safe_equal, ad as PROPS_IS_LAZY_INITIAL, ae as is_destroying_effect, S as STATE_SYMBOL, af as LEGACY_PROPS } from "./mount.js";
-import { h as assign_nodes, B as BranchManager, p as proxy, b as set } from "./disclose-version.js";
-function html(node, get_value, is_controlled = false, svg = false, mathml = false, skip_warning = false, location) {
-  var anchor = node;
-  var value = "";
-  if (is_controlled) {
-    var parent_node = (
-      /** @type {Element} */
-      node
-    );
-  }
-  template_effect(() => {
-    var effect = (
-      /** @type {Effect} */
-      active_effect
-    );
-    if (value === (value = get_value() ?? "")) {
-      return;
-    }
-    if (is_controlled && true) {
-      effect.nodes = null;
-      set_inner_html(
-        parent_node,
-        /** @type {string} */
-        value
-      );
-      if (value !== "") {
-        assign_nodes(
-          /** @type {TemplateNode} */
-          get_first_child(parent_node),
-          /** @type {TemplateNode} */
-          get_last_child(parent_node)
-        );
-      }
-      return;
-    }
-    if (effect.nodes !== null) {
-      remove_effect_dom(
-        effect.nodes.start,
-        /** @type {TemplateNode} */
-        effect.nodes.end
-      );
-      effect.nodes = null;
-    }
-    if (value === "") return;
-    var ns = svg ? NAMESPACE_SVG : mathml ? NAMESPACE_MATHML : void 0;
-    var wrapper = (
-      /** @type {HTMLTemplateElement | SVGElement | MathMLElement} */
-      create_element(svg ? "svg" : mathml ? "math" : "template", ns)
-    );
-    set_inner_html(
-      wrapper,
-      /** @type {any} */
-      value
-    );
-    var node2 = svg || mathml ? wrapper : (
-      /** @type {HTMLTemplateElement} */
-      wrapper.content
-    );
-    assign_nodes(
-      /** @type {TemplateNode} */
-      get_first_child(node2),
-      /** @type {TemplateNode} */
-      get_last_child(node2)
-    );
-    if (svg || mathml) {
-      while (get_first_child(node2)) {
-        insert_before(
-          anchor,
-          /** @type {TemplateNode} */
-          get_first_child(node2)
-        );
-      }
-    } else {
-      insert_before(anchor, node2);
-    }
-  });
-}
+import { W as block, X as EFFECT_TRANSPARENT, Y as get_descriptor, Z as props_invalid_value, _ as PROPS_IS_UPDATED, g as get, v as active_effect, a0 as DESTROYED, a1 as PROPS_IS_BINDABLE, u as untrack, a2 as PROPS_IS_IMMUTABLE, a3 as derived, a4 as derived_safe_equal, a5 as PROPS_IS_LAZY_INITIAL, a6 as is_destroying_effect, S as STATE_SYMBOL, a7 as LEGACY_PROPS } from "./mount.js";
+import { B as BranchManager, p as proxy, b as set } from "./disclose-version.js";
 function snippet(node, get_snippet, ...args) {
   var branches = new BranchManager(node);
   block(() => {
@@ -210,7 +134,6 @@ function prop(props, key, flags, fallback) {
   );
 }
 export {
-  html as h,
   prop as p,
   snippet as s
 };

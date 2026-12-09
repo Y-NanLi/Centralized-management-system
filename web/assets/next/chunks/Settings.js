@@ -1,16 +1,19 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { s as state, p as proxy, i as if_block, e as each, a as append, f as from_html, b as set, t as text } from "./disclose-version.js";
+import { s as state, p as proxy, i as if_block, a as append, f as from_html, b as set, t as text } from "./disclose-version.js";
 import { o as onMount } from "./index-client.js";
 import { f as first_child, t as template_effect, g as get, i as delegated, p as pop, b as push, s as sibling, e as child, h as set_text, o as only_child, d as delegate, c as user_derived } from "./mount.js";
-import { p as prop, h as html } from "./props.js";
+import { e as each } from "./each.js";
+import { h as html } from "./html.js";
 import { s as set_attribute } from "./attributes2.js";
 import { s as set_class } from "./class.js";
 import { s as set_style } from "./style.js";
 import { b as bind_value } from "./input.js";
 import { i as init_select, b as bind_select_value } from "./select.js";
+import { p as prop } from "./props.js";
 import { P as PageHead } from "./PageHead.js";
 import { M as Modal } from "./Modal.js";
-const CHANGELOG_HTML = `v1.84.0 系统设置与文件盖章换成 Svelte（已迁 17 个路由）：设置页七张卡全部还原——系统信息（Logo 上传 / 去掉、免密与密码切换、管理员确认次数）、版本更新（GitHub 比对、直接更新后轮询重启自动刷新、公开设置与上次结果）、公司抬头（增删改、上传 Logo、从章库挑内置电子章、删前确认）、旧工具 JSON 导入、账号与版本说明、数据备份（状态 / 立即备份 / 备份记录 / 恢复双重确认 / 导出 JSON）、关于；盖章页章库折叠记忆、合同表、重命名、裁剪、换图、单章与骑缝章都在，章图去白底与盖章弹窗直接复用老模块，行为和上一版一致。<br>
+const CHANGELOG_HTML = `v1.85.0 打印页换成 Svelte（已迁 18 个路由）：工具条（打印 / 另存为 PDF、返回、纸张与默认文件名提示）由组件渲染，A4 纸面仍由老 print.js 的三套模板生成、一行没改——报价单 / 合同 / 送货单打出来和上一版完全一致；打印前自动把页面标题换成单据名，另存 PDF 的默认文件名照旧。<br>
+      v1.84.0 系统设置与文件盖章换成 Svelte（已迁 17 个路由）：设置页七张卡全部还原——系统信息（Logo 上传 / 去掉、免密与密码切换、管理员确认次数）、版本更新（GitHub 比对、直接更新后轮询重启自动刷新、公开设置与上次结果）、公司抬头（增删改、上传 Logo、从章库挑内置电子章、删前确认）、旧工具 JSON 导入、账号与版本说明、数据备份（状态 / 立即备份 / 备份记录 / 恢复双重确认 / 导出 JSON）、关于；盖章页章库折叠记忆、合同表、重命名、裁剪、换图、单章与骑缝章都在，章图去白底与盖章弹窗直接复用老模块，行为和上一版一致。<br>
       v1.83.0 成本表也换成 Svelte：列表与编辑页两套界面全部重写，型号 / 客户的联想下拉改成组件内浮层（支持上下键、回车、Esc），参考价灰字与「N 日未更新」提示、税点联动、加点方案、保存回写货品库、导出 Excel、一键生成报价单都保留；界面与操作和上一版一致。<br>
       v1.82.0 Svelte 再迁两页：个人中心（头像上传、编辑资料、开单默认值、字号与表格密度、登录落地页、皮肤配色、我的文件）和应收 · 回款（四张统计卡、应收台账与回款记录双页签，新增应收 / 记回款 / 从合同导入三个弹窗，回款支持按到期日自动冲抵和手动勾选冲抵）；版本号升到 1.82.0，其余页面和接口没动。<br>
       v1.81.0 Svelte 试点铺开到 11 个页面（工作台、单据中心、单据详情、客户档案、客户详情、货品库、文件库、仓库打单、回收站、用户管理、系统日志）：每页单独编译成一个 chunk，进哪页只下那一页；新增公共的表头 / 弹窗组件，界面、数据、操作和 v1.80.0 完全一样，产物缺失或加载失败仍自动退回老页面。<br>

@@ -22,6 +22,7 @@ const loaders: Record<string, () => Promise<any>> = {
   costEdit: () => import('./pages/CostEdit.svelte'),
   settings: () => import('./pages/Settings.svelte'),
   stamps: () => import('./pages/Stamps.svelte'),
+  print: () => import('./pages/Print.svelte'),
 };
 
 export function hasPage(name: string): boolean {
