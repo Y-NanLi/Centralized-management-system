@@ -430,6 +430,23 @@ window.addEventListener('hashchange', () => {
 state.onUnauthorized = () => logout('登录已失效，请重新登录');
 state.onLogout = () => logout('已退出登录');
 state.onRerender = route;
+/* 首启安装向导：优先用试点包的 Svelte 版，失败返回 false 让调用方退回老 renderSetup */
+async function mountNextSetup(status) {
+    const mod = await loadNext('pages').catch(() => null);
+    if (!mod || typeof mod.mountPage !== 'function' || typeof mod.hasPage !== 'function' || !mod.hasPage('setup'))
+        return false;
+    try {
+        app.innerHTML = '';
+        document.body.classList.remove('printing');
+        await mod.mountPage('setup', app, nextCtx(), new URLSearchParams(), null);
+        return true;
+    }
+    catch (e) {
+        console.warn('[setup] 试点包挂载失败，回退老向导', e);
+        app.innerHTML = '';
+        return false;
+    }
+}
 /* ---------------- 启动 ---------------- */
 async function boot() {
     /* 先问一句是不是还没装：没装就直接进安装向导，连登录页都不给 */
@@ -447,7 +464,10 @@ async function boot() {
         return;
     }
     if (setup && setup.needed) {
-        renderSetup(setup);
+        /* 安装向导也走试点包（Svelte）；拿不到就退回老 setup.ts 的直绘实现 */
+        const okNext = await mountNextSetup(setup);
+        if (!okNext)
+            renderSetup(setup);
         return;
     }
     if (!state.token) {

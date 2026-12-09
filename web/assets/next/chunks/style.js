@@ -1,6 +1,6 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
 import { t as to_style } from "./attributes.js";
-import { G as STYLE_CACHE, H as custom_renderers_flag, E as remove_attribute, I as set_css_text, J as style_remove_property, K as style_set_property } from "./mount.js";
+import { w as STYLE_CACHE, x as custom_renderers_flag, y as remove_attribute, z as set_css_text, A as style_remove_property, B as style_set_property } from "./mount.js";
 function update_styles(dom, prev = {}, next, priority) {
   for (var key in next) {
     var value = next[key];

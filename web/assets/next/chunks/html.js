@@ -1,6 +1,6 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { t as template_effect, v as active_effect, am as set_inner_html, an as get_last_child, ao as get_first_child, ap as remove_effect_dom, aq as create_element, ad as insert_before, ar as NAMESPACE_SVG, as as NAMESPACE_MATHML } from "./mount.js";
-import { h as assign_nodes } from "./disclose-version.js";
+import { t as template_effect, v as active_effect, Q as set_inner_html, R as get_last_child, T as get_first_child, U as remove_effect_dom, V as create_element, W as insert_before, X as NAMESPACE_SVG, Y as NAMESPACE_MATHML } from "./mount.js";
+import { d as assign_nodes } from "./disclose-version.js";
 function html(node, get_value, is_controlled = false, svg = false, mathml = false, skip_warning = false, location) {
   var anchor = node;
   var value = "";
