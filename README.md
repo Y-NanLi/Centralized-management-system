@@ -252,24 +252,28 @@ $env:BACKUP_HOUR = "2"                           # 每天几点跑，默认 2 �
 │       ├── app.css
 │       ├── ts/                 前端源码（TypeScript）：app / core / shell / editor / print / pages/*
 │       ├── js/                 编译产物（原生 ES Module，随仓库提交，部署不用编译）
-│       └── next/               Svelte 试点包产物（pages.js 入口 + chunks/*.js 每页一块，同样入库、部署不用构建）
+│       └── next/               组件版产物（pages.js 入口 + chunks/*.js 每页一块，同样入库、部署不用构建）
 ├── data/                  运行时数据（不入库）
 ├── .github/
 │   └── workflows/
 │       └── docker-release.yml 推送版本 tag 自动构建 GHCR 镜像
-├── web-next/               Svelte 5 + Vite 试点包（源码 + vite / svelte / tsconfig 配置）
-│   └── src/                 mount.ts（出口）+ pages/*.svelte + lib/（PageHead / Modal / types）
+├── web-next/               Svelte 5 + Vite + Tailwind 组件版（源码 + vite / svelte / tsconfig 配置）
+│   └── src/                mount.ts（出口：mountPage / mountShell / mountLogin）
+│                           lib/（Shell.svelte 外壳、shell-store.svelte.ts、changelog.ts）
+│                           pages/（21 个路由的 .svelte）
 ├── tsconfig.web.json       前端 TS 编译配置（web/assets/ts → web/assets/js）
 ├── tools/build-web.mjs     前端构建脚本：tsc 编译 + 给产物加「勿手改」头注释
-├── tools/build-next.mjs    试点包构建脚本：vite build + 加同样的头注释
+├── tools/build-next.mjs    组件版构建脚本：vite build + 加同样的头注释
 ├── Dockerfile
 ├── docker-compose.yml      源码本地构建版
 ├── docker-compose.ghcr.yml GHCR 拉取 + Watchtower 自动更新版
 ├── 启动.bat              Windows 双击入口（前台，带控制台窗口，便于看日志）
 ├── 后台启动.vbs           Windows 双击入口（后台隐藏窗口，日志写 data\logs）
 ├── start.ps1             启动逻辑：检测 Node、首次下载便携版、启动服务
-├── docs/系统设计.md        三个旧项目的分析、架构与数据模型说明
-└── docs/部署说明.md        Windows / Docker 部署、更新、迁移与备份
+├── docs/系统设计.md        三个旧项目的分析、架构、数据模型与代码入口
+├── docs/项目交接文档.md     交接用：当前状态、功能表、ADR、已知坑、文件指针
+├── docs/部署说明.md        Windows / Docker 部署、更新、迁移与备份
+└── docs/外网接入与异地备份.md  Cloudflare Tunnel 外网访问 + R2 异地备份
 ```
 
 ---
@@ -280,9 +284,9 @@ $env:BACKUP_HOUR = "2"                           # 每天几点跑，默认 2 �
 npm install          # 只在第一次，装 typescript / vite / svelte（devDependency，Docker 镜像不装）
 npm run build:web    # 两套都编：tsc → web/assets/js，vite → web/assets/next，产物统一加「勿手改」注释
 npm run build:ts     # 只编老的 ES Module 那套
-npm run build:next   # 只编 Svelte 试点包
+npm run build:next   # 只编组件版（web-next → web/assets/next）
 npm run typecheck    # 两套一起做类型检查（tsc + svelte-check），不写文件
-npm run dev:next     # 试点包的 vite dev server（改 .svelte 热更新，调样式时用）
+npm run dev:next     # 组件版的 vite dev server（改 .svelte 热更新，调样式时用）
 ```
 
 `web/assets/js` 里的文件头部都有提示，直接改会在下次构建时被覆盖。三个单据模板（`web/templates/*.html`）是经典脚本，不是 ES module，它们共用的打印工具在 `web/assets/ts/print-kit.ts`（编译成 `print-kit.js`，挂 `window.PrintKit`）。全部源文件（`core` / `ui` / `shell` / `editor` / `print` / `print-kit` / `preview` / `template-bridge` / `template-editor` 和 `pages/*` 十七个页面）都已纳入类型检查，没有一个文件再挂 `// @ts-nocheck`——`npm run typecheck` 全绿才算改完。
@@ -291,9 +295,9 @@ npm run dev:next     # 试点包的 vite dev server（改 .svelte 热更新，�
 
 已迁移：工作台、单据中心、单据详情、客户档案、客户详情、货品库、文件库、仓库打单、回收站、用户管理、系统日志、个人中心、应收回款、成本表列表、成本表编辑、系统设置、文件盖章、打印页、单据新建 / 编辑、安装向导（首启引导页）。
 
-产物分两块：`/assets/next/pages.js` 是入口（几百字节，只导出 `hasPage` / `mountPage`），每页一个动态 `import`，编译成 `/assets/next/chunks/<页面>.js`，进哪页只下那一页的代码，公共的 Svelte runtime 也被单独拆成 chunk 复用。老路由按页名调用 `mountPage`，加载失败（产物没编、文件坏了、这页还没迁、浏览器太老）自动退回原来的老页面，功能不会挂。切页时老路由调用试点页返回的卸载函数，`$effect` 清理和事件监听都能正常收尾。样式全部复用 `app.css` 里现成的类名，没有另起一套设计系统。
+产物分两块：`/assets/next/pages.js` 是入口（几百字节，只导出 `hasPage` / `mountPage`），每页一个动态 `import`，编译成 `/assets/next/chunks/<页面>.js`，进哪页只下那一页的代码，公共的 Svelte runtime 也被单独拆成 chunk 复用。老路由按页名调用 `mountPage`，加载失败（产物没编、文件坏了、浏览器太老）自动退回原来的老页面，功能不会挂。切页时老路由调用组件页返回的卸载函数，`$effect` 清理和事件监听都能正常收尾。样式统一走 `web-next/src/app.css` 里 `.ui-v2` 那一层（Tailwind v4）。
 
-没有未迁的页面了。安装向导是唯一一个挂在 `#app` 而不是 `#view` 的页面，老 `app.js` 判断「还没装」后直接把根节点交给试点包，拿不到组件再退回原来的直绘实现。单据编辑器只换了外壳：三套生成器仍在 iframe 里原样跑，草稿读写与喂数据继续复用老模块。文件盖章的章图处理与盖章弹窗不重写，Svelte 页通过动态 import 直接调用老模块，两边共用同一个 `state` 与 `api`。
+没有未迁的页面了。安装向导是唯一一个挂在 `#app` 而不是 `#view` 的页面，老 `app.js` 判断「还没装」后直接把根节点交给组件版，拿不到组件再退回原来的直绘实现。单据编辑器只换了外壳：三套生成器仍在 iframe 里原样跑，打开时由 `template-editor.ts → seed()` **每次无条件注入当前单据数据**（自动保存开关只管草稿暂存），客户栏空时用单据行上的客户档案兜底，草稿读写与喂数据继续复用老模块。文件盖章的章图处理与盖章弹窗不重写，Svelte 页通过动态 import 直接调用老模块，两边共用同一个 `state` 与 `api`。
 
 ---
 
