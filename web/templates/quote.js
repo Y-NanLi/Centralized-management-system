@@ -1741,7 +1741,8 @@ function dxEsc(s) {
 /* ---- 行内 / 段落 / 单元格 / 表格 ---- */
 function dxRun(text, o) {
   o = o || {};
-  const font = o.hei ? 'SimHei' : 'SimSun', ea = o.hei ? '黑体' : '宋体';
+  /* 单据整体统一黑体（v1.94.0）：正文、表头、标题都用黑体 */
+  const font = 'SimHei', ea = '黑体';
   const rPr = ['<w:rFonts w:ascii="' + font + '" w:hAnsi="' + font + '" w:eastAsia="' + ea + '"/>'];
   if (o.b) rPr.push('<w:b/><w:bCs/>');
   if (o.u) rPr.push('<w:u w:val="single"/>');
@@ -1964,7 +1965,7 @@ function buildDocx() {
 
   const stylesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
-    '<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="SimSun" w:hAnsi="SimSun" w:eastAsia="宋体"/>' +
+    '<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="SimHei" w:hAnsi="SimHei" w:eastAsia="黑体"/>' +
     '<w:sz w:val="21"/><w:szCs w:val="21"/></w:rPr></w:rPrDefault>' +
     '<w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>' +
     '</w:styles>';

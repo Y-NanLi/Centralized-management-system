@@ -88,7 +88,8 @@ const today = () => { const d=new Date(); const p=x=>String(x).padStart(2,'0'); 
 
 const mc = document.createElement('canvas').getContext('2d');
 /* canvas 的宽度是 px（96dpi），版面用 pt，1pt = 1.333px，故乘 0.75 换算 */
-function measure(t, fs, bold){ mc.font = (bold?'bold ':'')+fs+'pt "SimSun","宋体",serif'; return mc.measureText(t||'').width * 0.75; }
+/* v1.94.0 纸面统一黑体，量宽也要按黑体算，否则版面对不上 */
+function measure(t, fs, bold){ mc.font = (bold?'bold ':'')+fs+'pt "SimHei","黑体",sans-serif'; return mc.measureText(t||'').width * 0.75; }
 /* 宋体没有真正的粗体字形：浏览器只在屏幕上“假装”加粗，一旦另存 PDF 或送针式打印机，
    就退回细体。所以这里按字号描一圈真实的边（约 2% 字高，和浏览器伪粗体相当），
    屏幕上和纸面上才是同样的粗。 */
@@ -1233,7 +1234,7 @@ function buildTemplateBlob(){
   const styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
     
-    + '<fonts count="2"><font><sz val="11"/><name val="宋体"/></font><font><b/><sz val="11"/><name val="宋体"/></font></fonts>'
+    + '<fonts count="2"><font><sz val="11"/><name val="黑体"/></font><font><b/><sz val="11"/><name val="黑体"/></font></fonts>'
     + '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
     + '<fill><patternFill patternType="solid"><fgColor rgb="FFDDEBF7"/><bgColor indexed="64"/></patternFill></fill></fills>'
     + '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
@@ -2281,9 +2282,9 @@ function xlsxStyles(){
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
     + '<fonts count="3">'
-    + '<font><sz val="11"/><name val="宋体"/><charset val="134"/></font>'
-    + '<font><b/><sz val="11"/><name val="宋体"/><charset val="134"/></font>'
-    + '<font><b/><sz val="16"/><name val="宋体"/><charset val="134"/></font>'
+    + '<font><sz val="11"/><name val="黑体"/><charset val="134"/></font>'
+    + '<font><b/><sz val="11"/><name val="黑体"/><charset val="134"/></font>'
+    + '<font><b/><sz val="16"/><name val="黑体"/><charset val="134"/></font>'
     + '</fonts>'
     + '<fills count="3">'
     + '<fill><patternFill patternType="none"/></fill>'
