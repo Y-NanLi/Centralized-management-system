@@ -86,6 +86,14 @@
     errMsg = '';
     modeSel = 'login';
   }
+  /* 游客入口要点两下建身份，点完先锁住，别让人连点出两个游客 */
+  function guest() {
+    if (busy) return;
+    busy = true;
+    Promise.resolve(ctx.startGuest()).finally(() => {
+      busy = false;
+    });
+  }
 </script>
 
 <div class="login-wrap">
@@ -158,7 +166,7 @@
           <Button variant="outline" class="flex-1" onclick={toRegister}>注册新账号</Button>
         {/if}
         {#if !needPwd}
-          <Button variant="outline" class="flex-1" disabled={busy} onclick={() => ctx.startGuest()}>临时游客模式</Button>
+          <Button variant="outline" class="flex-1" disabled={busy} onclick={guest}>临时游客模式</Button>
         {/if}
       </div>
     </form>

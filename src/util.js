@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 
 export class HttpError extends Error {
   constructor(status, message, code) {
@@ -14,13 +15,25 @@ export const forbidden = (msg = '没有权限执行此操作') => new HttpError(
 export const notFound = (msg = '资源不存在') => new HttpError(404, msg, 'not_found');
 
 export function json(res, status, data) {
-  const body = JSON.stringify(data);
-  res.writeHead(status, {
+  const buf = Buffer.from(JSON.stringify(data));
+  const accept = String((res.req && res.req.headers && res.req.headers['accept-encoding']) || '');
+  const headers = {
     'Content-Type': 'application/json; charset=utf-8',
-    'Content-Length': Buffer.byteLength(body),
     'Cache-Control': 'no-store',
-  });
-  res.end(body);
+    Vary: 'Accept-Encoding',
+  };
+  /* 列表接口（客户 / 货品 / 单据）动辄几十上百 KB：能压就压，局域网里省时间，外网更明显 */
+  if (buf.length > 1024 && /\bgzip\b/i.test(accept)) {
+    const gz = zlib.gzipSync(buf, { level: 5 });
+    headers['Content-Encoding'] = 'gzip';
+    headers['Content-Length'] = gz.length;
+    res.writeHead(status, headers);
+    res.end(gz);
+    return;
+  }
+  headers['Content-Length'] = buf.length;
+  res.writeHead(status, headers);
+  res.end(buf);
 }
 
 export function text(res, status, body, type = 'text/plain; charset=utf-8') {

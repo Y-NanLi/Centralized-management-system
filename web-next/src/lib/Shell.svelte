@@ -82,6 +82,15 @@
     mobileOpen = false;
     ctx.nav(hash);
   }
+
+  /* 手机端：不管是从菜单点、点头像，还是浏览器前进后退换了页，都把展开的导航收回去 */
+  $effect(() => {
+    const close = () => {
+      mobileOpen = false;
+    };
+    window.addEventListener('hashchange', close);
+    return () => window.removeEventListener('hashchange', close);
+  });
 </script>
 
 <div class="shell" class:nav-open={mobileOpen}>

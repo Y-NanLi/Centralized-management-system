@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { WEB_DIR } from './config.js';
 
 const MIME = {
@@ -19,6 +20,29 @@ const MIME = {
   '.pdf': 'application/pdf',
 };
 
+/* 文本类才值得压，图片 / PDF 本身已经压过 */
+const COMPRESSIBLE = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.txt']);
+/* 代码和页面要改完立刻生效：no-cache 只表示「每次先问一句」，
+   带上 ETag 之后没变就是 304，比每次都重下几百 KB 划算得多 */
+const REVALIDATE = new Set(['.html', '.js', '.mjs', '.css']);
+
+/* 压缩结果按「路径 + 大小 + 修改时间」缓存，同一个文件反复请求不用重算 */
+const gzipCache = new Map();
+const GZIP_CACHE_MAX = 240;
+
+function etagOf(stat) {
+  return `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
+}
+
+function gzipFor(key, file) {
+  const hit = gzipCache.get(key);
+  if (hit) return hit;
+  const buf = zlib.gzipSync(fs.readFileSync(file), { level: 6 });
+  if (gzipCache.size >= GZIP_CACHE_MAX) gzipCache.clear();
+  gzipCache.set(key, buf);
+  return buf;
+}
+
 export function serveStatic(req, res, url) {
   let rel = decodeURIComponent(url.pathname);
   if (rel === '/') rel = '/index.html';
@@ -35,11 +59,40 @@ export function serveStatic(req, res, url) {
   }
   const ext = path.extname(file).toLowerCase();
   const stat = fs.statSync(file);
-  const noCache = ['.html', '.js', '.css'].includes(ext);
-  res.writeHead(200, {
+  const etag = etagOf(stat);
+  const headers = {
     'Content-Type': MIME[ext] || 'application/octet-stream',
-    'Content-Length': stat.size,
-    'Cache-Control': noCache ? 'no-cache' : 'public, max-age=604800',
-  });
+    'Cache-Control': REVALIDATE.has(ext) ? 'no-cache' : 'public, max-age=604800',
+    ETag: etag,
+  };
+  if (COMPRESSIBLE.has(ext)) headers.Vary = 'Accept-Encoding';
+
+  /* 浏览器带了上次的 ETag 且文件没动：304，一个字节都不发 */
+  const inm = String(req.headers['if-none-match'] || '');
+  if (inm && inm.split(',').some((t) => t.trim() === etag || t.trim() === '*')) {
+    res.writeHead(304, headers).end();
+    return;
+  }
+
+  const acceptsGzip = /\bgzip\b/i.test(String(req.headers['accept-encoding'] || ''));
+  const useGzip = acceptsGzip && COMPRESSIBLE.has(ext) && stat.size > 1024;
+  let body = null;
+  if (useGzip) {
+    body = gzipFor(`${file}|${stat.size}|${Math.floor(stat.mtimeMs)}`, file);
+    headers['Content-Encoding'] = 'gzip';
+    headers['Content-Length'] = body.length;
+  } else {
+    headers['Content-Length'] = stat.size;
+  }
+  res.writeHead(200, headers);
+  /* HEAD 只要头（浏览器和监控探活会用到），别把正文塞进去 */
+  if (req.method === 'HEAD') {
+    res.end();
+    return;
+  }
+  if (body) {
+    res.end(body);
+    return;
+  }
   fs.createReadStream(file).pipe(res);
 }

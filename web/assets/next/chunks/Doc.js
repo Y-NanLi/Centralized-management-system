@@ -12,7 +12,7 @@ var root = from_html(`<option> </option>`);
 var root_1 = from_html(`<!> <!> <!> <!>`, 1);
 var root_2 = from_html(`<div class="flex flex-wrap items-start gap-3"><!> <div class="min-w-0 flex-1"><div class="flex flex-wrap items-baseline gap-2"><span> </span> <h1 class="font-mono text-[20px] font-semibold tracking-tight text-foreground"> </h1> <!> <!></div> <div class="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted-foreground"><span>客户 <b class="font-medium text-foreground"> </b></span> <span>日期 <b class="font-medium tabular-nums text-foreground"> </b></span> <span>金额 <b class="font-medium tabular-nums text-foreground"> </b></span> <span>主体 <b class="font-medium text-foreground"> </b></span> <span>制单 <b class="font-medium text-foreground"> </b></span></div></div> <div class="flex flex-wrap items-center justify-end gap-2"><!> <!> <!> <!> <!> <!> <!> <!></div></div>`);
 var root_3 = from_html(`<div class="mt-3 flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning/8 px-3.5 py-2.5"><svg class="mt-0.5 size-4 shrink-0 text-warning" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="10" width="16" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg> <div class="text-[12px] leading-relaxed"><b class="text-foreground">关键内容已锁定</b> <p class="mt-0.5 text-muted-foreground"> </p></div></div>`);
-var root_4 = from_html(`<div><div class="flow-main"><b> </b><span class="st"> </span></div> <span class="n"> </span></div>`);
+var root_4 = from_html(`<div role="button" tabindex="0"><div class="flow-main"><b> </b><span class="st"> </span></div> <span class="n"> </span></div>`);
 var root_5 = from_html(`<div class="chain-graph"><svg class="chain-links" aria-hidden="true"><defs><marker id="chainArrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7" fill="#9aa7b8" stroke="none"></path></marker></defs><!></svg> <!></div>`);
 var root_6 = from_html(`<span class="text-[12px] text-muted-foreground">此单据还没有上下游关联</span>`);
 var root_7 = from_html(`<div class="min-w-0"><div class="text-[11px] text-muted-foreground"> </div> <div class="truncate text-[12.5px] text-foreground"> </div></div>`);
@@ -783,12 +783,19 @@ function Doc($$anchor, $$props) {
               classes = set_class(div_10, 1, "flow-node", null, classes, { on: get(n).on });
               set_style(div_10, get(n).style);
               set_attribute(div_10, "title", get(n).title);
+              set_attribute(div_10, "aria-label", `${get(n).typeText} ${get(n).doc_no} ${get(n).statusText}`);
               set_text(text_22, get(n).typeText);
               set_text(text_23, get(n).statusText);
               set_text(text_24, get(n).doc_no);
             });
             delegated("click", div_10, (e) => nodeClick(e, get(n)));
             delegated("dblclick", div_10, (e) => nodeDbl(e, get(n)));
+            delegated("keydown", div_10, (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                nodeClick(e, get(n));
+              }
+            });
             append($$anchor4, div_10);
           });
           reset(div_9);

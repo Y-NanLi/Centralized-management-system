@@ -5892,6 +5892,13 @@ function Shell($$anchor, $$props) {
     set(mobileOpen, false);
     $$props.ctx.nav(hash);
   }
+  user_effect(() => {
+    const close = () => {
+      set(mobileOpen, false);
+    };
+    window.addEventListener("hashchange", close);
+    return () => window.removeEventListener("hashchange", close);
+  });
   var div = root_9();
   let classes;
   var aside = child(div);
@@ -9747,6 +9754,13 @@ function Login($$anchor, $$props) {
     set(errMsg, "");
     set(modeSel, "login");
   }
+  function guest() {
+    if (get(busy)) return;
+    set(busy, true);
+    Promise.resolve($$props.ctx.startGuest()).finally(() => {
+      set(busy, false);
+    });
+  }
   var div = root_8();
   var node = child(div);
   Card(node, {
@@ -9987,7 +10001,7 @@ function Login($$anchor, $$props) {
             get disabled() {
               return get(busy);
             },
-            onclick: () => $$props.ctx.startGuest(),
+            onclick: guest,
             children: ($$anchor4, $$slotProps2) => {
               next();
               var text_11 = text("临时游客模式");

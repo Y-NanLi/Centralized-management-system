@@ -197,8 +197,9 @@
   }
 
   const timers = new Map<any, any>();
-  function nodeClick(e: MouseEvent, n: any) {
-    if (e.detail > 1) return;
+  /* detail 只在鼠标事件里有，键盘进来的按 1 次算 */
+  function nodeClick(e: MouseEvent | KeyboardEvent, n: any) {
+    if ((e as MouseEvent).detail > 1) return;
     const old = timers.get(n.id);
     if (old) clearTimeout(old);
     timers.set(
@@ -477,8 +478,17 @@
               class:on={n.on}
               style={n.style}
               title={n.title}
+              role="button"
+              tabindex="0"
+              aria-label={`${n.typeText} ${n.doc_no} ${n.statusText}`}
               onclick={(e) => nodeClick(e, n)}
               ondblclick={(e) => nodeDbl(e, n)}
+              onkeydown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  nodeClick(e, n);
+                }
+              }}
             >
               <div class="flow-main"><b>{n.typeText}</b><span class="st">{n.statusText}</span></div>
               <span class="n">{n.doc_no}</span>

@@ -2,13 +2,22 @@
 /* 外壳、导航、基础数据 */
 import { app, state, api, esc, roleLabel, avatarUrl } from './core.js';
 async function loadBase() {
-    if (!state.meta)
-        state.meta = await api('/meta');
-    state.companies = await api('/companies');
-    state.customers = state.user && state.user.role === 'warehouse' ? [] : await api('/customers');
-    state.products = await api('/products');
-    state.stamps = state.user && state.user.role !== 'guest' ? await api('/stamps') : [];
-    state.owners = state.user && state.user.role === 'admin' ? await api('/owners') : [];
+    /* 这几个接口互不依赖：一起发出去，别一个等一个（原来串着跑，进系统要多等好几个来回） */
+    const role = state.user && state.user.role;
+    const [meta, companies, customers, products, stamps, owners] = await Promise.all([
+        state.meta ? Promise.resolve(state.meta) : api('/meta'),
+        api('/companies'),
+        role === 'warehouse' ? Promise.resolve([]) : api('/customers'),
+        api('/products'),
+        role && role !== 'guest' ? api('/stamps') : Promise.resolve([]),
+        role === 'admin' ? api('/owners') : Promise.resolve([]),
+    ]);
+    state.meta = meta;
+    state.companies = companies;
+    state.customers = customers;
+    state.products = products;
+    state.stamps = stamps;
+    state.owners = owners;
 }
 /* ---------------- 外壳 ---------------- */
 const NAV = [

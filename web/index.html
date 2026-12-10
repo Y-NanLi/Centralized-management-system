@@ -10,6 +10,9 @@
 <link rel="stylesheet" href="/assets/design-v3.css">
 <!-- shadcn-svelte / Tailwind v4：只在新界面（.ui-v2 作用域）里生效，老页面不受影响 -->
 <link rel="stylesheet" href="/assets/next/assets/jizhong-guanli-system.css">
+<!-- 外壳和登录页都在试点包里：预先拉取入口，和上面的样式、app.js 同时下载，首屏不用排队 -->
+<link rel="modulepreload" href="/assets/next/pages.js">
+<link rel="modulepreload" href="/assets/next/chunks/mount.js">
 </head>
 <body>
 <div id="app">
