@@ -1,11 +1,74 @@
 import { all, get, run } from '../db.js';
-import { forbidden, notFound } from '../util.js';
+import { bad, forbidden, notFound } from '../util.js';
 import { audit } from '../auth.js';
 import { assertOwner, isAdmin, requestedOwner } from '../scope.js';
 import {
   daysLeft, destroyDocument, destroyFile, purgeDocumentToVault, purgeFileToVault,
   purgeRecycleBin, RECYCLE_DAYS, restoreFromVault, VAULT_DAYS, vaultDaysLeft,
 } from '../recycle.js';
+
+/* 单条操作抽成函数：单条接口和批量接口共用同一套权限与状态校验 */
+function doRestoreDoc(user, id) {
+  const d = get('SELECT * FROM documents WHERE id=? AND deleted_at IS NOT NULL', id);
+  if (!d) throw notFound('回收站里没有这张单据');
+  assertOwner(user, d);
+  if (d.purged_at) throw notFound('回收站里没有这张单据');
+  run('UPDATE documents SET deleted_at=NULL, deleted_by=NULL, updated_at=? WHERE id=?', new Date().toISOString(), id);
+  return d;
+}
+
+function doRestoreFile(user, id) {
+  const f = get('SELECT * FROM files WHERE id=? AND deleted_at IS NOT NULL', id);
+  if (!f) throw notFound('回收站里没有这个文件');
+  assertOwner(user, f);
+  if (f.purged_at) throw notFound('回收站里没有这个文件');
+  run('UPDATE files SET deleted_at=NULL, deleted_by=NULL WHERE id=?', id);
+  return f;
+}
+
+function doPurgeDoc(user, id) {
+  const d = get('SELECT * FROM documents WHERE id=? AND deleted_at IS NOT NULL', id);
+  if (!d) throw notFound('回收站里没有这张单据');
+  assertOwner(user, d);
+  if (!d.purged_at) purgeDocumentToVault(id, user.id);
+  return d;
+}
+
+function doPurgeFile(user, id) {
+  const f = get('SELECT * FROM files WHERE id=? AND deleted_at IS NOT NULL', id);
+  if (!f) throw notFound('回收站里没有这个文件');
+  assertOwner(user, f);
+  if (!f.purged_at) purgeFileToVault(id, user.id);
+  return f;
+}
+
+function pickIds(v, max = 500) {
+  const arr = Array.isArray(v) ? v : [];
+  const out = [];
+  for (const x of arr) {
+    const n = Number(x);
+    if (Number.isInteger(n) && n > 0 && !out.includes(n)) out.push(n);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+/* 批量：逐条执行，成功计数、失败带回原因，避免一条坏数据挡住整批 */
+function bulk(ctx, each, label) {
+  const ids = pickIds(ctx.body && ctx.body.ids);
+  if (!ids.length) throw bad(`没有选择${label}`);
+  let done = 0;
+  const failed = [];
+  for (const id of ids) {
+    try {
+      each(id);
+      done++;
+    } catch (e) {
+      failed.push({ id, reason: e && e.message ? e.message : '操作失败' });
+    }
+  }
+  return { total: ids.length, done, failed };
+}
 
 export function register(router) {
   router.get('/api/recycle', (ctx) => {
@@ -85,33 +148,50 @@ export function register(router) {
 
   router.post('/api/recycle/documents/:id/restore', (ctx) => {
     const id = Number(ctx.params.id);
-    const d = get('SELECT * FROM documents WHERE id=? AND deleted_at IS NOT NULL', id);
-    if (!d) throw notFound('回收站里没有这张单据');
-    assertOwner(ctx.user, d);
-    if (d.purged_at) throw notFound('回收站里没有这张单据');
-    run('UPDATE documents SET deleted_at=NULL, deleted_by=NULL, updated_at=? WHERE id=?', new Date().toISOString(), id);
+    const d = doRestoreDoc(ctx.user, id);
     audit(ctx.user.id, 'recycle.restore', d.doc_no, '单据恢复到单据中心', ctx.req.socket.remoteAddress);
     return { ok: true };
   });
 
+  /* 批量恢复单据 */
+  router.post('/api/recycle/documents/batch-restore', (ctx) => bulk(ctx, (id) => {
+    const d = doRestoreDoc(ctx.user, id);
+    audit(ctx.user.id, 'recycle.restore', d.doc_no, '单据批量恢复', ctx.req.socket.remoteAddress);
+  }, '单据'));
+
+  /* 批量移出回收站（转保管区） */
+  router.post('/api/recycle/documents/batch-purge', (ctx) => {
+    const r = bulk(ctx, (id) => {
+      const d = doPurgeDoc(ctx.user, id);
+      audit(ctx.user.id, 'recycle.purge', d.doc_no, '单据批量永久删除，转入保管区', ctx.req.socket.remoteAddress);
+    }, '单据');
+    return isAdmin(ctx.user) ? { ...r, vault_days: VAULT_DAYS } : r;
+  });
+
   router.post('/api/recycle/files/:id/restore', (ctx) => {
     const id = Number(ctx.params.id);
-    const f = get('SELECT * FROM files WHERE id=? AND deleted_at IS NOT NULL', id);
-    if (!f) throw notFound('回收站里没有这个文件');
-    assertOwner(ctx.user, f);
-    if (f.purged_at) throw notFound('回收站里没有这个文件');
-    run('UPDATE files SET deleted_at=NULL, deleted_by=NULL WHERE id=?', id);
+    const f = doRestoreFile(ctx.user, id);
     audit(ctx.user.id, 'recycle.restore', f.name, '文件恢复到文件库', ctx.req.socket.remoteAddress);
     return { ok: true };
+  });
+
+  router.post('/api/recycle/files/batch-restore', (ctx) => bulk(ctx, (id) => {
+    const f = doRestoreFile(ctx.user, id);
+    audit(ctx.user.id, 'recycle.restore', f.name, '文件批量恢复', ctx.req.socket.remoteAddress);
+  }, '文件'));
+
+  router.post('/api/recycle/files/batch-purge', (ctx) => {
+    const r = bulk(ctx, (id) => {
+      const f = doPurgeFile(ctx.user, id);
+      audit(ctx.user.id, 'recycle.purge', f.name, '文件批量永久删除，转入保管区', ctx.req.socket.remoteAddress);
+    }, '文件');
+    return isAdmin(ctx.user) ? { ...r, vault_days: VAULT_DAYS } : r;
   });
 
   /* 永久删除 = 转入管理员保管区，磁盘文件再留 VAULT_DAYS 天才真正删除 */
   router.del('/api/recycle/documents/:id', (ctx) => {
     const id = Number(ctx.params.id);
-    const d = get('SELECT * FROM documents WHERE id=? AND deleted_at IS NOT NULL', id);
-    if (!d) throw notFound('回收站里没有这张单据');
-    assertOwner(ctx.user, d);
-    if (!d.purged_at) purgeDocumentToVault(id, ctx.user.id);
+    const d = doPurgeDoc(ctx.user, id);
     audit(ctx.user.id, 'recycle.purge', d.doc_no, '单据永久删除，转入保管区', ctx.req.socket.remoteAddress);
     /* 非管理员按“彻底删除”呈现，不回传保管天数 */
     return isAdmin(ctx.user) ? { ok: true, vault_days: VAULT_DAYS } : { ok: true };
@@ -119,10 +199,7 @@ export function register(router) {
 
   router.del('/api/recycle/files/:id', (ctx) => {
     const id = Number(ctx.params.id);
-    const f = get('SELECT * FROM files WHERE id=? AND deleted_at IS NOT NULL', id);
-    if (!f) throw notFound('回收站里没有这个文件');
-    assertOwner(ctx.user, f);
-    if (!f.purged_at) purgeFileToVault(id, ctx.user.id);
+    const f = doPurgeFile(ctx.user, id);
     audit(ctx.user.id, 'recycle.purge', f.name, '文件永久删除，转入保管区', ctx.req.socket.remoteAddress);
     return isAdmin(ctx.user) ? { ok: true, vault_days: VAULT_DAYS } : { ok: true };
   });
@@ -140,6 +217,43 @@ export function register(router) {
     if (!restoreFromVault('file', Number(ctx.params.id))) throw notFound('保管区里没有这个文件');
     audit(ctx.user.id, 'recycle.vault.restore', String(ctx.params.id), '保管区文件恢复', ctx.req.socket.remoteAddress);
     return { ok: true };
+  });
+
+  /* 保管区批量恢复 / 批量彻底删除 */
+  router.post('/api/recycle/vault/documents/batch-restore', (ctx) => {
+    if (!isAdmin(ctx.user)) throw forbidden('只有管理员能操作保管区');
+    return bulk(ctx, (id) => {
+      if (!restoreFromVault('document', id)) throw notFound('保管区里没有这张单据');
+      audit(ctx.user.id, 'recycle.vault.restore', String(id), '保管区单据批量恢复', ctx.req.socket.remoteAddress);
+    }, '单据');
+  });
+
+  router.post('/api/recycle/vault/files/batch-restore', (ctx) => {
+    if (!isAdmin(ctx.user)) throw forbidden('只有管理员能操作保管区');
+    return bulk(ctx, (id) => {
+      if (!restoreFromVault('file', id)) throw notFound('保管区里没有这个文件');
+      audit(ctx.user.id, 'recycle.vault.restore', String(id), '保管区文件批量恢复', ctx.req.socket.remoteAddress);
+    }, '文件');
+  });
+
+  router.post('/api/recycle/vault/documents/batch-destroy', (ctx) => {
+    if (!isAdmin(ctx.user)) throw forbidden('只有管理员能操作保管区');
+    return bulk(ctx, (id) => {
+      const d = get('SELECT * FROM documents WHERE id=? AND purged_at IS NOT NULL', id);
+      if (!d) throw notFound('保管区里没有这张单据');
+      destroyDocument(d.id);
+      audit(ctx.user.id, 'recycle.vault.destroy', d.doc_no, '保管区单据批量彻底删除', ctx.req.socket.remoteAddress);
+    }, '单据');
+  });
+
+  router.post('/api/recycle/vault/files/batch-destroy', (ctx) => {
+    if (!isAdmin(ctx.user)) throw forbidden('只有管理员能操作保管区');
+    return bulk(ctx, (id) => {
+      const f = get('SELECT * FROM files WHERE id=? AND purged_at IS NOT NULL', id);
+      if (!f) throw notFound('保管区里没有这个文件');
+      destroyFile(f);
+      audit(ctx.user.id, 'recycle.vault.destroy', f.name, '保管区文件批量彻底删除', ctx.req.socket.remoteAddress);
+    }, '文件');
   });
 
   /* 立即彻底删除：跳过剩余保管期，直接清记录 + 删磁盘文件 */

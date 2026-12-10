@@ -4,19 +4,23 @@ import { P as Page_head } from "./page-head.js";
 import { S as Select } from "./select.js";
 import { D as Dialog } from "./dialog.js";
 import { E as Empty } from "./empty.js";
-import { c as tdCls, d as tdRightCls, e as rowCls, t as tableCls, a as thCls, b as thRightCls } from "./table.js";
+import { B as Bulkbar, C as Check } from "./bulkbar.js";
+import { e as rowCls, c as tdCls, d as tdRightCls, t as tableCls, a as thCls, b as thRightCls } from "./table.js";
 var root = from_html(`<span class="text-[12px] text-muted-foreground">正在查看成员货品，新增货品请切回“全部成员”</span>`);
 var root_1 = from_html(`<option> </option>`);
 var root_2 = from_html(`<option>全部成员</option> <!>`, 1);
-var root_3 = from_html(`<div class="p-4"><!></div>`);
-var root_4 = from_html(`<tr><td> </td><td> </td><td> </td><td> </td><td> </td><td> </td><td> </td><td> </td><td><button type="button" class="text-[12px] text-primary hover:underline">编辑</button> <button type="button" class="ml-2.5 text-[12px] text-destructive hover:underline">删除</button></td></tr>`);
-var root_5 = from_html(`<div class="overflow-x-auto"><table><thead><tr><th>品名</th><th>规格型号</th><th>单位</th><th>成本价</th><th>参考单价</th><th>价格更新时间</th><th>备注</th><th>创建人</th><th>操作</th></tr></thead><tbody></tbody></table></div>`);
-var root_6 = from_html(`<form class="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3"><div class="relative min-w-[220px] flex-1"><svg class="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 21 21"></path></svg> <!></div> <!> <!> <!></form> <!>`, 1);
-var root_7 = from_html(`<!> <!>`, 1);
-var root_8 = from_html(`品名 <span class="text-destructive">*</span>`, 1);
-var root_9 = from_html(`<p class="text-[11.5px] text-destructive">请填写品名</p>`);
-var root_10 = from_html(`<div class="grid grid-cols-1 gap-3 sm:grid-cols-2"><div><!> <!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div></div>`);
-var root_11 = from_html(`<div class="ui-v2"><!> <!> <!></div>`);
+var root_3 = from_html(`<div class="border-b border-border px-4 py-2.5"><!></div>`);
+var root_4 = from_html(`<div class="p-4"><!></div>`);
+var root_5 = from_html(`<th><!></th>`);
+var root_6 = from_html(`<td><!></td>`);
+var root_7 = from_html(`<tr><!><td> </td><td> </td><td> </td><td> </td><td> </td><td> </td><td> </td><td> </td><td><button type="button" class="text-[12px] text-primary hover:underline">编辑</button> <button type="button" class="ml-2.5 text-[12px] text-destructive hover:underline">删除</button></td></tr>`);
+var root_8 = from_html(`<div class="overflow-x-auto"><table><thead><tr><!><th>品名</th><th>规格型号</th><th>单位</th><th>成本价</th><th>参考单价</th><th>价格更新时间</th><th>备注</th><th>创建人</th><th>操作</th></tr></thead><tbody></tbody></table></div>`);
+var root_9 = from_html(`<form class="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3"><div class="relative min-w-[220px] flex-1"><svg class="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 21 21"></path></svg> <!></div> <!> <!> <!></form> <!> <!>`, 1);
+var root_10 = from_html(`<!> <!>`, 1);
+var root_11 = from_html(`品名 <span class="text-destructive">*</span>`, 1);
+var root_12 = from_html(`<p class="text-[11.5px] text-destructive">请填写品名</p>`);
+var root_13 = from_html(`<div class="grid grid-cols-1 gap-3 sm:grid-cols-2"><div><!> <!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div></div>`);
+var root_14 = from_html(`<div class="ui-v2"><!> <!> <!></div>`);
 function Products($$anchor, $$props) {
   push($$props, true);
   let ctx = prop($$props, "ctx", 7);
@@ -47,6 +51,7 @@ function Products($$anchor, $$props) {
       set(error, String(e?.message || e || "加载失败"), true);
     } finally {
       set(loading, false);
+      set(sel, get(sel).filter((id) => get(list).some((p) => Number(p.id) === id)), true);
       $$props.onReady?.();
     }
   }
@@ -124,7 +129,43 @@ function Products($$anchor, $$props) {
     }
   }
   const fieldCls = "space-y-1.5";
-  var div = root_11();
+  let sel = state(proxy([]));
+  const selSet = user_derived(() => new Set(get(sel)));
+  const selAll = user_derived(() => get(list).length > 0 && get(list).every((p) => get(selSet).has(Number(p.id))));
+  const selSome = user_derived(() => get(sel).length > 0 && !get(selAll));
+  function toggle(id) {
+    set(
+      sel,
+      get(sel).includes(id) ? get(sel).filter((x) => x !== id) : get(sel).concat(id),
+      true
+    );
+  }
+  function selectAll() {
+    set(sel, get(list).map((p) => Number(p.id)), true);
+  }
+  function clearSel() {
+    set(sel, [], true);
+  }
+  async function bulkDel() {
+    if (!get(sel).length) return;
+    if (!await ctx().confirmBox(`确定删除选中的 ${get(sel).length} 条货品？删除后不在货品库显示，历史单据里的明细不受影响。`, "批量删除")) return;
+    try {
+      const r = await ctx().api("/products/batch-delete", { method: "POST", body: { ids: get(sel) } });
+      const failed = r && r.failed || [];
+      if (failed.length) {
+        const why = failed.slice(0, 2).map((x) => x.reason).join("；");
+        ctx().toast(`已删除 ${r.done} 条，${failed.length} 条没删成：${why}`, true);
+      } else {
+        ctx().toast(`已删除 ${r.done} 条货品`);
+      }
+      set(sel, [], true);
+      ctx().state.products = await ctx().api("/products");
+      await load();
+    } catch (e) {
+      ctx().toast(e.message, true);
+    }
+  }
+  var div = root_14();
   var node = child(div);
   {
     let $0 = user_derived(() => owner0 ? "成员货品库" : "货品库");
@@ -169,7 +210,7 @@ function Products($$anchor, $$props) {
   Card(node_2, {
     padded: false,
     children: ($$anchor2, $$slotProps) => {
-      var fragment_2 = root_6();
+      var fragment_2 = root_9();
       var form_1 = first_child(fragment_2);
       var div_1 = child(form_1);
       var node_3 = sibling(child(div_1), 2);
@@ -260,41 +301,100 @@ function Products($$anchor, $$props) {
         var consequent_3 = ($$anchor3) => {
           var div_2 = root_3();
           var node_9 = child(div_2);
-          Empty(node_9, {
+          Bulkbar(node_9, {
+            get count() {
+              return get(sel).length;
+            },
+            get total() {
+              return get(list).length;
+            },
+            unit: "条",
+            onall: selectAll,
+            onclear: clearSel,
+            children: ($$anchor4, $$slotProps2) => {
+              Button($$anchor4, {
+                variant: "destructive",
+                size: "xs",
+                onclick: bulkDel,
+                children: ($$anchor5, $$slotProps3) => {
+                  next();
+                  var text_4 = text("批量删除");
+                  append($$anchor5, text_4);
+                },
+                $$slots: { default: true }
+              });
+            },
+            $$slots: { default: true }
+          });
+          reset(div_2);
+          append($$anchor3, div_2);
+        };
+        if_block(node_8, ($$render) => {
+          if (get(sel).length && !get(isGuest)) $$render(consequent_3);
+        });
+      }
+      var node_10 = sibling(node_8, 2);
+      {
+        var consequent_4 = ($$anchor3) => {
+          var div_3 = root_4();
+          var node_11 = child(div_3);
+          Empty(node_11, {
             title: "加载失败",
             get desc() {
               return get(error);
             },
             icon: true
           });
-          reset(div_2);
-          append($$anchor3, div_2);
-        };
-        var consequent_4 = ($$anchor3) => {
-          var div_3 = root_3();
-          var node_10 = child(div_3);
-          Empty(node_10, { title: "正在加载货品…" });
           reset(div_3);
           append($$anchor3, div_3);
         };
         var consequent_5 = ($$anchor3) => {
-          var div_4 = root_3();
-          var node_11 = child(div_4);
-          Empty(node_11, {
+          var div_4 = root_4();
+          var node_12 = child(div_4);
+          Empty(node_12, { title: "正在加载货品…" });
+          reset(div_4);
+          append($$anchor3, div_4);
+        };
+        var consequent_6 = ($$anchor3) => {
+          var div_5 = root_4();
+          var node_13 = child(div_5);
+          Empty(node_13, {
             title: "货品库是空的",
             desc: "开单时明细填齐会自动入库，也可以点右上角手动添加",
             icon: true
           });
-          reset(div_4);
-          append($$anchor3, div_4);
+          reset(div_5);
+          append($$anchor3, div_5);
         };
         var alternate_1 = ($$anchor3) => {
-          var div_5 = root_5();
-          var table = child(div_5);
+          var div_6 = root_8();
+          var table = child(div_6);
           var thead = child(table);
           var tr = child(thead);
-          var th = child(tr);
-          var th_1 = sibling(th);
+          var node_14 = child(tr);
+          {
+            var consequent_7 = ($$anchor4) => {
+              var th = root_5();
+              var node_15 = child(th);
+              Check(node_15, {
+                get checked() {
+                  return get(selAll);
+                },
+                get indeterminate() {
+                  return get(selSome);
+                },
+                label: "全选货品",
+                onchange: (v) => v ? selectAll() : clearSel()
+              });
+              reset(th);
+              template_effect(($0) => set_class(th, 1, $0), [() => clsx(cn(thCls, "w-[42px] pr-0"))]);
+              append($$anchor4, th);
+            };
+            if_block(node_14, ($$render) => {
+              if (!get(isGuest)) $$render(consequent_7);
+            });
+          }
+          var th_1 = sibling(node_14);
           var th_2 = sibling(th_1);
           var th_3 = sibling(th_2);
           var th_4 = sibling(th_3);
@@ -302,55 +402,83 @@ function Products($$anchor, $$props) {
           var th_6 = sibling(th_5);
           var th_7 = sibling(th_6);
           var th_8 = sibling(th_7);
+          var th_9 = sibling(th_8);
           reset(tr);
           reset(thead);
           var tbody = sibling(thead);
           each(tbody, 21, () => get(list), (p) => p.id, ($$anchor4, p) => {
-            var tr_1 = root_4();
-            var td = child(tr_1);
-            var text_4 = only_child(td, true);
-            var td_1 = sibling(td);
+            var tr_1 = root_7();
+            var node_16 = child(tr_1);
+            {
+              var consequent_8 = ($$anchor5) => {
+                var td = root_6();
+                var node_17 = child(td);
+                {
+                  let $0 = user_derived(() => get(selSet).has(Number(get(p).id)));
+                  let $1 = user_derived(() => "选择 " + get(p).name);
+                  Check(node_17, {
+                    get checked() {
+                      return get($0);
+                    },
+                    get label() {
+                      return get($1);
+                    },
+                    onchange: () => toggle(Number(get(p).id))
+                  });
+                }
+                reset(td);
+                template_effect(($0) => set_class(td, 1, $0), [() => clsx(cn(tdCls, "w-[42px] pr-0"))]);
+                append($$anchor5, td);
+              };
+              if_block(node_16, ($$render) => {
+                if (!get(isGuest)) $$render(consequent_8);
+              });
+            }
+            var td_1 = sibling(node_16);
             var text_5 = only_child(td_1, true);
             var td_2 = sibling(td_1);
             var text_6 = only_child(td_2, true);
             var td_3 = sibling(td_2);
             var text_7 = only_child(td_3, true);
             var td_4 = sibling(td_3);
-            var text_8 = only_child(td_4);
+            var text_8 = only_child(td_4, true);
             var td_5 = sibling(td_4);
-            var text_9 = only_child(td_5, true);
+            var text_9 = only_child(td_5);
             var td_6 = sibling(td_5);
             var text_10 = only_child(td_6, true);
             var td_7 = sibling(td_6);
             var text_11 = only_child(td_7, true);
             var td_8 = sibling(td_7);
-            var button = child(td_8);
+            var text_12 = only_child(td_8, true);
+            var td_9 = sibling(td_8);
+            var button = child(td_9);
             var button_1 = sibling(button, 2);
-            reset(td_8);
+            reset(td_9);
             reset(tr_1);
             template_effect(
-              ($0, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10) => {
-                set_class(tr_1, 1, clsx(rowCls));
-                set_class(td, 1, $0);
-                set_text(text_4, get(p).name);
+              ($0, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) => {
+                set_class(tr_1, 1, $0);
                 set_class(td_1, 1, $1);
-                set_text(text_5, get(p).spec || "—");
-                set_class(td_2, 1, clsx(tdCls));
-                set_text(text_6, get(p).unit || "—");
-                set_class(td_3, 1, $2);
-                set_text(text_7, $3);
-                set_class(td_4, 1, $4);
-                set_text(text_8, `￥${$5 ?? ""}`);
-                set_class(td_5, 1, $6);
-                set_text(text_9, $7);
-                set_class(td_6, 1, $8);
-                set_attribute(td_6, "title", get(p).note || "");
-                set_text(text_10, get(p).note || "");
+                set_text(text_5, get(p).name);
+                set_class(td_2, 1, $2);
+                set_text(text_6, get(p).spec || "—");
+                set_class(td_3, 1, clsx(tdCls));
+                set_text(text_7, get(p).unit || "—");
+                set_class(td_4, 1, $3);
+                set_text(text_8, $4);
+                set_class(td_5, 1, $5);
+                set_text(text_9, `￥${$6 ?? ""}`);
+                set_class(td_6, 1, $7);
+                set_text(text_10, $8);
                 set_class(td_7, 1, $9);
-                set_text(text_11, get(p).owner_name || get(p).owner_username || "—");
+                set_attribute(td_7, "title", get(p).note || "");
+                set_text(text_11, get(p).note || "");
                 set_class(td_8, 1, $10);
+                set_text(text_12, get(p).owner_name || get(p).owner_username || "—");
+                set_class(td_9, 1, $11);
               },
               [
+                () => clsx(cn(rowCls, get(selSet).has(Number(get(p).id)) && "bg-primary/[.04]")),
                 () => clsx(cn(tdCls, "font-medium text-foreground")),
                 () => clsx(cn(tdCls, "tabular-nums text-foreground/80")),
                 () => clsx(cn(tdRightCls, "text-muted-foreground")),
@@ -370,25 +498,25 @@ function Products($$anchor, $$props) {
           });
           reset(tbody);
           reset(table);
-          reset(div_5);
+          reset(div_6);
           template_effect(() => {
             set_class(table, 1, clsx(tableCls));
-            set_class(th, 1, clsx(thCls));
             set_class(th_1, 1, clsx(thCls));
             set_class(th_2, 1, clsx(thCls));
-            set_class(th_3, 1, clsx(thRightCls));
+            set_class(th_3, 1, clsx(thCls));
             set_class(th_4, 1, clsx(thRightCls));
-            set_class(th_5, 1, clsx(thCls));
+            set_class(th_5, 1, clsx(thRightCls));
             set_class(th_6, 1, clsx(thCls));
             set_class(th_7, 1, clsx(thCls));
-            set_class(th_8, 1, clsx(thRightCls));
+            set_class(th_8, 1, clsx(thCls));
+            set_class(th_9, 1, clsx(thRightCls));
           });
-          append($$anchor3, div_5);
+          append($$anchor3, div_6);
         };
-        if_block(node_8, ($$render) => {
-          if (get(error)) $$render(consequent_3);
-          else if (get(loading) && !get(list).length) $$render(consequent_4, 1);
-          else if (!get(list).length) $$render(consequent_5, 2);
+        if_block(node_10, ($$render) => {
+          if (get(error)) $$render(consequent_4);
+          else if (get(loading) && !get(list).length) $$render(consequent_5, 1);
+          else if (!get(list).length) $$render(consequent_6, 2);
           else $$render(alternate_1, -1);
         });
       }
@@ -397,38 +525,38 @@ function Products($$anchor, $$props) {
     },
     $$slots: { default: true }
   });
-  var node_12 = sibling(node_2, 2);
+  var node_18 = sibling(node_2, 2);
   {
-    var consequent_7 = ($$anchor2) => {
+    var consequent_10 = ($$anchor2) => {
       {
         const footer = ($$anchor3) => {
-          var fragment_7 = root_7();
-          var node_13 = first_child(fragment_7);
-          Button(node_13, {
+          var fragment_8 = root_10();
+          var node_19 = first_child(fragment_8);
+          Button(node_19, {
             variant: "outline",
             onclick: () => set(editing, null),
             children: ($$anchor4, $$slotProps) => {
               next();
-              var text_12 = text("取消");
-              append($$anchor4, text_12);
+              var text_13 = text("取消");
+              append($$anchor4, text_13);
             },
             $$slots: { default: true }
           });
-          var node_14 = sibling(node_13, 2);
-          Button(node_14, {
+          var node_20 = sibling(node_19, 2);
+          Button(node_20, {
             get disabled() {
               return get(saving);
             },
             onclick: save,
             children: ($$anchor4, $$slotProps) => {
               next();
-              var text_13 = text();
-              template_effect(() => set_text(text_13, get(saving) ? "保存中…" : "保存"));
-              append($$anchor4, text_13);
+              var text_14 = text();
+              template_effect(() => set_text(text_14, get(saving) ? "保存中…" : "保存"));
+              append($$anchor4, text_14);
             },
             $$slots: { default: true }
           });
-          append($$anchor3, fragment_7);
+          append($$anchor3, fragment_8);
         };
         let $0 = user_derived(() => get(editing).id ? "编辑货品" : "新增货品");
         Dialog($$anchor2, {
@@ -439,24 +567,24 @@ function Products($$anchor, $$props) {
           onclose: () => set(editing, null),
           footer,
           children: ($$anchor3, $$slotProps) => {
-            var div_6 = root_10();
-            var div_7 = child(div_6);
-            set_class(div_7, 1, clsx(fieldCls));
-            var node_15 = child(div_7);
-            Label(node_15, {
+            var div_7 = root_13();
+            var div_8 = child(div_7);
+            set_class(div_8, 1, clsx(fieldCls));
+            var node_21 = child(div_8);
+            Label(node_21, {
               for: "pd-name",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var fragment_9 = root_8();
+                var fragment_10 = root_11();
                 next();
-                append($$anchor4, fragment_9);
+                append($$anchor4, fragment_10);
               },
               $$slots: { default: true }
             });
-            var node_16 = sibling(node_15, 2);
+            var node_22 = sibling(node_21, 2);
             {
               let $02 = user_derived(() => get(invalid) && !get(form).name.trim() ? "border-destructive" : "");
-              Input(node_16, {
+              Input(node_22, {
                 id: "pd-name",
                 get class() {
                   return get($02);
@@ -469,32 +597,32 @@ function Products($$anchor, $$props) {
                 }
               });
             }
-            var node_17 = sibling(node_16, 2);
+            var node_23 = sibling(node_22, 2);
             {
-              var consequent_6 = ($$anchor4) => {
-                var p_1 = root_9();
+              var consequent_9 = ($$anchor4) => {
+                var p_1 = root_12();
                 append($$anchor4, p_1);
               };
               var d = user_derived(() => get(invalid) && !get(form).name.trim());
-              if_block(node_17, ($$render) => {
-                if (get(d)) $$render(consequent_6);
+              if_block(node_23, ($$render) => {
+                if (get(d)) $$render(consequent_9);
               });
             }
-            reset(div_7);
-            var div_8 = sibling(div_7, 2);
-            set_class(div_8, 1, clsx(fieldCls));
-            var node_18 = child(div_8);
-            Label(node_18, {
+            reset(div_8);
+            var div_9 = sibling(div_8, 2);
+            set_class(div_9, 1, clsx(fieldCls));
+            var node_24 = child(div_9);
+            Label(node_24, {
               for: "pd-spec",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var text_14 = text("规格型号");
-                append($$anchor4, text_14);
+                var text_15 = text("规格型号");
+                append($$anchor4, text_15);
               },
               $$slots: { default: true }
             });
-            var node_19 = sibling(node_18, 2);
-            Input(node_19, {
+            var node_25 = sibling(node_24, 2);
+            Input(node_25, {
               id: "pd-spec",
               get value() {
                 return get(form).spec;
@@ -503,21 +631,21 @@ function Products($$anchor, $$props) {
                 get(form).spec = $$value;
               }
             });
-            reset(div_8);
-            var div_9 = sibling(div_8, 2);
-            set_class(div_9, 1, clsx(fieldCls));
-            var node_20 = child(div_9);
-            Label(node_20, {
+            reset(div_9);
+            var div_10 = sibling(div_9, 2);
+            set_class(div_10, 1, clsx(fieldCls));
+            var node_26 = child(div_10);
+            Label(node_26, {
               for: "pd-unit",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var text_15 = text("单位");
-                append($$anchor4, text_15);
+                var text_16 = text("单位");
+                append($$anchor4, text_16);
               },
               $$slots: { default: true }
             });
-            var node_21 = sibling(node_20, 2);
-            Input(node_21, {
+            var node_27 = sibling(node_26, 2);
+            Input(node_27, {
               id: "pd-unit",
               placeholder: "台 / 套 / 根",
               get value() {
@@ -527,21 +655,21 @@ function Products($$anchor, $$props) {
                 get(form).unit = $$value;
               }
             });
-            reset(div_9);
-            var div_10 = sibling(div_9, 2);
-            set_class(div_10, 1, clsx(fieldCls));
-            var node_22 = child(div_10);
-            Label(node_22, {
+            reset(div_10);
+            var div_11 = sibling(div_10, 2);
+            set_class(div_11, 1, clsx(fieldCls));
+            var node_28 = child(div_11);
+            Label(node_28, {
               for: "pd-cost",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var text_16 = text("成本价");
-                append($$anchor4, text_16);
+                var text_17 = text("成本价");
+                append($$anchor4, text_17);
               },
               $$slots: { default: true }
             });
-            var node_23 = sibling(node_22, 2);
-            Input(node_23, {
+            var node_29 = sibling(node_28, 2);
+            Input(node_29, {
               id: "pd-cost",
               type: "number",
               step: "0.01",
@@ -553,21 +681,21 @@ function Products($$anchor, $$props) {
                 get(form).cost = $$value;
               }
             });
-            reset(div_10);
-            var div_11 = sibling(div_10, 2);
-            set_class(div_11, 1, clsx(fieldCls));
-            var node_24 = child(div_11);
-            Label(node_24, {
+            reset(div_11);
+            var div_12 = sibling(div_11, 2);
+            set_class(div_12, 1, clsx(fieldCls));
+            var node_30 = child(div_12);
+            Label(node_30, {
               for: "pd-price",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var text_17 = text("参考单价");
-                append($$anchor4, text_17);
+                var text_18 = text("参考单价");
+                append($$anchor4, text_18);
               },
               $$slots: { default: true }
             });
-            var node_25 = sibling(node_24, 2);
-            Input(node_25, {
+            var node_31 = sibling(node_30, 2);
+            Input(node_31, {
               id: "pd-price",
               type: "number",
               step: "0.01",
@@ -578,20 +706,20 @@ function Products($$anchor, $$props) {
                 get(form).price = $$value;
               }
             });
-            reset(div_11);
-            var div_12 = sibling(div_11, 2);
-            var node_26 = child(div_12);
-            Label(node_26, {
+            reset(div_12);
+            var div_13 = sibling(div_12, 2);
+            var node_32 = child(div_13);
+            Label(node_32, {
               for: "pd-note",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var text_18 = text("备注");
-                append($$anchor4, text_18);
+                var text_19 = text("备注");
+                append($$anchor4, text_19);
               },
               $$slots: { default: true }
             });
-            var node_27 = sibling(node_26, 2);
-            Input(node_27, {
+            var node_33 = sibling(node_32, 2);
+            Input(node_33, {
               id: "pd-note",
               get value() {
                 return get(form).note;
@@ -600,17 +728,17 @@ function Products($$anchor, $$props) {
                 get(form).note = $$value;
               }
             });
-            reset(div_12);
-            reset(div_6);
-            template_effect(($02) => set_class(div_12, 1, $02), [() => clsx(cn(fieldCls, "sm:col-span-2"))]);
-            append($$anchor3, div_6);
+            reset(div_13);
+            reset(div_7);
+            template_effect(($02) => set_class(div_13, 1, $02), [() => clsx(cn(fieldCls, "sm:col-span-2"))]);
+            append($$anchor3, div_7);
           },
           $$slots: { footer: true, default: true }
         });
       }
     };
-    if_block(node_12, ($$render) => {
-      if (get(editing)) $$render(consequent_7);
+    if_block(node_18, ($$render) => {
+      if (get(editing)) $$render(consequent_10);
     });
   }
   reset(div);

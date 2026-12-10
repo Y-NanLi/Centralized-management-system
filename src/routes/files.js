@@ -26,6 +26,40 @@ function sendFile(ctx, attachment) {
   fs.createReadStream(full).pipe(ctx.res);
 }
 
+/* 删除单个文件的完整校验 + 入库，单条与批量共用同一套规则 */
+function removeOne(user, id) {
+  const row = get('SELECT * FROM files WHERE id=?', id);
+  if (!row) throw notFound('文件不存在');
+  if (row.deleted_at) throw notFound('文件已删除');
+  if (!isAdmin(user) && !isCompanyAsset(id)) assertOwner(user, row);
+  if (get('SELECT id FROM stamps WHERE file_id=? AND deleted_at IS NULL LIMIT 1', id)) {
+    throw bad('该电子章在共享章库中使用，请到电子章页修改或删除');
+  }
+  const used = get('SELECT document_id FROM document_files WHERE file_id=? LIMIT 1', id)
+    || get('SELECT customer_id FROM customer_files WHERE file_id=? LIMIT 1', id)
+    || get('SELECT id FROM companies WHERE logo_file_id=? OR stamp_file_id=? LIMIT 1', id, id);
+  if (used) throw bad('该文件已被单据、客户档案或公司主体引用，不能删除');
+  /* 只被「合同盖章」列表引用的，连带把那些记录移出列表，避免列表里挂着已删文件 */
+  const stampDocs = all('SELECT id FROM stamp_docs WHERE deleted_at IS NULL AND (file_id=? OR result_file_id=?)', id, id);
+  if (stampDocs.length) {
+    run('UPDATE stamp_docs SET deleted_at=?, deleted_by=?, updated_at=? WHERE deleted_at IS NULL AND (file_id=? OR result_file_id=?)',
+      new Date().toISOString(), user.id, new Date().toISOString(), id, id);
+  }
+  softDeleteFile(id, user.id);
+  return { row, stampdocs: stampDocs.length };
+}
+
+function pickIds(v, max = 500) {
+  const arr = Array.isArray(v) ? v : [];
+  const out = [];
+  for (const x of arr) {
+    const n = Number(x);
+    if (Number.isInteger(n) && n > 0 && !out.includes(n)) out.push(n);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
 export function register(router) {
   router.post('/api/files', async (ctx) => {
     const form = await ctx.form();
@@ -56,26 +90,26 @@ export function register(router) {
   router.get('/api/files/:id/download', (ctx) => sendFile(ctx, true), { auth: true });
 
   router.del('/api/files/:id', (ctx) => {
-    const id = Number(ctx.params.id);
-    const row = get('SELECT * FROM files WHERE id=?', id);
-    if (!row) throw notFound('文件不存在');
-    if (row.deleted_at) throw notFound('文件已删除');
-    if (!isAdmin(ctx.user) && !isCompanyAsset(id)) assertOwner(ctx.user, row);
-    if (get('SELECT id FROM stamps WHERE file_id=? AND deleted_at IS NULL LIMIT 1', id)) {
-      throw bad('该电子章在共享章库中使用，请到电子章页修改或删除');
-    }
-    const used = get('SELECT document_id FROM document_files WHERE file_id=? LIMIT 1', id)
-      || get('SELECT customer_id FROM customer_files WHERE file_id=? LIMIT 1', id)
-      || get('SELECT id FROM companies WHERE logo_file_id=? OR stamp_file_id=? LIMIT 1', id, id);
-    if (used) throw bad('该文件已被单据、客户档案或公司主体引用，不能删除');
-    /* 只被「合同盖章」列表引用的，连带把那些记录移出列表，避免列表里挂着已删文件 */
-    const stampDocs = all('SELECT id FROM stamp_docs WHERE deleted_at IS NULL AND (file_id=? OR result_file_id=?)', id, id);
-    if (stampDocs.length) {
-      run('UPDATE stamp_docs SET deleted_at=?, deleted_by=?, updated_at=? WHERE deleted_at IS NULL AND (file_id=? OR result_file_id=?)',
-        new Date().toISOString(), ctx.user.id, new Date().toISOString(), id, id);
-    }
-    softDeleteFile(id, ctx.user.id);
+    const { row, stampdocs } = removeOne(ctx.user, Number(ctx.params.id));
     audit(ctx.user.id, 'file.delete', row.name, '移入回收站', ctx.req.socket.remoteAddress);
-    return { ok: true, recycled: true, stampdocs: stampDocs.length };
+    return { ok: true, recycled: true, stampdocs };
+  });
+
+  /* 批量删除：逐个走同一套校验，能删的删，不能删的带回原因 */
+  router.post('/api/files/batch-delete', (ctx) => {
+    const ids = pickIds(ctx.body && ctx.body.ids);
+    if (!ids.length) throw bad('没有选择文件');
+    const done = [];
+    const failed = [];
+    for (const id of ids) {
+      try {
+        const { row, stampdocs } = removeOne(ctx.user, id);
+        audit(ctx.user.id, 'file.delete', row.name, '批量移入回收站', ctx.req.socket.remoteAddress);
+        done.push({ id, name: row.name, stampdocs });
+      } catch (e) {
+        failed.push({ id, reason: e && e.message ? e.message : '删除失败' });
+      }
+    }
+    return { total: ids.length, done: done.length, failed };
   });
 }

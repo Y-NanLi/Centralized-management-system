@@ -11,6 +11,8 @@
   import Select from '$lib/components/ui/select.svelte';
   import Dialog from '$lib/components/ui/dialog.svelte';
   import Empty from '$lib/components/ui/empty.svelte';
+  import Check from '$lib/components/ui/check.svelte';
+  import BulkBar from '$lib/components/ui/bulkbar.svelte';
   import { tableCls, thCls, thRightCls, tdCls, tdRightCls, rowCls } from '$lib/components/ui/table.js';
 
   let { ctx, params, onReady }: { ctx: Ctx; params: URLSearchParams; onReady?: () => void } = $props();
@@ -52,6 +54,7 @@
       error = String(e?.message || e || '加载失败');
     } finally {
       loading = false;
+      sel = sel.filter((id) => list.some((p: any) => Number(p.id) === id));
       onReady?.();
     }
   }
@@ -132,6 +135,44 @@
   }
 
   const fieldCls = 'space-y-1.5';
+
+  /* ---------- 多选（游客不能删货品，就不给勾选） ---------- */
+  let sel = $state<number[]>([]);
+  const selSet = $derived(new Set(sel));
+  const selAll = $derived(list.length > 0 && list.every((p: any) => selSet.has(Number(p.id))));
+  const selSome = $derived(sel.length > 0 && !selAll);
+
+  function toggle(id: number) {
+    sel = sel.includes(id) ? sel.filter((x) => x !== id) : sel.concat(id);
+  }
+
+  function selectAll() {
+    sel = list.map((p: any) => Number(p.id));
+  }
+
+  function clearSel() {
+    sel = [];
+  }
+
+  async function bulkDel() {
+    if (!sel.length) return;
+    if (!(await ctx.confirmBox(`确定删除选中的 ${sel.length} 条货品？删除后不在货品库显示，历史单据里的明细不受影响。`, '批量删除'))) return;
+    try {
+      const r: any = await ctx.api('/products/batch-delete', { method: 'POST', body: { ids: sel } });
+      const failed = (r && r.failed) || [];
+      if (failed.length) {
+        const why = failed.slice(0, 2).map((x: any) => x.reason).join('；');
+        ctx.toast(`已删除 ${r.done} 条，${failed.length} 条没删成：${why}`, true);
+      } else {
+        ctx.toast(`已删除 ${r.done} 条货品`);
+      }
+      sel = [];
+      ctx.state.products = await ctx.api('/products');
+      await load();
+    } catch (e: any) {
+      ctx.toast(e.message, true);
+    }
+  }
 </script>
 
 <div class="ui-v2">
@@ -163,6 +204,14 @@
       {/if}
     </form>
 
+    {#if sel.length && !isGuest}
+      <div class="border-b border-border px-4 py-2.5">
+        <BulkBar count={sel.length} total={list.length} unit="条" onall={selectAll} onclear={clearSel}>
+          <Button variant="destructive" size="xs" onclick={bulkDel}>批量删除</Button>
+        </BulkBar>
+      </div>
+    {/if}
+
     {#if error}
       <div class="p-4"><Empty title="加载失败" desc={error} icon /></div>
     {:else if loading && !list.length}
@@ -174,6 +223,16 @@
         <table class={tableCls}>
           <thead>
             <tr>
+              {#if !isGuest}
+                <th class={cn(thCls, 'w-[42px] pr-0')}>
+                  <Check
+                    checked={selAll}
+                    indeterminate={selSome}
+                    label="全选货品"
+                    onchange={(v) => (v ? selectAll() : clearSel())}
+                  />
+                </th>
+              {/if}
               <th class={thCls}>品名</th>
               <th class={thCls}>规格型号</th>
               <th class={thCls}>单位</th>
@@ -187,7 +246,16 @@
           </thead>
           <tbody>
             {#each list as p (p.id)}
-              <tr class={rowCls}>
+              <tr class={cn(rowCls, selSet.has(Number(p.id)) && 'bg-primary/[.04]')}>
+                {#if !isGuest}
+                  <td class={cn(tdCls, 'w-[42px] pr-0')}>
+                    <Check
+                      checked={selSet.has(Number(p.id))}
+                      label={'选择 ' + p.name}
+                      onchange={() => toggle(Number(p.id))}
+                    />
+                  </td>
+                {/if}
                 <td class={cn(tdCls, 'font-medium text-foreground')}>{p.name}</td>
                 <td class={cn(tdCls, 'tabular-nums text-foreground/80')}>{p.spec || '—'}</td>
                 <td class={tdCls}>{p.unit || '—'}</td>

@@ -9,6 +9,8 @@
   import Input from '$lib/components/ui/input.svelte';
   import Select from '$lib/components/ui/select.svelte';
   import Empty from '$lib/components/ui/empty.svelte';
+  import Check from '$lib/components/ui/check.svelte';
+  import BulkBar from '$lib/components/ui/bulkbar.svelte';
   import { ICON } from '$icons';
 
   let { ctx, params, onReady }: { ctx: Ctx; params: URLSearchParams; onReady?: () => void } = $props();
@@ -71,6 +73,8 @@
       error = String(e?.message || e || '加载失败');
     } finally {
       loading = false;
+      /* 列表变了（切分类、搜索、删完刷新）后，把已经不在列表里的选中项去掉 */
+      sel = sel.filter((id) => list.some((f: any) => Number(f.id) === id));
       onReady?.();
     }
   }
@@ -154,6 +158,46 @@
   function mine(f: any) {
     return isAdmin || Number(f.owner_id) === Number(me?.id);
   }
+
+  /* ---------- 多选 ---------- */
+  let sel = $state<number[]>([]);
+  const selSet = $derived(new Set(sel));
+  /* 只有自己能删的文件才给勾选，避免选了半天一半删不掉 */
+  const deletable = $derived(list.filter((f) => mine(f)).map((f) => Number(f.id)));
+
+  function toggle(id: number) {
+    sel = sel.includes(id) ? sel.filter((x) => x !== id) : sel.concat(id);
+  }
+
+  function selectAll() {
+    sel = deletable.slice();
+  }
+
+  function clearSel() {
+    sel = [];
+  }
+
+  async function bulkDel() {
+    if (!sel.length) return;
+    if (!(await ctx.confirmBox(`把选中的 ${sel.length} 个文件移入回收站？30 天内可恢复。`, '批量删除'))) return;
+    busy = true;
+    try {
+      const r: any = await ctx.api('/files/batch-delete', { method: 'POST', body: { ids: sel } });
+      const failed = (r && r.failed) || [];
+      if (failed.length) {
+        const why = failed.slice(0, 2).map((x: any) => x.reason).join('；');
+        ctx.toast(`已移入回收站 ${r.done} 个，${failed.length} 个没删成：${why}`, true);
+      } else {
+        ctx.toast(`已把 ${r.done} 个文件移入回收站，30 天内可恢复`);
+      }
+      sel = [];
+      await load();
+    } catch (e: any) {
+      ctx.toast(e.message, true);
+    } finally {
+      busy = false;
+    }
+  }
 </script>
 
 <div class="ui-v2">
@@ -230,6 +274,13 @@
   </Card>
 
   <div class="mt-3.5">
+    {#if sel.length}
+      <div class="mb-3">
+        <BulkBar count={sel.length} total={deletable.length} unit="个" onall={selectAll} onclear={clearSel}>
+          <Button variant="destructive" size="xs" disabled={busy} onclick={bulkDel}>批量删除</Button>
+        </BulkBar>
+      </div>
+    {/if}
     {#if error}
       <Card><Empty title="加载失败" desc={error} icon /></Card>
     {:else if loading && !list.length}
@@ -239,7 +290,18 @@
     {:else if view === 'list'}
       <div class="overflow-hidden rounded-xl border border-border bg-card">
         {#each list as f, i (f.id)}
-          <div class={cn('flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-muted/40', i ? 'border-t border-border' : '')}>
+          <div class={cn(
+            'flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2.5 transition-colors hover:bg-muted/40',
+            i ? 'border-t border-border' : '',
+            selSet.has(Number(f.id)) && 'bg-primary/[.04]',
+          )}>
+            {#if mine(f)}
+              <Check
+                checked={selSet.has(Number(f.id))}
+                label={'选择 ' + f.name}
+                onchange={() => toggle(Number(f.id))}
+              />
+            {/if}
             <button
               type="button"
               class="grid size-9 shrink-0 place-items-center overflow-hidden rounded-md border border-border bg-[repeating-conic-gradient(#f2f4f7_0_25%,#fafbfc_0_50%)] bg-[length:10px_10px]"
@@ -260,7 +322,7 @@
                 {#if showOwner}<span class="hidden sm:inline"> · {f.owner_name || f.owner_username || '—'}</span>{/if}
               </div>
             </div>
-            <div class="flex shrink-0 items-center gap-1">
+            <div class="flex shrink-0 items-center gap-1 max-sm:w-full max-sm:justify-end">
               <Button variant="outline" size="xs" onclick={() => ctx.previewFile(f)}>预览</Button>
               <Button variant="outline" size="xs" href={`/api/files/${f.id}/download?token=${encodeURIComponent(ctx.state.token || '')}`}>下载</Button>
               {#if isImg(f) && mine(f)}
@@ -278,7 +340,20 @@
     {:else}
       <div class="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3.5">
         {#each list as f (f.id)}
-          <div class="group flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(15,23,42,.04)] transition-shadow hover:shadow-[0_6px_18px_-8px_rgba(15,23,42,.22)]">
+          <div class={cn(
+            'group relative flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(15,23,42,.04)] transition-shadow hover:shadow-[0_6px_18px_-8px_rgba(15,23,42,.22)]',
+            selSet.has(Number(f.id)) && 'border-primary ring-2 ring-primary/25',
+          )}>
+            {#if mine(f)}
+              <div class="absolute left-2 top-2 z-10">
+                <Check
+                  checked={selSet.has(Number(f.id))}
+                  label={'选择 ' + f.name}
+                  class="shadow-[0_1px_3px_rgba(16,24,40,.2)]"
+                  onchange={() => toggle(Number(f.id))}
+                />
+              </div>
+            {/if}
             <div
               class="relative grid h-[132px] cursor-pointer place-items-center overflow-hidden border-b border-border bg-[repeating-conic-gradient(#f2f4f7_0_25%,#fafbfc_0_50%)] bg-[length:14px_14px]"
               role="button"

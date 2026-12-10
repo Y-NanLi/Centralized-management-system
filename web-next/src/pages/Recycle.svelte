@@ -11,6 +11,8 @@
   import Dialog from '$lib/components/ui/dialog.svelte';
   import Empty from '$lib/components/ui/empty.svelte';
   import Segmented from '$lib/components/ui/segmented.svelte';
+  import Check from '$lib/components/ui/check.svelte';
+  import BulkBar from '$lib/components/ui/bulkbar.svelte';
   import { tableCls, thCls, thRightCls, tdCls, tdRightCls, rowCls } from '$lib/components/ui/table.js';
 
   let { ctx, params, onReady }: { ctx: Ctx; params: URLSearchParams; onReady?: () => void } = $props();
@@ -53,6 +55,14 @@
       error = String(e?.message || e || '加载失败');
     } finally {
       loading = false;
+      /* 重新拉取后把已经不存在的选中项丢掉（比如刚恢复/删掉的那几条） */
+      if (data) {
+        const keep = (ids: number[], rows: any[]) => ids.filter((id) => (rows || []).some((r: any) => Number(r.id) === id));
+        selDocs = keep(selDocs, data.documents);
+        selFiles = keep(selFiles, data.files);
+        selVDocs = keep(selVDocs, data.vault_documents || []);
+        selVFiles = keep(selVFiles, data.vault_files || []);
+      }
       onReady?.();
     }
   }
@@ -60,6 +70,75 @@
   $effect(() => {
     load();
   });
+
+  /* ---------- 多选：单据 / 文件 / 保管区单据 / 保管区文件 各选各地 ---------- */
+  let selDocs = $state<number[]>([]);
+  let selFiles = $state<number[]>([]);
+  let selVDocs = $state<number[]>([]);
+  let selVFiles = $state<number[]>([]);
+  const setDocs = $derived(new Set(selDocs));
+  const setFiles = $derived(new Set(selFiles));
+  const setVDocs = $derived(new Set(selVDocs));
+  const setVFiles = $derived(new Set(selVFiles));
+
+  const allDocs = $derived(!!data && data.documents.length > 0 && data.documents.every((d: any) => setDocs.has(Number(d.id))));
+  const allFiles = $derived(!!data && data.files.length > 0 && data.files.every((f: any) => setFiles.has(Number(f.id))));
+  const allVDocs = $derived(!!data && (data.vault_documents || []).length > 0 && data.vault_documents.every((d: any) => setVDocs.has(Number(d.id))));
+  const allVFiles = $derived(!!data && (data.vault_files || []).length > 0 && data.vault_files.every((f: any) => setVFiles.has(Number(f.id))));
+
+  const askBulkDoc = $derived(isAdmin
+    ? `确定把选中的 ${selDocs.length} 张单据移出回收站？会转入管理员保管区，${data?.vault_days ?? 30} 天后彻底删除。`
+    : `确定永久删除选中的 ${selDocs.length} 张单据？删除后不可恢复，建议先逐条「查看」核对。`);
+  const askBulkFile = $derived(isAdmin
+    ? `确定把选中的 ${selFiles.length} 个文件移出回收站？会转入管理员保管区，${data?.vault_days ?? 30} 天后彻底删除。`
+    : `确定永久删除选中的 ${selFiles.length} 个文件？删除后不可恢复。`);
+
+  function toggleIn(which: 'doc' | 'file' | 'vdoc' | 'vfile', id: number) {
+    const cur = which === 'doc' ? selDocs : which === 'file' ? selFiles : which === 'vdoc' ? selVDocs : selVFiles;
+    const next = cur.includes(id) ? cur.filter((x) => x !== id) : cur.concat(id);
+    if (which === 'doc') selDocs = next;
+    else if (which === 'file') selFiles = next;
+    else if (which === 'vdoc') selVDocs = next;
+    else selVFiles = next;
+  }
+
+  function setSel(which: 'doc' | 'file' | 'vdoc' | 'vfile', ids: number[]) {
+    if (which === 'doc') selDocs = ids;
+    else if (which === 'file') selFiles = ids;
+    else if (which === 'vdoc') selVDocs = ids;
+    else selVFiles = ids;
+  }
+
+  function clearSel() {
+    selDocs = [];
+    selFiles = [];
+    selVDocs = [];
+    selVFiles = [];
+  }
+
+  function idsOf(rows: any[] | undefined) {
+    return (rows || []).map((r: any) => Number(r.id));
+  }
+
+  /* 批量操作：逐个执行，失败原因带回来；成功后清空选择并重新加载 */
+  async function bulkAct(path: string, ids: number[], doneText: (r: any) => string, ask?: string) {
+    if (!ids.length) return;
+    if (ask && !(await ctx.confirmBox(ask, purgeLabel))) return;
+    try {
+      const r: any = await ctx.api(path, { method: 'POST', body: { ids } });
+      const failed = (r && r.failed) || [];
+      if (failed.length) {
+        const why = failed.slice(0, 2).map((x: any) => x.reason).join('；');
+        ctx.toast(`成功 ${r.done} 个，${failed.length} 个没处理成：${why}`, true);
+      } else {
+        ctx.toast(doneText(r));
+      }
+      clearSel();
+      await load();
+    } catch (e: any) {
+      ctx.toast(e.message, true);
+    }
+  }
 
   function tabHref(k: string) {
     const p = new URLSearchParams();
@@ -170,10 +249,26 @@
         {#if !data.vault_documents.length}
           <div class="px-4 pb-3"><Empty title="保管区里没有单据" /></div>
         {:else}
+          {#if selVDocs.length}
+            <div class="border-b border-border px-4 py-2.5">
+              <BulkBar count={selVDocs.length} total={data.vault_documents.length} unit="张"
+                onall={() => setSel('vdoc', idsOf(data.vault_documents))} onclear={() => setSel('vdoc', [])}>
+                <Button variant="outline" size="xs"
+                  onclick={() => bulkAct('/recycle/vault/documents/batch-restore', selVDocs, (r) => `已恢复 ${r.done} 张单据回正常列表`)}>批量恢复</Button>
+                <button type="button"
+                  class="inline-flex h-7 items-center rounded-[6px] border border-destructive/35 bg-card px-2 text-[12px] font-medium text-destructive transition-colors hover:bg-destructive/10"
+                  onclick={() => bulkAct('/recycle/vault/documents/batch-destroy', selVDocs, (r) => `已彻底删除 ${r.done} 张单据`, `跳过剩余保管期，立刻彻底删除选中的 ${selVDocs.length} 张单据和它们的附件？删除后无法恢复。`)}>彻底删除</button>
+              </BulkBar>
+            </div>
+          {/if}
           <div class="overflow-x-auto">
             <table class={tableCls}>
               <thead>
                 <tr>
+                  <th class={cn(thCls, 'w-[42px] pr-0')}>
+                    <Check checked={allVDocs} indeterminate={selVDocs.length > 0 && !allVDocs} label="全选保管区单据"
+                      onchange={(v) => setSel('vdoc', v ? idsOf(data.vault_documents) : [])} />
+                  </th>
                   <th class={thCls}>类型</th><th class={thCls}>编号</th><th class={thCls}>客户 / 标题</th>
                   <th class={thCls}>制单人</th><th class={thCls}>删除时间</th>
                   <th class={thCls}>保管</th><th class={thRightCls}>操作</th>
@@ -181,7 +276,11 @@
               </thead>
               <tbody>
                 {#each data.vault_documents as d (d.id)}
-                  <tr class={rowCls}>
+                  <tr class={cn(rowCls, setVDocs.has(Number(d.id)) && 'bg-primary/[.04]')}>
+                    <td class={cn(tdCls, 'w-[42px] pr-0')}>
+                      <Check checked={setVDocs.has(Number(d.id))} label={'选择 ' + d.doc_no}
+                        onchange={() => toggleIn('vdoc', Number(d.id))} />
+                    </td>
                     <td class={tdCls}>
                       <span class={cn('inline-flex rounded-[5px] px-1.5 py-0.5 text-[11px] font-medium', typeTone[d.type] || 'bg-muted text-muted-foreground')}>{ctx.typeLabel(d.type)}</span>
                     </td>
@@ -211,10 +310,26 @@
         {#if !data.vault_files.length}
           <div class="px-4 pb-3"><Empty title="保管区里没有文件" /></div>
         {:else}
+          {#if selVFiles.length}
+            <div class="border-b border-border px-4 py-2.5">
+              <BulkBar count={selVFiles.length} total={data.vault_files.length} unit="个"
+                onall={() => setSel('vfile', idsOf(data.vault_files))} onclear={() => setSel('vfile', [])}>
+                <Button variant="outline" size="xs"
+                  onclick={() => bulkAct('/recycle/vault/files/batch-restore', selVFiles, (r) => `已恢复 ${r.done} 个文件回文件库`)}>批量恢复</Button>
+                <button type="button"
+                  class="inline-flex h-7 items-center rounded-[6px] border border-destructive/35 bg-card px-2 text-[12px] font-medium text-destructive transition-colors hover:bg-destructive/10"
+                  onclick={() => bulkAct('/recycle/vault/files/batch-destroy', selVFiles, (r) => `已彻底删除 ${r.done} 个文件`, `跳过剩余保管期，立刻彻底删除选中的 ${selVFiles.length} 个文件和磁盘实体？删除后无法恢复。`)}>彻底删除</button>
+              </BulkBar>
+            </div>
+          {/if}
           <div class="overflow-x-auto">
             <table class={tableCls}>
               <thead>
                 <tr>
+                  <th class={cn(thCls, 'w-[42px] pr-0')}>
+                    <Check checked={allVFiles} indeterminate={selVFiles.length > 0 && !allVFiles} label="全选保管区文件"
+                      onchange={(v) => setSel('vfile', v ? idsOf(data.vault_files) : [])} />
+                  </th>
                   <th class={thCls}>文件名</th><th class={thCls}>大小</th><th class={thCls}>类别</th>
                   <th class={thCls}>归属人</th><th class={thCls}>删除时间</th>
                   <th class={thCls}>保管</th><th class={thRightCls}>操作</th>
@@ -222,7 +337,11 @@
               </thead>
               <tbody>
                 {#each data.vault_files as f (f.id)}
-                  <tr class={rowCls}>
+                  <tr class={cn(rowCls, setVFiles.has(Number(f.id)) && 'bg-primary/[.04]')}>
+                    <td class={cn(tdCls, 'w-[42px] pr-0')}>
+                      <Check checked={setVFiles.has(Number(f.id))} label={'选择 ' + f.name}
+                        onchange={() => toggleIn('vfile', Number(f.id))} />
+                    </td>
                     <td class={cn(tdCls, 'font-medium text-foreground')}>{f.name}</td>
                     <td class={cn(tdCls, 'whitespace-nowrap text-[12px] tabular-nums text-muted-foreground')}>{kb(f.size)}</td>
                     <td class={cn(tdCls, 'text-[12px] text-muted-foreground')}>{f.category || 'other'}</td>
@@ -245,10 +364,26 @@
         {#if !data.documents.length}
           <div class="p-4"><Empty title="回收站里没有单据" desc="删除的单据会先在这里保留一段时间，可随时恢复" icon /></div>
         {:else}
+          {#if selDocs.length}
+            <div class="border-b border-border px-4 py-2.5">
+              <BulkBar count={selDocs.length} total={data.documents.length} unit="张"
+                onall={() => setSel('doc', idsOf(data.documents))} onclear={() => setSel('doc', [])}>
+                <Button variant="outline" size="xs"
+                  onclick={() => bulkAct('/recycle/documents/batch-restore', selDocs, (r) => `已恢复 ${r.done} 张单据`)}>批量恢复</Button>
+                <button type="button"
+                  class="inline-flex h-7 items-center rounded-[6px] border border-destructive/35 bg-card px-2 text-[12px] font-medium text-destructive transition-colors hover:bg-destructive/10"
+                  onclick={() => bulkAct('/recycle/documents/batch-purge', selDocs, (r) => `已${purgeLabel} ${r.done} 张单据`, askBulkDoc)}>{purgeLabel}</button>
+              </BulkBar>
+            </div>
+          {/if}
           <div class="overflow-x-auto">
             <table class={tableCls}>
               <thead>
                 <tr>
+                  <th class={cn(thCls, 'w-[42px] pr-0')}>
+                    <Check checked={allDocs} indeterminate={selDocs.length > 0 && !allDocs} label="全选单据"
+                      onchange={(v) => setSel('doc', v ? idsOf(data.documents) : [])} />
+                  </th>
                   <th class={thCls}>类型</th><th class={thCls}>编号</th><th class={thCls}>客户 / 标题</th>
                   <th class={thCls}>制单人</th><th class={thCls}>删除时间</th>
                   <th class={thCls}>保留</th><th class={thRightCls}>操作</th>
@@ -256,7 +391,11 @@
               </thead>
               <tbody>
                 {#each data.documents as d (d.id)}
-                  <tr class={rowCls}>
+                  <tr class={cn(rowCls, setDocs.has(Number(d.id)) && 'bg-primary/[.04]')}>
+                    <td class={cn(tdCls, 'w-[42px] pr-0')}>
+                      <Check checked={setDocs.has(Number(d.id))} label={'选择 ' + d.doc_no}
+                        onchange={() => toggleIn('doc', Number(d.id))} />
+                    </td>
                     <td class={tdCls}>
                       <span class={cn('inline-flex rounded-[5px] px-1.5 py-0.5 text-[11px] font-medium', typeTone[d.type] || 'bg-muted text-muted-foreground')}>{ctx.typeLabel(d.type)}</span>
                     </td>
@@ -282,10 +421,26 @@
         {#if !data.files.length}
           <div class="p-4"><Empty title="回收站里没有文件" icon /></div>
         {:else}
+          {#if selFiles.length}
+            <div class="border-b border-border px-4 py-2.5">
+              <BulkBar count={selFiles.length} total={data.files.length} unit="个"
+                onall={() => setSel('file', idsOf(data.files))} onclear={() => setSel('file', [])}>
+                <Button variant="outline" size="xs"
+                  onclick={() => bulkAct('/recycle/files/batch-restore', selFiles, (r) => `已恢复 ${r.done} 个文件`)}>批量恢复</Button>
+                <button type="button"
+                  class="inline-flex h-7 items-center rounded-[6px] border border-destructive/35 bg-card px-2 text-[12px] font-medium text-destructive transition-colors hover:bg-destructive/10"
+                  onclick={() => bulkAct('/recycle/files/batch-purge', selFiles, (r) => `已${purgeLabel} ${r.done} 个文件`, askBulkFile)}>{purgeLabel}</button>
+              </BulkBar>
+            </div>
+          {/if}
           <div class="overflow-x-auto">
             <table class={tableCls}>
               <thead>
                 <tr>
+                  <th class={cn(thCls, 'w-[42px] pr-0')}>
+                    <Check checked={allFiles} indeterminate={selFiles.length > 0 && !allFiles} label="全选文件"
+                      onchange={(v) => setSel('file', v ? idsOf(data.files) : [])} />
+                  </th>
                   <th class={thCls}>文件名</th><th class={thCls}>大小</th><th class={thCls}>类别</th>
                   <th class={thCls}>归属人</th><th class={thCls}>删除时间</th>
                   <th class={thCls}>保留</th><th class={thRightCls}>操作</th>
@@ -293,7 +448,11 @@
               </thead>
               <tbody>
                 {#each data.files as f (f.id)}
-                  <tr class={rowCls}>
+                  <tr class={cn(rowCls, setFiles.has(Number(f.id)) && 'bg-primary/[.04]')}>
+                    <td class={cn(tdCls, 'w-[42px] pr-0')}>
+                      <Check checked={setFiles.has(Number(f.id))} label={'选择 ' + f.name}
+                        onchange={() => toggleIn('file', Number(f.id))} />
+                    </td>
                     <td class={cn(tdCls, 'font-medium text-foreground')}>{f.name}</td>
                     <td class={cn(tdCls, 'whitespace-nowrap text-[12px] tabular-nums text-muted-foreground')}>{kb(f.size)}</td>
                     <td class={cn(tdCls, 'text-[12px] text-muted-foreground')}>{f.category || 'other'}</td>

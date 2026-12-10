@@ -1,5 +1,5 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { a6 as set_hydrating, a7 as create_comment, a8 as hydrating, r as reset, a9 as set_hydrate_node, aa as create_element, ab as create_trusted_html, d as push, H as prop, Q as attribute_effect, A as cn, t as template_effect, z as clsx, E as set_class, ac as bind_select_value, b as append, c as pop, S as rest_props, j as child, f as from_html, y as comment, l as first_child, W as snippet, Y as noop, w as next } from "./mount.js";
+import { a6 as set_hydrating, a7 as create_comment, a8 as hydrating, r as reset, a9 as set_hydrate_node, aa as create_element, ab as create_trusted_html, d as push, H as prop, T as attribute_effect, A as cn, t as template_effect, z as clsx, E as set_class, ac as bind_select_value, b as append, c as pop, V as rest_props, j as child, f as from_html, y as comment, l as first_child, P as snippet, Q as noop, w as next } from "./mount.js";
 let supported = null;
 function is_supported() {
   if (supported === null) {

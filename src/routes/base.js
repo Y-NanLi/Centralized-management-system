@@ -305,6 +305,34 @@ export function register(router) {
     return { ok: true };
   });
 
+  /* 批量删除货品：被单据引用不影响删除（货品库只是资料），逐条执行并带回失败原因 */
+  router.post('/api/products/batch-delete', (ctx) => {
+    if (ctx.user.role === 'guest') throw forbidden('游客不能删除货品，注册账号后再操作');
+    const arr = Array.isArray(ctx.body && ctx.body.ids) ? ctx.body.ids : [];
+    const ids = [];
+    for (const x of arr) {
+      const n = Number(x);
+      if (Number.isInteger(n) && n > 0 && !ids.includes(n)) ids.push(n);
+      if (ids.length >= 500) break;
+    }
+    if (!ids.length) throw bad('没有选择货品');
+    let done = 0;
+    const failed = [];
+    for (const id of ids) {
+      try {
+        const p = get('SELECT * FROM products WHERE id=?', id);
+        if (!p) throw notFound('货品不存在');
+        if (!canEditProduct(p, ctx.user)) throw forbidden('只能删除自己创建的货品');
+        run('DELETE FROM products WHERE id=?', id);
+        audit(ctx.user.id, 'product.delete', 'product', p.name, ctx.req.socket.remoteAddress);
+        done++;
+      } catch (e) {
+        failed.push({ id, reason: e && e.message ? e.message : '删除失败' });
+      }
+    }
+    return { total: ids.length, done, failed };
+  });
+
   /* ---------- 数据导出 ---------- */
   router.get('/api/export/backup', (ctx) => {
     const owner = requestedOwner(ctx.user, ctx.query);
