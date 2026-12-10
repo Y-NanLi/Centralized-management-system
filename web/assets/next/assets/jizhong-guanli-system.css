@@ -100,6 +100,20 @@
     letter-spacing: -.01em;
     font-weight: 600;
   }
+
+  .ui-v2 input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  .ui-v2 input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  .ui-v2 input[type="number"] {
+    appearance: textfield;
+  }
 }
 
 @layer components;
