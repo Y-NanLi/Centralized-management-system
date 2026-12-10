@@ -312,9 +312,16 @@ table.items td.num{background:#fbfcfe}
   #itemHead th:first-child{width:26px !important}
   table.items td input{padding:7px 5px;font-size:12.5px}
 
-  /* 预览挪到下面，不要抢走输入区高度 */
-  .previewPane{flex:none;min-width:0;height:auto;border-left:0;border-top:1px solid var(--line)}
+  /* 预览挪到下面，不要抢走输入区高度；报价 / 合同 980px 以下原本整个藏起来、
+     只能点「预览」进全屏，这里改成和送货单一样常驻页面底部（点预览仍可全屏） */
+  .previewPane{
+    display:flex;position:static;flex:none;min-width:0;width:100%;height:auto;
+    border-left:0;border-top:1px solid var(--line);
+  }
   .previewScroll{padding:10px 10px 18px}
+  /* 常驻模式下「返回编辑」没意义，全屏预览时才露出 */
+  .previewBar .pvBack{display:none !important}
+  body.pv-on .previewBar .pvBack{display:inline-flex !important}
 
   /* 版式面板：行内控件别把卡片撑破 */
   .prow{gap:6px 8px;padding:8px 0}
