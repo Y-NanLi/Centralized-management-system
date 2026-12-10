@@ -1,6 +1,6 @@
 <script lang="ts">
   /* 个人中心 · shadcn-svelte 版 */
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import type { Ctx } from '../lib/types';
   import { cn } from '$lib/utils.js';
   import PageHead from '$lib/components/ui/page-head.svelte';
@@ -17,7 +17,7 @@
 
   type Skin = { key: string; label: string; desc: string; dot: string };
 
-  let u = $state<any>({ ...(ctx.state.user || {}) });
+  let u = $state<any>(untrack(() => ({ ...(ctx.state.user || {}) })));
   let stats = $state<any>(null);
   let loading = $state(true);
   let busyAva = $state(false);

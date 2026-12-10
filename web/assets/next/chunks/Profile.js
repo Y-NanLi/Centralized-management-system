@@ -1,5 +1,5 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { H as prop, s as state, p as proxy, i as if_block, b as append, c as pop, d as push, f as from_html, j as child, m as sibling, g as get, r as reset, k as delegate, e as set, h as user_derived, C as Card, v as next, o as only_child, n as each, t as template_effect, q as set_text, G as set_attribute, B as Button, w as text, F as delegated, K as to_array, y as comment, l as first_child, z as clsx, A as cn, E as set_class, L as Label, I as Input, M as index, x as set_style } from "./mount.js";
+import { H as prop, s as state, p as proxy, u as untrack, i as if_block, b as append, c as pop, d as push, f as from_html, j as child, m as sibling, g as get, r as reset, k as delegate, e as set, h as user_derived, C as Card, v as next, o as only_child, n as each, t as template_effect, q as set_text, G as set_attribute, B as Button, w as text, F as delegated, K as to_array, y as comment, l as first_child, z as clsx, A as cn, E as set_class, L as Label, I as Input, M as index, x as set_style } from "./mount.js";
 import { o as onMount } from "./index-client.js";
 import { b as bind_this } from "./this.js";
 import { P as Page_head } from "./page-head.js";
@@ -35,7 +35,7 @@ var root_24 = from_html(`<div class="ui-v2"><!> <!> <!></div>`);
 function Profile($$anchor, $$props) {
   push($$props, true);
   let ctx = prop($$props, "ctx", 7);
-  let u = state(proxy({ ...ctx().state.user || {} }));
+  let u = state(proxy(untrack(() => ({ ...ctx().state.user || {} }))));
   let stats = state(null);
   let loading = state(true);
   let busyAva = state(false);

@@ -1,5 +1,5 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { u as untrack, s as state, p as proxy, g as get, a as user_effect, C as Card, b as append, c as pop, d as push, h as user_derived, l as first_child, i as if_block, B as Button, w as text, t as template_effect, I as Input, e as set, y as comment, n as each, J as event, j as child, m as sibling, f as from_html, v as next, q as set_text, o as only_child, r as reset, K as to_array, z as clsx, A as cn, E as set_class, F as delegated, N as set_selected, D as money, M as index, k as delegate } from "./mount.js";
+import { u as untrack, s as state, p as proxy, a as user_effect, C as Card, b as append, c as pop, d as push, l as first_child, i as if_block, g as get, B as Button, w as text, t as template_effect, I as Input, e as set, y as comment, n as each, J as event, j as child, h as user_derived, m as sibling, f as from_html, v as next, q as set_text, o as only_child, r as reset, K as to_array, z as clsx, A as cn, E as set_class, F as delegated, N as set_selected, D as money, M as index, k as delegate } from "./mount.js";
 import { P as Page_head } from "./page-head.js";
 import { S as Select } from "./select.js";
 import { B as Badge } from "./badge.js";
@@ -43,7 +43,7 @@ function Docs($$anchor, $$props) {
   let from = state(proxy(from0));
   let to = state(proxy(to0));
   let customerSel = state(proxy(customerId0));
-  let ownerSel = state(proxy(get(allMode) ? "all" : ownerQ0));
+  let ownerSel = state(proxy(ownerQ0 === "all" ? "all" : ownerQ0));
   let data = state(null);
   let error = state("");
   let loading = state(true);

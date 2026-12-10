@@ -41,7 +41,7 @@
   let from = $state(from0);
   let to = $state(to0);
   let customerSel = $state(customerId0);
-  let ownerSel = $state(allMode ? 'all' : ownerQ0);
+  let ownerSel = $state(ownerQ0 === 'all' ? 'all' : ownerQ0);
 
   let data = $state<any>(null);
   let error = $state('');

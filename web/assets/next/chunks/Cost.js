@@ -1,5 +1,5 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { g as get, s as state, p as proxy, C as Card, b as append, c as pop, d as push, h as user_derived, l as first_child, B as Button, w as text, m as sibling, I as Input, e as set, i as if_block, J as event, f as from_html, j as child, v as next, r as reset, n as each, o as only_child, t as template_effect, q as set_text, z as clsx, A as cn, E as set_class, F as delegated, G as set_attribute, k as delegate } from "./mount.js";
+import { u as untrack, g as get, s as state, p as proxy, C as Card, b as append, c as pop, d as push, h as user_derived, l as first_child, B as Button, w as text, m as sibling, I as Input, e as set, i as if_block, J as event, f as from_html, j as child, v as next, r as reset, n as each, o as only_child, t as template_effect, q as set_text, z as clsx, A as cn, E as set_class, F as delegated, G as set_attribute, k as delegate } from "./mount.js";
 import { o as onMount } from "./index-client.js";
 import { P as Page_head } from "./page-head.js";
 import { S as Select } from "./select.js";
@@ -18,8 +18,8 @@ var root_9 = from_html(`<div class="ui-v2"><!> <!></div>`);
 function Cost($$anchor, $$props) {
   push($$props, true);
   const isAdmin = user_derived(() => $$props.ctx.state.user?.role === "admin");
-  const kw0 = $$props.params.get("q") || "";
-  const owner0 = get(isAdmin) ? $$props.params.get("owner") || "" : "";
+  const kw0 = untrack(() => $$props.params.get("q") || "");
+  const owner0 = untrack(() => get(isAdmin) ? $$props.params.get("owner") || "" : "");
   let kw = state(proxy(kw0));
   let owner = state(proxy(owner0));
   let list = state(proxy([]));

@@ -1,6 +1,6 @@
 ﻿<script lang="ts">
   /* 配置成本表 · 编辑 · Svelte 5（联想下拉重写为组件内浮层，参考价逻辑保留） */
-  import { onMount, onDestroy, tick } from 'svelte';
+  import { onMount, onDestroy, tick, untrack } from 'svelte';
   import type { Ctx } from '../lib/types';
   import PageHead from '$lib/components/ui/page-head.svelte';
   import Card from '$lib/components/ui/card.svelte';
@@ -14,7 +14,7 @@
 
   let { ctx, params, onReady }: { ctx: Ctx; params: URLSearchParams; onReady?: () => void } = $props();
 
-  const id0 = Number(params.get('id')) || 0;
+  const id0 = untrack(() => Number(params.get('id')) || 0);
 
   const PARTS = ['机箱', '主板', 'CPU', '内存', '固态硬盘', '机械硬盘', '显卡', '电源', '其他'];
 

@@ -26,24 +26,67 @@ const COMPRESSIBLE = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '
    带上 ETag 之后没变就是 304，比每次都重下几百 KB 划算得多 */
 const REVALIDATE = new Set(['.html', '.js', '.mjs', '.css']);
 
-/* 压缩结果按「路径 + 大小 + 修改时间」缓存，同一个文件反复请求不用重算 */
+/* 压缩结果按「路径 + 大小 + 修改时间」缓存，同一个文件反复请求不用重算。
+   用异步 gzip：以前 gzipSync 压缩 pdf.worker（1.2MB）这种大文件会把事件循环堵几十毫秒，
+   期间所有请求一起排队 */
 const gzipCache = new Map();
+const gzipPending = new Map();
 const GZIP_CACHE_MAX = 240;
 
 function etagOf(stat) {
   return `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
 }
 
-function gzipFor(key, file) {
-  const hit = gzipCache.get(key);
-  if (hit) return hit;
-  const buf = zlib.gzipSync(fs.readFileSync(file), { level: 6 });
-  if (gzipCache.size >= GZIP_CACHE_MAX) gzipCache.clear();
-  gzipCache.set(key, buf);
-  return buf;
+function gzipKey(file, stat) {
+  return `${file}|${stat.size}|${Math.floor(stat.mtimeMs)}`;
 }
 
-export function serveStatic(req, res, url) {
+function gzipFor(key, file) {
+  const hit = gzipCache.get(key);
+  if (hit) return Promise.resolve(hit);
+  const inflight = gzipPending.get(key);
+  if (inflight) return inflight;
+  const job = new Promise((resolve, reject) => {
+    zlib.gzip(fs.readFileSync(file), { level: 6 }, (err, buf) => {
+      gzipPending.delete(key);
+      if (err) { reject(err); return; }
+      if (gzipCache.size >= GZIP_CACHE_MAX) gzipCache.clear();
+      gzipCache.set(key, buf);
+      resolve(buf);
+    });
+  });
+  gzipPending.set(key, job);
+  return job;
+}
+
+/* 启动后台预热：把大一点的文本资源先压好，第一个访问的人不用等压缩 */
+export async function warmStaticCache() {
+  const targets = [];
+  const walk = (dir) => {
+    let ents = [];
+    try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of ents) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) { walk(p); continue; }
+      const ext = path.extname(e.name).toLowerCase();
+      if (!COMPRESSIBLE.has(ext)) continue;
+      try {
+        const st = fs.statSync(p);
+        if (st.size >= 64 * 1024) targets.push({ p, st });
+      } catch { /* 文件刚好被删 */ }
+    }
+  };
+  walk(WEB_DIR);
+  targets.sort((a, b) => b.st.size - a.st.size);
+  let n = 0;
+  for (const t of targets.slice(0, GZIP_CACHE_MAX)) {
+    if (gzipCache.size >= GZIP_CACHE_MAX) break;
+    try { await gzipFor(gzipKey(t.p, t.st), t.p); n++; } catch { /* 单个失败不影响 */ }
+  }
+  return n;
+}
+
+export async function serveStatic(req, res, url) {
   let rel;
   try {
     rel = decodeURIComponent(url.pathname);
@@ -94,12 +137,15 @@ export function serveStatic(req, res, url) {
   const useGzip = acceptsGzip && COMPRESSIBLE.has(ext) && stat.size > 1024;
   let body = null;
   if (useGzip) {
-    body = gzipFor(`${file}|${stat.size}|${Math.floor(stat.mtimeMs)}`, file);
-    headers['Content-Encoding'] = 'gzip';
-    headers['Content-Length'] = body.length;
-  } else {
-    headers['Content-Length'] = stat.size;
+    try {
+      body = await gzipFor(gzipKey(file, stat), file);
+      headers['Content-Encoding'] = 'gzip';
+    } catch {
+      /* 压缩失败就按原文件发，别让一个文件把请求打成 500 */
+      body = null;
+    }
   }
+  headers['Content-Length'] = body ? body.length : stat.size;
   res.writeHead(200, headers);
   /* HEAD 只要头（浏览器和监控探活会用到），别把正文塞进去 */
   if (req.method === 'HEAD') {

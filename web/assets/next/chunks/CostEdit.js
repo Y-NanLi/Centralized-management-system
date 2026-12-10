@@ -1,5 +1,5 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { H as prop, s as state, p as proxy, i as if_block, b as append, c as pop, d as push, l as first_child, B as Button, w as text, t as template_effect, g as get, m as sibling, f as from_html, e as set, h as user_derived, j as child, v as next, q as set_text, r as reset, k as delegate, C as Card, L as Label, I as Input, o as only_child, G as set_attribute, n as each, S as remove_input_defaults, z as clsx, A as cn, V as set_value, E as set_class, F as delegated, J as event, M as index, x as set_style, y as comment, W as tick } from "./mount.js";
+import { H as prop, u as untrack, s as state, p as proxy, i as if_block, b as append, c as pop, d as push, l as first_child, B as Button, w as text, t as template_effect, g as get, m as sibling, f as from_html, e as set, h as user_derived, j as child, v as next, q as set_text, r as reset, k as delegate, C as Card, L as Label, I as Input, o as only_child, G as set_attribute, n as each, S as remove_input_defaults, z as clsx, A as cn, V as set_value, E as set_class, F as delegated, J as event, M as index, x as set_style, y as comment, W as tick } from "./mount.js";
 import { o as onMount, a as onDestroy } from "./index-client.js";
 import { b as bind_this } from "./this.js";
 import { P as Page_head } from "./page-head.js";
@@ -31,7 +31,7 @@ var root_21 = from_html(`<div class="ui-v2"><!> <!> <!> <!> <!></div>`);
 function CostEdit($$anchor, $$props) {
   push($$props, true);
   let ctx = prop($$props, "ctx", 7);
-  const id0 = Number($$props.params.get("id")) || 0;
+  const id0 = untrack(() => Number($$props.params.get("id")) || 0);
   const PARTS = ["机箱", "主板", "CPU", "内存", "固态硬盘", "机械硬盘", "显卡", "电源", "其他"];
   const num = (v) => {
     const n = parseFloat(v);

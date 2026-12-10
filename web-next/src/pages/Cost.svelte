@@ -1,6 +1,6 @@
 <script lang="ts">
   /* 配置成本表 · 列表 · shadcn-svelte 版 */
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import type { Ctx } from '../lib/types';
   import { cn } from '$lib/utils.js';
   import PageHead from '$lib/components/ui/page-head.svelte';
@@ -14,8 +14,8 @@
   let { ctx, params, onReady }: { ctx: Ctx; params: URLSearchParams; onReady?: () => void } = $props();
 
   const isAdmin = $derived(ctx.state.user?.role === 'admin');
-  const kw0 = params.get('q') || '';
-  const owner0 = isAdmin ? params.get('owner') || '' : '';
+  const kw0 = untrack(() => params.get('q') || '');
+  const owner0 = untrack(() => (isAdmin ? params.get('owner') || '' : ''));
 
   let kw = $state(kw0);
   let owner = $state(owner0);

@@ -13,12 +13,18 @@ export function register(router) {
     const p = owner ? [owner] : [];
     const thisMonth = monthKey();
     const [mStart, mEnd] = monthBounds(thisMonth);
-    const counts = Object.fromEntries(['quote', 'contract', 'delivery'].map((t) => [t,
-      get(`SELECT COUNT(*) AS c FROM documents d WHERE d.type=? AND d.doc_date>=? AND d.doc_date<?${own}`, t, mStart, mEnd, ...p).c]));
-    const amount = {};
-    for (const t of ['quote', 'contract', 'delivery']) {
-      amount[t] = get(`SELECT COALESCE(SUM(d.amount),0) AS s FROM documents d WHERE d.type=? AND d.status NOT IN ('canceled','closed')${own}`, t, ...p).s;
-    }
+    /* 本月三类单据的张数一次查完（以前是三条 COUNT，每条都要扫一遍） */
+    const monthRows = all(`SELECT d.type AS t, COUNT(*) AS c FROM documents d
+      WHERE d.doc_date>=? AND d.doc_date<?${own} GROUP BY d.type`, mStart, mEnd, ...p);
+    const counts = { quote: 0, contract: 0, delivery: 0 };
+    for (const r of monthRows) counts[r.t] = r.c;
+    /* 累计金额按类型一次算完（同一套条件，用 CASE 分桶） */
+    const amountRow = get(`SELECT
+        COALESCE(SUM(CASE WHEN d.type='quote' THEN d.amount END),0) AS quote,
+        COALESCE(SUM(CASE WHEN d.type='contract' THEN d.amount END),0) AS contract,
+        COALESCE(SUM(CASE WHEN d.type='delivery' THEN d.amount END),0) AS delivery
+      FROM documents d WHERE d.status NOT IN ('canceled','closed')${own}`, ...p);
+    const amount = { quote: amountRow.quote, contract: amountRow.contract, delivery: amountRow.delivery };
 
     const status = all(`SELECT d.type,d.status,COUNT(*) AS c FROM documents d WHERE 1=1${own} GROUP BY d.type,d.status`, ...p);
 
@@ -28,18 +34,26 @@ export function register(router) {
       WHERE 1=1${own}
       ORDER BY d.id DESC LIMIT 10`, ...p);
 
-    const trend = [];
+    /* 近 6 个月：一次 GROUP BY 拿到每月张数与合同金额（以前是循环里 12 条查询） */
     const now = new Date();
+    const months = [];
     for (let i = 5; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const key = monthKey(d);
-      const [start, end] = monthBounds(key);
-      trend.push({
-        month: key,
-        contract_amount: get(`SELECT COALESCE(SUM(d.amount),0) AS s FROM documents d WHERE d.type='contract' AND d.doc_date>=? AND d.doc_date<? AND d.status<>'canceled'${own}`, start, end, ...p).s,
-        doc_count: get(`SELECT COUNT(*) AS c FROM documents d WHERE d.doc_date>=? AND d.doc_date<?${own}`, start, end, ...p).c,
-      });
+      months.push(monthKey(d));
     }
+    const [tStart] = monthBounds(months[0]);
+    const [, tEnd] = monthBounds(months[months.length - 1]);
+    const trendRows = all(`SELECT substr(d.doc_date,1,7) AS m,
+        COUNT(*) AS doc_count,
+        COALESCE(SUM(CASE WHEN d.type='contract' AND d.status<>'canceled' THEN d.amount ELSE 0 END),0) AS contract_amount
+      FROM documents d WHERE d.doc_date>=? AND d.doc_date<?${own}
+      GROUP BY m`, tStart, tEnd, ...p);
+    const trendMap = Object.fromEntries(trendRows.map((r) => [r.m, r]));
+    const trend = months.map((key) => ({
+      month: key,
+      contract_amount: trendMap[key] ? trendMap[key].contract_amount : 0,
+      doc_count: trendMap[key] ? trendMap[key].doc_count : 0,
+    }));
 
     // 今天（按东八区算），用于给待跟进单据算「已放多少天」
     const todayKey = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);

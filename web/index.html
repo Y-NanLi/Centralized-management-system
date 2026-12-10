@@ -5,9 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CRM系统 · 报价 / 合同 / 送货单</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicon-crm.svg">
-<link rel="stylesheet" href="/assets/app.css">
-<link rel="stylesheet" href="/assets/design-v2.css">
-<link rel="stylesheet" href="/assets/design-v3.css">
+<!-- 三张老样式表由构建脚本按顺序拼成一份（app.css + design-v2.css + design-v3.css），少两个阻塞请求 -->
+<link rel="stylesheet" href="/assets/app.bundle.css">
 <!-- shadcn-svelte / Tailwind v4：只在新界面（.ui-v2 作用域）里生效，老页面不受影响 -->
 <link rel="stylesheet" href="/assets/next/assets/jizhong-guanli-system.css">
 <!-- 外壳和登录页都在试点包里：预先拉取入口，和上面的样式、app.js 同时下载，首屏不用排队 -->

@@ -2,7 +2,7 @@ import http from 'node:http';
 import { PORT, HOST } from './src/config.js';
 import { db } from './src/db.js';
 import { handleApi } from './src/api.js';
-import { serveStatic } from './src/static.js';
+import { serveStatic, warmStaticCache } from './src/static.js';
 import { purgeRecycleBin } from './src/recycle.js';
 import { startBackupScheduler } from './src/backup.js';
 
@@ -20,7 +20,7 @@ async function handle(req, res) {
     res.writeHead(405).end('Method Not Allowed');
     return;
   }
-  serveStatic(req, res, url);
+  await serveStatic(req, res, url);
 }
 
 /* 单个请求出错只影响这一个请求：以前静态资源那条路没有兜底，
@@ -58,6 +58,10 @@ server.listen(PORT, HOST, () => {
     }
   } catch { /* 表还没建就先给首次部署提示 */ }
   console.log(`\n  ${name} 已启动：http://localhost:${PORT}\n  ${line}\n`);
+  /* 后台把静态资源的 gzip 先算好：第一个打开页面的人不用等 pdf.worker 这种大文件现压 */
+  warmStaticCache()
+    .then((n) => { if (n) console.log(`静态资源已预热 ${n} 个（gzip 缓存）`); })
+    .catch((e) => console.error('静态资源预热失败', e));
 });
 
 try {

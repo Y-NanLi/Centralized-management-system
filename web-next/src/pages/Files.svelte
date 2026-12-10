@@ -19,7 +19,7 @@
   const cat = untrack(() => params.get('cat') || '');
   const kw0 = untrack(() => params.get('q') || '');
   const owner = untrack(() => (ctx.state.user?.role === 'admin' ? params.get('owner') || '' : ''));
-  const showOwner = isAdmin && !owner;
+  const showOwner = $derived(isAdmin && !owner);
 
   const CATS: [string, string][] = [
     ['', '全部'], ['attachment', '单据附件'], ['contract', '合同扫描件'], ['stamped', '已盖章文件'],
