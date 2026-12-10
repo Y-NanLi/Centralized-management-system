@@ -323,6 +323,32 @@ interface Window {
   let baselineState = null;
   let draftTimer = 0;
 
+  /* 取这张单当前公司下一个可用编号（后端按「同一公司同一天」的流水算） */
+  async function freshNo(companyId) {
+    try {
+      const token = localStorage.getItem('token');
+      const r = await fetch('/api/number/next?type=' + TYPE + '&company_id=' + (Number(companyId) || 0), {
+        credentials: 'same-origin',
+        headers: token ? { Authorization: 'Bearer ' + token } : {},
+      });
+      const j = await r.json().catch(() => ({}));
+      return (j && j.ok && j.data && j.data.doc_no) || '';
+    } catch { return ''; }
+  }
+  /* 把新编号写回生成器的单号输入框，让页面显示与实际保存的一致 */
+  function applyNo(no) {
+    try {
+      const el = document.querySelector('[data-k="no"]') || document.querySelector('#f_no');
+      if (el) {
+        (el as any).value = no;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    } catch { /* 改不动也不影响已经存进去的单据 */ }
+    meta.no = no;
+    try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch { /* ignore */ }
+  }
+
   /* 草稿自动暂存：状态和刚打开时不同才通知父页面，避免初始加载就生成“假草稿”；
      用户在单据顶栏把「自动保存」关掉时，这条链路完全不动 */
   function queueDraft(state) {
@@ -380,13 +406,33 @@ interface Window {
     };
 
     const url = meta.docId ? '/api/documents/' + meta.docId : '/api/documents';
-    const res = await fetch(url, {
-      method: meta.docId ? 'PUT' : 'POST',
-      headers: authHeaders(),
-      credentials: 'same-origin',
-      body: JSON.stringify(body),
-    });
-    const j = await res.json().catch(() => ({}));
+    const send = async (b: any) => {
+      const res = await fetch(url, {
+        method: meta.docId ? 'PUT' : 'POST',
+        headers: authHeaders(),
+        credentials: 'same-origin',
+        body: JSON.stringify(b),
+      });
+      const j = await res.json().catch(() => ({}));
+      return { res, j };
+    };
+    let { res, j } = await send(body);
+    /* 新建时编号已被占用（多开标签页、页面开着时单号是旧的没刷新）：换下一个可用编号再存一次，
+       不让用户白填一单；手填的不规则编号不动，照实报错 */
+    if (!res.ok && !meta.docId && /^[A-Z]{2,6}-\d{11}$/.test(docNo)
+      && String((j && j.error) || '').includes('单据编号已存在')) {
+      const fresh = await freshNo(companyId);
+      if (fresh && fresh !== docNo) {
+        const retry = { ...body, doc_no: fresh };
+        const r2 = await send(retry);
+        if (r2.res.ok && r2.j && r2.j.ok) {
+          res = r2.res;
+          j = r2.j;
+          applyNo(fresh);
+          say('原编号 ' + docNo + ' 已被占用，已改用 ' + fresh);
+        }
+      }
+    }
     if (!res.ok || !j.ok) throw new Error((j && j.error) || ('请求失败 ' + res.status));
 
     const doc = j.data || {};
