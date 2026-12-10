@@ -3,6 +3,7 @@
 node_modules/
 runtime/
 /dist/
+datalogs/
 *.log
 .DS_Store
 .update-staging/
