@@ -1,0 +1,249 @@
+/* ============================================================================
+   单据编辑器统一界面皮肤（报价 / 合同 / 送货单共用）
+   由三个模板在各自 <style> 之后 <link> 引入，只覆盖「界面外壳」，
+   不碰纸面正文（.doc / .page / #printRoot），打印样式不受影响。
+   ============================================================================ */
+
+:root{
+  --bg:#eef1f5;
+  --card:#fff;
+  --line:#e3e9f1;
+  --text:#1f2937;
+  --muted:#64748b;
+  --accent:#1f6feb;
+  --accent-d:#1558c0;
+  --head:#22303f;
+  --ui-radius:12px;
+  --ui-radius-sm:8px;
+  --ui-shadow:0 1px 2px rgba(16,24,40,.04), 0 1px 3px rgba(16,24,40,.06);
+  --ui-shadow-lg:0 24px 60px -12px rgba(15,23,42,.35);
+  --ui-ring:0 0 0 3px rgba(31,111,235,.14);
+}
+
+::selection{background:rgba(31,111,235,.18)}
+
+/* 细滚动条：长列表和预览区更干净 */
+*{scrollbar-width:thin;scrollbar-color:#c6d0dc transparent}
+*::-webkit-scrollbar{width:10px;height:10px}
+*::-webkit-scrollbar-track{background:transparent}
+*::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:8px;border:3px solid transparent;background-clip:padding-box}
+*::-webkit-scrollbar-thumb:hover{background:#a8b5c6;background-clip:padding-box}
+
+/* ---------- 顶栏 ---------- */
+.topbar{
+  height:56px;padding:0 16px;gap:12px;
+  background:linear-gradient(180deg,#26333f 0%,#1c2836 100%);
+  box-shadow:0 1px 0 rgba(255,255,255,.04) inset, 0 1px 10px rgba(15,23,42,.18);
+  position:relative;z-index:3;
+}
+.topbar::after{
+  content:"";position:absolute;left:0;right:0;bottom:0;height:1px;
+  background:linear-gradient(90deg,rgba(0,0,0,0),rgba(91,155,255,.45),rgba(0,0,0,0));
+}
+.topbar .brand{display:inline-flex;align-items:center;font-size:15.5px;letter-spacing:.3px}
+.topbar .brand::before{
+  content:"";width:4px;height:18px;border-radius:2px;margin-right:9px;
+  background:linear-gradient(180deg,#67a6ff,#1f6feb);
+  box-shadow:0 0 10px rgba(31,111,235,.55);
+}
+.topbar .brand i{color:#8fa3b8;font-weight:600;letter-spacing:.4px}
+.topbar .tag{
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);
+  color:#cfdbe8;border-radius:999px;padding:3px 11px;font-size:11.5px;
+  font-variant-numeric:tabular-nums;
+}
+.topbar .tag.hasCust{background:rgba(31,111,235,.18);border-color:rgba(91,155,255,.45);color:#dbe9ff}
+
+/* ---------- 按钮 ---------- */
+.btn{
+  border:1px solid #dfe5ee;border-radius:var(--ui-radius-sm);padding:7px 13px;
+  font-size:13px;font-weight:600;background:#fff;color:#334155;
+  transition:background .16s,border-color .16s,color .16s,box-shadow .16s,transform .06s;
+}
+.btn:hover{background:#f5f9ff;border-color:#b9d3fb;color:var(--accent);filter:none}
+.btn:active{transform:translateY(.5px)}
+.btn:focus-visible{outline:none;box-shadow:var(--ui-ring)}
+.btn:disabled{opacity:.45;box-shadow:none;transform:none}
+.btn.primary{
+  background:linear-gradient(180deg,#3d8bff,#1f6feb);border-color:#1c66dc;color:#fff;
+  box-shadow:0 2px 8px rgba(31,111,235,.3), 0 1px 0 rgba(255,255,255,.24) inset;
+}
+.btn.primary:hover{background:linear-gradient(180deg,#4d95ff,#1a63d6);border-color:#1a5ecb;color:#fff}
+.btn.sm{padding:4px 10px;font-size:12px;border-radius:7px}
+
+/* 深色顶栏里的按钮 */
+.topbar .btn,.btn.ghost{
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);color:#e2ebf5;
+}
+.topbar .btn:hover,.btn.ghost:hover{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.28);color:#fff}
+.topbar .btn.primary{
+  background:linear-gradient(180deg,#3d8bff,#1f6feb);border-color:#2f7bf0;color:#fff;
+  box-shadow:0 2px 10px rgba(31,111,235,.42);
+}
+.topbar .btn.primary:hover{background:linear-gradient(180deg,#4d95ff,#1a63d6);border-color:#2f7bf0;color:#fff}
+.topbar .btn.ghost.on,.btn.ghost.on{
+  background:linear-gradient(180deg,#22c55e,#16a34a);border-color:#16a34a;color:#fff;
+  box-shadow:0 2px 8px rgba(22,163,74,.3);
+}
+.topbar .btn.ghost.on:hover,.btn.ghost.on:hover{background:linear-gradient(180deg,#26ce63,#15803d);border-color:#15803d;color:#fff}
+
+/* ---------- 左侧竖排导航 ---------- */
+.rail{
+  flex-basis:72px;padding:12px 6px;gap:6px;
+  background:linear-gradient(180deg,#1e2b38 0%,#18232f 100%);
+  border-right:1px solid #131d27;
+}
+.railBtn{border-radius:10px;padding:11px 2px 9px;letter-spacing:.4px}
+.railBtn:hover{background:rgba(255,255,255,.07);color:#e6eef7}
+.railBtn.on{
+  background:linear-gradient(180deg,#3d8bff,#1f6feb);color:#fff;
+  box-shadow:0 4px 14px rgba(31,111,235,.4), 0 1px 0 rgba(255,255,255,.2) inset;
+}
+
+/* ---------- 表单区 ---------- */
+.pages{flex-basis:58%}
+.pagePanel{padding:14px 16px 24px;scroll-behavior:smooth}
+.card{
+  border:1px solid var(--line);border-radius:var(--ui-radius);
+  padding:14px 16px;margin-bottom:14px;background:var(--card);
+  box-shadow:var(--ui-shadow);
+}
+.card-title{
+  display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;
+  font-size:13.5px;font-weight:700;color:#111827;margin-bottom:12px;
+  padding-bottom:10px;border-bottom:1px solid #eef2f7;
+}
+.card-title::before{
+  content:"";flex:0 0 3px;width:3px;height:14px;border-radius:2px;
+  background:linear-gradient(180deg,#4f9bff,#1f6feb);
+}
+.card-title .sub{order:9;flex:1 1 100%;margin-top:-1px;color:var(--muted);font-weight:400;font-size:11.5px;line-height:1.55}
+/* 同一标题里的第二个 .sub（多为「已存 N 条」这类计数）回到首行右侧 */
+.card-title .sub ~ .sub{order:5;flex:0 0 auto;width:auto;margin:0 0 0 auto;text-align:right;font-variant-numeric:tabular-nums}
+.card-title .spacer{flex:1 1 auto}
+
+.grid{gap:10px 12px}
+.grid .lbl{color:#5b6b7d;font-weight:500;font-size:12.5px}
+
+.field{
+  padding:7px 10px;border:1px solid #dbe2ec;border-radius:var(--ui-radius-sm);
+  font-size:13px;background:#fff;color:#1f2937;
+  transition:border-color .16s,box-shadow .16s,background .16s;
+}
+.field:hover{border-color:#c6d3e4}
+.field:focus,.field:focus-visible{border-color:var(--accent);box-shadow:var(--ui-ring);background:#fff}
+.field::placeholder{color:#9aa6b6}
+select.field{appearance:none;padding-right:28px;
+  background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7d92' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 9px center;
+}
+textarea.field{line-height:1.7}
+
+.check{color:#40506a;font-weight:500}
+.check input{width:15px;height:15px;border-radius:4px}
+.tiny{color:#94a3b8}
+.rowline{margin-top:12px;gap:10px}
+
+/* 分段式选择（公司主体 / 单据类型） */
+.coBar{gap:7px;margin-bottom:12px}
+.coBtn,.dtypeBtn{
+  border:1px solid #dfe5ee;background:#f8fafc;color:#4a5b70;
+  border-radius:999px;padding:4px 14px;font-weight:600;
+  transition:background .16s,border-color .16s,color .16s,box-shadow .16s;
+}
+.coBtn:hover,.dtypeBtn:hover{background:#eff5ff;border-color:#b9d3fb;color:var(--accent)}
+.coBtn.on,.dtypeBtn.on{
+  background:linear-gradient(180deg,#3d8bff,#1f6feb);border-color:#1f6feb;color:#fff;
+  box-shadow:0 2px 8px rgba(31,111,235,.3);
+}
+
+/* ---------- 明细表 ---------- */
+.itemTools{gap:7px;margin-bottom:10px}
+.itemScroll{border:1px solid var(--line);border-radius:10px;box-shadow:var(--ui-shadow)}
+table.edit th,table.items th{
+  background:linear-gradient(180deg,#f9fbfd,#f1f5f9);
+  border-bottom:1px solid #dde5ef;color:#3f4f63;
+  font-size:12px;letter-spacing:.02em;padding:8px 4px;
+}
+table.edit td{border-bottom:1px solid #eff3f8;border-right:1px solid #f5f8fb}
+table.edit tbody tr:not(.sel):hover td{background:#f8fbff}
+table.edit td input{padding:8px 8px}
+table.edit td input:focus{background:#eef5ff;box-shadow:inset 0 0 0 2px rgba(31,111,235,.22)}
+table.edit td.idx,table.edit td.amt{background:#fbfcfe;color:#64748b}
+table.edit td.amt{color:#111827;font-weight:600}
+table.items td.num{background:#fbfcfe}
+.itemScroll .rowSum,.rowSum{margin-top:12px}
+.rowSum b{font-size:17px;font-variant-numeric:tabular-nums}
+
+/* 送货单顶部工具条 */
+.prow{gap:9px 12px}
+.prow>label{flex:0 0 auto;min-width:84px;white-space:nowrap;color:#5b6b7d;font-weight:500}
+.prow .check{white-space:nowrap}
+.workbar{
+  background:linear-gradient(180deg,#ffffff,#fafcfe);
+  border-bottom:1px solid #e6ecf3;padding:9px 16px;gap:9px;
+}
+.workbar select,.workbar input[type=number]{border-radius:var(--ui-radius-sm);border-color:#dbe2ec;padding:6px 9px}
+.fsGroup{border:1px solid #e3e9f1;border-radius:10px;background:#f7fafc;padding:3px 8px}
+.fsItem{border-color:#e3e9f1;border-radius:7px;background:#fff}
+.fsBtn{border-radius:5px;background:#eef3f9;color:#3f5066}
+.fsBtn:hover{background:#dbe7f5}
+.fsVal.mid{color:var(--accent)}
+.hint{color:#8494a8}
+
+/* ---------- 右侧预览 ---------- */
+.previewPane{
+  flex-basis:42%;
+  border-left:1px solid #dbe3ec;
+  background:radial-gradient(120% 70% at 50% 0,#eaf0f6 0,#dfe6ee 55%,#d8e0e8 100%);
+}
+.previewBar{
+  background:rgba(255,255,255,.86);backdrop-filter:blur(10px);
+  border-bottom:1px solid rgba(15,23,42,.08);
+  padding:8px 12px;color:#475569;font-weight:600;font-size:12px;
+  box-shadow:0 1px 0 rgba(255,255,255,.7) inset;
+}
+.zBtn,.zFit{
+  border:1px solid #dfe5ee;background:#fff;border-radius:7px;color:#44566c;
+  transition:background .16s,border-color .16s,color .16s;
+}
+.zBtn{width:24px;height:24px;line-height:22px;font-size:13px}
+.zFit{padding:3px 9px;font-size:11.5px;font-weight:600}
+.zBtn:hover,.zFit:hover{background:#eff5ff;border-color:#b9d3fb;color:var(--accent)}
+.zVal{font-weight:600;color:#334155;font-variant-numeric:tabular-nums}
+.previewScroll{padding:18px 18px 28px}
+.paper,.page{
+  box-shadow:0 1px 2px rgba(16,24,40,.10), 0 18px 40px -14px rgba(16,24,40,.38);
+  outline:1px solid rgba(15,23,42,.06);outline-offset:-1px;
+  border-radius:2px;
+}
+
+/* ---------- 弹窗 / 提示 ---------- */
+#modalLayer{background:rgba(15,23,42,.42);backdrop-filter:blur(2px)}
+.modal{border-radius:14px;box-shadow:var(--ui-shadow-lg);border:1px solid rgba(255,255,255,.6)}
+.modal .mhead{padding:14px 18px;background:linear-gradient(180deg,#fcfdff,#f6f8fb);border-bottom:1px solid #eaeff5}
+.modal .mhead b{font-size:14.5px;letter-spacing:.2px}
+.modal .mbody{padding:16px 18px}
+.modal .mfoot{padding:12px 18px;background:#fafcfe;border-top:1px solid #eaeff5}
+.closeX{border-radius:6px;padding:2px 6px}
+.closeX:hover{background:#eef2f7;color:#111827}
+#toast{border-radius:10px;box-shadow:0 10px 26px rgba(15,23,42,.24);font-weight:500;letter-spacing:.2px}
+
+/* 联想 / 下拉浮层 */
+.specPop,.optPanel{border-radius:10px;border-color:#d8e1ec;box-shadow:0 16px 40px -12px rgba(15,23,42,.32)}
+.specPop .spIt,.optItem{border-bottom:1px solid #f2f6fa}
+.specPop .spIt.on,.specPop .spIt:hover,.optItem:hover{background:#eff6ff}
+.specPopHead,.optPanelHead{background:#f7fafd;border-bottom:1px solid #e9eff6;color:#64748b;font-weight:600}
+
+/* ---------- 窄屏 ---------- */
+@media (max-width:1240px){
+  .pagePanel{padding:12px 12px 20px}
+  .card{padding:12px 13px}
+  .previewScroll{padding:14px 14px 22px}
+}
+
+/* 打印时不要任何装饰 */
+@media print{
+  .paper,.page{box-shadow:none !important;outline:0 !important;border-radius:0 !important}
+  .previewBar{background:none !important;backdrop-filter:none !important;box-shadow:none !important}
+}
