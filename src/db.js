@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS companies (
 CREATE TABLE IF NOT EXISTS customers (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
+  short_name TEXT DEFAULT '',
   addr TEXT DEFAULT '',
   contact TEXT DEFAULT '',
   phone TEXT DEFAULT '',
@@ -404,6 +405,8 @@ function ensureColumn(table, column, ddl) {
   if (!cols.some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
 }
 ensureColumn('documents', 'warehouse_status', "warehouse_status TEXT NOT NULL DEFAULT 'none'");
+/* v1.93.0 客户简称：导出 PDF / Word / Excel 时文件名用「简称-单据号」 */
+ensureColumn('customers', 'short_name', "short_name TEXT DEFAULT ''");
 /* v1.60.0 个人中心：每个账号自己选皮肤配色（blue / pink / yellow / green / purple） */
 ensureColumn('users', 'skin', "skin TEXT NOT NULL DEFAULT 'blue'");
 /* v1.61.0 个人中心：自定义头像，存 data/avatars 下的文件名（空表示用姓名首字） */

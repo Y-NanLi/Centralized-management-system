@@ -650,7 +650,7 @@ function openEditor(ed) {
   };
   v.querySelector<El>('#btnSave').onclick = () => save(false);
   v.querySelector<El>('#btnSavePrint').onclick = () => save(true);
-  v.querySelector<El>('#btnPrintNow').onclick = () => withDocFileTitle(docFileName(type, (p.cust && p.cust.name) || p.customer || '', ed.doc_no), () => window.print());
+  v.querySelector<El>('#btnPrintNow').onclick = () => withDocFileTitle(docFileName(type, (p.cust && p.cust.name) || p.customer || '', ed.doc_no, p.cust && p.cust.short_name), () => window.print());
   v.querySelector<El>('#btnNew').onclick = () => { location.hash = '#/doc/new?type=' + type; };
   if (v.querySelector<El>('#btnDetail')) v.querySelector<El>('#btnDetail').onclick = () => { location.hash = '#/doc?id=' + ed.id; };
   v.querySelector<El>('#btnCancel').onclick = () => history.length > 1 ? history.back() : (location.hash = '#/docs');

@@ -87,6 +87,7 @@ function DocEditor($$anchor, $$props) {
         owner_name: d.owner_name,
         /* 客户档案跟行字段一起带给生成器：payload.cust 被写坏时靠它兜回详情页看到的客户 */
         customer_name: d.customer_name || "",
+        customer_short: d.customer_short || "",
         customer_contact: d.customer_contact || "",
         customer_phone: d.customer_phone || "",
         customer_fax: d.customer_fax || "",

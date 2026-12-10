@@ -2256,9 +2256,9 @@ function doPrint(){
   showPrintCheck();
 }
 
-/* 另存 PDF / 导出 Excel 的默认文件名：客户名 + 送货单 + 单据编号，如「新安电器送货单JXT-20261130001」 */
+/* 另存 PDF 的默认文件名：客户有简称就「简称-单据号」，否则沿用「客户名+送货单+单据号」 */
 function printFileName(){
-  return PrintKit.fileName(String(model.customer||'').trim() + '送货单' + String(model.no||'').trim(), '送货单');
+  return PrintKit.docName(String(model.customer||'').trim(), '送货单', String(model.no||''));
 }
 /* ============ 导出 Excel：真正的 .xlsx（手写 zip，零依赖） ============ */
 /* 结构和纸面一模一样：标题 / 三行单据信息 / 表头 / 明细 / 合计 / 签字栏。
@@ -2461,7 +2461,8 @@ function buildXlsxBlob(data){ return makeZip(xlsxParts(data)); }
 
 /* Excel 文件名保持原规则：客户 + 单据编号 */
 function xlsxFileName(){
-  return PrintKit.fileName(String(model.customer||'').trim() + ' ' + String(model.no||'').trim(), '送货单');
+  /* 有简称「简称-单号」，没简称「客户名-单号」 */
+  return PrintKit.docName(String(model.customer||'').trim(), '送货单', String(model.no||''));
 }
 
 function exportExcel(){

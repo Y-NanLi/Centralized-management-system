@@ -30,9 +30,10 @@
   let loading = $state(true);
 
   let editing = $state<any>(null);
-  let cf = $state({ name: '', contact: '', phone: '', fax: '', addr: '', tax_no: '', note: '' });
+  let cf = $state({ name: '', short_name: '', contact: '', phone: '', fax: '', addr: '', tax_no: '', note: '' });
   let saving = $state(false);
   let invalid = $state(false);
+  const emptyCf = { name: '', short_name: '', contact: '', phone: '', fax: '', addr: '', tax_no: '', note: '' };
 
   async function load() {
     loading = true;
@@ -63,9 +64,25 @@
   }
 
   function openNew() {
-    cf = { name: '', contact: '', phone: '', fax: '', addr: '', tax_no: '', note: '' };
+    cf = { ...emptyCf };
     invalid = false;
     editing = { id: 0 };
+  }
+
+  /* 列表里直接编辑：带出整条档案（含简称），保存走 PUT */
+  function openEdit(c: any) {
+    cf = {
+      name: String(c.name || ''),
+      short_name: String(c.short_name || ''),
+      contact: String(c.contact || ''),
+      phone: String(c.phone || ''),
+      fax: String(c.fax || ''),
+      addr: String(c.addr || ''),
+      tax_no: String(c.tax_no || ''),
+      note: String(c.note || ''),
+    };
+    invalid = false;
+    editing = { id: c.id };
   }
 
   async function save() {
@@ -75,7 +92,8 @@
     }
     saving = true;
     try {
-      await ctx.api('/customers', { method: 'POST', body: { ...cf } });
+      if (editing && editing.id) await ctx.api('/customers/' + editing.id, { method: 'PUT', body: { ...cf } });
+      else await ctx.api('/customers', { method: 'POST', body: { ...cf } });
       ctx.state.customers = await ctx.api('/customers');
       editing = null;
       ctx.toast('已保存');
@@ -139,6 +157,7 @@
           <thead>
             <tr>
               <th class={thCls}>客户名称</th>
+              <th class={thCls}>简称</th>
               <th class={thCls}>联系人</th>
               <th class={thCls}>电话</th>
               {#if showOwner}<th class={thCls}>归属人</th>{/if}
@@ -155,6 +174,7 @@
                   <div class="font-medium text-foreground">{c.name}</div>
                   {#if c.addr}<div class="mt-0.5 text-[11.5px] text-muted-foreground">{c.addr}</div>{/if}
                 </td>
+                <td class={tdCls}>{c.short_name || '—'}</td>
                 <td class={tdCls}>{c.contact || '—'}</td>
                 <td class={cn(tdCls, 'tabular-nums text-foreground/80')}>{c.phone || '—'}</td>
                 {#if showOwner}<td class={cn(tdCls, 'text-[12px] text-muted-foreground')}>{c.owner_name || c.owner_username || '—'}</td>{/if}
@@ -167,6 +187,13 @@
                     href={`#/customer?id=${c.id}${owner ? '&owner=' + owner : ''}`}
                     onclick={(e) => e.stopPropagation()}
                   >详情</a>
+                  {#if !owner}
+                    <button
+                      type="button"
+                      class="ml-2 text-[12px] text-primary hover:underline"
+                      onclick={(e) => { e.stopPropagation(); openEdit(c); }}
+                    >编辑</button>
+                  {/if}
                 </td>
               </tr>
             {/each}
@@ -178,8 +205,8 @@
 
   {#if editing}
     <Dialog
-      title="新增客户"
-      desc="名称必填，其余可后补；开单时按名称自动关联"
+      title={editing.id ? '编辑客户' : '新增客户'}
+      desc="名称必填，其余可后补；简称会用在导出 PDF / Word / Excel 的文件名里"
       wide
       onclose={() => (editing = null)}
     >
@@ -188,6 +215,10 @@
           <Label for="cf-name">客户名称 <span class="text-destructive">*</span></Label>
           <Input id="cf-name" bind:value={cf.name} class={invalid && !cf.name.trim() ? 'border-destructive' : ''} />
           {#if invalid && !cf.name.trim()}<p class="text-[11.5px] text-destructive">请填写客户名称</p>{/if}
+        </div>
+        <div class={fieldCls}>
+          <Label for="cf-short">简称</Label>
+          <Input id="cf-short" bind:value={cf.short_name} maxlength={20} placeholder="如「鹿鸣」，导出文件名用「简称-单据号」" />
         </div>
         <div class={fieldCls}>
           <Label for="cf-contact">联系人</Label>

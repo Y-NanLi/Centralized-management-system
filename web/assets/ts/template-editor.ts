@@ -137,6 +137,7 @@ function hydratePayload(ed) {
     : { name: '', contact: '', phone: '', fax: '', about: '' };
   p.cust = { ...base, ...(p.cust || {}) };
   if (!p.cust.name) p.cust.name = name;
+  if (!p.cust.short_name && ed.customer_short) p.cust.short_name = ed.customer_short;
   if (!p.cust.phone && ed.customer_phone) p.cust.phone = ed.customer_phone;
   if (ed.type === 'contract') {
     if (!p.cust.addr && ed.customer_addr) p.cust.addr = ed.customer_addr;
@@ -148,11 +149,35 @@ function hydratePayload(ed) {
   return p;
 }
 
+/* 客户简称表：生成器导出 PDF / Word / Excel 时按客户名查简称拼文件名。
+   同名档案（比如两个「鹿鸣机器人」）如果简称不一致，就跳过这个名字，
+   宁可退回老文件名，也不能张冠李戴；当前单据自己的客户简称总是优先 */
+function seedCustomerShorts(ed) {
+  const byName: Record<string, string[]> = {};
+  (state.customers || []).forEach((c) => {
+    const n = String((c && c.name) || '').trim();
+    if (!n) return;
+    const s = String((c && c.short_name) || '').trim();
+    if (!byName[n]) byName[n] = [];
+    byName[n].push(s);
+  });
+  const map: Record<string, string> = {};
+  Object.keys(byName).forEach((n) => {
+    const uniq = Array.from(new Set(byName[n]));
+    if (uniq.length === 1 && uniq[0]) map[n] = uniq[0];
+  });
+  const name = String((ed && ed.customer_name) || '').trim();
+  const short = String((ed && ed.customer_short) || '').trim();
+  if (name && short) map[name] = short;
+  try { localStorage.setItem('__central_cust_short_v1', JSON.stringify(map)); } catch { /* 存不下就退回老文件名 */ }
+}
+
 function seed(ed, autoPrint, draftState = null) {
   const company = state.companies.find((c) => c.id === ed.company_id) || state.companies[0];
   if (!company) throw new Error('还没有公司主体，请先在基础资料里添加公司');
   ed = { ...ed, payload: hydratePayload(ed) };
   const p = ed.payload || {};
+  seedCustomerShorts(ed);
   /* 当前单据数据必须每次都灌给生成器，不能只在自动保存开着时灌：
      否则生成器读不到这份单，会拿上次的本地草稿（客户空、抬头默认）开页，一保存就把客户和主体写坏 */
   const applyState = (key, value) => {

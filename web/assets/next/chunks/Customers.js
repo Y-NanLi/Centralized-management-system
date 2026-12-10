@@ -13,14 +13,15 @@ var root_3 = from_html(`<div class="p-4"><!></div>`);
 var root_4 = from_html(`<th>归属人</th>`);
 var root_5 = from_html(`<div class="mt-0.5 text-[11.5px] text-muted-foreground"> </div>`);
 var root_6 = from_html(`<td> </td>`);
-var root_7 = from_html(`<tr><td><div class="font-medium text-foreground"> </div> <!></td><td> </td><td> </td><!><td> </td><td> </td><td> </td><td><a class="text-[12px] text-primary hover:underline">详情</a></td></tr>`);
-var root_8 = from_html(`<div class="overflow-x-auto"><table><thead><tr><th>客户名称</th><th>联系人</th><th>电话</th><!><th>单据数</th><th>累计金额</th><th>最近单据</th><th>操作</th></tr></thead><tbody></tbody></table></div>`);
-var root_9 = from_html(`<form class="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3"><div class="relative min-w-[220px] flex-1"><svg class="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 21 21"></path></svg> <!></div> <!> <!> <!></form> <!>`, 1);
-var root_10 = from_html(`<!> <!>`, 1);
-var root_11 = from_html(`客户名称 <span class="text-destructive">*</span>`, 1);
-var root_12 = from_html(`<p class="text-[11.5px] text-destructive">请填写客户名称</p>`);
-var root_13 = from_html(`<div class="grid grid-cols-1 gap-3 sm:grid-cols-2"><div><!> <!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div></div>`);
-var root_14 = from_html(`<div class="ui-v2"><!> <!> <!></div>`);
+var root_7 = from_html(`<button type="button" class="ml-2 text-[12px] text-primary hover:underline">编辑</button>`);
+var root_8 = from_html(`<tr><td><div class="font-medium text-foreground"> </div> <!></td><td> </td><td> </td><td> </td><!><td> </td><td> </td><td> </td><td><a class="text-[12px] text-primary hover:underline">详情</a> <!></td></tr>`);
+var root_9 = from_html(`<div class="overflow-x-auto"><table><thead><tr><th>客户名称</th><th>简称</th><th>联系人</th><th>电话</th><!><th>单据数</th><th>累计金额</th><th>最近单据</th><th>操作</th></tr></thead><tbody></tbody></table></div>`);
+var root_10 = from_html(`<form class="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3"><div class="relative min-w-[220px] flex-1"><svg class="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 21 21"></path></svg> <!></div> <!> <!> <!></form> <!>`, 1);
+var root_11 = from_html(`<!> <!>`, 1);
+var root_12 = from_html(`客户名称 <span class="text-destructive">*</span>`, 1);
+var root_13 = from_html(`<p class="text-[11.5px] text-destructive">请填写客户名称</p>`);
+var root_14 = from_html(`<div class="grid grid-cols-1 gap-3 sm:grid-cols-2"><div><!> <!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div></div>`);
+var root_15 = from_html(`<div class="ui-v2"><!> <!> <!></div>`);
 function Customers($$anchor, $$props) {
   push($$props, true);
   let ctx = prop($$props, "ctx", 7);
@@ -37,6 +38,7 @@ function Customers($$anchor, $$props) {
   let editing = state(null);
   let cf = state(proxy({
     name: "",
+    short_name: "",
     contact: "",
     phone: "",
     fax: "",
@@ -46,6 +48,16 @@ function Customers($$anchor, $$props) {
   }));
   let saving = state(false);
   let invalid = state(false);
+  const emptyCf = {
+    name: "",
+    short_name: "",
+    contact: "",
+    phone: "",
+    fax: "",
+    addr: "",
+    tax_no: "",
+    note: ""
+  };
   async function load() {
     set(loading, true);
     set(error, "");
@@ -72,21 +84,27 @@ function Customers($$anchor, $$props) {
     ctx().nav("#/customers" + (p.toString() ? "?" + p.toString() : ""));
   }
   function openNew() {
+    set(cf, { ...emptyCf }, true);
+    set(invalid, false);
+    set(editing, { id: 0 }, true);
+  }
+  function openEdit(c) {
     set(
       cf,
       {
-        name: "",
-        contact: "",
-        phone: "",
-        fax: "",
-        addr: "",
-        tax_no: "",
-        note: ""
+        name: String(c.name || ""),
+        short_name: String(c.short_name || ""),
+        contact: String(c.contact || ""),
+        phone: String(c.phone || ""),
+        fax: String(c.fax || ""),
+        addr: String(c.addr || ""),
+        tax_no: String(c.tax_no || ""),
+        note: String(c.note || "")
       },
       true
     );
     set(invalid, false);
-    set(editing, { id: 0 }, true);
+    set(editing, { id: c.id }, true);
   }
   async function save() {
     if (!get(cf).name.trim()) {
@@ -95,7 +113,8 @@ function Customers($$anchor, $$props) {
     }
     set(saving, true);
     try {
-      await ctx().api("/customers", { method: "POST", body: { ...get(cf) } });
+      if (get(editing) && get(editing).id) await ctx().api("/customers/" + get(editing).id, { method: "PUT", body: { ...get(cf) } });
+      else await ctx().api("/customers", { method: "POST", body: { ...get(cf) } });
       ctx().state.customers = await ctx().api("/customers");
       set(editing, null);
       ctx().toast("已保存");
@@ -111,7 +130,7 @@ function Customers($$anchor, $$props) {
   }
   const total = user_derived(() => get(list).reduce((s, c) => s + Number(c.total_amount || 0), 0));
   const fieldCls = "space-y-1.5";
-  var div = root_14();
+  var div = root_15();
   var node = child(div);
   {
     let $0 = user_derived(() => owner ? "成员客户档案" : "客户档案");
@@ -156,7 +175,7 @@ function Customers($$anchor, $$props) {
   Card(node_2, {
     padded: false,
     children: ($$anchor2, $$slotProps) => {
-      var fragment_2 = root_9();
+      var fragment_2 = root_10();
       var form = first_child(fragment_2);
       var div_1 = child(form);
       var node_3 = sibling(child(div_1), 2);
@@ -272,33 +291,34 @@ function Customers($$anchor, $$props) {
           append($$anchor3, div_4);
         };
         var alternate_1 = ($$anchor3) => {
-          var div_5 = root_8();
+          var div_5 = root_9();
           var table = child(div_5);
           var thead = child(table);
           var tr = child(thead);
           var th = child(tr);
           var th_1 = sibling(th);
           var th_2 = sibling(th_1);
-          var node_12 = sibling(th_2);
+          var th_3 = sibling(th_2);
+          var node_12 = sibling(th_3);
           {
             var consequent_6 = ($$anchor4) => {
-              var th_3 = root_4();
-              template_effect(() => set_class(th_3, 1, clsx(thCls)));
-              append($$anchor4, th_3);
+              var th_4 = root_4();
+              template_effect(() => set_class(th_4, 1, clsx(thCls)));
+              append($$anchor4, th_4);
             };
             if_block(node_12, ($$render) => {
               if (get(showOwner)) $$render(consequent_6);
             });
           }
-          var th_4 = sibling(node_12);
-          var th_5 = sibling(th_4);
+          var th_5 = sibling(node_12);
           var th_6 = sibling(th_5);
           var th_7 = sibling(th_6);
+          var th_8 = sibling(th_7);
           reset(tr);
           reset(thead);
           var tbody = sibling(thead);
           each(tbody, 21, () => get(list), (c) => c.id, ($$anchor4, c) => {
-            var tr_1 = root_7();
+            var tr_1 = root_8();
             var td = child(tr_1);
             var div_6 = child(td);
             var text_4 = only_child(div_6, true);
@@ -319,32 +339,49 @@ function Customers($$anchor, $$props) {
             var text_6 = only_child(td_1, true);
             var td_2 = sibling(td_1);
             var text_7 = only_child(td_2, true);
-            var node_14 = sibling(td_2);
+            var td_3 = sibling(td_2);
+            var text_8 = only_child(td_3, true);
+            var node_14 = sibling(td_3);
             {
               var consequent_8 = ($$anchor5) => {
-                var td_3 = root_6();
-                var text_8 = only_child(td_3, true);
+                var td_4 = root_6();
+                var text_9 = only_child(td_4, true);
                 template_effect(
                   ($0) => {
-                    set_class(td_3, 1, $0);
-                    set_text(text_8, get(c).owner_name || get(c).owner_username || "—");
+                    set_class(td_4, 1, $0);
+                    set_text(text_9, get(c).owner_name || get(c).owner_username || "—");
                   },
                   [() => clsx(cn(tdCls, "text-[12px] text-muted-foreground"))]
                 );
-                append($$anchor5, td_3);
+                append($$anchor5, td_4);
               };
               if_block(node_14, ($$render) => {
                 if (get(showOwner)) $$render(consequent_8);
               });
             }
-            var td_4 = sibling(node_14);
-            var text_9 = only_child(td_4, true);
-            var td_5 = sibling(td_4);
+            var td_5 = sibling(node_14);
             var text_10 = only_child(td_5, true);
             var td_6 = sibling(td_5);
             var text_11 = only_child(td_6, true);
             var td_7 = sibling(td_6);
-            var a = only_child(td_7);
+            var text_12 = only_child(td_7, true);
+            var td_8 = sibling(td_7);
+            var a = child(td_8);
+            var node_15 = sibling(a, 2);
+            {
+              var consequent_9 = ($$anchor5) => {
+                var button = root_7();
+                delegated("click", button, (e) => {
+                  e.stopPropagation();
+                  openEdit(get(c));
+                });
+                append($$anchor5, button);
+              };
+              if_block(node_15, ($$render) => {
+                if (!owner) $$render(consequent_9);
+              });
+            }
+            reset(td_8);
             reset(tr_1);
             template_effect(
               ($0, $1, $2, $3, $4, $5) => {
@@ -352,16 +389,18 @@ function Customers($$anchor, $$props) {
                 set_class(td, 1, clsx(tdCls));
                 set_text(text_4, get(c).name);
                 set_class(td_1, 1, clsx(tdCls));
-                set_text(text_6, get(c).contact || "—");
-                set_class(td_2, 1, $0);
-                set_text(text_7, get(c).phone || "—");
-                set_class(td_4, 1, $1);
-                set_text(text_9, get(c).doc_count);
-                set_class(td_5, 1, $2);
-                set_text(text_10, $3);
-                set_class(td_6, 1, $4);
-                set_text(text_11, get(c).last_date || "—");
-                set_class(td_7, 1, $5);
+                set_text(text_6, get(c).short_name || "—");
+                set_class(td_2, 1, clsx(tdCls));
+                set_text(text_7, get(c).contact || "—");
+                set_class(td_3, 1, $0);
+                set_text(text_8, get(c).phone || "—");
+                set_class(td_5, 1, $1);
+                set_text(text_10, get(c).doc_count);
+                set_class(td_6, 1, $2);
+                set_text(text_11, $3);
+                set_class(td_7, 1, $4);
+                set_text(text_12, get(c).last_date || "—");
+                set_class(td_8, 1, $5);
                 set_attribute(a, "href", `#/customer?id=${get(c).id}${owner ? "&owner=" + owner : ""}`);
               },
               [
@@ -385,10 +424,11 @@ function Customers($$anchor, $$props) {
             set_class(th, 1, clsx(thCls));
             set_class(th_1, 1, clsx(thCls));
             set_class(th_2, 1, clsx(thCls));
-            set_class(th_4, 1, clsx(thRightCls));
+            set_class(th_3, 1, clsx(thCls));
             set_class(th_5, 1, clsx(thRightCls));
-            set_class(th_6, 1, clsx(thCls));
-            set_class(th_7, 1, clsx(thRightCls));
+            set_class(th_6, 1, clsx(thRightCls));
+            set_class(th_7, 1, clsx(thCls));
+            set_class(th_8, 1, clsx(thRightCls));
           });
           append($$anchor3, div_5);
         };
@@ -404,67 +444,70 @@ function Customers($$anchor, $$props) {
     },
     $$slots: { default: true }
   });
-  var node_15 = sibling(node_2, 2);
+  var node_16 = sibling(node_2, 2);
   {
-    var consequent_10 = ($$anchor2) => {
+    var consequent_11 = ($$anchor2) => {
       {
         const footer = ($$anchor3) => {
-          var fragment_7 = root_10();
-          var node_16 = first_child(fragment_7);
-          Button(node_16, {
+          var fragment_7 = root_11();
+          var node_17 = first_child(fragment_7);
+          Button(node_17, {
             variant: "outline",
             onclick: () => set(editing, null),
             children: ($$anchor4, $$slotProps) => {
               next();
-              var text_12 = text("取消");
-              append($$anchor4, text_12);
+              var text_13 = text("取消");
+              append($$anchor4, text_13);
             },
             $$slots: { default: true }
           });
-          var node_17 = sibling(node_16, 2);
-          Button(node_17, {
+          var node_18 = sibling(node_17, 2);
+          Button(node_18, {
             get disabled() {
               return get(saving);
             },
             onclick: save,
             children: ($$anchor4, $$slotProps) => {
               next();
-              var text_13 = text();
-              template_effect(() => set_text(text_13, get(saving) ? "保存中…" : "保存"));
-              append($$anchor4, text_13);
+              var text_14 = text();
+              template_effect(() => set_text(text_14, get(saving) ? "保存中…" : "保存"));
+              append($$anchor4, text_14);
             },
             $$slots: { default: true }
           });
           append($$anchor3, fragment_7);
         };
+        let $0 = user_derived(() => get(editing).id ? "编辑客户" : "新增客户");
         Dialog($$anchor2, {
-          title: "新增客户",
-          desc: "名称必填，其余可后补；开单时按名称自动关联",
+          get title() {
+            return get($0);
+          },
+          desc: "名称必填，其余可后补；简称会用在导出 PDF / Word / Excel 的文件名里",
           wide: true,
           onclose: () => set(editing, null),
           footer,
           children: ($$anchor3, $$slotProps) => {
-            var div_8 = root_13();
+            var div_8 = root_14();
             var div_9 = child(div_8);
             set_class(div_9, 1, clsx(fieldCls));
-            var node_18 = child(div_9);
-            Label(node_18, {
+            var node_19 = child(div_9);
+            Label(node_19, {
               for: "cf-name",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var fragment_9 = root_11();
+                var fragment_9 = root_12();
                 next();
                 append($$anchor4, fragment_9);
               },
               $$slots: { default: true }
             });
-            var node_19 = sibling(node_18, 2);
+            var node_20 = sibling(node_19, 2);
             {
-              let $0 = user_derived(() => get(invalid) && !get(cf).name.trim() ? "border-destructive" : "");
-              Input(node_19, {
+              let $02 = user_derived(() => get(invalid) && !get(cf).name.trim() ? "border-destructive" : "");
+              Input(node_20, {
                 id: "cf-name",
                 get class() {
-                  return get($0);
+                  return get($02);
                 },
                 get value() {
                   return get(cf).name;
@@ -474,32 +517,57 @@ function Customers($$anchor, $$props) {
                 }
               });
             }
-            var node_20 = sibling(node_19, 2);
+            var node_21 = sibling(node_20, 2);
             {
-              var consequent_9 = ($$anchor4) => {
-                var p_1 = root_12();
+              var consequent_10 = ($$anchor4) => {
+                var p_1 = root_13();
                 append($$anchor4, p_1);
               };
               var d = user_derived(() => get(invalid) && !get(cf).name.trim());
-              if_block(node_20, ($$render) => {
-                if (get(d)) $$render(consequent_9);
+              if_block(node_21, ($$render) => {
+                if (get(d)) $$render(consequent_10);
               });
             }
             reset(div_9);
             var div_10 = sibling(div_9, 2);
             set_class(div_10, 1, clsx(fieldCls));
-            var node_21 = child(div_10);
-            Label(node_21, {
-              for: "cf-contact",
+            var node_22 = child(div_10);
+            Label(node_22, {
+              for: "cf-short",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var text_14 = text("联系人");
-                append($$anchor4, text_14);
+                var text_15 = text("简称");
+                append($$anchor4, text_15);
               },
               $$slots: { default: true }
             });
-            var node_22 = sibling(node_21, 2);
-            Input(node_22, {
+            var node_23 = sibling(node_22, 2);
+            Input(node_23, {
+              id: "cf-short",
+              maxlength: 20,
+              placeholder: "如「鹿鸣」，导出文件名用「简称-单据号」",
+              get value() {
+                return get(cf).short_name;
+              },
+              set value($$value) {
+                get(cf).short_name = $$value;
+              }
+            });
+            reset(div_10);
+            var div_11 = sibling(div_10, 2);
+            set_class(div_11, 1, clsx(fieldCls));
+            var node_24 = child(div_11);
+            Label(node_24, {
+              for: "cf-contact",
+              children: ($$anchor4, $$slotProps2) => {
+                next();
+                var text_16 = text("联系人");
+                append($$anchor4, text_16);
+              },
+              $$slots: { default: true }
+            });
+            var node_25 = sibling(node_24, 2);
+            Input(node_25, {
               id: "cf-contact",
               get value() {
                 return get(cf).contact;
@@ -508,21 +576,21 @@ function Customers($$anchor, $$props) {
                 get(cf).contact = $$value;
               }
             });
-            reset(div_10);
-            var div_11 = sibling(div_10, 2);
-            set_class(div_11, 1, clsx(fieldCls));
-            var node_23 = child(div_11);
-            Label(node_23, {
+            reset(div_11);
+            var div_12 = sibling(div_11, 2);
+            set_class(div_12, 1, clsx(fieldCls));
+            var node_26 = child(div_12);
+            Label(node_26, {
               for: "cf-phone",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var text_15 = text("电话");
-                append($$anchor4, text_15);
+                var text_17 = text("电话");
+                append($$anchor4, text_17);
               },
               $$slots: { default: true }
             });
-            var node_24 = sibling(node_23, 2);
-            Input(node_24, {
+            var node_27 = sibling(node_26, 2);
+            Input(node_27, {
               id: "cf-phone",
               get value() {
                 return get(cf).phone;
@@ -531,21 +599,21 @@ function Customers($$anchor, $$props) {
                 get(cf).phone = $$value;
               }
             });
-            reset(div_11);
-            var div_12 = sibling(div_11, 2);
-            set_class(div_12, 1, clsx(fieldCls));
-            var node_25 = child(div_12);
-            Label(node_25, {
+            reset(div_12);
+            var div_13 = sibling(div_12, 2);
+            set_class(div_13, 1, clsx(fieldCls));
+            var node_28 = child(div_13);
+            Label(node_28, {
               for: "cf-fax",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var text_16 = text("传真");
-                append($$anchor4, text_16);
+                var text_18 = text("传真");
+                append($$anchor4, text_18);
               },
               $$slots: { default: true }
             });
-            var node_26 = sibling(node_25, 2);
-            Input(node_26, {
+            var node_29 = sibling(node_28, 2);
+            Input(node_29, {
               id: "cf-fax",
               get value() {
                 return get(cf).fax;
@@ -554,20 +622,20 @@ function Customers($$anchor, $$props) {
                 get(cf).fax = $$value;
               }
             });
-            reset(div_12);
-            var div_13 = sibling(div_12, 2);
-            var node_27 = child(div_13);
-            Label(node_27, {
+            reset(div_13);
+            var div_14 = sibling(div_13, 2);
+            var node_30 = child(div_14);
+            Label(node_30, {
               for: "cf-addr",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var text_17 = text("地址");
-                append($$anchor4, text_17);
+                var text_19 = text("地址");
+                append($$anchor4, text_19);
               },
               $$slots: { default: true }
             });
-            var node_28 = sibling(node_27, 2);
-            Input(node_28, {
+            var node_31 = sibling(node_30, 2);
+            Input(node_31, {
               id: "cf-addr",
               get value() {
                 return get(cf).addr;
@@ -576,21 +644,21 @@ function Customers($$anchor, $$props) {
                 get(cf).addr = $$value;
               }
             });
-            reset(div_13);
-            var div_14 = sibling(div_13, 2);
-            set_class(div_14, 1, clsx(fieldCls));
-            var node_29 = child(div_14);
-            Label(node_29, {
+            reset(div_14);
+            var div_15 = sibling(div_14, 2);
+            set_class(div_15, 1, clsx(fieldCls));
+            var node_32 = child(div_15);
+            Label(node_32, {
               for: "cf-tax",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var text_18 = text("税号");
-                append($$anchor4, text_18);
+                var text_20 = text("税号");
+                append($$anchor4, text_20);
               },
               $$slots: { default: true }
             });
-            var node_30 = sibling(node_29, 2);
-            Input(node_30, {
+            var node_33 = sibling(node_32, 2);
+            Input(node_33, {
               id: "cf-tax",
               get value() {
                 return get(cf).tax_no;
@@ -599,20 +667,20 @@ function Customers($$anchor, $$props) {
                 get(cf).tax_no = $$value;
               }
             });
-            reset(div_14);
-            var div_15 = sibling(div_14, 2);
-            var node_31 = child(div_15);
-            Label(node_31, {
+            reset(div_15);
+            var div_16 = sibling(div_15, 2);
+            var node_34 = child(div_16);
+            Label(node_34, {
               for: "cf-note",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var text_19 = text("备注");
-                append($$anchor4, text_19);
+                var text_21 = text("备注");
+                append($$anchor4, text_21);
               },
               $$slots: { default: true }
             });
-            var node_32 = sibling(node_31, 2);
-            Textarea(node_32, {
+            var node_35 = sibling(node_34, 2);
+            Textarea(node_35, {
               id: "cf-note",
               rows: 4,
               placeholder: "例如：付款方式、账期、成本加点、开票要求等",
@@ -623,12 +691,12 @@ function Customers($$anchor, $$props) {
                 get(cf).note = $$value;
               }
             });
-            reset(div_15);
+            reset(div_16);
             reset(div_8);
             template_effect(
-              ($0, $1) => {
-                set_class(div_13, 1, $0);
-                set_class(div_15, 1, $1);
+              ($02, $1) => {
+                set_class(div_14, 1, $02);
+                set_class(div_16, 1, $1);
               },
               [
                 () => clsx(cn(fieldCls, "sm:col-span-2")),
@@ -641,8 +709,8 @@ function Customers($$anchor, $$props) {
         });
       }
     };
-    if_block(node_15, ($$render) => {
-      if (get(editing)) $$render(consequent_10);
+    if_block(node_16, ($$render) => {
+      if (get(editing)) $$render(consequent_11);
     });
   }
   reset(div);

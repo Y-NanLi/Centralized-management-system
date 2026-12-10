@@ -26,7 +26,7 @@
   let loading = $state(true);
 
   let editing = $state<any>(null);
-  let cf = $state({ name: '', contact: '', phone: '', fax: '', addr: '', tax_no: '', note: '' });
+  let cf = $state({ name: '', short_name: '', contact: '', phone: '', fax: '', addr: '', tax_no: '', note: '' });
   let saving = $state(false);
   let invalid = $state(false);
 
@@ -56,6 +56,7 @@
   function openEdit() {
     cf = {
       name: String(d.name || ''),
+      short_name: String(d.short_name || ''),
       contact: String(d.contact || ''),
       phone: String(d.phone || ''),
       fax: String(d.fax || ''),
@@ -154,7 +155,7 @@
   {:else if loading && !d}
     <Card><Empty title="正在加载客户…" /></Card>
   {:else if d}
-    <PageHead title={d.name} desc={subLine}>
+    <PageHead title={d.short_name ? `${d.name}（${d.short_name}）` : d.name} desc={subLine}>
       <Button variant="outline" onclick={openEdit}>编辑资料</Button>
       {#if owner}
         <span class="text-[12px] text-muted-foreground">查看成员客户时不提供新建单据入口</span>
@@ -265,12 +266,16 @@
   {/if}
 
   {#if editing}
-    <Dialog title="编辑客户" desc="名称必填，其余可后补" wide onclose={() => (editing = null)}>
+    <Dialog title="编辑客户" desc="名称必填，其余可后补；简称会用在导出 PDF / Word / Excel 的文件名里" wide onclose={() => (editing = null)}>
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div class={fieldCls}>
           <Label for="ec-name">客户名称 <span class="text-destructive">*</span></Label>
           <Input id="ec-name" bind:value={cf.name} class={invalid && !cf.name.trim() ? 'border-destructive' : ''} />
           {#if invalid && !cf.name.trim()}<p class="text-[11.5px] text-destructive">请填写客户名称</p>{/if}
+        </div>
+        <div class={fieldCls}>
+          <Label for="ec-short">简称</Label>
+          <Input id="ec-short" bind:value={cf.short_name} maxlength={20} placeholder="如「鹿鸣」，导出文件名用「简称-单据号」" />
         </div>
         <div class={fieldCls}>
           <Label for="ec-contact">联系人</Label>

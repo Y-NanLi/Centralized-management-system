@@ -44,7 +44,7 @@ function hasDownstream(id) {
 }
 
 function docDetail(id, user) {
-  const d = get(`SELECT d.*, c.name AS customer_name, c.addr AS customer_addr, c.contact AS customer_contact,
+  const d = get(`SELECT d.*, c.name AS customer_name, c.short_name AS customer_short, c.addr AS customer_addr, c.contact AS customer_contact,
       c.phone AS customer_phone, c.fax AS customer_fax, co.code AS company_code, co.name AS company_name,
       u.name AS owner_name, u.role AS owner_role,
       wu.name AS warehouse_by_name, wu.username AS warehouse_by_username,
@@ -161,7 +161,7 @@ export function register(router) {
     const gids = selected.map((g) => g.gid);
     const rows = gids.length ? all(`SELECT d.id,d.doc_no,d.type,d.status,d.warehouse_status,d.warehouse_at,
         d.doc_date,d.amount,d.title,d.customer_id,d.company_id,
-        d.parent_id,d.root_id,d.created_at,d.updated_at,c.name AS customer_name,co.code AS company_code,co.name AS company_name,
+        d.parent_id,d.root_id,d.created_at,d.updated_at,c.name AS customer_name,c.short_name AS customer_short,co.code AS company_code,co.name AS company_name,
         rd.doc_no AS root_doc_no, rd.type AS root_type,
         u.name AS owner_name, u.username AS owner_username,
         (SELECT COUNT(*) FROM documents x WHERE x.root_id=d.root_id AND x.deleted_at IS NULL) AS chain_size

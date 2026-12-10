@@ -1223,9 +1223,9 @@ function stampProcess(img) {
 function printPadding() {
   return PrintKit.padOffset(12.7, num(st.meta.ofs) || 0, 8);
 }
-/* 另存 PDF / 导出 Word 的默认文件名：客户名 + 合同 + 单据编号，如「新安电器合同JXT-20261130001」 */
+/* 另存 PDF / 导出 Word 的默认文件名：客户有简称就「简称-单据号」，否则沿用「客户名+合同+单据号」 */
 function printFileName() {
-  return PrintKit.fileName(String(st.cust.name || '').trim() + '合同' + String(st.no || '').trim(), '合同');
+  return PrintKit.docName(String(st.cust.name || '').trim(), '合同', String(st.no || ''));
 }
 function buildPrintRoot() {
   $('#printRoot').innerHTML = PrintKit.frameDoc($('#doc'), { pad: printPadding() });

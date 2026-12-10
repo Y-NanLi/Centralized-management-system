@@ -11,7 +11,7 @@ async function pagePrint(q, my) {
     const co = state.companies.find((c) => c.id === d.company_id) || state.companies[0];
     const html = sheetHtml(d, co);
     const custName = (d.payload && d.payload.cust && d.payload.cust.name) || d.customer_name || '';
-    const fname = docFileName(d.type, custName, d.doc_no);
+    const fname = docFileName(d.type, custName, d.doc_no, d.customer_short);
     const v = view(`<div class="print-wrap">
       <div class="print-bar no-print"><button class="btn primary" id="btnDoPrint">打印 / 另存为 PDF</button>
         <button class="btn" id="btnBack">返回</button><div class="spacer"></div>

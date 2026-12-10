@@ -132,8 +132,8 @@ export function register(router) {
     const params = [];
     if (owner) { where.push('c.created_by=?'); params.push(owner); }
     if (q) {
-      where.push('(c.name LIKE ? OR c.contact LIKE ? OR c.phone LIKE ? OR c.addr LIKE ?)');
-      params.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`);
+      where.push('(c.name LIKE ? OR c.short_name LIKE ? OR c.contact LIKE ? OR c.phone LIKE ? OR c.addr LIKE ?)');
+      params.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`);
     }
     const rows = all(`SELECT c.*, u.name AS owner_name, u.username AS owner_username,
         (SELECT COUNT(*) FROM documents d WHERE d.customer_id=c.id AND d.deleted_at IS NULL) AS doc_count,
@@ -206,8 +206,8 @@ export function register(router) {
     const name = str(ctx.body.name, 100);
     if (!name) throw bad('客户名称不能为空');
     if (get('SELECT id FROM customers WHERE name=? AND created_by=?', name, ctx.user.id)) throw bad('同名客户已存在');
-    const id = run('INSERT INTO customers (name,addr,contact,phone,fax,tax_no,note,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
-      name, str(ctx.body.addr, 200), str(ctx.body.contact, 60), str(ctx.body.phone, 60), str(ctx.body.fax, 60),
+    const id = run('INSERT INTO customers (name,short_name,addr,contact,phone,fax,tax_no,note,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+      name, str(ctx.body.short_name, 20), str(ctx.body.addr, 200), str(ctx.body.contact, 60), str(ctx.body.phone, 60), str(ctx.body.fax, 60),
       str(ctx.body.tax_no, 60), str(ctx.body.note, 2000), ctx.user.id, new Date().toISOString(), new Date().toISOString()).lastId;
     audit(ctx.user.id, 'customer.create', 'customer', name, ctx.req.socket.remoteAddress);
     return get('SELECT * FROM customers WHERE id=?', id);
@@ -221,8 +221,8 @@ export function register(router) {
     const name = str(ctx.body.name, 100) || c.name;
     const dup = get('SELECT id FROM customers WHERE name=? AND created_by=? AND id<>?', name, c.created_by, id);
     if (dup) throw bad('已有同名客户');
-    run('UPDATE customers SET name=?, addr=?, contact=?, phone=?, fax=?, tax_no=?, note=?, updated_at=? WHERE id=?',
-      name, str(ctx.body.addr, 200), str(ctx.body.contact, 60), str(ctx.body.phone, 60), str(ctx.body.fax, 60),
+    run('UPDATE customers SET name=?, short_name=?, addr=?, contact=?, phone=?, fax=?, tax_no=?, note=?, updated_at=? WHERE id=?',
+      name, str(ctx.body.short_name, 20), str(ctx.body.addr, 200), str(ctx.body.contact, 60), str(ctx.body.phone, 60), str(ctx.body.fax, 60),
       str(ctx.body.tax_no, 60), str(ctx.body.note, 2000), new Date().toISOString(), id);
     return get('SELECT * FROM customers WHERE id=?', id);
   });

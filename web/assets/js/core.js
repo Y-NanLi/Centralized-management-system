@@ -28,10 +28,20 @@ const statusLabel = (t, s) => {
     return (list.find((x) => x.key === s) || {}).label || s;
 };
 const roleLabel = (r) => ({ admin: '管理员', sales: '业务员', warehouse: '仓库', guest: '游客' }[r] || r);
-/* 打印 / 另存 PDF 的默认文件名：客户名 + 类型 + 单号，如「新安电器合同JXT-20261130001」 */
+/* 打印 / 另存 PDF / 导出 Word 的默认文件名：有简称用简称，没有用客户全称，
+   后面接单据类型和单据号，如「鹿明机器人报价单YZL-20261210001」 */
 const docFileShort = { quote: '报价单', contract: '合同', delivery: '送货单' };
-function docFileName(type, customer, no) {
-    const raw = String(customer || '').trim() + (docFileShort[type] || '') + String(no || '').trim();
+function shortNameOf(customer) {
+    const n = String(customer || '').trim();
+    if (!n)
+        return '';
+    const hit = (state.customers || []).find((c) => String((c && c.name) || '').trim() === n);
+    return String((hit && hit.short_name) || '').trim();
+}
+function docFileName(type, customer, no, shortIn) {
+    const name = String(customer || '').trim();
+    const head = String(shortIn || '').trim() || shortNameOf(name) || name;
+    const raw = head + (docFileShort[type] || '') + String(no || '').trim();
     const safe = raw.replace(/[\\/:*?"<>|]/g, '').trim().slice(0, 100);
     return safe || (docFileShort[type] || '单据');
 }

@@ -16,6 +16,31 @@
         const safe = String(raw == null ? '' : raw).replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100);
         return safe || fallback || '单据';
     }
+    /* 客户简称表：外壳打开编辑器时写进 localStorage（客户名 → 简称），
+       导出 PDF / Word / Excel 的文件名优先用「简称-单据号」 */
+    const SHORT_KEY = '__central_cust_short_v1';
+    function shortMap() {
+        try {
+            return JSON.parse(localStorage.getItem(SHORT_KEY) || '{}') || {};
+        }
+        catch (e) {
+            return {};
+        }
+    }
+    function shortOf(name) {
+        const n = String(name == null ? '' : name).trim();
+        if (!n)
+            return '';
+        return String(shortMap()[n] || '').trim();
+    }
+    /* 单据文件名：客户有简称就用简称，没有就用客户全称，后面接单据类型和单据号。
+       例：鹿明机器人报价单YZL-20261210001 / 鹿明机器人科技(深圳)有限公司报价单YZL-20261210001 */
+    function docName(customer, typeLabel, no) {
+        const name = String(customer == null ? '' : customer).trim();
+        const noStr = String(no == null ? '' : no).trim();
+        const head = shortOf(name) || name;
+        return fileName(head + (typeLabel || '') + noStr, typeLabel);
+    }
     /* 纸内上下内边距：总高不变，只把「上下偏移」从上边距挪到下边距（limit 是允许的最大偏移） */
     function padOffset(base, ofs, limit) {
         const v = Math.min(limit, Math.max(-limit, Number(ofs) || 0));
@@ -80,5 +105,5 @@
             fire();
         return restore;
     }
-    window.PrintKit = { esc, fileName, padOffset, frameDoc, printWithTitle };
+    window.PrintKit = { esc, fileName, shortOf, docName, padOffset, frameDoc, printWithTitle };
 })();
