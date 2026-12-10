@@ -1,7 +1,7 @@
 /* 由 web/assets/ts 编译生成，请改 .ts 源码后执行 npm run build:web，不要直接改本文件 */
 /* 首次部署安装向导：系统信息 → 登录方式 → 管理员账户 → 数据库 → 公司抬头
    只在 app_settings.installed 不是 1 的时候出现，装完就再也不弹。 */
-import { app, esc, api, toast } from '../core.js';
+import { app, esc, api, toast } from './core.js';
 const STEPS = ['系统信息', '登录方式', '管理员账户', '数据库', '公司抬头'];
 const draft = {
     sys_name: 'CRM系统',

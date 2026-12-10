@@ -22,6 +22,7 @@
   const cat = untrack(() => params.get('cat') || '');
   const kw0 = untrack(() => params.get('q') || '');
   const owner = untrack(() => (ctx.state.user?.role === 'admin' ? params.get('owner') || '' : ''));
+  const page0 = untrack(() => Math.max(1, Number(params.get('page') || 1) || 1));
   const showOwner = $derived(isAdmin && !owner);
 
   const CATS: [string, string][] = [
@@ -31,6 +32,8 @@
 
   let kw = $state(kw0);
   let list = $state<any[]>([]);
+  let total = $state(0);
+  let pages = $state(1);
   let error = $state('');
   let loading = $state(true);
   let busy = $state(false);
@@ -68,7 +71,13 @@
       if (cat) qs.set('category', cat);
       if (kw0) qs.set('q', kw0);
       if (owner) qs.set('owner', owner);
-      list = await ctx.api('/files' + (qs.toString() ? '?' + qs.toString() : ''));
+      qs.set('page', String(page0));
+      qs.set('page_size', '50');
+      const res: any = await ctx.api('/files?' + qs.toString());
+      /* 后端带 page 时返回 { items, total, page, pages }，老调用仍可能给数组 */
+      list = Array.isArray(res) ? res : res?.items || [];
+      total = Array.isArray(res) ? list.length : Number(res?.total || 0);
+      pages = Array.isArray(res) ? 1 : Number(res?.pages || 1);
     } catch (e: any) {
       error = String(e?.message || e || '加载失败');
     } finally {
@@ -98,6 +107,15 @@
     if (kw.trim()) np.set('q', kw.trim());
     if (owner) np.set('owner', owner);
     ctx.nav('#/files?' + np.toString());
+  }
+
+  function pageHref(n: number) {
+    const np = new URLSearchParams();
+    if (cat) np.set('cat', cat);
+    if (kw0) np.set('q', kw0);
+    if (owner) np.set('owner', owner);
+    np.set('page', String(n));
+    return '#/files?' + np.toString();
   }
 
   function pickFile() {
@@ -295,25 +313,27 @@
             i ? 'border-t border-border' : '',
             selSet.has(Number(f.id)) && 'bg-primary/[.04]',
           )}>
-            {#if mine(f)}
-              <Check
-                checked={selSet.has(Number(f.id))}
-                label={'选择 ' + f.name}
-                onchange={() => toggle(Number(f.id))}
-              />
-            {/if}
-            <button
-              type="button"
-              class="grid size-9 shrink-0 place-items-center overflow-hidden rounded-md border border-border bg-[repeating-conic-gradient(#f2f4f7_0_25%,#fafbfc_0_50%)] bg-[length:10px_10px]"
-              title="点击预览"
-              onclick={() => ctx.previewFile(f)}
-            >
-              {#if isImg(f)}
-                <img class="max-h-[34px] max-w-[34px] object-contain p-0.5" src={ctx.fileUrl(f.id)} loading="lazy" alt="" />
-              {:else}
-                <span class="text-[9px] font-semibold tracking-wide text-muted-foreground">{extLabel(f.name)}</span>
+            <div class="flex shrink-0 items-center gap-2">
+              {#if mine(f)}
+                <Check
+                  checked={selSet.has(Number(f.id))}
+                  label={'选择 ' + f.name}
+                  onchange={() => toggle(Number(f.id))}
+                />
               {/if}
-            </button>
+              <button
+                type="button"
+                class="grid size-9 shrink-0 place-items-center overflow-hidden rounded-md border border-border bg-[repeating-conic-gradient(#f2f4f7_0_25%,#fafbfc_0_50%)] bg-[length:10px_10px]"
+                title="点击预览"
+                onclick={() => ctx.previewFile(f)}
+              >
+                {#if isImg(f)}
+                  <img class="max-h-[34px] max-w-[34px] object-contain p-0.5" src={ctx.fileUrl(f.id)} loading="lazy" alt="" />
+                {:else}
+                  <span class="text-[9px] font-semibold tracking-wide text-muted-foreground">{extLabel(f.name)}</span>
+                {/if}
+              </button>
+            </div>
             <div class="min-w-0 flex-1">
               <div class="truncate text-[12.5px] font-medium text-foreground" title={f.name}>{f.name}</div>
               <div class="mt-0.5 truncate text-[11.5px] tabular-nums text-muted-foreground">
@@ -393,6 +413,18 @@
             </div>
           </div>
         {/each}
+      </div>
+    {/if}
+
+    {#if pages > 1}
+      <div class="mt-3 flex flex-wrap items-center justify-end gap-2">
+        <span class="text-[12px] tabular-nums text-muted-foreground">第 {page0} / {pages} 页 · 共 {total} 个</span>
+        {#if page0 > 1}
+          <Button variant="outline" size="sm" href={pageHref(page0 - 1)}>上一页</Button>
+        {/if}
+        {#if page0 < pages}
+          <Button variant="outline" size="sm" href={pageHref(page0 + 1)}>下一页</Button>
+        {/if}
       </div>
     {/if}
   </div>

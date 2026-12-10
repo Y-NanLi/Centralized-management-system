@@ -1,7 +1,7 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
 import { k as delegate, d as push, H as prop, j as child, i as if_block, r as reset, t as template_effect, z as clsx, A as cn, G as set_attribute, E as set_class, F as delegated, b as append, c as pop, f as from_html, O as from_svg, y as comment, l as first_child, o as only_child, m as sibling, P as snippet, Q as noop, q as set_text } from "./mount.js";
-var root$1 = from_svg(`<svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"></path></svg>`);
-var root_1 = from_svg(`<svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.2 4.3L19 6.8"></path></svg>`);
+var root$1 = from_svg(`<svg class="size-[11px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"></path></svg>`);
+var root_1 = from_svg(`<svg class="size-[11px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.6 4.3 4.4L19 6.6"></path></svg>`);
 var root_2 = from_html(`<button type="button" role="checkbox"><!></button>`);
 function Check($$anchor, $$props) {
   push($$props, true);
@@ -32,9 +32,9 @@ function Check($$anchor, $$props) {
     },
     [
       () => clsx(cn(
-        "grid size-[18px] shrink-0 place-items-center rounded-[5px] border transition-[background-color,border-color,box-shadow] duration-150",
+        "grid size-[19px] shrink-0 place-items-center rounded-[6px] border transition-[background-color,border-color,box-shadow] duration-150",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
-        checked() || indeterminate() ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:border-muted-foreground/60",
+        checked() || indeterminate() ? "border-primary bg-primary text-primary-foreground shadow-[0_1px_2px_rgba(47,111,208,.28)]" : "border-[#c6ccd8] bg-card shadow-[inset_0_1px_2px_rgba(16,24,40,.06)] hover:border-primary/55 hover:bg-card",
         disabled() && "cursor-not-allowed opacity-45",
         className()
       ))

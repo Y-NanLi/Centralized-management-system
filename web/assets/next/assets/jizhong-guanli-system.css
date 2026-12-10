@@ -331,11 +331,6 @@
     height: calc(var(--spacing) * 2);
   }
 
-  .size-3 {
-    width: calc(var(--spacing) * 3);
-    height: calc(var(--spacing) * 3);
-  }
-
   .size-3\.5 {
     width: calc(var(--spacing) * 3.5);
     height: calc(var(--spacing) * 3.5);
@@ -391,9 +386,14 @@
     height: calc(var(--spacing) * 16);
   }
 
-  .size-\[18px\] {
-    width: 18px;
-    height: 18px;
+  .size-\[11px\] {
+    width: 11px;
+    height: 11px;
+  }
+
+  .size-\[19px\] {
+    width: 19px;
+    height: 19px;
   }
 
   .size-\[72px\] {
@@ -1085,6 +1085,10 @@
   .border-dashed {
     --tw-border-style: dashed;
     border-style: dashed;
+  }
+
+  .border-\[\#c6ccd8\] {
+    border-color: #c6ccd8;
   }
 
   .border-\[\#dce7f7\] {
@@ -2231,6 +2235,11 @@
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
 
+  .shadow-\[0_1px_2px_rgba\(47\,111\,208\,\.28\)\] {
+    --tw-shadow: 0 1px 2px var(--tw-shadow-color, #2f6fd047);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
   .shadow-\[0_1px_3px_rgba\(16\,24\,40\,\.2\)\] {
     --tw-shadow: 0 1px 3px var(--tw-shadow-color, #10182833);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
@@ -2273,6 +2282,11 @@
 
   .shadow-\[inset_0_1px_1px_rgba\(15\,23\,42\,\.03\)\] {
     --tw-shadow: inset 0 1px 1px var(--tw-shadow-color, #0f172a08);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
+  .shadow-\[inset_0_1px_2px_rgba\(16\,24\,40\,\.06\)\] {
+    --tw-shadow: inset 0 1px 2px var(--tw-shadow-color, #1018280f);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
 
@@ -2436,13 +2450,13 @@
       border-color: var(--border);
     }
 
-    .hover\:border-muted-foreground\/60:hover {
-      border-color: var(--muted-foreground);
+    .hover\:border-primary\/55:hover {
+      border-color: var(--primary);
     }
 
     @supports (color: color-mix(in lab, red, red)) {
-      .hover\:border-muted-foreground\/60:hover {
-        border-color: color-mix(in oklab, var(--muted-foreground) 60%, transparent);
+      .hover\:border-primary\/55:hover {
+        border-color: color-mix(in oklab, var(--primary) 55%, transparent);
       }
     }
 
@@ -2484,6 +2498,10 @@
       .hover\:bg-accent\/60:hover {
         background-color: color-mix(in oklab, var(--ui-accent) 60%, transparent);
       }
+    }
+
+    .hover\:bg-card:hover {
+      background-color: var(--card);
     }
 
     .hover\:bg-destructive\/10:hover {

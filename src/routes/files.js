@@ -78,12 +78,25 @@ export function register(router) {
     if (owner) { where.push('files.owner_id=?'); params.push(owner); }
     if (q) { where.push('files.name LIKE ?'); params.push(`%${q}%`); }
     if (category) { where.push('files.category=?'); params.push(category); }
-    return all(`SELECT files.id,files.name,files.mime,files.size,files.category,files.created_at,files.owner_id,
+
+    const select = `SELECT files.id,files.name,files.mime,files.size,files.category,files.created_at,files.owner_id,
         u.name AS owner_name, u.username AS owner_username,
         (SELECT COUNT(*) FROM document_files df WHERE df.file_id=files.id) AS doc_count
       FROM files LEFT JOIN users u ON u.id=files.owner_id
-      ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
-      ORDER BY files.id DESC LIMIT 500`, ...params);
+      ${where.length ? 'WHERE ' + where.join(' AND ') : ''}`;
+
+    /* 不带 page 时保持老行为：直接给数组（开单附件联想等老调用方在用） */
+    if (ctx.query.get('page') === null) {
+      return all(`${select} ORDER BY files.id DESC LIMIT 500`, ...params);
+    }
+
+    /* 带 page 走分页：返回 { items, total, page, pages, page_size } */
+    const pageSize = Math.min(200, Math.max(10, Number(ctx.query.get('page_size')) || 50));
+    const total = Number(get(`SELECT COUNT(*) AS n FROM files ${where.length ? 'WHERE ' + where.join(' AND ') : ''}`, ...params).n);
+    const pages = Math.max(1, Math.ceil(total / pageSize));
+    const page = Math.min(Math.max(1, Number(ctx.query.get('page')) || 1), pages);
+    const items = all(`${select} ORDER BY files.id DESC LIMIT ? OFFSET ?`, ...params, pageSize, (page - 1) * pageSize);
+    return { items, total, page, pages, page_size: pageSize };
   });
 
   router.get('/api/files/:id/raw', (ctx) => sendFile(ctx, false), { auth: true });

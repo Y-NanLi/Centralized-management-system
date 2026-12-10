@@ -250,10 +250,22 @@ export function register(router) {
       where.push('(p.name LIKE ? OR p.spec LIKE ? OR p.note LIKE ?)');
       params.push(`%${q}%`, `%${q}%`, `%${q}%`);
     }
-    return all(`SELECT p.*, u.name AS owner_name, u.username AS owner_username
+
+    const select = `SELECT p.*, u.name AS owner_name, u.username AS owner_username
       FROM products p LEFT JOIN users u ON u.id=p.owner_id
-      ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
-      ORDER BY p.updated_at DESC LIMIT 1000`, ...params);
+      ${where.length ? 'WHERE ' + where.join(' AND ') : ''}`;
+
+    /* 不带 page 时保持老行为：直接给数组（开单时整库联想靠这个） */
+    if (ctx.query.get('page') === null) {
+      return all(`${select} ORDER BY p.updated_at DESC LIMIT 1000`, ...params);
+    }
+
+    const pageSize = Math.min(200, Math.max(10, Number(ctx.query.get('page_size')) || 50));
+    const total = Number(get(`SELECT COUNT(*) AS n FROM products p ${where.length ? 'WHERE ' + where.join(' AND ') : ''}`, ...params).n);
+    const pages = Math.max(1, Math.ceil(total / pageSize));
+    const page = Math.min(Math.max(1, Number(ctx.query.get('page')) || 1), pages);
+    const items = all(`${select} ORDER BY p.updated_at DESC LIMIT ? OFFSET ?`, ...params, pageSize, (page - 1) * pageSize);
+    return { items, total, page, pages, page_size: pageSize };
   });
 
   router.post('/api/products', (ctx) => {

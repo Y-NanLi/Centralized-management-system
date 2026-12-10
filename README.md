@@ -1,6 +1,6 @@
 ﻿# CRM系统（报价 / 合同 / 送货单）
 
-> 当前版本：**v2.4.0**（2026-12-10）
+> 当前版本：**v2.5.0**（2026-12-10）
 >
 > 系统名称就是 **CRM系统**：侧栏、登录页、安装向导的默认名称都是它，装好后可在「设置 → 系统信息」里改名。
 > 仓库名、镜像名（`centralized-management-system`）、目录名和本文的历史段落仍用 `集中管理系统`，指的是同一套系统。
@@ -10,7 +10,8 @@
 每个账号只看到自己的工作台、客户、货品、单据和文件；管理员可以查看全部成员，并按成员切换工作台。
 
 - 后端：Node.js 22 + 内置 `node:sqlite`；唯一的第三方依赖是纯 JS 的 `pdf-lib`（合同盖章用），其余全部手写
-- 前端：Svelte 5 + Vite（21 个路由已全部组件化，产物照旧入库，部署零构建）+ 原生 ES Module 兜底
+- 前端：Svelte 5 + Vite（21 个路由全部组件化，产物入库，部署零构建）；外壳、登录页、安装向导另留一份原生 ES Module 实现，只在组件包取不到时兜底
+- 回归：`npm run e2e` 用真实浏览器跑 8 组检查（主流程、外壳、详情、编辑、经典编辑器、静态缓存、分页、批量操作），脚本在 `tools/e2e/`
 - 部署：Windows 直接 `node server.js`；NAS / 服务器用 Docker，数据挂载到 `./data`
 - 详细部署步骤（飞牛 fnOS Docker / Windows、更新、迁移、备份、常见报错）见 [`docs/部署说明.md`](docs/部署说明.md)
 
@@ -250,7 +251,7 @@ $env:BACKUP_HOUR = "2"                           # 每天几点跑，默认 2 �
 │   ├── index.html
 │   └── assets/
 │       ├── app.css
-│       ├── ts/                 前端源码（TypeScript）：app / core / shell / editor / print / pages/*
+│       ├── ts/                 前端源码（TypeScript）：app / core / shell / icons / preview / print（经典编辑器链路，含 editor / template-editor / template-bridge / setup）
 │       ├── js/                 编译产物（原生 ES Module，随仓库提交，部署不用编译）
 │       └── next/               组件版产物（pages.js 入口 + chunks/*.js 每页一块，同样入库、部署不用构建）
 ├── data/                  运行时数据（不入库）
@@ -289,7 +290,9 @@ npm run typecheck    # 两套一起做类型检查（tsc + svelte-check），不
 npm run dev:next     # 组件版的 vite dev server（改 .svelte 热更新，调样式时用）
 ```
 
-`web/assets/js` 里的文件头部都有提示，直接改会在下次构建时被覆盖。三个单据模板（`web/templates/*.html`）是经典脚本，不是 ES module，它们共用的打印工具在 `web/assets/ts/print-kit.ts`（编译成 `print-kit.js`，挂 `window.PrintKit`）。全部源文件（`core` / `ui` / `shell` / `editor` / `print` / `print-kit` / `preview` / `template-bridge` / `template-editor` 和 `pages/*` 十七个页面）都已纳入类型检查，没有一个文件再挂 `// @ts-nocheck`——`npm run typecheck` 全绿才算改完。
+`web/assets/js` 里的文件头部都有提示，直接改会在下次构建时被覆盖。三个单据模板（`web/templates/*.html`）是经典脚本，不是 ES module，它们共用的打印工具在 `web/assets/ts/print-kit.ts`（编译成 `print-kit.js`，挂 `window.PrintKit`）。**v2.5.0 起老前端只剩一条「经典编辑器」链路**：`core` / `shell` / `icons` / `preview` / `print` / `print-kit` / `editor` / `template-editor` / `template-bridge` / `setup`，负责 `?classic=1` 的编辑器、单据模板桥接和首启安装向导兜底；其余 14 个页面已删除，改页面只改 `web-next/`。所有剩余源文件都在类型检查里，`npm run typecheck` 全绿才算改完。
+
+**回归**：`npm run e2e`（脚本在 `tools/e2e/`，说明见该目录 README）。需要本机有 playwright 与 chromium，脚本会依次找项目内、`E2E_PLAYWRIGHT_DIR`、`C:\Temp\pwtest\node_modules`。
 
 **21 个路由已经全部换成 Svelte 5 + Vite，前端迁移到此收口。** `web-next/` 是独立的构建单元：页面用 runes（`$state` / `$derived` / `$effect`）写，`src/mount.ts` 导出 `mountPage(name, target, ctx, params, onReady)`，`ctx` 由老的 `app.js` 注入（`api` / `state` / 格式化 / 弹窗 / 跳转），两套代码共用同一份登录态和同一个 HTTP 封装，不重复拉配置。
 
@@ -443,6 +446,7 @@ npm run dev:next     # 组件版的 vite dev server（改 .svelte 热更新，�
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| v2.5.0 | 2026-12-10 | 三件工程债一次清完。① **回归脚本入库**：原来散在临时目录的浏览器回归搬进 `tools/e2e/`，`npm run e2e` 一条命令跑 8 组（主流程 70 项、外壳 23、详情 6、编辑 12、经典编辑器 7、静态缓存、列表分页 16、批量操作 16），哪组挂了一眼能看出来。② **旧前端退役**：14 个手写页面（约 8700 行）删掉，`?classic=1` 的经典编辑器和首启安装向导保留，前端产物从约 600KB 降到约 230KB；组件资源取不到时不再悄悄退回老页面，而是给一个「刷新页面 / 回工作台」的提示，避免半新半旧。③ **列表分页**：文件库、货品库和单据列表统一成每页 50 条，底部显示「第 X / Y 页 · 共 N 个」和上/下一页；接口不带 `page` 时仍返回数组，开单联想这类老调用不受影响 |
 | v2.4.0 | 2026-12-10 | 回收站、文件库、货品库都加了多选：每行（每张卡片）左侧一个勾选框，表头点一下全选，选中后上方出现「已选 N 项」操作条，可全选、取消。文件库可批量移入回收站，货品库可批量删除；回收站的单据、文件、管理员保管区都能批量恢复 / 批量移出回收站 / 批量彻底删除。批量处理逐条执行，能删的删掉，不能删的（比如被单据引用的文件）会把原因一起报回来，不会一条坏数据挡住整批 |
 | v2.3.0 | 2026-12-10 | 文件库新增排列方式切换：工具栏右侧一对小按钮，「图标」是原来的缩略图卡片，「列表」一行一个文件（缩略图 + 文件名 + 大小 / 日期 / 关联 / 成员 + 预览、下载、删除），文件多时一屏能看十几条；选择记在本机浏览器，下次进来还是上次的排法。手机上一行只保留预览 / 下载 / 删除，文件名不会被操作按钮挤没。顺带修了图标视图缩略图被裁的问题——印章、长图现在完整等比显示，不再只露中间一块 |
 | v2.2.2 | 2026-12-10 | 手机上报价单、合同的打印预览也放到页面最下面，和送货单一致：以前 980px 以下预览整个藏起来，得点顶栏「预览」进全屏才能看，现在直接跟在表单下面常驻（带缩放条和纸张），边填边能瞄一眼；点「预览」仍可进全屏放大看细节，全屏时才有「← 编辑」。桌面端右侧预览栏不变 |

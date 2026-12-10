@@ -11,61 +11,43 @@ function applyAccountTheme(u: any) {
 }
 
 /* ---------------- 老页面改成按需加载 ----------------
-   v1.91 起 21 个路由都由 Svelte 版渲染，这些老页面只在「组件挂不上」时兜底，
-   以前是静态 import，首屏要把 500 多 KB 兜底代码一起下；改成进到那一页、
-   或者真的回退时才去加载，首屏轻一半，兜底行为不变 */
+   v2.5 起 21 个路由全部由 Svelte 版渲染，旧的 14 个页面实现已删除，
+   只留下「经典编辑器」（?classic=1）和首启安装向导两处还在用的老代码。
+   Svelte 组件没挂上时不再退回老页面，而是显示一个「刷新重试」的提示页。 */
 type PageFn = (q: any, my: number) => any;
 const lazy = (load: () => Promise<any>, key: string): PageFn =>
   async (q, my) => {
     const mod = await load();
     return mod[key](q, my);
   };
-const legacyDashboard = lazy(() => import('./pages/dashboard.js'), 'pageDashboard');
-const legacyDocs = lazy(() => import('./pages/documents.js'), 'pageDocs');
-const legacyDocDetail = lazy(() => import('./pages/documents.js'), 'pageDocDetail');
-const legacyDocNew = lazy(() => import('./editor.js'), 'pageDocNew');
-const legacyDocEdit = lazy(() => import('./editor.js'), 'pageDocEdit');
-const legacyPrint = lazy(() => import('./print.js'), 'pagePrint');
-const legacyCustomers = lazy(() => import('./pages/customers.js'), 'pageCustomers');
-const legacyCustomer = lazy(() => import('./pages/customers.js'), 'pageCustomer');
-const legacyProducts = lazy(() => import('./pages/products.js'), 'pageProducts');
-const legacyStamps = lazy(() => import('./pages/stamps.js'), 'pageStamps');
-const legacyFiles = lazy(() => import('./pages/files.js'), 'pageFiles');
-const legacyWarehouse = lazy(() => import('./pages/warehouse.js'), 'pageWarehouse');
-const legacyRecycle = lazy(() => import('./pages/recycle.js'), 'pageRecycle');
-const legacyUsers = lazy(() => import('./pages/users.js'), 'pageUsers');
-const legacyLogs = lazy(() => import('./pages/logs.js'), 'pageLogs');
-const legacySettings = lazy(() => import('./pages/settings.js'), 'pageSettings');
-const legacyCost = lazy(() => import('./pages/cost.js'), 'pageCost');
-const legacyCostEdit = lazy(() => import('./pages/cost.js'), 'pageCostEdit');
-const legacyFinance = lazy(() => import('./pages/finance.js'), 'pageFinance');
-const legacyProfile = lazy(() => import('./pages/profile.js'), 'pageProfile');
+const classicDocNew = lazy(() => import('./editor.js'), 'pageDocNew');
+const classicDocEdit = lazy(() => import('./editor.js'), 'pageDocEdit');
 
 const routes = {
-  '/dashboard': nextPage('dashboard', { nav: 'dashboard', fallback: legacyDashboard }),
-  '/docs': nextPage('docs', { nav: 'docs', fallback: legacyDocs }),
+  '/dashboard': nextPage('dashboard', { nav: 'dashboard' }),
+  '/docs': nextPage('docs', { nav: 'docs' }),
   '/doc/new': (q, my) => (q.get('classic')
-    ? legacyDocNew(q, my)
-    : nextPage('docEditor', { nav: 'docs', crumb: '生成器', head: false, fallback: legacyDocNew })(q, my)),
-  '/doc': nextPage('doc', { nav: 'docs', crumb: '单据详情', head: false, fallback: legacyDocDetail }),
+    ? classicDocNew(q, my)
+    : nextPage('docEditor', { nav: 'docs', crumb: '生成器', head: false })(q, my)),
+  '/doc': nextPage('doc', { nav: 'docs', crumb: '单据详情', head: false }),
   '/doc/edit': (q, my) => (q.get('classic')
-    ? legacyDocEdit(q, my)
-    : nextPage('docEditor', { nav: 'docs', crumb: '生成器', head: false, fallback: legacyDocEdit })(q, my)),
-  '/print': nextPage('print', { nav: 'docs', crumb: '打印', head: false, fallback: legacyPrint }),
-  '/customers': nextPage('customers', { nav: 'customers', fallback: legacyCustomers }),
-  '/customer': nextPage('customer', { nav: 'customers', crumb: '客户详情', fallback: legacyCustomer }),
-  '/products': nextPage('products', { nav: 'products', fallback: legacyProducts }),
-  '/stamps': nextPage('stamps', { nav: 'stamps', fallback: legacyStamps }),
-  '/files': nextPage('files', { nav: 'files', fallback: legacyFiles }),
-  '/warehouse': nextPage('warehouse', { nav: 'warehouse', fallback: legacyWarehouse }),
-  '/recycle': nextPage('recycle', { nav: 'recycle', fallback: legacyRecycle }),
-  '/users': nextPage('users', { nav: 'users', fallback: legacyUsers }),
-  '/logs': nextPage('logs', { nav: 'logs', fallback: legacyLogs }),
-  '/settings': nextPage('settings', { nav: 'settings', fallback: legacySettings }),
-  '/cost': nextPage('cost', { nav: 'cost', fallback: legacyCost }),
-  '/cost/edit': nextPage('costEdit', { nav: 'cost', fallback: legacyCostEdit }),
-  '/finance': nextPage('finance', { nav: 'finance', fallback: legacyFinance }),
-  '/me': nextPage('me', { nav: 'me', fallback: legacyProfile }),
+    ? classicDocEdit(q, my)
+    : nextPage('docEditor', { nav: 'docs', crumb: '生成器', head: false })(q, my)),
+  '/print': nextPage('print', { nav: 'docs', crumb: '打印', head: false }),
+  '/customers': nextPage('customers', { nav: 'customers' }),
+  '/customer': nextPage('customer', { nav: 'customers', crumb: '客户详情' }),
+  '/products': nextPage('products', { nav: 'products' }),
+  '/stamps': nextPage('stamps', { nav: 'stamps' }),
+  '/files': nextPage('files', { nav: 'files' }),
+  '/warehouse': nextPage('warehouse', { nav: 'warehouse' }),
+  '/recycle': nextPage('recycle', { nav: 'recycle' }),
+  '/users': nextPage('users', { nav: 'users' }),
+  '/logs': nextPage('logs', { nav: 'logs' }),
+  '/settings': nextPage('settings', { nav: 'settings' }),
+  '/cost': nextPage('cost', { nav: 'cost' }),
+  '/cost/edit': nextPage('costEdit', { nav: 'cost' }),
+  '/finance': nextPage('finance', { nav: 'finance' }),
+  '/me': nextPage('me', { nav: 'me' }),
 };
 
 /* 仓库账号保留仓库打单、新建送货单和送货单查看/编辑/打印，其余页面一律回到仓库打单 */
@@ -402,17 +384,47 @@ type NextOpt = {
   crumb?: string;
   /* 页面自带 page-head 时隐藏老 topbar（默认 true） */
   head?: boolean;
-  fallback: (q: any, my: number) => any;
+  /* 只在确实还需要老实现时传（目前只有安装向导走收尾兜底） */
+  fallback?: (q: any, my: number) => any;
 };
 
-/* 把任意一页包成「Svelte 版优先、失败回退老页面」的路由处理函数 */
-function nextPage(name: string, opt: NextOpt) {
+/* 组件资源没取到时给一个能自己救回来的提示页，而不是白屏 */
+function renderPageFail(name: string) {
+  const host = document.getElementById('view');
+  if (!host) return;
+  host.innerHTML = '';
+  const box = document.createElement('div');
+  box.className = 'next-host';
+  box.innerHTML = `<div class="card"><div class="empty" style="padding:44px 16px">
+    <b style="font-size:15px">页面没能加载出来</b>
+    <div class="tiny" style="margin:10px 0 18px;line-height:1.9;max-width:420px;margin-left:auto;margin-right:auto">
+      这一页的组件资源没取到（${esc(name)}），常见原因是刚更新完、浏览器还拿着旧的资源清单。<br>刷新一次就好了，数据不会丢。
+    </div>
+    <div style="display:flex;gap:10px;justify-content:center">
+      <button class="btn primary" id="pageFailReload">刷新页面</button>
+      <a class="btn" href="#/dashboard">回工作台</a>
+    </div>
+  </div></div>`;
+  host.appendChild(box);
+  const btn = box.querySelector<El>('#pageFailReload');
+  if (btn) btn.onclick = () => location.reload();
+}
+
+/* 把任意一页包成「Svelte 版优先」的路由处理函数 */
+function nextPage(name: string, opt: NextOpt = {}) {
   return async function (q, my) {
     const host = document.getElementById('view');
-    if (!host) { await opt.fallback(q, my); return; }
+    if (!host) {
+      if (opt.fallback) await opt.fallback(q, my);
+      return;
+    }
     const mod: any = await loadNext('pages').catch(() => null);
     if (my !== seq) return;
-    if (!mod || typeof mod.mountPage !== 'function' || !mod.hasPage(name)) { await opt.fallback(q, my); return; }
+    if (!mod || typeof mod.mountPage !== 'function' || !mod.hasPage(name)) {
+      if (opt.fallback) await opt.fallback(q, my);
+      else if (my === seq) renderPageFail(name);
+      return;
+    }
 
     setNav(opt.nav || name, opt.crumb || '');
     setTopbar(opt.head !== false);
@@ -437,10 +449,11 @@ function nextPage(name: string, opt: NextOpt) {
         }));
       });
     } catch (err) {
-      console.error('[next] 挂载失败，回退老页面', name, err);
+      console.error('[next] 挂载失败', name, err);
       box.remove();
       old.forEach((h) => { h.style.display = ''; });
-      await opt.fallback(q, my);
+      if (opt.fallback) await opt.fallback(q, my);
+      else renderPageFail(name);
       return;
     }
 
@@ -495,7 +508,7 @@ async function route() {
   if (!document.getElementById('view')) renderShell();
   const my = nextSeq();
   try {
-    const fn = routes[r.path] || legacyDashboard;
+    const fn = routes[r.path] || routes['/dashboard'];
     const ret = await fn(r.q, my);
     if (typeof ret === 'function') disposeView = ret;
   } catch (err) {
@@ -549,8 +562,8 @@ async function boot() {
     /* 安装向导也走试点包（Svelte）；拿不到就退回老 setup.ts 的直绘实现 */
     const okNext = await mountNextSetup(setup);
     if (!okNext) {
-      /* 老向导也改成用到才加载：正常路径根本走不到这里 */
-      const legacy: any = await import('./pages/setup.js').catch(() => null);
+      /* 安装向导的老实现留在 web/assets/ts/setup.ts，首启时 Svelte 包万一挂了还能装 */
+      const legacy: any = await import('./setup.js').catch(() => null);
       if (legacy && legacy.renderSetup) legacy.renderSetup(setup);
     }
     return;
