@@ -125,30 +125,71 @@ async function seedCompanies() {
     catch { /* 存不下时生成器用内置默认 */ }
     return map;
 }
+/* 单据里的客户栏优先，空了就用行字段上的客户档案补回来：
+   详情页显示的客户就是客户档案这一份，编辑器不能再自己空着 */
+function hydratePayload(ed) {
+    const p = { ...(ed.payload || {}) };
+    const rowName = String(ed.customer_name || '').trim();
+    const name = String((p.cust && p.cust.name) || p.customer || '').trim() || rowName;
+    if (!name)
+        return p;
+    if (ed.type === 'delivery') {
+        if (!p.customer)
+            p.customer = name;
+        return p;
+    }
+    const base = ed.type === 'contract'
+        ? { name: '', addr: '', rep: '', phone: '' }
+        : { name: '', contact: '', phone: '', fax: '', about: '' };
+    p.cust = { ...base, ...(p.cust || {}) };
+    if (!p.cust.name)
+        p.cust.name = name;
+    if (!p.cust.phone && ed.customer_phone)
+        p.cust.phone = ed.customer_phone;
+    if (ed.type === 'contract') {
+        if (!p.cust.addr && ed.customer_addr)
+            p.cust.addr = ed.customer_addr;
+        if (!p.cust.rep && ed.customer_contact)
+            p.cust.rep = ed.customer_contact;
+    }
+    else {
+        if (!p.cust.contact && ed.customer_contact)
+            p.cust.contact = ed.customer_contact;
+        if (!p.cust.fax && ed.customer_fax)
+            p.cust.fax = ed.customer_fax;
+    }
+    return p;
+}
 function seed(ed, autoPrint, draftState = null) {
     const company = state.companies.find((c) => c.id === ed.company_id) || state.companies[0];
     if (!company)
         throw new Error('还没有公司主体，请先在基础资料里添加公司');
+    ed = { ...ed, payload: hydratePayload(ed) };
     const p = ed.payload || {};
-    /* 用户选了「恢复草稿」但自动保存是关的：放一次行，让生成器能读回这份草稿 */
-    try {
-        if (draftState && !autoSaveOn())
-            localStorage.setItem('crm_draft_restore_once', '1');
-    }
-    catch { /* ignore */ }
+    /* 当前单据数据必须每次都灌给生成器，不能只在自动保存开着时灌：
+       否则生成器读不到这份单，会拿上次的本地草稿（客户空、抬头默认）开页，一保存就把客户和主体写坏 */
+    const applyState = (key, value) => {
+        try {
+            localStorage.setItem(key, JSON.stringify(value));
+        }
+        catch { /* 存不下时生成器退回默认 */ }
+        /* 自动保存关着时生成器默认不读草稿，这次是外壳主动灌的当前单据数据，放一次行让它读回来 */
+        try {
+            if (!autoSaveOn())
+                localStorage.setItem('crm_draft_restore_once', '1');
+        }
+        catch { /* ignore */ }
+    };
     if (ed.type === 'quote') {
-        if (draftState || autoSaveOn())
-            localStorage.setItem('ac-quote-draft-v1', JSON.stringify(draftState || quoteState(ed, company)));
+        applyState('ac-quote-draft-v1', draftState || quoteState(ed, company));
         seedCustomersQuote((draftState && draftState.cust) || p.cust || {});
     }
     else if (ed.type === 'contract') {
-        if (draftState || autoSaveOn())
-            localStorage.setItem('sc-contract-draft-v1', JSON.stringify(draftState || contractState(ed, company)));
+        applyState('sc-contract-draft-v1', draftState || contractState(ed, company));
         seedCustomersContract((draftState && draftState.cust) || p.cust || {});
     }
     else {
-        if (draftState || autoSaveOn())
-            localStorage.setItem('shd_draft_v1', JSON.stringify(draftState || deliveryState(ed, company)));
+        applyState('shd_draft_v1', draftState || deliveryState(ed, company));
         let settings = {};
         try {
             settings = JSON.parse(localStorage.getItem('shd_settings_v1') || '{}') || {};

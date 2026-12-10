@@ -256,6 +256,17 @@ export function register(router) {
       try { return JSON.parse(d.payload || '{}'); } catch { return {}; }
     })();
 
+    /* 客户护栏：单据还挂着客户档案、原 payload 里也有客户名，这次传上来的客户栏却是空的
+       （生成器没读到当前单据数据时就会这样），保留原客户信息，别让一次保存把客户写没 */
+    if (payload && d.customer_id) {
+      const noCustName = !String((payload.cust && payload.cust.name) || payload.customer || '').trim();
+      const hadCustName = String((oldPayload.cust && oldPayload.cust.name) || oldPayload.customer || '').trim();
+      if (noCustName && hadCustName) {
+        payload.cust = { ...(oldPayload.cust || { name: hadCustName }) };
+        if (!payload.customer && oldPayload.customer) payload.customer = oldPayload.customer;
+      }
+    }
+
     /* 已生成下游单据：编号、日期、主体、客户、金额、明细、条款锁定，只允许改状态、备注和附件 */
     if (hasDownstream(id)) {
       const nextCompany = body.company_id == null ? d.company_id : num(body.company_id);

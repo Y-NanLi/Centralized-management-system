@@ -84,6 +84,9 @@ async function pageDocEdit(q, my) {
   const ed = {
     id: d.id, type: d.type, payload: d.payload, status: d.status, doc_date: d.doc_date,
     doc_no: d.doc_no, title: d.title, remark: d.remark, company_id: d.company_id, owner_name: d.owner_name,
+    /* 客户档案随行字段一起带上：payload.cust 被写坏时用它兜回详情页看到的客户，主体同理按 company_id 走 */
+    customer_name: d.customer_name || '', customer_contact: d.customer_contact || '',
+    customer_phone: d.customer_phone || '', customer_fax: d.customer_fax || '', customer_addr: d.customer_addr || '',
     updated_at: d.updated_at, locked: !!d.locked,
   };
   if (!q.get('classic')) { openTemplateEditor(ed, { autoPrint: q.get('print') === '1' }); return; }
