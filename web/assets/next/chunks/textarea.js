@@ -1,7 +1,5 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { g as prop, j as attribute_effect, d as cn, r as rest_props } from "./button.js";
-import { c as push, w as remove_textarea_child, b as append, p as pop, f as from_html } from "./mount.js";
-import { b as bind_value } from "./input2.js";
+import { d as push, H as prop, O as remove_textarea_child, P as attribute_effect, A as cn, Q as bind_value, b as append, c as pop, R as rest_props, f as from_html } from "./mount.js";
 var rest_excludes = /* @__PURE__ */ new Set(["$$slots", "$$events", "$$legacy", "value", "class", "rows"]);
 var root = from_html(`<textarea></textarea>`);
 function Textarea($$anchor, $$props) {

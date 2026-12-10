@@ -1,8 +1,6 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { i as if_block, a as set, s as state, B as Button, e as set_class, f as set_attribute } from "./button.js";
+import { a as user_effect, y as comment, l as first_child, i as if_block, b as append, c as pop, d as push, e as set, g as get, s as state, j as child, C as Card, m as sibling, o as only_child, B as Button, v as next, w as text, r as reset, t as template_effect, q as set_text, E as set_class, f as from_html, G as set_attribute, J as event, an as replay_events } from "./mount.js";
 import { o as onMount } from "./index-client.js";
-import { a as user_effect, l as comment, i as first_child, b as append, p as pop, c as push, g as get, e as child, s as sibling, o as only_child, n as next, k as text, r as reset, t as template_effect, j as set_text, f as from_html, q as event, _ as replay_events } from "./mount.js";
-import { C as Card } from "./card.js";
 var root = from_html(`<div class="flex items-start gap-3"><div class="grid size-9 shrink-0 place-items-center rounded-full bg-destructive/10 text-destructive"><svg class="size-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16.5v.01"></path></svg></div> <div class="min-w-0 flex-1"><div class="text-[13.5px] font-semibold text-foreground">编辑器打不开</div> <p class="mt-1 text-[12px] leading-relaxed text-muted-foreground"> </p> <div class="mt-3 flex flex-wrap gap-2"><!> <!></div></div></div>`);
 var root_1 = from_html(`<div class="ui-v2"><!></div>`);
 var root_2 = from_html(`<iframe class="tpl-frame" allow="clipboard-write; clipboard-read"></iframe>`);

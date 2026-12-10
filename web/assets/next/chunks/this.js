@@ -1,5 +1,5 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { z as component_context, A as effect, B as mark_as_component, C as render_effect, u as untrack, D as active_effect, E as DESTROYING, S as STATE_SYMBOL } from "./mount.js";
+import { Y as component_context, Z as effect, _ as mark_as_component, $ as render_effect, u as untrack, a0 as active_effect, a1 as DESTROYING, a2 as STATE_SYMBOL } from "./mount.js";
 function is_bound_this(bound_value, element_or_component) {
   return bound_value === element_or_component || bound_value?.[STATE_SYMBOL] === element_or_component;
 }

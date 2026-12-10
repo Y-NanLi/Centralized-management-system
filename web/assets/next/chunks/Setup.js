@@ -1,10 +1,6 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { s as state, p as proxy, i as if_block, a as set, c as clsx, d as cn, e as set_class, B as Button, f as set_attribute, k as remove_input_defaults, l as set_checked } from "./button.js";
+import { s as state, p as proxy, i as if_block, t as template_effect, b as append, c as pop, f as from_html, d as push, e as set, j as child, g as get, r as reset, z as clsx, A as cn, E as set_class, k as delegate, l as first_child, m as sibling, o as only_child, B as Button, v as next, w as text, q as set_text, n as each, G as set_attribute, L as Label, I as Input, F as delegated, S as remove_input_defaults, T as set_checked, M as index, h as user_derived, y as comment } from "./mount.js";
 import { o as onMount } from "./index-client.js";
-import { t as template_effect, b as append, p as pop, f as from_html, c as push, e as child, g as get, r as reset, h as delegate, i as first_child, s as sibling, o as only_child, n as next, k as text, j as set_text, m as delegated, d as user_derived, l as comment } from "./mount.js";
-import { e as each, i as index } from "./each.js";
-import { I as Input } from "./input.js";
-import { L as Label } from "./label.js";
 import { S as Select } from "./select.js";
 import { B as Badge } from "./badge.js";
 var root = from_html(`<img class="size-full object-cover" alt=""/>`);

@@ -4,6 +4,32 @@ import { mount, unmount } from 'svelte';
 import type { Ctx } from './lib/types';
 /* shadcn-svelte 主题层（Tailwind v4）：构建时时输出到 assets/next/assets/style.css，由 index.html 引入 */
 import './app.css';
+/* 外壳和登录页要同步挂载（老代码调用时窗口已经清空），所以直接静态引入，不走动态 chunk */
+import Shell from './lib/Shell.svelte';
+import Login from './pages/Login.svelte';
+import { setShellNav, setShellCrumb, setShellTopbar, setShellUser } from './lib/shell-store.svelte';
+
+export { setShellNav, setShellCrumb, setShellTopbar, setShellUser };
+
+/** 整个外壳（侧栏 + 顶栏 + #view 容器）。返回卸载函数。 */
+export function mountShell(target: HTMLElement, ctx: Ctx, nav: any[]): () => void {
+  const app = mount(Shell, { target, props: { ctx, nav } });
+  return () => {
+    unmount(app);
+  };
+}
+
+/** 登录页。msg / mode / confirm 与老 renderLogin 的三个参数一一对应。 */
+export function mountLogin(
+  target: HTMLElement,
+  ctx: Ctx,
+  props: { mode?: string; msg?: string; confirm?: any } = {},
+): () => void {
+  const app = mount(Login, { target, props: { ctx, ...props } });
+  return () => {
+    unmount(app);
+  };
+}
 
 /* 每个页面一个动态 import：vite 会拆成独立 chunk，进哪页只下那一页的代码 */
 const loaders: Record<string, () => Promise<any>> = {

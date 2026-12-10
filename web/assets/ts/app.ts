@@ -1,6 +1,6 @@
 /* 集中管理系统 前端入口（零构建，原生 ES Module） */
 import { app, state, api, esc, fmt, qtyFmt, typeLabel, statusLabel, roleLabel, dt, fileUrl, avatarUrl, toast, modal, confirmBox, needLogin, rerender, cnyUpper, quoteCard, today, SKINS, applySkin, applyUi, UI_FONTS, UI_DENSITIES, UI_LANDINGS, parseHash, nextSeq, seq } from './core.js';
-import { loadBase, renderShell, setNav, refreshUserBox } from './shell.js';
+import { loadBase, NAV, renderShell, setNav, setCrumb, setTopbar, refreshUserBox } from './shell.js';
 import { previewFile } from './preview.js';
 import { pageDashboard } from './pages/dashboard.js';
 import { pageDocs, pageDocDetail } from './pages/documents.js';
@@ -77,6 +77,7 @@ async function enterSystem(r, reg) {
   localStorage.setItem('token', r.token);
   applySkin(r.user && r.user.skin);
   applyUi(r.user);
+  await ensureShellMod();
   await loadBase();
   history.replaceState(null, '', homeHash(r.user.role, r.user));
   renderShell();
@@ -91,6 +92,20 @@ async function enterSystem(r, reg) {
    再输入一遍同一个管理员用户名才真正进系统；换别的名字或超时都要从头输两遍。 */
 function renderLogin(msg = '', mode = 'login', confirm = null) {
   document.body.classList.remove('printing');
+  unmountLogin();
+  unmountShell();
+  /* 优先挂 Svelte 版（Login.svelte）：错误提示、确认态都交给组件内部状态，这里只负责给初值 */
+  if (loginReady) {
+    app.innerHTML = '';
+    try {
+      loginDispose = shellMod.mountLogin(app, nextCtx(), { mode, msg, confirm });
+      return;
+    } catch (e) {
+      console.warn('[login] 组件挂载失败，回退老登录页', e);
+      app.innerHTML = '';
+      loginDispose = null;
+    }
+  }
   const isConfirm = !!confirm;
   const reg = mode === 'register' && !isConfirm;
   const b = state.brand || {};
@@ -228,6 +243,7 @@ async function startGuest() {
     localStorage.removeItem('token');
     applySkin(r.user && r.user.skin);
   applyUi(r.user);
+    await ensureShellMod();
     await loadBase();
     renderShell();
     history.replaceState(null, '', '#/dashboard');
@@ -256,6 +272,78 @@ function loadNext(name) {
   return nextMods[name];
 }
 
+/* ---------------- Svelte 外壳 / 登录页 ---------------- */
+/* 外壳（侧栏 + 顶栏）和登录页都搬进试点包了，但老代码还认 #view 和那几个函数：
+   所以这里只做一件事——把 mount 出来的组件包成老接口（onShellRender / onShellNav ...），
+   组件不可用（没构建、加载失败）时钩子统统返回 false，shell.ts 自动退回原来的 innerHTML 实现。 */
+let shellMod: any = null;
+let shellReady = false;
+let loginReady = false;
+let shellDispose: (() => void) | null = null;
+let loginDispose: (() => void) | null = null;
+
+function unmountShell() {
+  if (shellDispose) {
+    try { shellDispose(); } catch { /* 已经卸载过 */ }
+    shellDispose = null;
+  }
+}
+
+function unmountLogin() {
+  if (loginDispose) {
+    try { loginDispose(); } catch { /* 已经卸载过 */ }
+    loginDispose = null;
+  }
+}
+
+function mountShellSvelte(): boolean {
+  if (!shellReady) return false;
+  unmountShell();
+  app.innerHTML = '';
+  try {
+    shellDispose = shellMod.mountShell(app, nextCtx(), NAV);
+    shellMod.setShellUser(state.user);
+    return true;
+  } catch (e) {
+    console.warn('[shell] 组件挂载失败，回退老外壳', e);
+    app.innerHTML = '';
+    shellDispose = null;
+    return false;
+  }
+}
+
+async function ensureShellMod() {
+  if (shellMod) return shellMod;
+  const mod: any = await loadNext('pages').catch(() => null);
+  shellMod = mod || {};
+  shellReady = !!(mod && typeof mod.mountShell === 'function' && typeof mod.setShellNav === 'function');
+  loginReady = !!(mod && typeof mod.mountLogin === 'function');
+  if (shellReady) {
+    state.onShellRender = () => mountShellSvelte();
+    state.onShellNav = (k: string, crumb: string) => {
+      if (!shellDispose) return false;
+      shellMod.setShellNav(k, crumb);
+      return true;
+    };
+    state.onShellCrumb = (text: string) => {
+      if (!shellDispose) return false;
+      shellMod.setShellCrumb(text || '');
+      return true;
+    };
+    state.onShellTopbar = (hidden: boolean) => {
+      if (!shellDispose) return false;
+      shellMod.setShellTopbar(!!hidden);
+      return true;
+    };
+    state.onShellUser = () => {
+      if (!shellDispose) return false;
+      shellMod.setShellUser(state.user);
+      return true;
+    };
+  }
+  return shellMod;
+}
+
 /* 试点页共用的 ctx：老前端的函数原样传进去，Svelte 侧不重复实现 */
 function nextCtx(): any {
   return {
@@ -274,6 +362,8 @@ function nextCtx(): any {
     uiLandings: UI_LANDINGS,
     refreshUserBox,
     logout: () => { if (state.onLogout) state.onLogout(); },
+    enterSystem: (r: any, reg?: boolean) => enterSystem(r, reg),
+    startGuest: () => startGuest(),
     nav: (h: string) => { location.hash = h; },
   };
 }
@@ -298,8 +388,7 @@ function nextPage(name: string, opt: NextOpt) {
     if (!mod || typeof mod.mountPage !== 'function' || !mod.hasPage(name)) { await opt.fallback(q, my); return; }
 
     setNav(opt.nav || name, opt.crumb || '');
-    const bar = document.querySelector<HTMLElement>('.topbar');
-    if (bar) bar.hidden = opt.head !== false;
+    setTopbar(opt.head !== false);
     /* 老的 DOM 先留在原位只是藏起来，新页面渲染完再撤掉，切换过程不闪白 */
     const old: HTMLElement[] = [];
     Array.from(host.children).forEach((c) => {
@@ -360,8 +449,7 @@ async function route() {
     if (!document.getElementById('view')) renderShell();
     const label = GUEST_BLOCKED_LABEL[r.path] || '该功能';
     const v = document.getElementById('view');
-    const crumb = document.getElementById('crumb');
-    if (crumb) crumb.textContent = label;
+    setCrumb(label);
     if (v) {
       v.innerHTML = `<div class="page-head"><div><h2>${esc(label)}</h2><div class="desc">需要登录账户才能使用</div></div></div>
         <div class="card"><div class="empty" style="padding:44px 16px">
@@ -437,12 +525,16 @@ async function boot() {
     return;
   }
 
+  /* 外壳 / 登录页的组件包先备好：拿不到就一路走老实现，不影响打开 */
+  await ensureShellMod();
+
   if (!state.token) { renderLogin(); return; }
   try {
     const r = await api('/auth/me');
     state.user = r.user;
     applySkin(r.user && r.user.skin);
   applyUi(r.user);
+    await ensureShellMod();
     await loadBase();
     renderShell();
     if (!location.hash || location.hash === '#/login') history.replaceState(null, '', homeHash(r.user.role, r.user));

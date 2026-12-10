@@ -1,11 +1,6 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { g as prop, s as state, p as proxy, i as if_block, a as set, B as Button, c as clsx, d as cn, e as set_class, f as set_attribute } from "./button.js";
-import { u as untrack, a as user_effect, b as append, p as pop, c as push, l as comment, i as first_child, g as get, k as text, q as event, s as sibling, f as from_html, d as user_derived, e as child, n as next, r as reset, o as only_child, t as template_effect, j as set_text, m as delegated, h as delegate } from "./mount.js";
-import { e as each } from "./each.js";
+import { H as prop, u as untrack, s as state, p as proxy, a as user_effect, C as Card, i as if_block, b as append, c as pop, d as push, y as comment, l as first_child, g as get, I as Input, e as set, B as Button, w as text, J as event, m as sibling, f as from_html, h as user_derived, j as child, v as next, r as reset, n as each, o as only_child, t as template_effect, q as set_text, z as clsx, A as cn, E as set_class, G as set_attribute, F as delegated, k as delegate, L as Label } from "./mount.js";
 import { P as Page_head } from "./page-head.js";
-import { C as Card } from "./card.js";
-import { I as Input } from "./input.js";
-import { L as Label } from "./label.js";
 import { S as Select } from "./select.js";
 import { D as Dialog } from "./dialog.js";
 import { E as Empty } from "./empty.js";

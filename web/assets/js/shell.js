@@ -50,6 +50,10 @@ function navSaveOpen(key, open) {
     catch { /* 隐私模式下忽略 */ }
 }
 function renderShell() {
+    /* Svelte 外壳（Shell.svelte）优先：由 app.ts 注入 state.onShellRender，
+       它返回 true 就表示整壳已经由组件挂好了，这里不再拼 innerHTML。 */
+    if (state.onShellRender && state.onShellRender())
+        return;
     const isGuest = state.user.role === 'guest';
     const isWh = state.user.role === 'warehouse';
     const hideSettings = ['guest', 'sales'].includes(state.user.role);
@@ -147,6 +151,8 @@ function renderShell() {
 function setNav(key, crumb) {
     const k = state.user && state.user.role === 'warehouse' && ['docs', 'doc', 'doc/edit', 'print'].includes(key)
         ? 'warehouse' : key;
+    if (state.onShellNav && state.onShellNav(k, crumb || ''))
+        return;
     document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === k));
     /* 子项在选中时把所在分组点亮；分组没被手动收起过就自动展开 */
     document.querySelectorAll('[data-navgroup]').forEach((g) => {
@@ -168,6 +174,8 @@ function setNav(key, crumb) {
 /* 头像或名字变了：只换侧栏那两处，不整壳重绘，菜单展开状态和滚动位置都不动 */
 function refreshUserBox() {
     if (!state.user)
+        return;
+    if (state.onShellUser && state.onShellUser())
         return;
     const el = document.getElementById('btnMe');
     if (el) {
@@ -191,10 +199,24 @@ function view(html, navKey, crumb) {
        单据详情这类二级页没有 page-head，仍靠顶栏显示「单据中心 / 详情」 */
     const hasPageHead = !!(v && v.querySelector('.page-head'));
     setNav(navKey, hasPageHead ? '' : crumb);
-    const bar = document.querySelector('.topbar');
-    if (bar)
-        bar.hidden = hasPageHead;
+    setTopbar(hasPageHead);
     window.scrollTo({ top: 0 });
     return v;
 }
-export { loadBase, NAV, renderShell, setNav, view, refreshUserBox };
+/* 只换面包屑，不动高亮（游客点受限页面时老路由就是这么用的） */
+function setCrumb(text) {
+    if (state.onShellCrumb && state.onShellCrumb(text || ''))
+        return;
+    const c = document.getElementById('crumb');
+    if (c)
+        c.textContent = text || '';
+}
+/* 顶栏收起 / 展开：Svelte 外壳改状态，老外壳直接动 DOM */
+function setTopbar(hidden) {
+    if (state.onShellTopbar && state.onShellTopbar(!!hidden))
+        return;
+    const bar = document.querySelector('.topbar');
+    if (bar)
+        bar.hidden = !!hidden;
+}
+export { loadBase, NAV, renderShell, setNav, view, setCrumb, setTopbar, refreshUserBox };

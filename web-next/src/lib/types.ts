@@ -51,6 +51,10 @@ export interface Ctx {
   refreshUserBox: () => void;
   /** 退出登录 */
   logout: () => void;
+  /** 登录 / 注册成功后进系统（写 token、拉基础数据、挂外壳、路由） */
+  enterSystem: (r: any, reg?: boolean) => Promise<void>;
+  /** 进临时游客模式（弹说明卡、进工作台） */
+  startGuest: () => Promise<void>;
 }
 
 export interface AppUser {
