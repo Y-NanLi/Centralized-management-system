@@ -5090,6 +5090,17 @@ function snippet(node, get_snippet, ...args) {
     branches.ensure(snippet2, snippet2 && ((anchor) => snippet2(anchor, ...args)));
   }, EFFECT_TRANSPARENT);
 }
+function action(dom, action2, get_value) {
+  effect(() => {
+    var payload = untrack(() => action2(dom, get_value?.()) || {});
+    if (payload?.destroy) {
+      return () => (
+        /** @type {Function} */
+        payload.destroy()
+      );
+    }
+  });
+}
 function attach(node, get_fn) {
   var fn = void 0;
   var e;
@@ -5981,7 +5992,7 @@ var root_8$1 = /* @__PURE__ */ from_html(`<div class="tb-grp svelte-3xbw6c">单�
 var root_9 = /* @__PURE__ */ from_html(`<div class="tb-grp svelte-3xbw6c">客户 <span class="svelte-3xbw6c"> </span></div> <!>`, 1);
 var root_10 = /* @__PURE__ */ from_html(`<div class="tb-grp svelte-3xbw6c">货品 <span class="svelte-3xbw6c"> </span></div> <!>`, 1);
 var root_11 = /* @__PURE__ */ from_html(`<div class="tb-grp svelte-3xbw6c">文件 <span class="svelte-3xbw6c"> </span></div> <!>`, 1);
-var root_12 = /* @__PURE__ */ from_html(`<!> <!> <!> <!> <div class="tb-foot svelte-3xbw6c"><button type="button" class="svelte-3xbw6c"> </button></div>`, 1);
+var root_12 = /* @__PURE__ */ from_html(`<div class="tb-list svelte-3xbw6c"><!> <!> <!> <!></div> <div class="tb-foot svelte-3xbw6c"><button type="button" class="svelte-3xbw6c"> </button></div>`, 1);
 var root_13 = /* @__PURE__ */ from_html(`<div class="tb-panel svelte-3xbw6c" role="listbox" aria-label="搜索结果"><!></div>`);
 var root_14 = /* @__PURE__ */ from_html(`<a><span class="ic"></span> </a>`);
 var root_15 = /* @__PURE__ */ from_html(`<a><i class="dot"></i> </a>`);
@@ -6074,10 +6085,18 @@ function Shell($$anchor, $$props) {
     set(panelOpen, true);
     timer = setTimeout(() => void runSearch(get(q0)), 220);
   }
+  function toBody(node) {
+    document.body.appendChild(node);
+    return {
+      destroy() {
+        node.remove();
+      }
+    };
+  }
   function placePanel() {
     if (!get(box)) return;
     const r2 = get(box).getBoundingClientRect();
-    const w = Math.max(300, Math.min(420, window.innerWidth - 24));
+    const w = Math.max(330, Math.min(430, window.innerWidth - 24));
     const left = Math.max(8, Math.min(r2.left, window.innerWidth - w - 8));
     set(panelStyle, `top:${Math.round(r2.bottom + 6)}px;left:${Math.round(left)}px;width:${Math.round(w)}px;`);
   }
@@ -6100,6 +6119,12 @@ function Shell($$anchor, $$props) {
     set(panelOpen, false);
     set(searching, false);
   }
+  function docSub(d) {
+    const t = $$props.ctx.typeLabel ? $$props.ctx.typeLabel(d.type) : String(d.type || "");
+    const title = d.title && d.title !== t ? d.title : "";
+    const who = d.customer_name || title || "";
+    return who ? t + " · " + who : t;
+  }
   function searchAll(e) {
     e?.preventDefault();
     const q = get(q0);
@@ -6117,7 +6142,10 @@ function Shell($$anchor, $$props) {
   user_effect(() => {
     const onDown = (e) => {
       if (!get(panelOpen)) return;
-      if (get(box) && !get(box).contains(e.target)) set(panelOpen, false);
+      const t = e.target;
+      if (get(box) && get(box).contains(t)) return;
+      if (t && t.closest && t.closest(".tb-panel")) return;
+      set(panelOpen, false);
     };
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
@@ -6127,7 +6155,7 @@ function Shell($$anchor, $$props) {
   var aside = child(div);
   var button = child(aside);
   var div_1 = sibling(button, 2);
-  var node = child(div_1);
+  var node_1 = child(div_1);
   {
     var consequent = ($$anchor2) => {
       var div_2 = root$5();
@@ -6141,17 +6169,17 @@ function Shell($$anchor, $$props) {
       template_effect(() => set_text(text2, get(brandMark)));
       append($$anchor2, div_3);
     };
-    if_block(node, ($$render) => {
+    if_block(node_1, ($$render) => {
       if (get(brand).sys_logo) $$render(consequent);
       else $$render(alternate, -1);
     });
   }
-  var div_4 = sibling(node, 2);
+  var div_4 = sibling(node_1, 2);
   var b = child(div_4);
   var text_1 = only_child(b, true);
   var span = sibling(b, 2);
   var text_2 = only_child(span, true);
-  var node_1 = sibling(span, 2);
+  var node_2 = sibling(span, 2);
   {
     var consequent_1 = ($$anchor2) => {
       var i = root_2$2();
@@ -6159,7 +6187,7 @@ function Shell($$anchor, $$props) {
       template_effect(() => set_text(text_3, get(ver)));
       append($$anchor2, i);
     };
-    if_block(node_1, ($$render) => {
+    if_block(node_2, ($$render) => {
       if (get(ver)) $$render(consequent_1);
     });
   }
@@ -6169,23 +6197,23 @@ function Shell($$anchor, $$props) {
   var form = child(div_5);
   var input = sibling(child(form), 2);
   remove_input_defaults(input);
-  var node_2 = sibling(input, 2);
+  var node_3 = sibling(input, 2);
   {
     var consequent_2 = ($$anchor2) => {
       var button_1 = root_3$2();
       delegated("click", button_1, clearKw);
       append($$anchor2, button_1);
     };
-    if_block(node_2, ($$render) => {
+    if_block(node_3, ($$render) => {
       if (get(kw)) $$render(consequent_2);
     });
   }
   reset(form);
-  var node_3 = sibling(form, 2);
+  var node_4 = sibling(form, 2);
   {
     var consequent_10 = ($$anchor2) => {
       var div_6 = root_13();
-      var node_4 = child(div_6);
+      var node_5 = child(div_6);
       {
         var consequent_3 = ($$anchor3) => {
           var div_7 = root_4$1();
@@ -6203,30 +6231,29 @@ function Shell($$anchor, $$props) {
         };
         var alternate_1 = ($$anchor3) => {
           var fragment = root_12();
-          var node_5 = first_child(fragment);
+          var div_10 = first_child(fragment);
+          var node_6 = child(div_10);
           {
             var consequent_6 = ($$anchor4) => {
               var fragment_1 = root_8$1();
-              var div_10 = first_child(fragment_1);
-              var span_1 = sibling(child(div_10));
+              var div_11 = first_child(fragment_1);
+              var span_1 = sibling(child(div_11));
               var text_5 = only_child(span_1, true);
-              reset(div_10);
-              var node_6 = sibling(div_10, 2);
-              each(node_6, 17, () => get(hits).docs, (d) => d.id, ($$anchor5, d) => {
+              reset(div_11);
+              var node_7 = sibling(div_11, 2);
+              each(node_7, 17, () => get(hits).docs, (d) => d.id, ($$anchor5, d) => {
                 var button_2 = root_7$1();
                 var b_1 = child(button_2);
                 var text_6 = only_child(b_1, true);
                 var span_2 = sibling(b_1, 2);
-                var text_7 = only_child(span_2);
+                var text_7 = only_child(span_2, true);
                 reset(button_2);
                 template_effect(
                   ($0) => {
                     set_text(text_6, get(d).doc_no);
-                    set_text(text_7, `${$0 ?? ""} · ${(get(d).customer_name || get(d).title || "未填客户") ?? ""}`);
+                    set_text(text_7, $0);
                   },
-                  [
-                    () => $$props.ctx.typeLabel ? $$props.ctx.typeLabel(get(d).type) : get(d).type
-                  ]
+                  [() => docSub(get(d))]
                 );
                 delegated("click", button_2, () => pick(get(d), "doc"));
                 append($$anchor5, button_2);
@@ -6234,20 +6261,20 @@ function Shell($$anchor, $$props) {
               template_effect(() => set_text(text_5, get(hits).counts.docs));
               append($$anchor4, fragment_1);
             };
-            if_block(node_5, ($$render) => {
+            if_block(node_6, ($$render) => {
               if (get(hits).docs.length) $$render(consequent_6);
             });
           }
-          var node_7 = sibling(node_5, 2);
+          var node_8 = sibling(node_6, 2);
           {
             var consequent_7 = ($$anchor4) => {
               var fragment_2 = root_9();
-              var div_11 = first_child(fragment_2);
-              var span_3 = sibling(child(div_11));
+              var div_12 = first_child(fragment_2);
+              var span_3 = sibling(child(div_12));
               var text_8 = only_child(span_3, true);
-              reset(div_11);
-              var node_8 = sibling(div_11, 2);
-              each(node_8, 17, () => get(hits).customers, (c) => c.id, ($$anchor5, c) => {
+              reset(div_12);
+              var node_9 = sibling(div_12, 2);
+              each(node_9, 17, () => get(hits).customers, (c) => c.id, ($$anchor5, c) => {
                 var button_3 = root_7$1();
                 var b_2 = child(button_3);
                 var text_9 = only_child(b_2, true);
@@ -6256,7 +6283,7 @@ function Shell($$anchor, $$props) {
                 reset(button_3);
                 template_effect(() => {
                   set_text(text_9, get(c).name);
-                  set_text(text_10, get(c).contact || get(c).phone || get(c).short_name || "");
+                  set_text(text_10, get(c).contact || get(c).phone || get(c).short_name || "—");
                 });
                 delegated("click", button_3, () => pick(get(c), "customer"));
                 append($$anchor5, button_3);
@@ -6264,20 +6291,20 @@ function Shell($$anchor, $$props) {
               template_effect(() => set_text(text_8, get(hits).counts.customers));
               append($$anchor4, fragment_2);
             };
-            if_block(node_7, ($$render) => {
+            if_block(node_8, ($$render) => {
               if (get(hits).customers.length) $$render(consequent_7);
             });
           }
-          var node_9 = sibling(node_7, 2);
+          var node_10 = sibling(node_8, 2);
           {
             var consequent_8 = ($$anchor4) => {
               var fragment_3 = root_10();
-              var div_12 = first_child(fragment_3);
-              var span_5 = sibling(child(div_12));
+              var div_13 = first_child(fragment_3);
+              var span_5 = sibling(child(div_13));
               var text_11 = only_child(span_5, true);
-              reset(div_12);
-              var node_10 = sibling(div_12, 2);
-              each(node_10, 17, () => get(hits).products, (p) => p.id, ($$anchor5, p) => {
+              reset(div_13);
+              var node_11 = sibling(div_13, 2);
+              each(node_11, 17, () => get(hits).products, (p) => p.id, ($$anchor5, p) => {
                 var button_4 = root_7$1();
                 var b_3 = child(button_4);
                 var text_12 = only_child(b_3, true);
@@ -6299,20 +6326,20 @@ function Shell($$anchor, $$props) {
               template_effect(() => set_text(text_11, get(hits).counts.products));
               append($$anchor4, fragment_3);
             };
-            if_block(node_9, ($$render) => {
+            if_block(node_10, ($$render) => {
               if (get(hits).products.length) $$render(consequent_8);
             });
           }
-          var node_11 = sibling(node_9, 2);
+          var node_12 = sibling(node_10, 2);
           {
             var consequent_9 = ($$anchor4) => {
               var fragment_4 = root_11();
-              var div_13 = first_child(fragment_4);
-              var span_7 = sibling(child(div_13));
+              var div_14 = first_child(fragment_4);
+              var span_7 = sibling(child(div_14));
               var text_14 = only_child(span_7, true);
-              reset(div_13);
-              var node_12 = sibling(div_13, 2);
-              each(node_12, 17, () => get(hits).files, (f) => f.id, ($$anchor5, f) => {
+              reset(div_14);
+              var node_13 = sibling(div_14, 2);
+              each(node_13, 17, () => get(hits).files, (f) => f.id, ($$anchor5, f) => {
                 var button_5 = root_7$1();
                 var b_4 = child(button_5);
                 var text_15 = only_child(b_4, true);
@@ -6332,19 +6359,20 @@ function Shell($$anchor, $$props) {
               template_effect(() => set_text(text_14, get(hits).counts.files));
               append($$anchor4, fragment_4);
             };
-            if_block(node_11, ($$render) => {
+            if_block(node_12, ($$render) => {
               if (get(hits).files.length) $$render(consequent_9);
             });
           }
-          var div_14 = sibling(node_11, 2);
-          var button_6 = child(div_14);
+          reset(div_10);
+          var div_15 = sibling(div_10, 2);
+          var button_6 = child(div_15);
           var text_17 = only_child(button_6);
-          reset(div_14);
+          reset(div_15);
           template_effect(() => set_text(text_17, `在单据里查看「${get(q0) ?? ""}」的全部结果`));
           delegated("click", button_6, searchAll);
           append($$anchor3, fragment);
         };
-        if_block(node_4, ($$render) => {
+        if_block(node_5, ($$render) => {
           if (get(searching) && !get(hits)) $$render(consequent_3);
           else if (!get(hits)) $$render(consequent_4, 1);
           else if (get(hitTotal) === 0) $$render(consequent_5, 2);
@@ -6352,10 +6380,11 @@ function Shell($$anchor, $$props) {
         });
       }
       reset(div_6);
+      action(div_6, ($$node) => toBody?.($$node));
       template_effect(() => set_style(div_6, get(panelStyle)));
       append($$anchor2, div_6);
     };
-    if_block(node_3, ($$render) => {
+    if_block(node_4, ($$render) => {
       if (get(panelOpen) && get(q0)) $$render(consequent_10);
     });
   }
@@ -6364,7 +6393,7 @@ function Shell($$anchor, $$props) {
   var nav_1 = sibling(div_5, 2);
   each(nav_1, 21, () => get(items), (n) => n.key, ($$anchor2, n) => {
     var fragment_5 = comment();
-    var node_13 = first_child(fragment_5);
+    var node_14 = first_child(fragment_5);
     {
       var consequent_11 = ($$anchor3) => {
         var a = root_14();
@@ -6384,9 +6413,9 @@ function Shell($$anchor, $$props) {
         append($$anchor3, a);
       };
       var alternate_2 = ($$anchor3) => {
-        var div_15 = root_16();
+        var div_16 = root_16();
         let classes_2;
-        var button_7 = child(div_15);
+        var button_7 = child(div_16);
         let classes_3;
         var span_10 = child(button_7);
         html(span_10, () => get(n).icon, true);
@@ -6394,8 +6423,8 @@ function Shell($$anchor, $$props) {
         var text_19 = sibling(span_10);
         next();
         reset(button_7);
-        var div_16 = sibling(button_7, 2);
-        each(div_16, 21, () => get(n).kids, (c) => c.key, ($$anchor4, c) => {
+        var div_17 = sibling(button_7, 2);
+        each(div_17, 21, () => get(n).kids, (c) => c.key, ($$anchor4, c) => {
           var a_1 = root_15();
           let classes_4;
           var text_20 = sibling(child(a_1), 1, true);
@@ -6409,12 +6438,12 @@ function Shell($$anchor, $$props) {
           delegated("click", a_1, () => set(mobileOpen, false));
           append($$anchor4, a_1);
         });
+        reset(div_17);
         reset(div_16);
-        reset(div_15);
         template_effect(
           ($0, $1, $2) => {
-            classes_2 = set_class(div_15, 1, "nav-group", null, classes_2, { open: $0 });
-            set_attribute(div_15, "data-navgroup", get(n).key);
+            classes_2 = set_class(div_16, 1, "nav-group", null, classes_2, { open: $0 });
+            set_attribute(div_16, "data-navgroup", get(n).key);
             classes_3 = set_class(button_7, 1, "nav-group-head", null, classes_3, { active: $1 });
             set_attribute(button_7, "aria-expanded", $2);
             set_text(text_19, `${get(n).label ?? ""} `);
@@ -6426,9 +6455,9 @@ function Shell($$anchor, $$props) {
           ]
         );
         delegated("click", button_7, () => toggleGroup(get(n).key));
-        append($$anchor3, div_15);
+        append($$anchor3, div_16);
       };
-      if_block(node_13, ($$render) => {
+      if_block(node_14, ($$render) => {
         if (!get(n).children) $$render(consequent_11);
         else $$render(alternate_2, -1);
       });
@@ -6436,10 +6465,10 @@ function Shell($$anchor, $$props) {
     append($$anchor2, fragment_5);
   });
   reset(nav_1);
-  var div_17 = sibling(nav_1, 2);
-  var button_8 = child(div_17);
+  var div_18 = sibling(nav_1, 2);
+  var button_8 = child(div_18);
   let classes_5;
-  var node_14 = child(button_8);
+  var node_15 = child(button_8);
   {
     var consequent_12 = ($$anchor2) => {
       var img_1 = root_17();
@@ -6457,7 +6486,7 @@ function Shell($$anchor, $$props) {
       template_effect(() => set_text(text_21, get(userInitial)));
       append($$anchor2, text_21);
     };
-    if_block(node_14, ($$render) => {
+    if_block(node_15, ($$render) => {
       if (get(me) && get(me).avatar) $$render(consequent_12);
       else $$render(alternate_3, -1);
     });
@@ -6469,7 +6498,7 @@ function Shell($$anchor, $$props) {
   var span_11 = sibling(b_5, 2);
   var text_23 = only_child(span_11);
   reset(a_2);
-  var node_15 = sibling(a_2, 2);
+  var node_16 = sibling(a_2, 2);
   {
     var consequent_13 = ($$anchor2) => {
       var a_3 = root_18();
@@ -6480,22 +6509,22 @@ function Shell($$anchor, $$props) {
       delegated("click", button_9, () => $$props.ctx.logout());
       append($$anchor2, button_9);
     };
-    if_block(node_15, ($$render) => {
+    if_block(node_16, ($$render) => {
       if (get(isGuest)) $$render(consequent_13);
       else $$render(alternate_4, -1);
     });
   }
-  reset(div_17);
-  reset(aside);
-  var div_18 = sibling(aside, 2);
-  var div_19 = child(div_18);
-  var div_20 = child(div_19);
-  var text_24 = only_child(div_20, true);
-  var div_21 = sibling(div_20, 4);
-  var text_25 = only_child(div_21, true);
-  reset(div_19);
-  next(2);
   reset(div_18);
+  reset(aside);
+  var div_19 = sibling(aside, 2);
+  var div_20 = child(div_19);
+  var div_21 = child(div_20);
+  var text_24 = only_child(div_21, true);
+  var div_22 = sibling(div_21, 4);
+  var text_25 = only_child(div_22, true);
+  reset(div_20);
+  next(2);
+  reset(div_19);
   reset(div);
   template_effect(
     ($0) => {
@@ -6506,7 +6535,7 @@ function Shell($$anchor, $$props) {
       classes_5 = set_class(button_8, 1, "avatar", null, classes_5, { "has-img": !!(get(me) && get(me).avatar) });
       set_text(text_22, get(userName));
       set_text(text_23, `${$0 ?? ""}${get(isGuest) ? " · 免登录" : ""}`);
-      set_attribute(div_19, "hidden", shellStore.topbarHidden);
+      set_attribute(div_20, "hidden", shellStore.topbarHidden);
       set_text(text_24, shellStore.crumb || "工作台");
       set_text(text_25, get(topInfo));
     },

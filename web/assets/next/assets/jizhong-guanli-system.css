@@ -3268,14 +3268,18 @@
   }
   .tb-panel.svelte-3xbw6c {
     position: fixed;
-    z-index: 70;
-    max-height: 62vh;
-    overflow: auto;
+    z-index: 120;
+    overflow: visible;
     padding: 4px 0 0;
     border: 1px solid var(--ui-border, #e2e8f0);
     border-radius: 12px;
     background: #fff;
     box-shadow: 0 14px 34px -12px rgba(15, 23, 42, 0.28);
+  }
+  .tb-list.svelte-3xbw6c {
+    max-height: min(52vh, 420px);
+    overflow-y: auto;
+    overflow-x: hidden;
   }
   .tb-grp.svelte-3xbw6c {
     display: flex;
@@ -3309,6 +3313,10 @@
     outline: 0;
   }
   .tb-row.svelte-3xbw6c b:where(.svelte-3xbw6c) {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-size: 12.5px;
     font-weight: 600;
     color: #1b2432;
@@ -3335,14 +3343,19 @@
     border-top: 1px solid #f0f3f8;
   }
   .tb-foot.svelte-3xbw6c button:where(.svelte-3xbw6c) {
+    display: block;
     width: 100%;
-    padding: 8px 12px;
+    padding: 7px 12px 8px;
     border: 0;
     background: transparent;
     font: inherit;
     font-size: 12px;
+    line-height: 1.5;
     color: var(--primary, #2f6fd0);
     cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .tb-foot.svelte-3xbw6c button:where(.svelte-3xbw6c):hover {
     background: rgba(47, 111, 208, 0.06);

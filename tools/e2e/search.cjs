@@ -70,6 +70,17 @@ async function api(page, path, opt) {
   ok((await panel.count()) === 1, '输入后弹出结果面板');
   const panelTxt = (await panel.innerText()).replace(/\s+/g, ' ');
   ok(panelTxt.includes(aDoc ? aDoc.doc_no : 'AC'), '面板里有这条单据', panelTxt.slice(0, 80));
+  const pw = await panel.evaluate((el) => el.getBoundingClientRect().width);
+  ok(pw >= 320, '面板够宽，不被侧栏挤窄', 'w=' + Math.round(pw));
+  const noHScroll = await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
+  ok(noHScroll, '面板内没有横向溢出');
+  /* 面板必须压在首页毛玻璃卡片之上：取面板右下角的命中元素，得是面板自己 */
+  const onTop = await panel.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.right - 24, r.bottom - 16);
+    return !!(hit && el.contains(hit));
+  });
+  ok(onTop, '面板浮在最上层，没被页面卡片盖住');
   await page.screenshot({ path: OUT + 'search-panel.png' });
 
   const firstRow = page.locator('.tb-panel .tb-row').first();

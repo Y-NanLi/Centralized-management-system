@@ -123,10 +123,21 @@
     timer = setTimeout(() => void runSearch(q0), 220);
   }
 
+  /* 面板挂到 body：侧栏有毛玻璃（backdrop-filter）自成一个层叠上下文，
+     留在侧栏里会被主区的毛玻璃卡片盖住，只能提升到 body 才压得住 */
+  function toBody(node: HTMLElement) {
+    document.body.appendChild(node);
+    return {
+      destroy() {
+        node.remove();
+      },
+    };
+  }
+
   function placePanel() {
     if (!box) return;
     const r = box.getBoundingClientRect();
-    const w = Math.max(300, Math.min(420, window.innerWidth - 24));
+    const w = Math.max(330, Math.min(430, window.innerWidth - 24));
     const left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
     panelStyle = `top:${Math.round(r.bottom + 6)}px;left:${Math.round(left)}px;width:${Math.round(w)}px;`;
   }
@@ -152,6 +163,14 @@
     searching = false;
   }
 
+  /* 单据副标题：类型 · 客户（客户没填就退单据标题，别重复类型） */
+  function docSub(d: any) {
+    const t = ctx.typeLabel ? ctx.typeLabel(d.type) : String(d.type || '');
+    const title = d.title && d.title !== t ? d.title : '';
+    const who = d.customer_name || title || '';
+    return who ? t + ' · ' + who : t;
+  }
+
   function searchAll(e?: Event) {
     e?.preventDefault();
     const q = q0;
@@ -172,7 +191,10 @@
   $effect(() => {
     const onDown = (e: MouseEvent) => {
       if (!panelOpen) return;
-      if (box && !box.contains(e.target as Node)) panelOpen = false;
+      const t = e.target as HTMLElement | null;
+      if (box && box.contains(t as Node)) return;
+      if (t && t.closest && t.closest('.tb-panel')) return;
+      panelOpen = false;
     };
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
@@ -250,7 +272,7 @@
       </form>
 
       {#if panelOpen && q0}
-        <div class="tb-panel" style={panelStyle} role="listbox" aria-label="搜索结果">
+        <div class="tb-panel" style={panelStyle} use:toBody role="listbox" aria-label="搜索结果">
           {#if searching && !hits}
             <div class="tb-empty">搜索中…</div>
           {:else if !hits}
@@ -258,12 +280,13 @@
           {:else if hitTotal === 0}
             <div class="tb-empty">没有匹配「{q0}」的内容</div>
           {:else}
+            <div class="tb-list">
             {#if hits.docs.length}
               <div class="tb-grp">单据 <span>{hits.counts.docs}</span></div>
               {#each hits.docs as d (d.id)}
                 <button type="button" class="tb-row" onclick={() => pick(d, 'doc')}>
                   <b>{d.doc_no}</b>
-                  <span class="tb-sub">{ctx.typeLabel ? ctx.typeLabel(d.type) : d.type} · {d.customer_name || d.title || '未填客户'}</span>
+                  <span class="tb-sub">{docSub(d)}</span>
                 </button>
               {/each}
             {/if}
@@ -272,7 +295,7 @@
               {#each hits.customers as c (c.id)}
                 <button type="button" class="tb-row" onclick={() => pick(c, 'customer')}>
                   <b>{c.name}</b>
-                  <span class="tb-sub">{c.contact || c.phone || c.short_name || ''}</span>
+                  <span class="tb-sub">{c.contact || c.phone || c.short_name || '—'}</span>
                 </button>
               {/each}
             {/if}
@@ -294,6 +317,7 @@
                 </button>
               {/each}
             {/if}
+            </div>
             <div class="tb-foot">
               <button type="button" onclick={searchAll}>在单据里查看「{q0}」的全部结果</button>
             </div>
@@ -440,14 +464,18 @@
   }
   .tb-panel {
     position: fixed;
-    z-index: 70;
-    max-height: 62vh;
-    overflow: auto;
+    z-index: 120;
+    overflow: visible;
     padding: 4px 0 0;
     border: 1px solid var(--ui-border, #e2e8f0);
     border-radius: 12px;
     background: #fff;
     box-shadow: 0 14px 34px -12px rgba(15, 23, 42, 0.28);
+  }
+  .tb-list {
+    max-height: min(52vh, 420px);
+    overflow-y: auto;
+    overflow-x: hidden;
   }
   .tb-grp {
     display: flex;
@@ -481,6 +509,10 @@
     outline: 0;
   }
   .tb-row b {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-size: 12.5px;
     font-weight: 600;
     color: #1b2432;
@@ -507,14 +539,19 @@
     border-top: 1px solid #f0f3f8;
   }
   .tb-foot button {
+    display: block;
     width: 100%;
-    padding: 8px 12px;
+    padding: 7px 12px 8px;
     border: 0;
     background: transparent;
     font: inherit;
     font-size: 12px;
+    line-height: 1.5;
     color: var(--primary, #2f6fd0);
     cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .tb-foot button:hover {
     background: rgba(47, 111, 208, 0.06);
