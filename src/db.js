@@ -438,6 +438,12 @@ db.exec('CREATE INDEX IF NOT EXISTS idx_files_purged ON files(purged_at)');
 db.exec('CREATE INDEX IF NOT EXISTS idx_documents_warehouse ON documents(warehouse_status)');
 db.exec('CREATE INDEX IF NOT EXISTS idx_documents_deleted ON documents(deleted_at)');
 db.exec('CREATE INDEX IF NOT EXISTS idx_files_deleted ON files(deleted_at)');
+/* 系统日志页按时间倒序翻页、按天统计，audit 会一年一年长大，给它一个时间索引 */
+db.exec('CREATE INDEX IF NOT EXISTS idx_audit_created ON audit(created_at)');
+/* 工作台 / 单据列表都按「月份 + 类型」汇总，doc_date 上加索引让 substr 那类条件至少能走到扫描范围 */
+db.exec('CREATE INDEX IF NOT EXISTS idx_documents_date ON documents(doc_date)');
+/* 最常见的组合是「某类型 + 某时间段」，复合索引一次定位 */
+db.exec('CREATE INDEX IF NOT EXISTS idx_documents_type_date ON documents(type, doc_date)');
 
 /* ---------- v1.9 单据编号跨类型共用流水；报价转合同/送货单继承同一编号 ---------- */
 db.exec('DROP INDEX IF EXISTS idx_documents_no');

@@ -14,6 +14,15 @@ export const unauthorized = (msg = '请先登录') => new HttpError(401, msg, 'u
 export const forbidden = (msg = '没有权限执行此操作') => new HttpError(403, msg, 'forbidden');
 export const notFound = (msg = '资源不存在') => new HttpError(404, msg, 'not_found');
 
+/* 月份 → 左闭右开的日期区间，给 SQL 用 doc_date >= ? AND doc_date < ?。
+   不要写成 substr(doc_date,1,7)=?：函数套在列上，索引就废了 */
+export function monthBounds(key) {
+  const [y, m] = String(key).split('-').map(Number);
+  const ny = m === 12 ? y + 1 : y;
+  const nm = m === 12 ? 1 : m + 1;
+  return [`${y}-${String(m).padStart(2, '0')}-01`, `${ny}-${String(nm).padStart(2, '0')}-01`];
+}
+
 export function json(res, status, data) {
   const buf = Buffer.from(JSON.stringify(data));
   const accept = String((res.req && res.req.headers && res.req.headers['accept-encoding']) || '');

@@ -1,5 +1,6 @@
 import { all, get } from '../db.js';
 import { requestedOwner } from '../scope.js';
+import { monthBounds } from '../util.js';
 
 function monthKey(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -11,8 +12,9 @@ export function register(router) {
     const own = ' AND d.deleted_at IS NULL' + (owner ? ' AND d.owner_id=?' : '');
     const p = owner ? [owner] : [];
     const thisMonth = monthKey();
+    const [mStart, mEnd] = monthBounds(thisMonth);
     const counts = Object.fromEntries(['quote', 'contract', 'delivery'].map((t) => [t,
-      get(`SELECT COUNT(*) AS c FROM documents d WHERE d.type=? AND substr(d.doc_date,1,7)=?${own}`, t, thisMonth, ...p).c]));
+      get(`SELECT COUNT(*) AS c FROM documents d WHERE d.type=? AND d.doc_date>=? AND d.doc_date<?${own}`, t, mStart, mEnd, ...p).c]));
     const amount = {};
     for (const t of ['quote', 'contract', 'delivery']) {
       amount[t] = get(`SELECT COALESCE(SUM(d.amount),0) AS s FROM documents d WHERE d.type=? AND d.status NOT IN ('canceled','closed')${own}`, t, ...p).s;
@@ -31,10 +33,11 @@ export function register(router) {
     for (let i = 5; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const key = monthKey(d);
+      const [start, end] = monthBounds(key);
       trend.push({
         month: key,
-        contract_amount: get(`SELECT COALESCE(SUM(d.amount),0) AS s FROM documents d WHERE d.type='contract' AND substr(d.doc_date,1,7)=? AND d.status<>'canceled'${own}`, key, ...p).s,
-        doc_count: get(`SELECT COUNT(*) AS c FROM documents d WHERE substr(d.doc_date,1,7)=?${own}`, key, ...p).c,
+        contract_amount: get(`SELECT COALESCE(SUM(d.amount),0) AS s FROM documents d WHERE d.type='contract' AND d.doc_date>=? AND d.doc_date<? AND d.status<>'canceled'${own}`, start, end, ...p).s,
+        doc_count: get(`SELECT COUNT(*) AS c FROM documents d WHERE d.doc_date>=? AND d.doc_date<?${own}`, start, end, ...p).c,
       });
     }
 

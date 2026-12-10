@@ -7,7 +7,7 @@ import {
   signToken, audit, getOrCreateGuest, guestCookieId, guestUser,
   mergeGuestData, clearGuestCookie, issueAdminConfirm, readAdminConfirm, consumeAdminConfirm,
 } from '../auth.js';
-import { bad, unauthorized, notFound, str } from '../util.js';
+import { bad, unauthorized, notFound, str, monthBounds } from '../util.js';
 import { normalizeUsername, tidyUsernameInput } from '../username.js';
 import { hashPassword, verifyPassword } from '../password.js';
 import { isInstalled, authMode, adminConfirmTimes } from '../settings.js';
@@ -229,11 +229,12 @@ export function register(router) {
     const uid = ctx.user.id;
     const d = new Date();
     const month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const [mStart, mEnd] = monthBounds(month);
     const mine = {};
     for (const t of ['quote', 'contract', 'delivery']) {
       mine[t] = {
-        count: get(`SELECT COUNT(*) AS c FROM documents WHERE owner_id=? AND type=? AND deleted_at IS NULL AND substr(doc_date,1,7)=?`, uid, t, month).c,
-        amount: get(`SELECT COALESCE(SUM(amount),0) AS s FROM documents WHERE owner_id=? AND type=? AND deleted_at IS NULL AND status NOT IN ('canceled','closed') AND substr(doc_date,1,7)=?`, uid, t, month).s,
+        count: get(`SELECT COUNT(*) AS c FROM documents WHERE owner_id=? AND type=? AND deleted_at IS NULL AND doc_date>=? AND doc_date<?`, uid, t, mStart, mEnd).c,
+        amount: get(`SELECT COALESCE(SUM(amount),0) AS s FROM documents WHERE owner_id=? AND type=? AND deleted_at IS NULL AND status NOT IN ('canceled','closed') AND doc_date>=? AND doc_date<?`, uid, t, mStart, mEnd).s,
       };
     }
     const contractTotal = get(`SELECT COALESCE(SUM(amount),0) AS s FROM documents WHERE owner_id=? AND type='contract' AND deleted_at IS NULL AND status NOT IN ('canceled','closed')`, uid).s;

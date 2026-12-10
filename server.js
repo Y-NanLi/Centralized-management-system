@@ -6,7 +6,7 @@ import { serveStatic } from './src/static.js';
 import { purgeRecycleBin } from './src/recycle.js';
 import { startBackupScheduler } from './src/backup.js';
 
-const server = http.createServer(async (req, res) => {
+async function handle(req, res) {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
@@ -21,7 +21,26 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   serveStatic(req, res, url);
+}
+
+/* 单个请求出错只影响这一个请求：以前静态资源那条路没有兜底，
+   一个畸形 URL（/%E0%A4%A）抛 URIError 就会把整个进程带走 */
+const server = http.createServer((req, res) => {
+  handle(req, res).catch((e) => {
+    console.error('[http]', req.method, req.url, e);
+    if (!res.headersSent) {
+      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' }).end('服务器内部错误');
+    } else {
+      res.destroy();
+    }
+  });
 });
+
+server.on('error', (e) => console.error('[server]', e));
+
+/* 兜底：定时任务 / 回调里漏出来的异步错误只记录，不让服务整体退出 */
+process.on('uncaughtException', (e) => console.error('[uncaughtException]', e));
+process.on('unhandledRejection', (e) => console.error('[unhandledRejection]', e));
 
 server.listen(PORT, HOST, () => {
   let line = '首次部署：浏览器打开后先完成 5 步安装向导（系统名称 / 登录方式 / 管理员 / 数据库 / 公司抬头）';

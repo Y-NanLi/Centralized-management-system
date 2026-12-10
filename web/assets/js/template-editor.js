@@ -345,7 +345,7 @@ export async function openTemplateEditor(ed, opts = {}) {
     const v = view(`<div class="tpl-overlay" id="tplOverlay">
     <iframe class="tpl-frame" id="tplFrame" title="${esc(label)}生成器"
       allow="clipboard-write; clipboard-read"
-      src="/templates/${type}.html?central=1&doc=${Number(ed.id) || 0}&company_id=${Number(ed.company_id) || 0}&_=${Date.now()}"></iframe>
+      src="/templates/${type}.html?central=1&doc=${Number(ed.id) || 0}&company_id=${Number(ed.company_id) || 0}"></iframe>
     <div class="tpl-loading" id="tplLoading"><span class="tpl-spin"></span><span>正在打开${esc(label)}生成器…</span></div>
     <div class="draft-badge" id="draftBadge">${autoSaveOn() ? '本地草稿自动保存已开启' : '本地草稿自动保存已关闭'}</div>
   </div>`, 'docs', label + ' / 生成器');

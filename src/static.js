@@ -44,12 +44,28 @@ function gzipFor(key, file) {
 }
 
 export function serveStatic(req, res, url) {
-  let rel = decodeURIComponent(url.pathname);
+  let rel;
+  try {
+    rel = decodeURIComponent(url.pathname);
+  } catch {
+    /* 畸形百分号编码（/%E0%A4%A 这类）：回 400，别让 URIError 冒到进程顶层 */
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Bad Request');
+    return;
+  }
   if (rel === '/') rel = '/index.html';
   const full = path.normalize(path.join(WEB_DIR, rel));
   if (!full.startsWith(WEB_DIR)) {
-    res.writeHead(403).end('Forbidden');
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Forbidden');
     return;
+  }
+  /* 静态资源找不到就老实回 404：以前一律回落 index.html，
+     会让浏览器把一整页 HTML 当成 JS/CSS 去解析，报错信息全是「Unexpected token <」 */
+  const isAsset = rel.startsWith('/assets/') || rel.startsWith('/templates/') || rel.startsWith('/vendor/');
+  if (!fs.existsSync(full) || fs.statSync(full).isDirectory()) {
+    if (isAsset) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Not found');
+      return;
+    }
   }
   let file = full;
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(WEB_DIR, 'index.html');

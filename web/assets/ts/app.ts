@@ -2,49 +2,63 @@
 import { app, state, api, esc, fmt, qtyFmt, typeLabel, statusLabel, roleLabel, dt, fileUrl, avatarUrl, toast, modal, confirmBox, needLogin, rerender, cnyUpper, quoteCard, today, SKINS, applySkin, applyUi, UI_FONTS, UI_DENSITIES, UI_LANDINGS, parseHash, nextSeq, seq } from './core.js';
 import { loadBase, NAV, renderShell, setNav, setCrumb, setTopbar, refreshUserBox } from './shell.js';
 import { previewFile } from './preview.js';
-import { pageDashboard } from './pages/dashboard.js';
-import { pageDocs, pageDocDetail } from './pages/documents.js';
-import { pageDocNew, pageDocEdit } from './editor.js';
-import { pagePrint } from './print.js';
-import { pageCustomers, pageCustomer } from './pages/customers.js';
-import { pageProducts } from './pages/products.js';
-import { pageStamps } from './pages/stamps.js';
-import { pageFiles } from './pages/files.js';
-import { pageWarehouse } from './pages/warehouse.js';
-import { pageRecycle } from './pages/recycle.js';
-import { pageUsers } from './pages/users.js';
-import { pageLogs } from './pages/logs.js';
-import { pageSettings } from './pages/settings.js';
-import { pageCost, pageCostEdit } from './pages/cost.js';
-import { pageFinance } from './pages/finance.js';
-import { pageProfile } from './pages/profile.js';
-import { renderSetup } from './pages/setup.js';
+
+/* ---------------- 老页面改成按需加载 ----------------
+   v1.91 起 21 个路由都由 Svelte 版渲染，这些老页面只在「组件挂不上」时兜底，
+   以前是静态 import，首屏要把 500 多 KB 兜底代码一起下；改成进到那一页、
+   或者真的回退时才去加载，首屏轻一半，兜底行为不变 */
+type PageFn = (q: any, my: number) => any;
+const lazy = (load: () => Promise<any>, key: string): PageFn =>
+  async (q, my) => {
+    const mod = await load();
+    return mod[key](q, my);
+  };
+const legacyDashboard = lazy(() => import('./pages/dashboard.js'), 'pageDashboard');
+const legacyDocs = lazy(() => import('./pages/documents.js'), 'pageDocs');
+const legacyDocDetail = lazy(() => import('./pages/documents.js'), 'pageDocDetail');
+const legacyDocNew = lazy(() => import('./editor.js'), 'pageDocNew');
+const legacyDocEdit = lazy(() => import('./editor.js'), 'pageDocEdit');
+const legacyPrint = lazy(() => import('./print.js'), 'pagePrint');
+const legacyCustomers = lazy(() => import('./pages/customers.js'), 'pageCustomers');
+const legacyCustomer = lazy(() => import('./pages/customers.js'), 'pageCustomer');
+const legacyProducts = lazy(() => import('./pages/products.js'), 'pageProducts');
+const legacyStamps = lazy(() => import('./pages/stamps.js'), 'pageStamps');
+const legacyFiles = lazy(() => import('./pages/files.js'), 'pageFiles');
+const legacyWarehouse = lazy(() => import('./pages/warehouse.js'), 'pageWarehouse');
+const legacyRecycle = lazy(() => import('./pages/recycle.js'), 'pageRecycle');
+const legacyUsers = lazy(() => import('./pages/users.js'), 'pageUsers');
+const legacyLogs = lazy(() => import('./pages/logs.js'), 'pageLogs');
+const legacySettings = lazy(() => import('./pages/settings.js'), 'pageSettings');
+const legacyCost = lazy(() => import('./pages/cost.js'), 'pageCost');
+const legacyCostEdit = lazy(() => import('./pages/cost.js'), 'pageCostEdit');
+const legacyFinance = lazy(() => import('./pages/finance.js'), 'pageFinance');
+const legacyProfile = lazy(() => import('./pages/profile.js'), 'pageProfile');
 
 const routes = {
-  '/dashboard': nextPage('dashboard', { nav: 'dashboard', fallback: pageDashboard }),
-  '/docs': nextPage('docs', { nav: 'docs', fallback: pageDocs }),
+  '/dashboard': nextPage('dashboard', { nav: 'dashboard', fallback: legacyDashboard }),
+  '/docs': nextPage('docs', { nav: 'docs', fallback: legacyDocs }),
   '/doc/new': (q, my) => (q.get('classic')
-    ? pageDocNew(q, my)
-    : nextPage('docEditor', { nav: 'docs', crumb: '生成器', head: false, fallback: pageDocNew })(q, my)),
-  '/doc': nextPage('doc', { nav: 'docs', crumb: '单据详情', head: false, fallback: pageDocDetail }),
+    ? legacyDocNew(q, my)
+    : nextPage('docEditor', { nav: 'docs', crumb: '生成器', head: false, fallback: legacyDocNew })(q, my)),
+  '/doc': nextPage('doc', { nav: 'docs', crumb: '单据详情', head: false, fallback: legacyDocDetail }),
   '/doc/edit': (q, my) => (q.get('classic')
-    ? pageDocEdit(q, my)
-    : nextPage('docEditor', { nav: 'docs', crumb: '生成器', head: false, fallback: pageDocEdit })(q, my)),
-  '/print': nextPage('print', { nav: 'docs', crumb: '打印', head: false, fallback: pagePrint }),
-  '/customers': nextPage('customers', { nav: 'customers', fallback: pageCustomers }),
-  '/customer': nextPage('customer', { nav: 'customers', crumb: '客户详情', fallback: pageCustomer }),
-  '/products': nextPage('products', { nav: 'products', fallback: pageProducts }),
-  '/stamps': nextPage('stamps', { nav: 'stamps', fallback: pageStamps }),
-  '/files': nextPage('files', { nav: 'files', fallback: pageFiles }),
-  '/warehouse': nextPage('warehouse', { nav: 'warehouse', fallback: pageWarehouse }),
-  '/recycle': nextPage('recycle', { nav: 'recycle', fallback: pageRecycle }),
-  '/users': nextPage('users', { nav: 'users', fallback: pageUsers }),
-  '/logs': nextPage('logs', { nav: 'logs', fallback: pageLogs }),
-  '/settings': nextPage('settings', { nav: 'settings', fallback: pageSettings }),
-  '/cost': nextPage('cost', { nav: 'cost', fallback: pageCost }),
-  '/cost/edit': nextPage('costEdit', { nav: 'cost', fallback: pageCostEdit }),
-  '/finance': nextPage('finance', { nav: 'finance', fallback: pageFinance }),
-  '/me': nextPage('me', { nav: 'me', fallback: pageProfile }),
+    ? legacyDocEdit(q, my)
+    : nextPage('docEditor', { nav: 'docs', crumb: '生成器', head: false, fallback: legacyDocEdit })(q, my)),
+  '/print': nextPage('print', { nav: 'docs', crumb: '打印', head: false, fallback: legacyPrint }),
+  '/customers': nextPage('customers', { nav: 'customers', fallback: legacyCustomers }),
+  '/customer': nextPage('customer', { nav: 'customers', crumb: '客户详情', fallback: legacyCustomer }),
+  '/products': nextPage('products', { nav: 'products', fallback: legacyProducts }),
+  '/stamps': nextPage('stamps', { nav: 'stamps', fallback: legacyStamps }),
+  '/files': nextPage('files', { nav: 'files', fallback: legacyFiles }),
+  '/warehouse': nextPage('warehouse', { nav: 'warehouse', fallback: legacyWarehouse }),
+  '/recycle': nextPage('recycle', { nav: 'recycle', fallback: legacyRecycle }),
+  '/users': nextPage('users', { nav: 'users', fallback: legacyUsers }),
+  '/logs': nextPage('logs', { nav: 'logs', fallback: legacyLogs }),
+  '/settings': nextPage('settings', { nav: 'settings', fallback: legacySettings }),
+  '/cost': nextPage('cost', { nav: 'cost', fallback: legacyCost }),
+  '/cost/edit': nextPage('costEdit', { nav: 'cost', fallback: legacyCostEdit }),
+  '/finance': nextPage('finance', { nav: 'finance', fallback: legacyFinance }),
+  '/me': nextPage('me', { nav: 'me', fallback: legacyProfile }),
 };
 
 /* 仓库账号保留仓库打单、新建送货单和送货单查看/编辑/打印，其余页面一律回到仓库打单 */
@@ -468,7 +482,7 @@ async function route() {
   if (!document.getElementById('view')) renderShell();
   const my = nextSeq();
   try {
-    const fn = routes[r.path] || pageDashboard;
+    const fn = routes[r.path] || legacyDashboard;
     const ret = await fn(r.q, my);
     if (typeof ret === 'function') disposeView = ret;
   } catch (err) {
@@ -521,7 +535,11 @@ async function boot() {
   if (setup && setup.needed) {
     /* 安装向导也走试点包（Svelte）；拿不到就退回老 setup.ts 的直绘实现 */
     const okNext = await mountNextSetup(setup);
-    if (!okNext) renderSetup(setup);
+    if (!okNext) {
+      /* 老向导也改成用到才加载：正常路径根本走不到这里 */
+      const legacy: any = await import('./pages/setup.js').catch(() => null);
+      if (legacy && legacy.renderSetup) legacy.renderSetup(setup);
+    }
     return;
   }
 
