@@ -9,6 +9,7 @@
   import Input from '$lib/components/ui/input.svelte';
   import Select from '$lib/components/ui/select.svelte';
   import Empty from '$lib/components/ui/empty.svelte';
+  import { ICON } from '$icons';
 
   let { ctx, params, onReady }: { ctx: Ctx; params: URLSearchParams; onReady?: () => void } = $props();
 
@@ -32,6 +33,23 @@
   let loading = $state(true);
   let busy = $state(false);
   let fileInput: HTMLInputElement | undefined = $state();
+
+  /* 排列方式：图标（缩略图卡片，默认）/ 列表（一行一个，信息更密），记在本机 */
+  const VIEW_KEY = 'crm_files_view';
+  let view = $state<'grid' | 'list'>(readView());
+
+  function readView(): 'grid' | 'list' {
+    try {
+      return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid';
+    } catch {
+      return 'grid';
+    }
+  }
+
+  function setView(v: 'grid' | 'list') {
+    view = v;
+    try { localStorage.setItem(VIEW_KEY, v); } catch { /* 存不了就只在本页生效 */ }
+  }
 
   function catHref(k: string) {
     const np = new URLSearchParams();
@@ -168,6 +186,30 @@
         >{l}</a>
       {/each}
       <div class="ml-auto flex flex-wrap items-center gap-2">
+        <div class="inline-flex items-center gap-0.5 rounded-[9px] border border-border bg-secondary/70 p-[3px]" role="group" aria-label="排列方式">
+          <button
+            type="button"
+            class={cn(
+              'grid size-6 place-items-center rounded-[7px] text-muted-foreground transition-colors hover:text-foreground',
+              view === 'grid' && 'bg-card text-foreground shadow-[0_1px_2px_rgba(16,24,40,.1)]',
+            )}
+            title="图标"
+            aria-label="图标排列"
+            aria-pressed={view === 'grid'}
+            onclick={() => setView('grid')}
+          >{@html ICON('appstore', 14)}</button>
+          <button
+            type="button"
+            class={cn(
+              'grid size-6 place-items-center rounded-[7px] text-muted-foreground transition-colors hover:text-foreground',
+              view === 'list' && 'bg-card text-foreground shadow-[0_1px_2px_rgba(16,24,40,.1)]',
+            )}
+            title="列表"
+            aria-label="列表排列"
+            aria-pressed={view === 'list'}
+            onclick={() => setView('list')}
+          >{@html ICON('unordered-list', 14)}</button>
+        </div>
         {#if isAdmin}
           <Select class="w-[158px]" value={owner} onchange={onOwnerChange}>
             <option value="">全部成员</option>
@@ -194,6 +236,45 @@
       <Card><Empty title="正在加载文件…" /></Card>
     {:else if !list.length}
       <Card><Empty title="没有文件" desc="点右上角上传，或到单据详情里添加附件" icon /></Card>
+    {:else if view === 'list'}
+      <div class="overflow-hidden rounded-xl border border-border bg-card">
+        {#each list as f, i (f.id)}
+          <div class={cn('flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-muted/40', i ? 'border-t border-border' : '')}>
+            <button
+              type="button"
+              class="grid size-9 shrink-0 place-items-center overflow-hidden rounded-md border border-border bg-[repeating-conic-gradient(#f2f4f7_0_25%,#fafbfc_0_50%)] bg-[length:10px_10px]"
+              title="点击预览"
+              onclick={() => ctx.previewFile(f)}
+            >
+              {#if isImg(f)}
+                <img class="max-h-[34px] max-w-[34px] object-contain p-0.5" src={ctx.fileUrl(f.id)} loading="lazy" alt="" />
+              {:else}
+                <span class="text-[9px] font-semibold tracking-wide text-muted-foreground">{extLabel(f.name)}</span>
+              {/if}
+            </button>
+            <div class="min-w-0 flex-1">
+              <div class="truncate text-[12.5px] font-medium text-foreground" title={f.name}>{f.name}</div>
+              <div class="mt-0.5 truncate text-[11.5px] tabular-nums text-muted-foreground">
+                {(f.size / 1024).toFixed(0)} KB · {String(f.created_at).slice(0, 10)}
+                {#if f.doc_count}<span class="hidden sm:inline"> · 关联 {f.doc_count}</span>{/if}
+                {#if showOwner}<span class="hidden sm:inline"> · {f.owner_name || f.owner_username || '—'}</span>{/if}
+              </div>
+            </div>
+            <div class="flex shrink-0 items-center gap-1">
+              <Button variant="outline" size="xs" onclick={() => ctx.previewFile(f)}>预览</Button>
+              <Button variant="outline" size="xs" href={`/api/files/${f.id}/download?token=${encodeURIComponent(ctx.state.token || '')}`}>下载</Button>
+              {#if isImg(f) && mine(f)}
+                <span class="hidden md:contents">
+                  <Button variant="ghost" size="xs" onclick={() => toStamp(f)}>导入章库</Button>
+                </span>
+              {/if}
+              {#if mine(f)}
+                <Button variant="ghost" size="xs" class="text-destructive hover:bg-destructive/10 hover:text-destructive" onclick={() => del(f)}>删除</Button>
+              {/if}
+            </div>
+          </div>
+        {/each}
+      </div>
     {:else}
       <div class="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3.5">
         {#each list as f (f.id)}
@@ -212,7 +293,7 @@
               }}
             >
               {#if isImg(f)}
-                <img class="size-full object-contain p-2" src={ctx.fileUrl(f.id)} loading="lazy" alt="" />
+                <img class="max-h-[116px] max-w-full object-contain p-2" src={ctx.fileUrl(f.id)} loading="lazy" alt="" />
               {:else}
                 <span class="rounded-md bg-card px-2.5 py-1 text-[12px] font-semibold tracking-wide text-muted-foreground shadow-sm">{extLabel(f.name)}</span>
               {/if}
