@@ -215,10 +215,13 @@ const SKINS = [
     { key: 'purple', label: '暮光紫', dot: '#8b5cf6', desc: '稳重的紫，偏设计感' },
 ];
 const SKIN_KEY = 'crm_skin';
-const isSkin = (v) => SKINS.some((s) => s.key === v);
-/* 切皮肤：只改根节点属性，CSS 变量会跟着变；同时写 localStorage，刷新瞬间不会先闪一下蓝 */
+const isSkin = (v) => SKINS.some((s) => s.key === v) || v === 'custom';
+/* 切皮肤：只改根节点属性，CSS 变量会跟着变；同时写 localStorage，刷新瞬间不会先闪一下蓝。
+   切回预设皮肤时把自定义主题（主色 / 背景 / 字体）的内联变量清掉。 */
 function applySkin(skin) {
-    const k = isSkin(skin) ? skin : 'blue';
+    const k = isSkin(skin) ? String(skin) : 'blue';
+    if (k !== 'custom')
+        clearThemeVars();
     document.documentElement.setAttribute('data-skin', k);
     try {
         localStorage.setItem(SKIN_KEY, k);
@@ -226,7 +229,6 @@ function applySkin(skin) {
     catch { /* 隐私模式忽略 */ }
     return k;
 }
-applySkin(localStorage.getItem(SKIN_KEY));
 /* ---------------- 界面偏好：字号 / 表格密度 / 默认落地页 ---------------- */
 const UI_FONTS = [
     { key: 'normal', label: '标准', desc: '默认大小' },
@@ -262,6 +264,113 @@ try {
 }
 catch {
     applyUi({});
+}
+/* ---------------- 自定义主题：主色 / 界面背景色 / 字体族 ----------------
+   和 5 套预设皮肤共用一套 CSS 变量，只是改成写在根节点的内联样式上（内联优先级最高，
+   不用为每种颜色再写一条 CSS）。换色时只改这几项：brand 系列 + 背景底色 + 天光；
+   表格灰调、状态色（红黄绿）不动，保证单据状态还能一眼分清。 */
+const THEME_FACES = [
+    { key: '', label: '系统默认', desc: '苹果 / 微软雅黑自动匹配' },
+    { key: 'yahei', label: '微软雅黑', desc: '最常见的无衬线，字面干净' },
+    { key: 'hei', label: '黑体', desc: '笔画粗一点，投屏和远看更清楚' },
+    { key: 'song', label: '宋体', desc: '传统公文味道' },
+    { key: 'kai', label: '楷体', desc: '偏手写，适合少量标题' },
+];
+const FACE_STACK = {
+    '': '',
+    yahei: '"Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif',
+    hei: 'SimHei,"Heiti SC","Microsoft YaHei",sans-serif',
+    song: 'SimSun,"Songti SC","Noto Serif CJK SC",serif',
+    kai: 'KaiTi,"Kaiti SC","STKaiti",serif',
+};
+const THEME_KEY = 'crm_theme';
+const CUSTOM_PROPS = ['--brand', '--brand-2', '--brand-deep', '--brand-soft', '--brand-rgb', '--brand2-rgb',
+    '--bg', '--sky-a', '--sky-b', '--sky-c', '--warm', '--ui-face'];
+const isHex = (v) => /^#[0-9a-fA-F]{6}$/.test(String(v || ''));
+function hexRgb(hex) {
+    const h = String(hex).replace('#', '');
+    return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).join(',');
+}
+/* 往白（或黑）方向混：ratio 0 = 原色，1 = 目标色 */
+function mixHex(hex, target, ratio) {
+    const a = hexRgb(hex).split(',').map(Number);
+    const b = hexRgb(target).split(',').map(Number);
+    const c = a.map((v, i) => Math.round(v + (b[i] - v) * ratio));
+    return '#' + c.map((v) => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('');
+}
+function themeOf(u) {
+    const s = u || {};
+    return {
+        brand: isHex(s.ui_brand) ? String(s.ui_brand).toLowerCase() : '',
+        bg: isHex(s.ui_bg) ? String(s.ui_bg).toLowerCase() : '',
+        face: THEME_FACES.some((f) => f.key === String(s.ui_face || '')) ? String(s.ui_face || '') : '',
+    };
+}
+function clearThemeVars() {
+    const root = document.documentElement;
+    for (const p of CUSTOM_PROPS)
+        root.style.removeProperty(p);
+    try {
+        localStorage.removeItem(THEME_KEY);
+    }
+    catch { /* 忽略 */ }
+}
+/* 应用自定义主题：remember=false 表示只是本地预览（还没存到账号） */
+function applyTheme(t, remember = true) {
+    const th = {
+        brand: isHex(t && t.brand) ? String(t.brand).toLowerCase() : '',
+        bg: isHex(t && t.bg) ? String(t.bg).toLowerCase() : '',
+        face: THEME_FACES.some((f) => f.key === String((t && t.face) || '')) ? String(t.face || '') : '',
+    };
+    const root = document.documentElement;
+    if (!th.brand && !th.bg && !th.face) {
+        /* 三个都空：只清掉内联变量，不擅自改成蓝——皮肤由 applySkin / data-skin 决定 */
+        clearThemeVars();
+        return th;
+    }
+    if (th.brand) {
+        root.style.setProperty('--brand', th.brand);
+        root.style.setProperty('--brand-2', mixHex(th.brand, '#ffffff', 0.3));
+        root.style.setProperty('--brand-deep', mixHex(th.brand, '#000000', 0.22));
+        root.style.setProperty('--brand-soft', mixHex(th.brand, '#ffffff', 0.92));
+        root.style.setProperty('--brand-rgb', hexRgb(th.brand));
+        root.style.setProperty('--brand2-rgb', hexRgb(mixHex(th.brand, '#ffffff', 0.3)));
+    }
+    else {
+        for (const p of ['--brand', '--brand-2', '--brand-deep', '--brand-soft', '--brand-rgb', '--brand2-rgb'])
+            root.style.removeProperty(p);
+    }
+    /* 背景色：底色直接换，顶上的天光按同一色系调成很淡的几层，不抢内容 */
+    const bgBase = th.bg || '#f4f6fa';
+    if (th.bg)
+        root.style.setProperty('--bg', th.bg);
+    else
+        root.style.removeProperty('--bg');
+    root.style.setProperty('--sky-a', hexRgb(mixHex(bgBase, '#ffffff', 0.35)));
+    root.style.setProperty('--sky-b', hexRgb(mixHex(bgBase, '#ffffff', 0.45)));
+    root.style.setProperty('--sky-c', hexRgb(mixHex(bgBase, '#ffffff', 0.6)));
+    root.style.setProperty('--warm', hexRgb(mixHex(bgBase, '#ffffff', 0.7)));
+    if (th.face)
+        root.style.setProperty('--ui-face', FACE_STACK[th.face]);
+    else
+        root.style.removeProperty('--ui-face');
+    document.documentElement.setAttribute('data-skin', 'custom');
+    if (remember) {
+        try {
+            localStorage.setItem(THEME_KEY, JSON.stringify(th));
+            localStorage.setItem(SKIN_KEY, 'custom');
+        }
+        catch { /* 隐私模式忽略 */ }
+    }
+    return th;
+}
+/* 首屏：先把本机记住的皮肤/主题贴上，再等账号资料回来覆盖，刷新不会闪 */
+const bootSkin = applySkin(localStorage.getItem(SKIN_KEY));
+if (bootSkin === 'custom') {
+    try {
+        applyTheme(JSON.parse(localStorage.getItem(THEME_KEY) || 'null') || {}, false);
+    }
+    catch { /* 忽略脏数据 */ }
 }
 /* ---------------- 路由解析 ---------------- */
 function parseHash() {
@@ -326,4 +435,4 @@ function refStaleTipHtml(it) {
         return null;
     return `<span class="stale ${t.cls}" title="${esc(t.title)}">${esc(t.short)}</span>`;
 }
-export { state, app, esc, fmt, qtyFmt, today, typeLabel, statusLabel, roleLabel, fileUrl, avatarUrl, fileDataUrl, api, toast, modal, confirmBox, needLogin, cnyUpper, parseHash, rerender, dt, docFileName, withDocFileTitle, quoteCard, refPriceTip, refPriceTipHtml, refStaleTipHtml, SKINS, applySkin, UI_FONTS, UI_DENSITIES, UI_LANDINGS, applyUi };
+export { state, app, esc, fmt, qtyFmt, today, typeLabel, statusLabel, roleLabel, fileUrl, avatarUrl, fileDataUrl, api, toast, modal, confirmBox, needLogin, cnyUpper, parseHash, rerender, dt, docFileName, withDocFileTitle, quoteCard, refPriceTip, refPriceTipHtml, refStaleTipHtml, SKINS, applySkin, UI_FONTS, UI_DENSITIES, UI_LANDINGS, applyUi, THEME_FACES, themeOf, applyTheme };

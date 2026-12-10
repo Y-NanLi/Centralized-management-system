@@ -1549,3 +1549,11 @@ svg[viewBox="64 64 896 896"]{width:16px;height:16px;flex:none;display:inline-blo
   .nav-item > .ic svg[viewBox="64 64 896 896"],
   .nav-group-head > .ic svg[viewBox="64 64 896 896"]{width:15px;height:15px}
 }
+
+/* ---------------- 自定义主题（个人中心：主色 / 背景 / 字体族） ----------------
+   主色、背景色、天光都由根节点的内联变量覆盖（applyTheme 写进去），这里只补两件事：
+   1) 字体族用 --ui-face，没选就走原来的系统字体链；
+   2) 尾巴色的 <a> 按钮（分类胶囊、a 形式的按钮）文字要跟背景反色，
+      否则会被全局 a{color:var(--brand)} 吃成和背景一个色，看起来像空胶囊。 */
+body{font-family:var(--ui-face,-apple-system,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif)}
+a.bg-primary,a.bg-destructive,a.text-primary-foreground{color:#fff}

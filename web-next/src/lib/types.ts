@@ -44,6 +44,11 @@ export interface Ctx {
   skins: any[];
   applySkin: (skin: string) => void;
   applyUi: (user: any) => void;
+  /** 自定义主题：字体族清单 / 取账号里的主题 / 应用主题（remember=false 只做本地预览） */
+  themeFaces: any[];
+  themeOf: (user: any) => { brand: string; bg: string; face: string };
+  applyTheme: (t: any, remember?: boolean) => any;
+  applyAccountTheme: (user: any) => void;
   uiFonts: any[];
   uiDensities: any[];
   uiLandings: any[];

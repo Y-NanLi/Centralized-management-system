@@ -19,7 +19,14 @@ const publicUser = (u) => ({
   def_company: u.def_company || 0, def_addr: u.def_addr || '', def_agent: u.def_agent || '',
   /* 界面偏好 */
   ui_font: u.ui_font || 'normal', ui_density: u.ui_density || 'normal', ui_landing: u.ui_landing || '',
+  /* 自定义主题：主色 / 背景色 / 字体族，空表示跟皮肤预设走 */
+  ui_brand: u.ui_brand || '', ui_bg: u.ui_bg || '', ui_face: u.ui_face || '',
 });
+
+/* 主题字体白名单：'' 系统默认、yahei 微软雅黑、hei 黑体、song 宋体、kai 楷体 */
+const UI_FACES = ['', 'yahei', 'hei', 'song', 'kai'];
+const isHexColor = (v) => /^#[0-9a-fA-F]{6}$/.test(String(v || ''));
+const hexOrEmpty = (v) => (isHexColor(v) ? String(v).toLowerCase() : '');
 
 /* 界面偏好白名单：字号、密度、落地页，非法值一律回默认 */
 const UI_FONTS = ['normal', 'large'];
@@ -75,8 +82,8 @@ function sweepOrphanAvatars() {
 }
 try { sweepOrphanAvatars(); } catch { /* 同上 */ }
 
-/* 皮肤配色白名单：只认这几套，别的一律回默认蓝 */
-const SKINS = ['blue', 'pink', 'yellow', 'green', 'purple'];
+/* 皮肤配色白名单：5 套预设 + custom（自定义主色/背景/字体） */
+const SKINS = ['blue', 'pink', 'yellow', 'green', 'purple', 'custom'];
 const skinOf = (v) => (SKINS.includes(String(v || '')) ? String(v) : 'blue');
 
 function consumeGuest(ctx, user) {
@@ -190,12 +197,23 @@ export function register(router) {
 
   router.get('/api/auth/me', (ctx) => ({ user: ctx.user, guest: ctx.user.role === 'guest' }));
 
-  /* 个人中心改皮肤：账号维度保存，换设备登录还是这套颜色 */
+  /* 个人中心改皮肤：账号维度保存，换设备登录还是这套颜色。
+     skin=custom 时连同主色 / 背景色 / 字体族一起存，传空即回到「跟皮肤预设走」。 */
   router.put('/api/auth/skin', (ctx) => {
     const skin = skinOf(ctx.body.skin);
-    run('UPDATE users SET skin=?, updated_at=? WHERE id=?', skin, new Date().toISOString(), ctx.user.id);
-    audit(ctx.user.id, 'update', 'user', `皮肤 ${skin}`, ctx.req.socket.remoteAddress);
-    return { skin };
+    const ui_brand = hexOrEmpty(ctx.body.ui_brand);
+    const ui_bg = hexOrEmpty(ctx.body.ui_bg);
+    const ui_face = UI_FACES.includes(String(ctx.body.ui_face || '')) ? String(ctx.body.ui_face || '') : '';
+    run(
+      'UPDATE users SET skin=?, ui_brand=?, ui_bg=?, ui_face=?, updated_at=? WHERE id=?',
+      skin, ui_brand, ui_bg, ui_face, new Date().toISOString(), ctx.user.id,
+    );
+    const parts = [skin];
+    if (ui_brand) parts.push('主色 ' + ui_brand);
+    if (ui_bg) parts.push('背景 ' + ui_bg);
+    if (ui_face) parts.push('字体 ' + ui_face);
+    audit(ctx.user.id, 'update', 'user', `皮肤 ${parts.join(' · ')}`, ctx.req.socket.remoteAddress);
+    return { skin, ui_brand, ui_bg, ui_face };
   });
 
   /* 个人资料：只改自己的显示名和电话，用户名是登录标识不在这里改 */

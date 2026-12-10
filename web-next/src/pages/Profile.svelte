@@ -36,6 +36,12 @@
   let pwdOld = $state('');
   let pwdNew = $state('');
 
+  /* 自定义主题：主色 / 背景色 / 字体族，改完先本地预览，点保存才写进账号 */
+  let thBrand = $state('');
+  let thBg = $state('');
+  let thFace = $state('');
+  let savingTheme = $state(false);
+
   let avaInput: HTMLInputElement | undefined = $state();
 
   const skins = $derived((ctx.skins || []) as Skin[]);
@@ -113,7 +119,11 @@
     loading = true;
     try {
       u = { ...(ctx.state.user || {}) };
-      cur = skins.some((s) => s.key === (u.skin || 'blue')) ? u.skin || 'blue' : 'blue';
+      cur = u.skin === 'custom' ? 'custom' : skins.some((s) => s.key === (u.skin || 'blue')) ? u.skin || 'blue' : 'blue';
+      const t = ctx.themeOf(u);
+      thBrand = t.brand;
+      thBg = t.bg;
+      thFace = t.face;
       defCompany = String(u.def_company || 0);
       defAgent = String(u.def_agent || '');
       defAddr = String(u.def_addr || '');
@@ -262,14 +272,48 @@
     if (ctx.state.user) ctx.state.user.skin = skin;
     u = { ...(ctx.state.user || {}) };
     cur = skin;
+    /* 换回预设皮肤 = 不再用自定义主色 / 背景 / 字体，输入框跟着清空 */
+    thBrand = '';
+    thBg = '';
+    thFace = '';
     if (same) return;
     try {
-      await ctx.api('/auth/skin', { method: 'PUT', body: { skin } });
+      await ctx.api('/auth/skin', { method: 'PUT', body: { skin, ui_brand: '', ui_bg: '', ui_face: '' } });
       const s = skins.find((x) => x.key === skin);
       ctx.toast('皮肤已换成' + (s ? s.label : ''));
     } catch (err: any) {
       ctx.toast('皮肤已在本机生效，但没保存到账号：' + err.message, true);
     }
+  }
+
+  /* 自定义主题：色板点一下先在本机预览（不写账号），保存才跟账号走 */
+  function previewTheme() {
+    ctx.applyTheme({ brand: thBrand, bg: thBg, face: thFace }, false);
+  }
+  async function saveTheme() {
+    if (!thBrand && !thBg && !thFace) {
+      ctx.toast('先选一个主色、背景色或字体', true);
+      return;
+    }
+    savingTheme = true;
+    try {
+      const r = await ctx.api('/auth/skin', {
+        method: 'PUT',
+        body: { skin: 'custom', ui_brand: thBrand, ui_bg: thBg, ui_face: thFace },
+      });
+      ctx.state.user = { ...(ctx.state.user || {}), ...r };
+      u = { ...ctx.state.user };
+      cur = 'custom';
+      ctx.applyTheme(ctx.themeOf(u));
+      ctx.toast('自定义主题已保存到账号');
+    } catch (err: any) {
+      ctx.toast('预览已生效，但没保存到账号：' + err.message, true);
+    } finally {
+      savingTheme = false;
+    }
+  }
+  function resetTheme() {
+    pickSkin('blue');
   }
 
   const fieldCls = 'space-y-1.5';
@@ -500,6 +544,95 @@
                 {/if}
               </button>
             {/each}
+          </div>
+
+          <div class="mt-3 rounded-lg border border-dashed border-border px-3 py-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <b class="text-[12.5px] font-medium text-foreground">自定义</b>
+              <span class="text-[11px] text-muted-foreground">主色、背景、字体都能改，改完立即预览，点保存才写进账号</span>
+              {#if cur === 'custom'}
+                <span class="rounded-full bg-primary/10 px-2 py-0.5 text-[10.5px] font-medium text-primary">生效中</span>
+              {/if}
+            </div>
+
+            <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
+              <span class="text-[11.5px] text-muted-foreground">常用主色</span>
+              {#each ['#1e4b8f', '#15694a', '#59309b', '#9d2357', '#b26a00', '#0f766e', '#334155'] as c (c)}
+                <button
+                  type="button"
+                  class={cn('size-5 rounded-full border transition-transform hover:scale-110', thBrand === c ? 'ring-2 ring-offset-1 ring-ring' : 'border-black/10')}
+                  style="background:{c}"
+                  title={c}
+                  aria-label={'主色 ' + c}
+                  onclick={() => {
+                    thBrand = c;
+                    previewTheme();
+                  }}
+                ></button>
+              {/each}
+            </div>
+
+            <div class="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div class="space-y-1.5">
+                <Label for="th-brand">主色</Label>
+                <div class="flex items-center gap-2">
+                  <input
+                    id="th-brand"
+                    type="color"
+                    class="h-8 w-12 cursor-pointer rounded-md border border-border bg-card p-0.5"
+                    value={thBrand || '#1e4b8f'}
+                    oninput={(e) => {
+                      thBrand = (e.currentTarget as HTMLInputElement).value;
+                      previewTheme();
+                    }}
+                  />
+                  <span class="text-[11.5px] tabular-nums text-muted-foreground">{thBrand || '跟皮肤预设'}</span>
+                </div>
+              </div>
+              <div class="space-y-1.5">
+                <Label for="th-bg">界面背景</Label>
+                <div class="flex items-center gap-2">
+                  <input
+                    id="th-bg"
+                    type="color"
+                    class="h-8 w-12 cursor-pointer rounded-md border border-border bg-card p-0.5"
+                    value={thBg || '#f4f6fa'}
+                    oninput={(e) => {
+                      thBg = (e.currentTarget as HTMLInputElement).value;
+                      previewTheme();
+                    }}
+                  />
+                  <button
+                    type="button"
+                    class="text-[11.5px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                    onclick={() => {
+                      thBg = '';
+                      previewTheme();
+                    }}>跟着主色走</button
+                  >
+                </div>
+              </div>
+              <div class="space-y-1.5">
+                <Label for="th-face">字体</Label>
+                <Select
+                  id="th-face"
+                  class="w-full"
+                  value={thFace}
+                  onchange={(e: Event) => {
+                    thFace = (e.currentTarget as HTMLSelectElement).value;
+                    previewTheme();
+                  }}
+                >
+                  {#each ctx.themeFaces as face (face.key)}<option value={face.key}>{face.label}</option>{/each}
+                </Select>
+              </div>
+            </div>
+
+            <div class="mt-2.5 flex flex-wrap items-center gap-2">
+              <Button size="sm" disabled={savingTheme} onclick={saveTheme}>{savingTheme ? '保存中…' : '保存主题'}</Button>
+              <Button variant="ghost" size="sm" onclick={resetTheme}>恢复默认蓝</Button>
+              <span class="text-[11px] text-muted-foreground">背景只换界面底色和天光，单据纸面、打印、导出 PDF 一律不受影响</span>
+            </div>
           </div>
         </Card>
       </div>

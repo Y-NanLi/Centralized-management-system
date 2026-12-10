@@ -419,6 +419,10 @@ ensureColumn('users', 'def_agent', 'def_agent TEXT');
 ensureColumn('users', 'ui_font', "ui_font TEXT NOT NULL DEFAULT 'normal'");
 ensureColumn('users', 'ui_density', "ui_density TEXT NOT NULL DEFAULT 'normal'");
 ensureColumn('users', 'ui_landing', "ui_landing TEXT NOT NULL DEFAULT ''");
+/* v2.2.0 个人中心：自定义主题 —— 主色、界面背景色（#rrggbb，空表示跟皮肤走）、字体族（''/yahei/hei/song/kai） */
+ensureColumn('users', 'ui_brand', "ui_brand TEXT NOT NULL DEFAULT ''");
+ensureColumn('users', 'ui_bg', "ui_bg TEXT NOT NULL DEFAULT ''");
+ensureColumn('users', 'ui_face', "ui_face TEXT NOT NULL DEFAULT ''");
 /* v1.38.0 成本表新增「品名」：生成报价单时只带 品名 + 配置名称 + 加点后总价 */
 ensureColumn('cost_sheets', 'product_name', "product_name TEXT DEFAULT ''");
 /* v1.44.0 条款模板可设一个「默认」：新建单据时自动套用 */

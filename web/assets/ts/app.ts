@@ -1,7 +1,14 @@
 /* 集中管理系统 前端入口（零构建，原生 ES Module） */
-import { app, state, api, esc, fmt, qtyFmt, typeLabel, statusLabel, roleLabel, dt, fileUrl, avatarUrl, toast, modal, confirmBox, needLogin, rerender, cnyUpper, quoteCard, today, SKINS, applySkin, applyUi, UI_FONTS, UI_DENSITIES, UI_LANDINGS, parseHash, nextSeq, seq } from './core.js';
+import { app, state, api, esc, fmt, qtyFmt, typeLabel, statusLabel, roleLabel, dt, fileUrl, avatarUrl, toast, modal, confirmBox, needLogin, rerender, cnyUpper, quoteCard, today, SKINS, applySkin, applyUi, UI_FONTS, UI_DENSITIES, UI_LANDINGS, THEME_FACES, themeOf, applyTheme, parseHash, nextSeq, seq } from './core.js';
 import { loadBase, NAV, renderShell, setNav, setCrumb, setTopbar, refreshUserBox } from './shell.js';
 import { previewFile } from './preview.js';
+
+/* 账号里存的自定义主题（主色 / 背景 / 字体）只有在 skin=custom 时才生效；
+   预设皮肤那条路仍然走 data-skin 的 CSS 变量，互不覆盖。 */
+function applyAccountTheme(u: any) {
+  if (!u || u.skin !== 'custom') return;
+  applyTheme(themeOf(u));
+}
 
 /* ---------------- 老页面改成按需加载 ----------------
    v1.91 起 21 个路由都由 Svelte 版渲染，这些老页面只在「组件挂不上」时兜底，
@@ -91,6 +98,7 @@ async function enterSystem(r, reg) {
   localStorage.setItem('token', r.token);
   applySkin(r.user && r.user.skin);
   applyUi(r.user);
+  applyAccountTheme(r.user);
   await ensureShellMod();
   await loadBase();
   history.replaceState(null, '', homeHash(r.user.role, r.user));
@@ -256,7 +264,8 @@ async function startGuest() {
     state.user = r.user;
     localStorage.removeItem('token');
     applySkin(r.user && r.user.skin);
-  applyUi(r.user);
+    applyUi(r.user);
+    applyAccountTheme(r.user);
     await ensureShellMod();
     await loadBase();
     renderShell();
@@ -371,6 +380,10 @@ function nextCtx(): any {
     skins: SKINS,
     applySkin,
     applyUi,
+    themeFaces: THEME_FACES,
+    themeOf,
+    applyTheme,
+    applyAccountTheme,
     uiFonts: UI_FONTS,
     uiDensities: UI_DENSITIES,
     uiLandings: UI_LANDINGS,
@@ -551,7 +564,8 @@ async function boot() {
     const r = await api('/auth/me');
     state.user = r.user;
     applySkin(r.user && r.user.skin);
-  applyUi(r.user);
+    applyUi(r.user);
+    applyAccountTheme(r.user);
     await ensureShellMod();
     await loadBase();
     renderShell();
