@@ -21,11 +21,14 @@
 
   const kw0 = untrack(() => params.get('q') || '');
   const owner = untrack(() => (ctx.state.user?.role === 'admin' ? params.get('owner') || '' : ''));
+  const page0 = untrack(() => Math.max(1, Number(params.get('page') || 1) || 1));
   const showOwner = $derived(isAdmin && !owner);
 
   let kw = $state(kw0);
   let ownerSel = $state(owner);
   let list = $state<any[]>([]);
+  let totalCount = $state(0);
+  let pages = $state(1);
   let error = $state('');
   let loading = $state(true);
 
@@ -42,7 +45,13 @@
       const p = new URLSearchParams();
       if (kw0) p.set('q', kw0);
       if (owner) p.set('owner', owner);
-      list = await ctx.api('/customers' + (p.toString() ? '?' + p.toString() : ''));
+      p.set('page', String(page0));
+      p.set('page_size', '50');
+      const res: any = await ctx.api('/customers?' + p.toString());
+      /* 带 page 返回 { items, total, pages }；开单联想用的是不带 page 的数组形态 */
+      list = Array.isArray(res) ? res : res?.items || [];
+      totalCount = Array.isArray(res) ? list.length : Number(res?.total || 0);
+      pages = Array.isArray(res) ? 1 : Number(res?.pages || 1);
     } catch (e: any) {
       error = String(e?.message || e || '加载失败');
     } finally {
@@ -61,6 +70,14 @@
     if (kw.trim()) p.set('q', kw.trim());
     if (ownerSel) p.set('owner', ownerSel);
     ctx.nav('#/customers' + (p.toString() ? '?' + p.toString() : ''));
+  }
+
+  function pageHref(n: number) {
+    const p = new URLSearchParams();
+    if (kw0) p.set('q', kw0);
+    if (owner) p.set('owner', owner);
+    p.set('page', String(n));
+    return '#/customers?' + p.toString();
   }
 
   function openNew() {
@@ -199,6 +216,18 @@
             {/each}
           </tbody>
         </table>
+      </div>
+    {/if}
+
+    {#if pages > 1}
+      <div class="flex flex-wrap items-center justify-end gap-2 border-t border-border px-4 py-2.5">
+        <span class="text-[12px] tabular-nums text-muted-foreground">第 {page0} / {pages} 页 · 共 {totalCount} 家</span>
+        {#if page0 > 1}
+          <Button variant="outline" size="sm" href={pageHref(page0 - 1)}>上一页</Button>
+        {/if}
+        {#if page0 < pages}
+          <Button variant="outline" size="sm" href={pageHref(page0 + 1)}>下一页</Button>
+        {/if}
       </div>
     {/if}
   </Card>

@@ -2355,6 +2355,12 @@
     backdrop-filter: var(--tw-backdrop-blur, ) var(--tw-backdrop-brightness, ) var(--tw-backdrop-contrast, ) var(--tw-backdrop-grayscale, ) var(--tw-backdrop-hue-rotate, ) var(--tw-backdrop-invert, ) var(--tw-backdrop-opacity, ) var(--tw-backdrop-saturate, ) var(--tw-backdrop-sepia, );
   }
 
+  .transition {
+    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to, opacity, box-shadow, transform, translate, scale, rotate, filter, -webkit-backdrop-filter, backdrop-filter, display, content-visibility, overlay, pointer-events;
+    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
+    transition-duration: var(--tw-duration, var(--default-transition-duration));
+  }
+
   .transition-\[background-color\,border-color\,box-shadow\] {
     transition-property: background-color, border-color, box-shadow;
     transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
@@ -3207,3 +3213,138 @@
     opacity: .5;
   }
 }
+
+  .tb-search.svelte-3xbw6c {
+    position: relative;
+    margin: 2px 12px 10px;
+  }
+  .tb-input.svelte-3xbw6c {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 8px;
+    border: 1px solid var(--ui-border, #e2e8f0);
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.72);
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .tb-input.svelte-3xbw6c:focus-within {
+    border-color: var(--primary, #2f6fd0);
+    box-shadow: 0 0 0 3px rgba(47, 111, 208, 0.12);
+    background: #fff;
+  }
+  .tb-glass.svelte-3xbw6c {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+    color: #8b97a8;
+  }
+  .tb-input.svelte-3xbw6c input:where(.svelte-3xbw6c) {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    font: inherit;
+    font-size: 12.5px;
+    color: inherit;
+  }
+  .tb-input.svelte-3xbw6c input:where(.svelte-3xbw6c)::placeholder {
+    color: #9aa5b5;
+  }
+  .tb-clear.svelte-3xbw6c {
+    flex: 0 0 auto;
+    border: 0;
+    background: transparent;
+    color: #94a0b0;
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 2px;
+  }
+  .tb-clear.svelte-3xbw6c:hover {
+    color: #475467;
+  }
+  .tb-panel.svelte-3xbw6c {
+    position: fixed;
+    z-index: 70;
+    max-height: 62vh;
+    overflow: auto;
+    padding: 4px 0 0;
+    border: 1px solid var(--ui-border, #e2e8f0);
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 14px 34px -12px rgba(15, 23, 42, 0.28);
+  }
+  .tb-grp.svelte-3xbw6c {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px 3px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: #98a2b3;
+  }
+  .tb-grp.svelte-3xbw6c span:where(.svelte-3xbw6c) {
+    font-weight: 500;
+    color: #c3cbd8;
+  }
+  .tb-row.svelte-3xbw6c {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 12px;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    font: inherit;
+  }
+  .tb-row.svelte-3xbw6c:hover,
+  .tb-row.svelte-3xbw6c:focus-visible {
+    background: rgba(47, 111, 208, 0.07);
+    outline: 0;
+  }
+  .tb-row.svelte-3xbw6c b:where(.svelte-3xbw6c) {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #1b2432;
+    white-space: nowrap;
+  }
+  .tb-sub.svelte-3xbw6c {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11.5px;
+    color: #7f8ba0;
+    text-align: right;
+  }
+  .tb-empty.svelte-3xbw6c {
+    padding: 14px 12px;
+    font-size: 12px;
+    color: #8b97a8;
+    text-align: center;
+  }
+  .tb-foot.svelte-3xbw6c {
+    margin-top: 4px;
+    border-top: 1px solid #f0f3f8;
+  }
+  .tb-foot.svelte-3xbw6c button:where(.svelte-3xbw6c) {
+    width: 100%;
+    padding: 8px 12px;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-size: 12px;
+    color: var(--primary, #2f6fd0);
+    cursor: pointer;
+  }
+  .tb-foot.svelte-3xbw6c button:where(.svelte-3xbw6c):hover {
+    background: rgba(47, 111, 208, 0.06);
+  }
+  /* 手机 / 平板：侧栏是抽屉，展开后同样能用搜索，不额外收起 */

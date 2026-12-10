@@ -1,5 +1,5 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { H as prop, i as if_block, t as template_effect, b as append, c as pop, d as push, z as clsx, A as cn, E as set_class, q as set_text, f as from_html, o as only_child, j as child, m as sibling, r as reset, P as snippet } from "./mount.js";
+import { H as prop, i as if_block, t as template_effect, b as append, c as pop, d as push, z as clsx, A as cn, E as set_class, q as set_text, f as from_html, o as only_child, j as child, m as sibling, r as reset, Q as snippet } from "./mount.js";
 var root = from_html(`<p class="mt-1 text-[12.5px] leading-relaxed text-muted-foreground"> </p>`);
 var root_1 = from_html(`<div class="flex flex-wrap items-center gap-2"><!></div>`);
 var root_2 = from_html(`<div><div class="min-w-0"><h2 class="text-[21px] font-semibold leading-tight tracking-tight text-foreground"> </h2> <!></div> <!></div>`);

@@ -135,7 +135,7 @@ export function register(router) {
       where.push('(c.name LIKE ? OR c.short_name LIKE ? OR c.contact LIKE ? OR c.phone LIKE ? OR c.addr LIKE ?)');
       params.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`);
     }
-    const rows = all(`SELECT c.*, u.name AS owner_name, u.username AS owner_username,
+    const rowsSql = `SELECT c.*, u.name AS owner_name, u.username AS owner_username,
         (SELECT COUNT(*) FROM documents d WHERE d.customer_id=c.id AND d.deleted_at IS NULL) AS doc_count,
         (SELECT COALESCE(SUM(x.order_amount),0) FROM (
           SELECT COALESCE(MAX(CASE WHEN d.type='contract' AND d.status NOT IN ('canceled','closed') THEN d.amount END),
@@ -146,9 +146,19 @@ export function register(router) {
         ) x) AS total_amount,
         (SELECT MAX(d.doc_date) FROM documents d WHERE d.customer_id=c.id AND d.deleted_at IS NULL) AS last_date
       FROM customers c LEFT JOIN users u ON u.id=c.created_by
-      ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
-      ORDER BY c.updated_at DESC LIMIT 500`, ...params);
-    return rows;
+      ${where.length ? 'WHERE ' + where.join(' AND ') : ''}`;
+
+    /* 不带 page 仍返回数组：开单时的客户联想用的就是这一形态 */
+    if (ctx.query.get('page') === null) {
+      return all(`${rowsSql} ORDER BY c.updated_at DESC LIMIT 500`, ...params);
+    }
+
+    const pageSize = Math.min(200, Math.max(10, Number(ctx.query.get('page_size')) || 50));
+    const total = Number(get(`SELECT COUNT(*) AS n FROM customers c ${where.length ? 'WHERE ' + where.join(' AND ') : ''}`, ...params).n);
+    const pages = Math.max(1, Math.ceil(total / pageSize));
+    const page = Math.min(Math.max(1, Number(ctx.query.get('page')) || 1), pages);
+    const items = all(`${rowsSql} ORDER BY c.updated_at DESC LIMIT ? OFFSET ?`, ...params, pageSize, (page - 1) * pageSize);
+    return { items, total, page, pages, page_size: pageSize };
   });
 
   router.get('/api/customers/:id', (ctx) => {

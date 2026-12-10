@@ -1,7 +1,6 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { H as prop, u as untrack, s as state, p as proxy, i as if_block, b as append, c as pop, d as push, l as first_child, B as Button, J as text, t as template_effect, g as get, m as sibling, f as from_html, e as set, h as user_derived, j as child, w as next, q as set_text, r as reset, k as delegate, C as Card, L as Label, I as Input, o as only_child, G as set_attribute, n as each, W as remove_input_defaults, z as clsx, A as cn, X as set_value, E as set_class, F as delegated, K as event, N as index, x as set_style, y as comment, Z as tick } from "./mount.js";
+import { H as prop, u as untrack, s as state, p as proxy, i as if_block, b as append, c as pop, d as push, l as first_child, B as Button, J as text, t as template_effect, g as get, m as sibling, f as from_html, e as set, h as user_derived, j as child, w as next, q as set_text, r as reset, k as delegate, C as Card, L as Label, I as Input, o as only_child, G as set_attribute, n as each, X as remove_input_defaults, z as clsx, A as cn, Y as set_value, E as set_class, F as delegated, K as event, O as index, M as bind_this, x as set_style, y as comment, _ as tick } from "./mount.js";
 import { o as onMount, a as onDestroy } from "./index-client.js";
-import { b as bind_this } from "./this.js";
 import { P as Page_head } from "./page-head.js";
 import { E as Empty } from "./empty.js";
 import { D as Dialog } from "./dialog.js";

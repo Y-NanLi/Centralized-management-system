@@ -91,6 +91,92 @@
     window.addEventListener('hashchange', close);
     return () => window.removeEventListener('hashchange', close);
   });
+
+  /* ---------------- 顶栏全局搜索 ----------------
+     一次查单据 / 客户 / 货品 / 文件，后端按账号权限过滤，前端只负责展示与跳转。
+     桌面与平板显示，手机端收起（列表页各自都有搜索框）。 */
+  let kw = $state('');
+  let panelOpen = $state(false);
+  let searching = $state(false);
+  let hits = $state<any>(null);
+  let box: HTMLElement | undefined = $state();
+  /* 面板用 fixed 定位，位置按输入框实时算，避免被侧栏的滚动容器裁掉 */
+  let panelStyle = $state('');
+  let timer: any = null;
+  let askSeq = 0;
+
+  const q0 = $derived(kw.trim());
+  const hitTotal = $derived(
+    hits ? hits.counts.docs + hits.counts.customers + hits.counts.products + hits.counts.files : 0,
+  );
+
+  function onKwInput() {
+    clearTimeout(timer);
+    if (!q0) {
+      hits = null;
+      panelOpen = false;
+      searching = false;
+      return;
+    }
+    placePanel();
+    panelOpen = true;
+    timer = setTimeout(() => void runSearch(q0), 220);
+  }
+
+  function placePanel() {
+    if (!box) return;
+    const r = box.getBoundingClientRect();
+    const w = Math.max(300, Math.min(420, window.innerWidth - 24));
+    const left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+    panelStyle = `top:${Math.round(r.bottom + 6)}px;left:${Math.round(left)}px;width:${Math.round(w)}px;`;
+  }
+
+  async function runSearch(q: string) {
+    const mine = ++askSeq;
+    searching = true;
+    try {
+      const r: any = await ctx.api('/search?q=' + encodeURIComponent(q));
+      if (mine !== askSeq) return;
+      hits = r;
+    } catch {
+      if (mine === askSeq) hits = null;
+    } finally {
+      if (mine === askSeq) searching = false;
+    }
+  }
+
+  function clearKw() {
+    kw = '';
+    hits = null;
+    panelOpen = false;
+    searching = false;
+  }
+
+  function searchAll(e?: Event) {
+    e?.preventDefault();
+    const q = q0;
+    if (!q) return;
+    panelOpen = false;
+    go('#/docs?q=' + encodeURIComponent(q));
+  }
+
+  function pick(hit: any, kind: string) {
+    panelOpen = false;
+    if (kind === 'doc') go('#/doc?id=' + hit.id);
+    else if (kind === 'customer') go('#/customer?id=' + hit.id);
+    else if (kind === 'product') go('#/products?q=' + encodeURIComponent(hit.spec || hit.name));
+    else go('#/files?q=' + encodeURIComponent(hit.name));
+  }
+
+  /* 点空白处收起；Esc 也收起 */
+  $effect(() => {
+    const onDown = (e: MouseEvent) => {
+      if (!panelOpen) return;
+      if (box && !box.contains(e.target as Node)) panelOpen = false;
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  });
 </script>
 
 <div class="shell" class:nav-open={mobileOpen}>
@@ -135,7 +221,87 @@
         {#if ver}<i class="brand-ver">{ver}</i>{/if}
       </div>
     </div>
-    <nav class="nav">
+    <div class="tb-search" bind:this={box}>
+      <form class="tb-input" onsubmit={searchAll}>
+        <svg class="tb-glass" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="10.5" cy="10.5" r="6.5" />
+          <path d="M15.5 15.5 21 21" />
+        </svg>
+        <input
+          bind:value={kw}
+          oninput={onKwInput}
+          onfocus={() => {
+            if (q0) {
+              placePanel();
+              panelOpen = true;
+            }
+          }}
+          onkeydown={(e) => {
+            if (e.key === 'Escape') { panelOpen = false; (e.currentTarget as HTMLInputElement).blur(); }
+          }}
+          placeholder="搜单号 / 客户 / 货品 / 文件"
+          aria-label="全局搜索"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        {#if kw}
+          <button type="button" class="tb-clear" onclick={clearKw} aria-label="清空搜索" title="清空">×</button>
+        {/if}
+      </form>
+
+      {#if panelOpen && q0}
+        <div class="tb-panel" style={panelStyle} role="listbox" aria-label="搜索结果">
+          {#if searching && !hits}
+            <div class="tb-empty">搜索中…</div>
+          {:else if !hits}
+            <div class="tb-empty">搜索失败，稍后再试</div>
+          {:else if hitTotal === 0}
+            <div class="tb-empty">没有匹配「{q0}」的内容</div>
+          {:else}
+            {#if hits.docs.length}
+              <div class="tb-grp">单据 <span>{hits.counts.docs}</span></div>
+              {#each hits.docs as d (d.id)}
+                <button type="button" class="tb-row" onclick={() => pick(d, 'doc')}>
+                  <b>{d.doc_no}</b>
+                  <span class="tb-sub">{ctx.typeLabel ? ctx.typeLabel(d.type) : d.type} · {d.customer_name || d.title || '未填客户'}</span>
+                </button>
+              {/each}
+            {/if}
+            {#if hits.customers.length}
+              <div class="tb-grp">客户 <span>{hits.counts.customers}</span></div>
+              {#each hits.customers as c (c.id)}
+                <button type="button" class="tb-row" onclick={() => pick(c, 'customer')}>
+                  <b>{c.name}</b>
+                  <span class="tb-sub">{c.contact || c.phone || c.short_name || ''}</span>
+                </button>
+              {/each}
+            {/if}
+            {#if hits.products.length}
+              <div class="tb-grp">货品 <span>{hits.counts.products}</span></div>
+              {#each hits.products as p (p.id)}
+                <button type="button" class="tb-row" onclick={() => pick(p, 'product')}>
+                  <b>{p.name}</b>
+                  <span class="tb-sub">{p.spec || '—'} · ￥{ctx.fmt ? ctx.fmt(p.price) : p.price}</span>
+                </button>
+              {/each}
+            {/if}
+            {#if hits.files.length}
+              <div class="tb-grp">文件 <span>{hits.counts.files}</span></div>
+              {#each hits.files as f (f.id)}
+                <button type="button" class="tb-row" onclick={() => pick(f, 'file')}>
+                  <b>{f.name}</b>
+                  <span class="tb-sub">{Math.max(1, Math.round((f.size || 0) / 1024))} KB</span>
+                </button>
+              {/each}
+            {/if}
+            <div class="tb-foot">
+              <button type="button" onclick={searchAll}>在单据里查看「{q0}」的全部结果</button>
+            </div>
+          {/if}
+        </div>
+      {/if}
+    </div>
+        <nav class="nav">
       {#each items as n (n.key)}
         {#if !n.children}
           <a
@@ -218,3 +384,140 @@
     <div class="content" id="view"></div>
   </div>
 </div>
+
+<style>
+  .tb-search {
+    position: relative;
+    margin: 2px 12px 10px;
+  }
+  .tb-input {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 8px;
+    border: 1px solid var(--ui-border, #e2e8f0);
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.72);
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .tb-input:focus-within {
+    border-color: var(--primary, #2f6fd0);
+    box-shadow: 0 0 0 3px rgba(47, 111, 208, 0.12);
+    background: #fff;
+  }
+  .tb-glass {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+    color: #8b97a8;
+  }
+  .tb-input input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    font: inherit;
+    font-size: 12.5px;
+    color: inherit;
+  }
+  .tb-input input::placeholder {
+    color: #9aa5b5;
+  }
+  .tb-clear {
+    flex: 0 0 auto;
+    border: 0;
+    background: transparent;
+    color: #94a0b0;
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 2px;
+  }
+  .tb-clear:hover {
+    color: #475467;
+  }
+  .tb-panel {
+    position: fixed;
+    z-index: 70;
+    max-height: 62vh;
+    overflow: auto;
+    padding: 4px 0 0;
+    border: 1px solid var(--ui-border, #e2e8f0);
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 14px 34px -12px rgba(15, 23, 42, 0.28);
+  }
+  .tb-grp {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px 3px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: #98a2b3;
+  }
+  .tb-grp span {
+    font-weight: 500;
+    color: #c3cbd8;
+  }
+  .tb-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 12px;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    font: inherit;
+  }
+  .tb-row:hover,
+  .tb-row:focus-visible {
+    background: rgba(47, 111, 208, 0.07);
+    outline: 0;
+  }
+  .tb-row b {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #1b2432;
+    white-space: nowrap;
+  }
+  .tb-sub {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11.5px;
+    color: #7f8ba0;
+    text-align: right;
+  }
+  .tb-empty {
+    padding: 14px 12px;
+    font-size: 12px;
+    color: #8b97a8;
+    text-align: center;
+  }
+  .tb-foot {
+    margin-top: 4px;
+    border-top: 1px solid #f0f3f8;
+  }
+  .tb-foot button {
+    width: 100%;
+    padding: 8px 12px;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-size: 12px;
+    color: var(--primary, #2f6fd0);
+    cursor: pointer;
+  }
+  .tb-foot button:hover {
+    background: rgba(47, 111, 208, 0.06);
+  }
+  /* 手机 / 平板：侧栏是抽屉，展开后同样能用搜索，不额外收起 */
+</style>

@@ -35,10 +35,16 @@ function removeOne(user, id) {
   if (get('SELECT id FROM stamps WHERE file_id=? AND deleted_at IS NULL LIMIT 1', id)) {
     throw bad('该电子章在共享章库中使用，请到电子章页修改或删除');
   }
-  const used = get('SELECT document_id FROM document_files WHERE file_id=? LIMIT 1', id)
-    || get('SELECT customer_id FROM customer_files WHERE file_id=? LIMIT 1', id)
-    || get('SELECT id FROM companies WHERE logo_file_id=? OR stamp_file_id=? LIMIT 1', id, id);
-  if (used) throw bad('该文件已被单据、客户档案或公司主体引用，不能删除');
+  /* 被引用时不再只说「被引用了」，直接把是哪张单 / 哪个客户 / 哪个主体告诉他们 */
+  const usedDoc = get(`SELECT d.doc_no, d.deleted_at FROM document_files df JOIN documents d ON d.id=df.document_id
+      WHERE df.file_id=? ORDER BY (d.deleted_at IS NULL) DESC, d.id DESC LIMIT 1`, id);
+  if (usedDoc) throw bad(`该文件是单据 ${usedDoc.doc_no} 的附件${usedDoc.deleted_at ? '（这张单在回收站里）' : ''}，不能删除；先到那张单里移除附件`);
+  const usedCustomer = get(`SELECT c.name FROM customer_files cf JOIN customers c ON c.id=cf.customer_id
+      WHERE cf.file_id=? LIMIT 1`, id);
+  if (usedCustomer) throw bad(`该文件是客户「${usedCustomer.name}」的档案附件，不能删除；先到客户详情里移除`);
+  const usedCompany = get(`SELECT name, CASE WHEN logo_file_id=? THEN 'logo' ELSE 'stamp' END AS kind
+      FROM companies WHERE logo_file_id=? OR stamp_file_id=? LIMIT 1`, id, id, id);
+  if (usedCompany) throw bad(`该文件是公司主体「${usedCompany.name}」的${usedCompany.kind === 'logo' ? 'Logo' : '印章图'}，不能删除；先到系统设置里换掉`);
   /* 只被「合同盖章」列表引用的，连带把那些记录移出列表，避免列表里挂着已删文件 */
   const stampDocs = all('SELECT id FROM stamp_docs WHERE deleted_at IS NULL AND (file_id=? OR result_file_id=?)', id, id);
   if (stampDocs.length) {

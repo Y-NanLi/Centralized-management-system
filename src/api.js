@@ -18,6 +18,7 @@ import { register as termRoutes } from './routes/terms.js';
 import { register as quoteRoutes } from './routes/quotes.js';
 import { register as backupRoutes } from './routes/backup.js';
 import { register as financeRoutes } from './routes/finance.js';
+import { register as searchRoutes } from './routes/search.js';
 import { register as setupRoutes } from './routes/setup.js';
 import { register as updateRoutes } from './update.js';
 
@@ -41,6 +42,7 @@ termRoutes(router);
 quoteRoutes(router);
 backupRoutes(router);
 financeRoutes(router);
+searchRoutes(router);
 setRouter(router);
 
 function readBody(req) {
