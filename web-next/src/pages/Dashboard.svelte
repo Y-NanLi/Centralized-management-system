@@ -14,6 +14,7 @@
   import Empty from '$lib/components/ui/empty.svelte';
   import Select from '$lib/components/ui/select.svelte';
   import { tableCls, thCls, thRightCls, tdCls, tdRightCls, rowClickCls } from '$lib/components/ui/table.js';
+  import { ICON } from '$icons';
 
   let {
     ctx,
@@ -133,10 +134,10 @@
       {#if ownerFromUrl}
         <span class="text-[12px] text-muted-foreground">查看成员工作台时不提供新建入口，切回“全部成员”再新建</span>
       {:else}
-        <Button variant="outline" href="#/cost">配置成本表</Button>
-        <Button onclick={() => ctx.nav('#/doc/new?type=quote')}>+ 报价单</Button>
-        <Button variant="outline" onclick={() => ctx.nav('#/doc/new?type=contract')}>+ 合同</Button>
-        <Button variant="outline" onclick={() => ctx.nav('#/doc/new?type=delivery')}>+ 送货单</Button>
+        <Button variant="outline" href="#/cost">{@html ICON('calculator')}配置成本表</Button>
+        <Button onclick={() => ctx.nav('#/doc/new?type=quote')}>{@html ICON('file-text')}报价单</Button>
+        <Button variant="outline" onclick={() => ctx.nav('#/doc/new?type=contract')}>{@html ICON('file-done')}合同</Button>
+        <Button variant="outline" onclick={() => ctx.nav('#/doc/new?type=delivery')}>{@html ICON('printer')}送货单</Button>
       {/if}
     </PageHead>
 

@@ -3622,20 +3622,20 @@ const policy = (
   // We gotta write it like this because after downleveling the pure comment may end up in the wrong location
   globalThis?.window?.trustedTypes && /* @__PURE__ */ globalThis.window.trustedTypes.createPolicy("svelte-trusted-html", {
     /** @param {string} html */
-    createHTML: (html) => {
-      return html;
+    createHTML: (html2) => {
+      return html2;
     }
   })
 );
-function create_trusted_html(html) {
+function create_trusted_html(html2) {
   return (
     /** @type {string} */
-    policy?.createHTML(html) ?? html
+    policy?.createHTML(html2) ?? html2
   );
 }
-function create_fragment_from_html(html) {
+function create_fragment_from_html(html2) {
   var elem = create_element("template");
-  set_inner_html(elem, create_trusted_html(html.replaceAll("<!>", "<!---->")));
+  set_inner_html(elem, create_trusted_html(html2.replaceAll("<!>", "<!---->")));
   return elem.content;
 }
 function assign_nodes(start, end) {
@@ -4987,6 +4987,102 @@ function link(state2, prev, next2) {
     next2.prev = prev;
   }
 }
+function html(node, get_value, is_controlled = false, svg = false, mathml = false, skip_warning = false, location) {
+  var anchor = node;
+  var value = "";
+  if (is_controlled) {
+    var parent_node = (
+      /** @type {Element} */
+      node
+    );
+    if (hydrating) {
+      anchor = set_hydrate_node(/* @__PURE__ */ get_first_child(parent_node));
+    }
+  }
+  template_effect(() => {
+    var effect2 = (
+      /** @type {Effect} */
+      active_effect
+    );
+    if (value === (value = get_value() ?? "")) {
+      if (hydrating) hydrate_next();
+      return;
+    }
+    if (is_controlled && !hydrating) {
+      effect2.nodes = null;
+      set_inner_html(
+        parent_node,
+        /** @type {string} */
+        value
+      );
+      if (value !== "") {
+        assign_nodes(
+          /** @type {TemplateNode} */
+          /* @__PURE__ */ get_first_child(parent_node),
+          /** @type {TemplateNode} */
+          get_last_child(parent_node)
+        );
+      }
+      return;
+    }
+    if (effect2.nodes !== null) {
+      remove_effect_dom(
+        effect2.nodes.start,
+        /** @type {TemplateNode} */
+        effect2.nodes.end
+      );
+      effect2.nodes = null;
+    }
+    if (value === "") return;
+    if (hydrating) {
+      get_node_value(hydrate_node);
+      var next2 = hydrate_next();
+      var last = next2;
+      while (next2 !== null && (node_type(next2) !== COMMENT_NODE || get_node_value(next2) !== "")) {
+        last = next2;
+        next2 = /* @__PURE__ */ get_next_sibling(next2);
+      }
+      if (next2 === null) {
+        hydration_mismatch();
+        throw HYDRATION_ERROR;
+      }
+      assign_nodes(hydrate_node, last);
+      anchor = set_hydrate_node(next2);
+      return;
+    }
+    var ns = svg ? NAMESPACE_SVG : mathml ? NAMESPACE_MATHML : void 0;
+    var wrapper = (
+      /** @type {HTMLTemplateElement | SVGElement | MathMLElement} */
+      create_element(svg ? "svg" : mathml ? "math" : "template", ns)
+    );
+    set_inner_html(
+      wrapper,
+      /** @type {any} */
+      value
+    );
+    var node2 = svg || mathml ? wrapper : (
+      /** @type {HTMLTemplateElement} */
+      wrapper.content
+    );
+    assign_nodes(
+      /** @type {TemplateNode} */
+      /* @__PURE__ */ get_first_child(node2),
+      /** @type {TemplateNode} */
+      get_last_child(node2)
+    );
+    if (svg || mathml) {
+      while (/* @__PURE__ */ get_first_child(node2)) {
+        insert_before(
+          anchor,
+          /** @type {TemplateNode} */
+          /* @__PURE__ */ get_first_child(node2)
+        );
+      }
+    } else {
+      insert_before(anchor, node2);
+    }
+  });
+}
 function snippet(node, get_snippet, ...args) {
   var branches = new BranchManager(node);
   block(() => {
@@ -5830,9 +5926,9 @@ function setShellUser(u) {
 var root$5 = /* @__PURE__ */ from_html(`<div class="brand-mark has-img"><img alt=""/></div>`);
 var root_1$3 = /* @__PURE__ */ from_html(`<div class="brand-mark"> </div>`);
 var root_2$2 = /* @__PURE__ */ from_html(`<i class="brand-ver"> </i>`);
-var root_3$2 = /* @__PURE__ */ from_html(`<a><span class="ic"> </span> </a>`);
+var root_3$2 = /* @__PURE__ */ from_html(`<a><span class="ic"></span> </a>`);
 var root_4$1 = /* @__PURE__ */ from_html(`<a><i class="dot"></i> </a>`);
-var root_5$1 = /* @__PURE__ */ from_html(`<div><button type="button"><span class="ic"> </span> <svg class="chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.7 5 6.7 8 3.7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path></svg></button> <div class="nav-sub"></div></div>`);
+var root_5$1 = /* @__PURE__ */ from_html(`<div><button type="button"><span class="ic"></span> <svg class="chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.7 5 6.7 8 3.7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path></svg></button> <div class="nav-sub"></div></div>`);
 var root_6$1 = /* @__PURE__ */ from_html(`<img/>`);
 var root_7$1 = /* @__PURE__ */ from_html(`<a class="out" href="#/login">登录</a>`);
 var root_8$1 = /* @__PURE__ */ from_html(`<button class="out" type="button" style="background:none;border:0;padding:0;font:inherit;color:inherit">退出</button>`);
@@ -5951,15 +6047,15 @@ function Shell($$anchor, $$props) {
         var a = root_3$2();
         let classes_1;
         var span_1 = child(a);
-        var text_4 = only_child(span_1, true);
-        var text_5 = sibling(span_1, 1, true);
+        html(span_1, () => get(n).icon, true);
+        reset(span_1);
+        var text_4 = sibling(span_1, 1, true);
         reset(a);
         template_effect(() => {
           classes_1 = set_class(a, 1, "nav-item", null, classes_1, { active: shellStore.active === get(n).key });
           set_attribute(a, "data-nav", get(n).key);
           set_attribute(a, "href", get(n).href);
-          set_text(text_4, get(n).icon);
-          set_text(text_5, get(n).label);
+          set_text(text_4, get(n).label);
         });
         delegated("click", a, () => set(mobileOpen, false));
         append($$anchor3, a);
@@ -5970,21 +6066,22 @@ function Shell($$anchor, $$props) {
         var button_1 = child(div_5);
         let classes_3;
         var span_2 = child(button_1);
-        var text_6 = only_child(span_2, true);
-        var text_7 = sibling(span_2);
+        html(span_2, () => get(n).icon, true);
+        reset(span_2);
+        var text_5 = sibling(span_2);
         next();
         reset(button_1);
         var div_6 = sibling(button_1, 2);
         each(div_6, 21, () => get(n).kids, (c) => c.key, ($$anchor4, c) => {
           var a_1 = root_4$1();
           let classes_4;
-          var text_8 = sibling(child(a_1), 1, true);
+          var text_6 = sibling(child(a_1), 1, true);
           reset(a_1);
           template_effect(() => {
             classes_4 = set_class(a_1, 1, "nav-item sub", null, classes_4, { active: shellStore.active === get(c).key });
             set_attribute(a_1, "data-nav", get(c).key);
             set_attribute(a_1, "href", get(c).href);
-            set_text(text_8, get(c).label);
+            set_text(text_6, get(c).label);
           });
           delegated("click", a_1, () => set(mobileOpen, false));
           append($$anchor4, a_1);
@@ -5997,8 +6094,7 @@ function Shell($$anchor, $$props) {
             set_attribute(div_5, "data-navgroup", get(n).key);
             classes_3 = set_class(button_1, 1, "nav-group-head", null, classes_3, { active: $1 });
             set_attribute(button_1, "aria-expanded", $2);
-            set_text(text_6, get(n).icon);
-            set_text(text_7, `${get(n).label ?? ""} `);
+            set_text(text_5, `${get(n).label ?? ""} `);
           },
           [
             () => isOpen(get(n).key),
@@ -6034,9 +6130,9 @@ function Shell($$anchor, $$props) {
       append($$anchor2, img_1);
     };
     var alternate_2 = ($$anchor2) => {
-      var text_9 = text();
-      template_effect(() => set_text(text_9, get(userInitial)));
-      append($$anchor2, text_9);
+      var text_7 = text();
+      template_effect(() => set_text(text_7, get(userInitial)));
+      append($$anchor2, text_7);
     };
     if_block(node_3, ($$render) => {
       if (get(me) && get(me).avatar) $$render(consequent_3);
@@ -6046,9 +6142,9 @@ function Shell($$anchor, $$props) {
   reset(button_2);
   var a_2 = sibling(button_2, 2);
   var b_1 = child(a_2);
-  var text_10 = only_child(b_1, true);
+  var text_8 = only_child(b_1, true);
   var span_3 = sibling(b_1, 2);
-  var text_11 = only_child(span_3);
+  var text_9 = only_child(span_3);
   reset(a_2);
   var node_4 = sibling(a_2, 2);
   {
@@ -6071,9 +6167,9 @@ function Shell($$anchor, $$props) {
   var div_8 = sibling(aside, 2);
   var div_9 = child(div_8);
   var div_10 = child(div_9);
-  var text_12 = only_child(div_10, true);
+  var text_10 = only_child(div_10, true);
   var div_11 = sibling(div_10, 4);
-  var text_13 = only_child(div_11, true);
+  var text_11 = only_child(div_11, true);
   reset(div_9);
   next(2);
   reset(div_8);
@@ -6085,11 +6181,11 @@ function Shell($$anchor, $$props) {
       set_text(text_1, get(sysName));
       set_text(text_2, get(isWh) ? "仓库打单" : get(sysSub));
       classes_5 = set_class(button_2, 1, "avatar", null, classes_5, { "has-img": !!(get(me) && get(me).avatar) });
-      set_text(text_10, get(userName));
-      set_text(text_11, `${$0 ?? ""}${get(isGuest) ? " · 免登录" : ""}`);
+      set_text(text_8, get(userName));
+      set_text(text_9, `${$0 ?? ""}${get(isGuest) ? " · 免登录" : ""}`);
       set_attribute(div_9, "hidden", shellStore.topbarHidden);
-      set_text(text_12, shellStore.crumb || "工作台");
-      set_text(text_13, get(topInfo));
+      set_text(text_10, shellStore.crumb || "工作台");
+      set_text(text_11, get(topInfo));
     },
     [() => $$props.ctx.roleLabel(get(role))]
   );
@@ -10095,7 +10191,7 @@ async function mountPage(name, target, ctx, params, onReady) {
   };
 }
 export {
-  render_effect as $,
+  mark_as_component as $,
   cn as A,
   Button as B,
   Card as C,
@@ -10105,62 +10201,47 @@ export {
   set_attribute as G,
   prop as H,
   Input as I,
-  event as J,
-  to_array as K,
+  text as J,
+  event as K,
   Label as L,
-  index as M,
-  set_selected as N,
-  remove_textarea_child as O,
-  attribute_effect as P,
-  bind_value as Q,
-  rest_props as R,
-  remove_input_defaults as S,
-  set_checked as T,
-  snippet as U,
-  set_value as V,
-  tick as W,
-  noop as X,
-  component_context as Y,
-  effect as Z,
-  mark_as_component as _,
+  to_array as M,
+  index as N,
+  set_selected as O,
+  remove_textarea_child as P,
+  attribute_effect as Q,
+  bind_value as R,
+  rest_props as S,
+  remove_input_defaults as T,
+  set_checked as U,
+  snippet as V,
+  set_value as W,
+  tick as X,
+  noop as Y,
+  component_context as Z,
+  effect as _,
   user_effect as a,
-  active_effect as a0,
-  DESTROYING as a1,
-  STATE_SYMBOL as a2,
-  hydrating as a3,
-  set_hydrate_node as a4,
-  get_first_child as a5,
-  hydrate_next as a6,
-  set_inner_html as a7,
-  assign_nodes as a8,
-  get_last_child as a9,
-  setShellUser as aA,
-  remove_effect_dom as aa,
-  get_node_value as ab,
-  hydrate_node as ac,
-  node_type as ad,
-  COMMENT_NODE as ae,
-  get_next_sibling as af,
-  hydration_mismatch as ag,
-  HYDRATION_ERROR as ah,
-  create_element as ai,
-  insert_before as aj,
-  NAMESPACE_SVG as ak,
-  NAMESPACE_MATHML as al,
-  from_svg as am,
-  replay_events as an,
-  set_hydrating as ao,
-  create_comment as ap,
-  create_trusted_html as aq,
-  bind_select_value as ar,
-  hasPage as as,
-  mountLogin as at,
-  mountPage as au,
-  mountShell as av,
-  pageNames as aw,
-  setShellCrumb as ax,
-  setShellNav as ay,
-  setShellTopbar as az,
+  render_effect as a0,
+  active_effect as a1,
+  DESTROYING as a2,
+  STATE_SYMBOL as a3,
+  from_svg as a4,
+  replay_events as a5,
+  set_hydrating as a6,
+  create_comment as a7,
+  hydrating as a8,
+  set_hydrate_node as a9,
+  create_element as aa,
+  create_trusted_html as ab,
+  bind_select_value as ac,
+  hasPage as ad,
+  mountLogin as ae,
+  mountPage as af,
+  mountShell as ag,
+  pageNames as ah,
+  setShellCrumb as ai,
+  setShellNav as aj,
+  setShellTopbar as ak,
+  setShellUser as al,
   append as b,
   pop as c,
   push as d,
@@ -10181,8 +10262,8 @@ export {
   state as s,
   template_effect as t,
   untrack as u,
-  next as v,
-  text as w,
+  html as v,
+  next as w,
   set_style as x,
   comment as y,
   clsx as z

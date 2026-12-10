@@ -1,6 +1,7 @@
 /* 由 web/assets/ts 编译生成，请改 .ts 源码后执行 npm run build:web，不要直接改本文件 */
 /* 外壳、导航、基础数据 */
 import { app, state, api, esc, roleLabel, avatarUrl } from './core.js';
+import { ICON } from './icons.js';
 async function loadBase() {
     /* 这几个接口互不依赖：一起发出去，别一个等一个（原来串着跑，进系统要多等好几个来回） */
     const role = state.user && state.user.role;
@@ -21,24 +22,24 @@ async function loadBase() {
 }
 /* ---------------- 外壳 ---------------- */
 const NAV = [
-    { key: 'dashboard', label: '工作台', icon: '◪', href: '#/dashboard' },
+    { key: 'dashboard', label: '工作台', icon: ICON('dashboard'), href: '#/dashboard' },
     {
-        key: 'docs', label: '单据中心', icon: '▤',
+        key: 'docs', label: '单据中心', icon: ICON('profile'),
         children: [
             { key: 'cost', label: '配置成本表', href: '#/cost' },
             { key: 'docs', label: '单据列表', href: '#/docs' },
         ],
     },
-    { key: 'finance', label: '应收 · 回款', icon: '￥', href: '#/finance' },
-    { key: 'warehouse', label: '仓库打单', icon: '▣', href: '#/warehouse', warehouse: true },
-    { key: 'customers', label: '客户档案', icon: '◎', href: '#/customers' },
-    { key: 'products', label: '货品库', icon: '▦', href: '#/products' },
-    { key: 'stamps', label: '文件盖章', icon: '◉', href: '#/stamps' },
-    { key: 'files', label: '文件库', icon: '▧', href: '#/files' },
-    { key: 'recycle', label: '回收站', icon: '♻', href: '#/recycle' },
-    { key: 'users', label: '用户管理', icon: '◍', href: '#/users', admin: true },
-    { key: 'logs', label: '系统日志', icon: '☷', href: '#/logs', admin: true },
-    { key: 'settings', label: '系统设置', icon: '⚙', href: '#/settings' },
+    { key: 'finance', label: '应收 · 回款', icon: ICON('account-book'), href: '#/finance' },
+    { key: 'warehouse', label: '仓库打单', icon: ICON('printer'), href: '#/warehouse', warehouse: true },
+    { key: 'customers', label: '客户档案', icon: ICON('team'), href: '#/customers' },
+    { key: 'products', label: '货品库', icon: ICON('appstore'), href: '#/products' },
+    { key: 'stamps', label: '文件盖章', icon: ICON('file-protect'), href: '#/stamps' },
+    { key: 'files', label: '文件库', icon: ICON('folder-open'), href: '#/files' },
+    { key: 'recycle', label: '回收站', icon: ICON('delete'), href: '#/recycle' },
+    { key: 'users', label: '用户管理', icon: ICON('user'), href: '#/users', admin: true },
+    { key: 'logs', label: '系统日志', icon: ICON('audit'), href: '#/logs', admin: true },
+    { key: 'settings', label: '系统设置', icon: ICON('setting'), href: '#/settings' },
 ];
 /* 分组展开状态记在本机，默认展开 */
 const NAV_OPEN_KEY = 'crm_nav_open_v1';

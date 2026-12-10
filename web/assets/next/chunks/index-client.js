@@ -1,5 +1,5 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { Y as component_context, a as user_effect, u as untrack } from "./mount.js";
+import { Z as component_context, a as user_effect, u as untrack } from "./mount.js";
 function lifecycle_outside_component(name) {
   {
     throw new Error(`https://svelte.dev/e/lifecycle_outside_component`);

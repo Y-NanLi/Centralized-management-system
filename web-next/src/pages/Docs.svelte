@@ -13,6 +13,7 @@
   import Segmented from '$lib/components/ui/segmented.svelte';
   import Empty from '$lib/components/ui/empty.svelte';
   import { tableCls, thCls, thRightCls, tdCls, tdRightCls } from '$lib/components/ui/table.js';
+  import { ICON } from '$icons';
 
   let { ctx, params, onReady }: { ctx: Ctx; params: URLSearchParams; onReady?: () => void } = $props();
 
@@ -349,10 +350,10 @@
       <Button variant="ghost" href={switchHref()}>{allMode ? '只看我的单据' : '显示所有成员单据'}</Button>
     {/if}
     {#if !viewingOther}
-      <Button variant="outline" href="#/cost">配置成本表</Button>
-      <Button variant="outline" onclick={() => ctx.nav('#/doc/new?type=quote')}>+ 报价单</Button>
-      <Button variant="outline" onclick={() => ctx.nav('#/doc/new?type=contract')}>+ 合同</Button>
-      <Button onclick={() => ctx.nav('#/doc/new?type=delivery')}>+ 送货单</Button>
+      <Button variant="outline" href="#/cost">{@html ICON('calculator')}配置成本表</Button>
+      <Button variant="outline" onclick={() => ctx.nav('#/doc/new?type=quote')}>{@html ICON('file-text')}报价单</Button>
+      <Button variant="outline" onclick={() => ctx.nav('#/doc/new?type=contract')}>{@html ICON('file-done')}合同</Button>
+      <Button onclick={() => ctx.nav('#/doc/new?type=delivery')}>{@html ICON('printer')}送货单</Button>
     {/if}
   </PageHead>
 
@@ -379,7 +380,7 @@
           <Button variant="outline" size="sm" href={pageHref((data?.page ?? 1) + 1)}>下一页</Button>
         {/if}
         <Button variant="outline" size="sm" disabled={exporting} onclick={exportCsv} title="按当前筛选条件导出，最多 2 万行">
-          {exporting ? '导出中…' : '导出 CSV'}
+          {@html ICON('export')}{exporting ? '导出中…' : '导出 CSV'}
         </Button>
       </div>
     </div>
@@ -424,8 +425,8 @@
       </div>
 
       <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
-        <Button type="submit" size="sm">筛选</Button>
-        <Button variant="ghost" size="sm" href="#/docs">重置</Button>
+        <Button type="submit" size="sm">{@html ICON('filter')}筛选</Button>
+        <Button variant="ghost" size="sm" href="#/docs">{@html ICON('reload')}重置</Button>
         <span class="mx-1 h-4 w-px bg-border"></span>
         <span class="text-[12px] text-muted-foreground">日期快选</span>
         {#each [['thisMonth', '本月'], ['lastMonth', '上月'], ['last7', '近 7 天'], ['last30', '近 30 天'], ['last90', '近 90 天'], ['clear', '不限日期']] as [k, l] (k)}

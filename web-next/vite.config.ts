@@ -22,6 +22,8 @@ export default defineConfig({
   resolve: {
     alias: {
       $lib: fileURLToPath(new URL('./src/lib', import.meta.url)),
+      /* 图标表和老前端共用一份源码（web/assets/ts/icons.ts，tsc 也编它） */
+      $icons: fileURLToPath(new URL('../web/assets/ts/icons.ts', import.meta.url)),
     },
   },
   plugins: [tailwindcss(), svelte({

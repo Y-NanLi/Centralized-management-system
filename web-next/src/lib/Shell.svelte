@@ -143,7 +143,7 @@
             class:active={shellStore.active === n.key}
             data-nav={n.key}
             href={n.href}
-            onclick={() => (mobileOpen = false)}><span class="ic">{n.icon}</span>{n.label}</a
+            onclick={() => (mobileOpen = false)}><span class="ic">{@html n.icon}</span>{n.label}</a
           >
         {:else}
           <div class="nav-group" class:open={isOpen(n.key)} data-navgroup={n.key}>
@@ -154,7 +154,7 @@
               aria-expanded={isOpen(n.key)}
               onclick={() => toggleGroup(n.key)}
             >
-              <span class="ic">{n.icon}</span>{n.label}
+              <span class="ic">{@html n.icon}</span>{n.label}
               <svg class="chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"
                 ><path
                   d="M2 3.7 5 6.7 8 3.7"
