@@ -34,6 +34,13 @@ function cleanStampName(filename) {
   return str(base, 40) || '电子章';
 }
 
+/* 裁剪过的章，名字后面带「已裁剪」记号，下次再裁不重复加 */
+function markCropped(name) {
+  const now = String(name || '电子章').trim() || '电子章';
+  if (now.includes('已裁剪')) return str(now, 40);
+  return `${str(now, 30)}（已裁剪）`;
+}
+
 function assertStampFile(file) {
   if (!file) throw bad('没有收到章图');
   if (file.data.length > MAX_STAMP_BYTES) throw bad('单张章图不能超过 12MB');
@@ -89,9 +96,18 @@ export function register(router) {
     const form = await ctx.form();
     const file = (form || []).find((p) => p.filename);
     assertStampFile(file);
+    /* 裁剪按钮走这里：cropped=1，章名和文件名都补「已裁剪」，一眼能看出这枚章动过 */
+    const cropped = (form || []).some((p) => p.name === 'cropped' && String(p.data || '').trim() === '1');
     const fid = saveUpload(file, ctx.user.id, 'stamp');
-    run('UPDATE stamps SET file_id=?, updated_at=? WHERE id=?', fid, nowISO(), id);
-    audit(ctx.user.id, 'stamp.image', 'stamp', String(id), ctx.req.socket.remoteAddress);
+    if (cropped) {
+      const marked = markCropped(stamp.name);
+      run('UPDATE files SET name=? WHERE id=?', `${marked}.png`, fid);
+      run('UPDATE stamps SET file_id=?, name=?, updated_at=? WHERE id=?', fid, marked, nowISO(), id);
+      audit(ctx.user.id, 'stamp.crop', 'stamp', marked, ctx.req.socket.remoteAddress);
+    } else {
+      run('UPDATE stamps SET file_id=?, updated_at=? WHERE id=?', fid, nowISO(), id);
+      audit(ctx.user.id, 'stamp.image', 'stamp', String(id), ctx.req.socket.remoteAddress);
+    }
     return stampOne(id);
   }, { roles: STAMP_ROLES });
 

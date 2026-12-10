@@ -282,10 +282,13 @@ function cropForm(st) {
             if (!blob)
                 throw new Error('裁剪失败，换张图试试');
             const fd = new FormData();
+            fd.append('cropped', '1');
             fd.append('file', new File([blob], `${st.name}.png`, { type: 'image/png' }));
             await api(`/stamps/${st.id}/image`, { method: 'POST', body: fd });
             m.close();
-            toast('已裁剪并替换章图');
+            toast('已裁剪并替换章图，章名已标记「已裁剪」');
+            /* 裁剪弹窗是老的经典页逻辑，通知 Svelte 页面重新拉一次章库，章名立刻变成「…（已裁剪）」 */
+            window.dispatchEvent(new CustomEvent('crm:stamps-changed'));
             rerender();
         }
         catch (e) {

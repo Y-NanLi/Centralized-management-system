@@ -8,10 +8,10 @@ import { D as Dialog } from "./dialog.js";
 import { E as Empty } from "./empty.js";
 import { c as tdCls, e as rowCls, t as tableCls, a as thCls } from "./table.js";
 var root = from_html(`<!> <input type="file" multiple="" accept="image/png,image/jpeg,image/webp" hidden=""/>`, 1);
-var root_1 = from_html(`<div class="mt-auto flex flex-wrap items-center gap-1 px-2 py-2"><!> <!> <!> <input type="file" accept="image/png,image/jpeg,image/webp" hidden=""/> <!></div>`);
-var root_2 = from_html(`<div class="mt-auto px-2.5 pb-2 pt-1.5 text-[11px] text-muted-foreground">仅上传人和管理员可修改 / 删除</div>`);
-var root_3 = from_html(`<div class="flex flex-col overflow-hidden rounded-xl border border-border bg-card transition-shadow hover:shadow-[0_6px_18px_-10px_rgba(15,23,42,.22)]"><div class="grid h-[92px] cursor-pointer place-items-center border-b border-border bg-[repeating-conic-gradient(#f2f4f7_0_25%,#fafbfc_0_50%)] bg-[length:12px_12px] p-2" title="点击预览章图" role="presentation"><img class="max-h-full max-w-full object-contain" loading="lazy"/></div> <div class="min-w-0 px-2.5 pt-2"><div class="truncate text-[12.5px] font-medium text-foreground"> </div> <div class="mt-0.5 truncate text-[11px] text-muted-foreground"> </div></div> <!></div>`);
-var root_4 = from_html(`<div class="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-3"></div>`);
+var root_1 = from_html(`<!> <!> <!> <input type="file" accept="image/png,image/jpeg,image/webp" hidden=""/> <!>`, 1);
+var root_2 = from_html(`<span class="text-[11px] leading-5 text-muted-foreground">仅上传人和管理员可修改 / 删除</span>`);
+var root_3 = from_html(`<div class="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card transition-shadow hover:shadow-[0_6px_18px_-10px_rgba(15,23,42,.22)]"><div class="flex h-[104px] cursor-pointer items-center justify-center overflow-hidden border-b border-border bg-[repeating-conic-gradient(#f2f4f7_0_25%,#fafbfc_0_50%)] bg-[length:12px_12px] p-2" title="点击预览章图" role="presentation"><img class="max-h-[88px] max-w-full object-contain" loading="lazy"/></div> <div class="min-w-0 px-2.5 pt-2"><div class="truncate text-[12.5px] font-medium leading-5 text-foreground"> </div> <div class="mt-0.5 truncate text-[11px] leading-4 text-muted-foreground"> </div></div> <div class="mt-auto flex min-h-[38px] flex-wrap items-center gap-1 border-t border-border/70 px-2 py-1.5"><!></div></div>`);
+var root_4 = from_html(`<div class="grid grid-cols-[repeat(auto-fill,minmax(178px,1fr))] gap-3"></div>`);
 var root_5 = from_html(`<div class="border-t border-border px-4 py-3.5"><!></div>`);
 var root_6 = from_html(`<div class="flex cursor-pointer items-center gap-2 px-4 py-3 transition-colors hover:bg-muted/40" title="点这里展开或收起章库" role="presentation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m6 9 6 6 6-6"></path></svg> <span class="text-[13px] font-semibold text-foreground">电子章库</span> <!> <span class="ml-auto text-[11.5px] text-muted-foreground">上传时会自动去白底、裁掉空白边，统一成透明 PNG</span> <span class="text-[11.5px] text-primary"> </span></div> <!>`, 1);
 var root_7 = from_html(`<div class="p-4"><!></div>`);
@@ -190,6 +190,16 @@ function Stamps($$anchor, $$props) {
       ctx().toast(e.message, true);
     }
   }
+  onMount(() => {
+    const onChanged = () => {
+      reload().catch(() => {
+      });
+    };
+    window.addEventListener("crm:stamps-changed", onChanged);
+    return () => {
+      window.removeEventListener("crm:stamps-changed", onChanged);
+    };
+  });
   onMount(async () => {
     set(libOpen, localStorage.getItem("cms.stampLibOpen") === "1");
     try {
@@ -263,11 +273,12 @@ function Stamps($$anchor, $$props) {
                 var div_8 = sibling(div_7, 2);
                 var text_4 = only_child(div_8);
                 reset(div_6);
-                var node_6 = sibling(div_6, 2);
+                var div_9 = sibling(div_6, 2);
+                var node_6 = child(div_9);
                 {
                   var consequent = ($$anchor6) => {
-                    var div_9 = root_1();
-                    var node_7 = child(div_9);
+                    var fragment_3 = root_1();
+                    var node_7 = first_child(fragment_3);
                     Button(node_7, {
                       variant: "outline",
                       size: "xs",
@@ -317,21 +328,21 @@ function Stamps($$anchor, $$props) {
                       },
                       $$slots: { default: true }
                     });
-                    reset(div_9);
                     template_effect(() => set_attribute(input_2, "id", `img${get(s).id}`));
                     delegated("change", input_2, (e) => changeImage(get(s), e));
-                    append($$anchor6, div_9);
+                    append($$anchor6, fragment_3);
                   };
                   var d_1 = user_derived(() => canManage(get(s)));
                   var alternate = ($$anchor6) => {
-                    var div_10 = root_2();
-                    append($$anchor6, div_10);
+                    var span_1 = root_2();
+                    append($$anchor6, span_1);
                   };
                   if_block(node_6, ($$render) => {
                     if (get(d_1)) $$render(consequent);
                     else $$render(alternate, -1);
                   });
                 }
+                reset(div_9);
                 reset(div_4);
                 template_effect(
                   ($0, $1) => {
@@ -339,7 +350,7 @@ function Stamps($$anchor, $$props) {
                     set_attribute(img, "alt", get(s).name);
                     set_attribute(div_7, "title", get(s).name);
                     set_text(text_3, get(s).name);
-                    set_text(text_4, `${get(isAdmin) ? `上传人：${get(s).owner_name || get(s).owner_username || "—"} · ` : ""}${$1 ?? ""}`);
+                    set_text(text_4, `${get(isAdmin) ? `${get(s).owner_name || get(s).owner_username || "—"} · ` : ""}${$1 ?? ""}`);
                   },
                   [
                     () => ctx().fileUrl(get(s).file_id),
@@ -386,11 +397,11 @@ function Stamps($$anchor, $$props) {
     padded: false,
     class: "mt-4",
     children: ($$anchor2, $$slotProps) => {
-      var fragment_4 = root_15();
-      var div_11 = first_child(fragment_4);
+      var fragment_5 = root_15();
+      var div_10 = first_child(fragment_5);
+      var div_11 = child(div_10);
       var div_12 = child(div_11);
-      var div_13 = child(div_12);
-      var node_12 = sibling(child(div_13), 2);
+      var node_12 = sibling(child(div_12), 2);
       Badge(node_12, {
         variant: "secondary",
         children: ($$anchor3, $$slotProps2) => {
@@ -401,10 +412,10 @@ function Stamps($$anchor, $$props) {
         },
         $$slots: { default: true }
       });
-      reset(div_13);
-      next(2);
       reset(div_12);
-      var node_13 = sibling(div_12, 2);
+      next(2);
+      reset(div_11);
+      var node_13 = sibling(div_11, 2);
       Button(node_13, {
         onclick: () => get(pdfInput)?.click(),
         children: ($$anchor3, $$slotProps2) => {
@@ -416,23 +427,23 @@ function Stamps($$anchor, $$props) {
       });
       var input_3 = sibling(node_13, 2);
       bind_this(input_3, ($$value) => set(pdfInput, $$value), () => get(pdfInput));
-      reset(div_11);
-      var node_14 = sibling(div_11, 2);
+      reset(div_10);
+      var node_14 = sibling(div_10, 2);
       {
         var consequent_3 = ($$anchor3) => {
-          var div_14 = root_7();
-          var node_15 = child(div_14);
+          var div_13 = root_7();
+          var node_15 = child(div_13);
           Empty(node_15, {
             title: "还没有上传合同",
             desc: "点上面「上传待盖章 PDF」，上传后就能盖单章或骑缝章",
             icon: true
           });
-          reset(div_14);
-          append($$anchor3, div_14);
+          reset(div_13);
+          append($$anchor3, div_13);
         };
         var alternate_4 = ($$anchor3) => {
-          var div_15 = root_14();
-          var table = child(div_15);
+          var div_14 = root_14();
+          var table = child(div_14);
           var thead = child(table);
           var tr = child(thead);
           var th = child(tr);
@@ -456,10 +467,10 @@ function Stamps($$anchor, $$props) {
           each(tbody, 21, () => get(docs), (d) => d.id, ($$anchor4, d) => {
             var tr_1 = root_13();
             var td = child(tr_1);
-            var div_16 = child(td);
-            var text_11 = only_child(div_16, true);
-            var div_17 = sibling(div_16, 2);
-            var text_12 = only_child(div_17);
+            var div_15 = child(td);
+            var text_11 = only_child(div_15, true);
+            var div_16 = sibling(div_15, 2);
+            var text_12 = only_child(div_16);
             reset(td);
             var td_1 = sibling(td);
             var text_13 = only_child(td_1);
@@ -485,8 +496,8 @@ function Stamps($$anchor, $$props) {
             var node_18 = child(td_3);
             {
               var consequent_6 = ($$anchor5) => {
-                var fragment_6 = root_10();
-                var node_19 = first_child(fragment_6);
+                var fragment_7 = root_10();
+                var node_19 = first_child(fragment_7);
                 Badge(node_19, {
                   variant: "success",
                   dot: true,
@@ -497,12 +508,12 @@ function Stamps($$anchor, $$props) {
                   },
                   $$slots: { default: true }
                 });
-                var div_18 = sibling(node_19, 2);
-                var text_16 = only_child(div_18);
+                var div_17 = sibling(node_19, 2);
+                var text_16 = only_child(div_17);
                 template_effect(($0) => set_text(text_16, `${(get(d).stamp_name || "") ?? ""} · ${get(d).mode === "seam" ? "骑缝章" : "单章"} · ${$0 ?? ""}`), [
                   () => String(get(d).stamped_at || "").slice(0, 16).replace("T", " ")
                 ]);
-                append($$anchor5, fragment_6);
+                append($$anchor5, fragment_7);
               };
               var alternate_2 = ($$anchor5) => {
                 Badge($$anchor5, {
@@ -523,13 +534,13 @@ function Stamps($$anchor, $$props) {
             }
             reset(td_3);
             var td_4 = sibling(td_3);
-            var div_19 = child(td_4);
-            var button = child(div_19);
+            var div_18 = child(td_4);
+            var button = child(div_18);
             var node_20 = sibling(button, 2);
             {
               var consequent_7 = ($$anchor5) => {
-                var fragment_8 = root_11();
-                var button_1 = first_child(fragment_8);
+                var fragment_9 = root_11();
+                var button_1 = first_child(fragment_9);
                 var button_2 = sibling(button_1, 2);
                 var button_3 = sibling(button_2, 2);
                 var a = sibling(button_3, 2);
@@ -541,7 +552,7 @@ function Stamps($$anchor, $$props) {
                 delegated("click", button_2, () => stampDoc(get(d), "seam"));
                 delegated("click", button_3, () => askRenameDoc(get(d)));
                 delegated("click", button_4, () => delDoc(get(d)));
-                append($$anchor5, fragment_8);
+                append($$anchor5, fragment_9);
               };
               var d_2 = user_derived(() => canUseDoc(get(d)));
               var alternate_3 = ($$anchor5) => {
@@ -556,7 +567,7 @@ function Stamps($$anchor, $$props) {
                 else $$render(alternate_3, -1);
               });
             }
-            reset(div_19);
+            reset(div_18);
             reset(td_4);
             reset(tr_1);
             template_effect(
@@ -581,7 +592,7 @@ function Stamps($$anchor, $$props) {
           });
           reset(tbody);
           reset(table);
-          reset(div_15);
+          reset(div_14);
           template_effect(() => {
             set_class(table, 1, clsx(tableCls));
             set_class(th, 1, clsx(thCls));
@@ -589,7 +600,7 @@ function Stamps($$anchor, $$props) {
             set_class(th_3, 1, clsx(thCls));
             set_class(th_4, 1, clsx(thCls));
           });
-          append($$anchor3, div_15);
+          append($$anchor3, div_14);
         };
         if_block(node_14, ($$render) => {
           if (!get(docs).length) $$render(consequent_3);
@@ -597,7 +608,7 @@ function Stamps($$anchor, $$props) {
         });
       }
       delegated("change", input_3, onUploadPdfs);
-      append($$anchor2, fragment_4);
+      append($$anchor2, fragment_5);
     },
     $$slots: { default: true }
   });
@@ -606,8 +617,8 @@ function Stamps($$anchor, $$props) {
     var consequent_8 = ($$anchor2) => {
       {
         const footer = ($$anchor3) => {
-          var fragment_10 = root_16();
-          var node_22 = first_child(fragment_10);
+          var fragment_11 = root_16();
+          var node_22 = first_child(fragment_11);
           Button(node_22, {
             variant: "outline",
             onclick: () => set(renameStamp, null),
@@ -628,15 +639,15 @@ function Stamps($$anchor, $$props) {
             },
             $$slots: { default: true }
           });
-          append($$anchor3, fragment_10);
+          append($$anchor3, fragment_11);
         };
         Dialog($$anchor2, {
           title: "重命名电子章",
           onclose: () => set(renameStamp, null),
           footer,
           children: ($$anchor3, $$slotProps) => {
-            var div_20 = root_17();
-            var node_24 = child(div_20);
+            var div_19 = root_17();
+            var node_24 = child(div_19);
             Label(node_24, {
               for: "rs-name",
               children: ($$anchor4, $$slotProps2) => {
@@ -657,8 +668,8 @@ function Stamps($$anchor, $$props) {
                 set(renameName, $$value, true);
               }
             });
-            reset(div_20);
-            append($$anchor3, div_20);
+            reset(div_19);
+            append($$anchor3, div_19);
           },
           $$slots: { footer: true, default: true }
         });
@@ -673,8 +684,8 @@ function Stamps($$anchor, $$props) {
     var consequent_9 = ($$anchor2) => {
       {
         const footer = ($$anchor3) => {
-          var fragment_12 = root_16();
-          var node_27 = first_child(fragment_12);
+          var fragment_13 = root_16();
+          var node_27 = first_child(fragment_13);
           Button(node_27, {
             variant: "outline",
             onclick: () => set(renameDoc, null),
@@ -695,15 +706,15 @@ function Stamps($$anchor, $$props) {
             },
             $$slots: { default: true }
           });
-          append($$anchor3, fragment_12);
+          append($$anchor3, fragment_13);
         };
         Dialog($$anchor2, {
           title: "重命名",
           onclose: () => set(renameDoc, null),
           footer,
           children: ($$anchor3, $$slotProps) => {
-            var div_21 = root_17();
-            var node_29 = child(div_21);
+            var div_20 = root_17();
+            var node_29 = child(div_20);
             Label(node_29, {
               for: "rd-title",
               children: ($$anchor4, $$slotProps2) => {
@@ -724,8 +735,8 @@ function Stamps($$anchor, $$props) {
                 set(renameDocTitle, $$value, true);
               }
             });
-            reset(div_21);
-            append($$anchor3, div_21);
+            reset(div_20);
+            append($$anchor3, div_20);
           },
           $$slots: { footer: true, default: true }
         });

@@ -191,6 +191,13 @@
     }
   }
 
+  onMount(() => {
+    /* 裁剪弹窗走的是经典页逻辑，裁完会发这个事件，这里跟着刷新章库 */
+    const onChanged = () => { reload().catch(() => {}); };
+    window.addEventListener('crm:stamps-changed', onChanged);
+    return () => { window.removeEventListener('crm:stamps-changed', onChanged); };
+  });
+
   onMount(async () => {
     libOpen = localStorage.getItem('cms.stampLibOpen') === '1';
     try {
@@ -234,34 +241,34 @@
     {#if libOpen}
       <div class="border-t border-border px-4 py-3.5">
         {#if stamps.length}
-          <div class="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-3">
+          <div class="grid grid-cols-[repeat(auto-fill,minmax(178px,1fr))] gap-3">
             {#each stamps as s (s.id)}
-              <div class="flex flex-col overflow-hidden rounded-xl border border-border bg-card transition-shadow hover:shadow-[0_6px_18px_-10px_rgba(15,23,42,.22)]">
+              <div class="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card transition-shadow hover:shadow-[0_6px_18px_-10px_rgba(15,23,42,.22)]">
                 <div
-                  class="grid h-[92px] cursor-pointer place-items-center border-b border-border bg-[repeating-conic-gradient(#f2f4f7_0_25%,#fafbfc_0_50%)] bg-[length:12px_12px] p-2"
+                  class="flex h-[104px] cursor-pointer items-center justify-center overflow-hidden border-b border-border bg-[repeating-conic-gradient(#f2f4f7_0_25%,#fafbfc_0_50%)] bg-[length:12px_12px] p-2"
                   title="点击预览章图"
                   role="presentation"
                   onclick={() => previewStamp(s)}
                 >
-                  <img class="max-h-full max-w-full object-contain" src={ctx.fileUrl(s.file_id)} alt={s.name} loading="lazy" />
+                  <img class="max-h-[88px] max-w-full object-contain" src={ctx.fileUrl(s.file_id)} alt={s.name} loading="lazy" />
                 </div>
                 <div class="min-w-0 px-2.5 pt-2">
-                  <div class="truncate text-[12.5px] font-medium text-foreground" title={s.name}>{s.name}</div>
-                  <div class="mt-0.5 truncate text-[11px] text-muted-foreground">
-                    {isAdmin ? `上传人：${s.owner_name || s.owner_username || '—'} · ` : ''}{String(s.created_at || '').slice(0, 10)}
+                  <div class="truncate text-[12.5px] font-medium leading-5 text-foreground" title={s.name}>{s.name}</div>
+                  <div class="mt-0.5 truncate text-[11px] leading-4 text-muted-foreground">
+                    {isAdmin ? `${s.owner_name || s.owner_username || '—'} · ` : ''}{String(s.created_at || '').slice(0, 10)}
                   </div>
                 </div>
-                {#if canManage(s)}
-                  <div class="mt-auto flex flex-wrap items-center gap-1 px-2 py-2">
+                <div class="mt-auto flex min-h-[38px] flex-wrap items-center gap-1 border-t border-border/70 px-2 py-1.5">
+                  {#if canManage(s)}
                     <Button variant="outline" size="xs" onclick={() => askRenameStamp(s)}>重命名</Button>
                     <Button variant="outline" size="xs" onclick={() => crop(s)}>裁剪</Button>
                     <Button variant="outline" size="xs" onclick={() => document.getElementById(`img${s.id}`)?.click()}>换图</Button>
                     <input id={`img${s.id}`} type="file" accept="image/png,image/jpeg,image/webp" hidden onchange={(e) => changeImage(s, e)} />
                     <Button variant="ghost" size="xs" class="ml-auto text-destructive hover:bg-destructive/10 hover:text-destructive" onclick={() => delStamp(s)}>删除</Button>
-                  </div>
-                {:else}
-                  <div class="mt-auto px-2.5 pb-2 pt-1.5 text-[11px] text-muted-foreground">仅上传人和管理员可修改 / 删除</div>
-                {/if}
+                  {:else}
+                    <span class="text-[11px] leading-5 text-muted-foreground">仅上传人和管理员可修改 / 删除</span>
+                  {/if}
+                </div>
               </div>
             {/each}
           </div>
