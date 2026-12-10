@@ -624,7 +624,9 @@ function renderItems(){
   if(!model.items.length || itemHasData(model.items[model.items.length-1])) model.items.push(blankItem());
   const vis = visibleCols();
   // 编辑区把「规格型号」适当加宽，方便看清长规格；打印仍按列设置的比例
-  const sw = c => c.k==='spec'? c.w*1.8 : c.w;
+  // 手机屏幕放不下，加宽幅度收一点，免得一屏只看得到三四列
+  const wideK = (typeof innerWidth === 'number' && innerWidth <= 760) ? 1.0 : 1.8;
+  const sw = c => c.k==='spec'? c.w*wideK : c.w;
   const sumW = vis.reduce((s,c)=>s+sw(c),0) || 1;
   const head = $('#itemHead');
   head.innerHTML = '<th style="width:22px"></th>' + vis.map((c,i)=>
@@ -1534,7 +1536,8 @@ function showCols(list){
 
   openModal('列设置 —— 增删列 / 拖动排序 / 改名 / 隐藏 / 调宽', `
     <div class="helpText" style="margin-bottom:10px">
-      按住最左边的 <b>⠿ 拖</b> 上下拖，拖到哪一行出现<b>蓝色横线</b>就插到那里（松手生效）；也可以用 ↑ ↓ 一格一格挪。列名、显示、宽度改完点「应用」。
+      按住最左边的 <b>⠿ 拖</b> 上下拖，拖到哪一行出现<b>蓝色横线</b>就插到那里（松手生效）；也可以用 ↑ ↓ 一格一格挪
+      （手机屏幕上拖动列会收起，直接点 ↑ ↓ 挪）。列名、显示、宽度改完点「应用」。
     </div>
     <table class="items colTable" style="table-layout:fixed;min-width:0">
       <thead><tr>

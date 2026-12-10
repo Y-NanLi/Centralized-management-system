@@ -242,6 +242,116 @@ table.items td.num{background:#fbfcfe}
   .previewScroll{padding:14px 14px 22px}
 }
 
+/* ---------- 手机（≤760px）：外壳收成单列，顶栏按内容撑高 ----------
+   ui.css 在三个模板自己的 <style> 之后加载，这里的规则会盖掉模板里
+   同名的窄屏写法（.topbar 的 56px、.rail 的 72px、.card 的 padding 等），
+   所以手机端统一以这一段为准。 */
+@media screen and (max-width:760px){
+  html,body{height:auto}
+  #app{height:auto;min-height:100vh}
+
+  /* 顶栏：不固定高度，按钮只换行不挤压、不断字 */
+  .topbar{
+    height:auto;min-height:0;padding:8px 10px;gap:6px 7px;
+    flex-wrap:wrap;align-items:center;
+  }
+  .topbar .brand{
+    order:0;flex:1 0 100%;min-width:0;margin:0;font-size:14px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .topbar .tag,.topbar .spacer{display:none}
+  .topbar .btn{
+    flex:1 1 calc(33.333% - 5px);min-width:0;padding:6px 6px;font-size:12px;line-height:1.4;
+    white-space:nowrap;border-radius:8px;text-align:center;
+  }
+  /* 手机上用得少的先收起来：新建（系统里发起）、说明、导出 Excel */
+  .topbar #btnNew,.topbar #btnHelp,.topbar #btnXls{display:none}
+  /* 常用顺序：返回 → 保存 → 清空 → 打印，其余靠后，自动保存垫底 */
+  .topbar #centralBackBtn{order:1;min-width:74px}
+  .topbar #btnSave{
+    order:2;background:linear-gradient(180deg,#3d8bff,#1f6feb);border-color:#2f7bf0;color:#fff;
+    box-shadow:0 2px 10px rgba(31,111,235,.42);
+  }
+  .topbar #btnClearAll{order:3}
+  .topbar #btnPrint{order:4}
+  .topbar #btnClone{order:5}
+  .topbar #btnWord,.topbar #btnPdf,.topbar #btnPvOn{order:5}
+  .topbar #btnAutoSave{order:6}
+
+  /* 顶部工具条、竖排导航都改成横排 */
+  .main{display:block;min-height:0}
+  .rail{
+    flex:0 0 auto;flex-direction:row;gap:4px;padding:4px 8px;overflow-x:auto;
+    border-right:0;border-bottom:1px solid #131d27;
+  }
+  .rail .railBtn{
+    flex:0 0 auto;flex-direction:row;gap:5px;padding:6px 10px;
+    font-size:11.5px;letter-spacing:0;white-space:nowrap;border-radius:8px;
+  }
+  .rail .railBtn svg{width:16px;height:16px}
+  .workbar{padding:8px 10px;gap:6px;flex-wrap:wrap}
+
+  /* 表单区 */
+  .pages{display:block;flex:none;min-width:0}
+  .pagePanel{padding:10px 10px 18px;overflow:visible}
+  .card{padding:12px 13px;margin-bottom:12px;border-radius:12px}
+  .card-title{font-size:13px;margin-bottom:10px;padding-bottom:8px}
+  .card-title .sub{display:none}
+  #prodCountBox{display:inline-block !important;margin-left:auto;font-size:11.5px;color:var(--muted)}
+  .grid{grid-template-columns:62px minmax(0,1fr);gap:8px 9px}
+  .grid .span3,.grid .span1{grid-column:2 / span 1}
+
+  /* 明细表：按钮排两行，合计单独一行靠右 */
+  .itemTools{gap:6px}
+  .itemTools .btn{padding:5px 9px;font-size:12px}
+  .totalBox{width:auto;margin:0 0 0 auto;white-space:nowrap}
+  .itemScroll{max-height:none;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  /* 手机屏幕窄：表格整体缩到 640，表头允许折行，勾选列给足宽度 */
+  table.items{min-width:640px}
+  table.items th{padding:6px 2px;font-size:11.5px;white-space:normal;line-height:1.3}
+  #itemHead th:first-child{width:26px !important}
+  table.items td input{padding:7px 5px;font-size:12.5px}
+
+  /* 预览挪到下面，不要抢走输入区高度 */
+  .previewPane{flex:none;min-width:0;height:auto;border-left:0;border-top:1px solid var(--line)}
+  .previewScroll{padding:10px 10px 18px}
+
+  /* 版式面板：行内控件别把卡片撑破 */
+  .prow{gap:6px 8px;padding:8px 0}
+  .prow>label{flex:0 0 60px;white-space:nowrap}
+  .prow .tip{flex:1 1 100%;margin-left:0}
+  .prow select{flex:1 1 140px;min-width:0;max-width:100%}
+  .prow #layout{flex:1 1 100%}
+  .fsGroup{flex-wrap:wrap;gap:6px;padding:6px 8px;width:100%}
+  .fsGroup>label{flex:0 0 auto;white-space:nowrap;color:var(--muted)}
+  .fsItem{flex:1 1 calc(50% - 6px);justify-content:space-between;min-width:0}
+  .fsItem em{overflow:hidden;text-overflow:ellipsis}
+
+  /* 弹窗：手机上尽量铺满，宽表格允许横滑但不折行 */
+  #modalLayer{padding:10px}
+  .modal{width:100%;max-height:92vh;border-radius:12px}
+  .modal .mhead{padding:12px 13px}
+  .modal .mhead b{font-size:13.5px;line-height:1.4}
+  .modal .mbody{padding:12px 13px}
+  .modal .mfoot{padding:10px 13px;gap:6px;flex-wrap:wrap}
+  .modal .mfoot .btn{padding:6px 12px;font-size:12.5px}
+  /* 列设置：手机上藏掉拖动列（用 ↑↓ 挪），其余列压窄才塞得下 */
+  .modal .colTable th:first-child,.modal .colTable td:first-child{display:none}
+  .modal .colTable th{white-space:nowrap;font-size:11.5px;padding:6px 3px}
+  .modal .colTable th:nth-child(2){width:34px !important}
+  .modal .colTable th:nth-child(4){width:40px !important}
+  .modal .colTable th:nth-child(5){width:62px !important}
+  .modal .colTable th:nth-child(6){width:106px !important}
+  .modal .colTable td{padding:4px 3px}
+  .modal .colTable .btn.sm{padding:3px 6px;font-size:11.5px}
+
+  /* 提示条别压住内容 */
+  #toast{left:12px;right:12px;bottom:10px;transform:none;text-align:center}
+  #toast.show{bottom:14px}
+  #undoBar{left:12px;right:12px;bottom:14px;transform:none;justify-content:space-between}
+  #undoBar.show{transform:none}
+}
+
 /* 打印时不要任何装饰 */
 @media print{
   .paper,.page{box-shadow:none !important;outline:0 !important;border-radius:0 !important}
