@@ -54,6 +54,17 @@ body{background:transparent}
   box-shadow: none;
 }
 
+/* ---------- 侧栏底部用户区：跟着玻璃走，别切成一块白板 ---------- */
+/* design-v2 给的是实心白 var(--panel)，在毛玻璃侧栏最下方会突兀地亮一块。
+   桌面端只留一层很淡的白（像底部工具条），手机上直接并进顶栏。 */
+.userbox{
+  background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.34));
+  border-top:1px solid rgba(255,255,255,.66);
+}
+@media (max-width:900px){
+  .userbox{background:transparent;border-top:0;border-left:0}
+}
+
 /* ---------- 卡片 / 面板（老 class + 新组件都走这里） ---------- */
 .card,.stat,.doc-section,.stamp-card,.file-card,.plan-card,.pick,.ac-pop,.task,
 .modal,.login-card,.setup-card,.ui-v2 .glass{

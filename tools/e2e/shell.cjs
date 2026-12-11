@@ -88,6 +88,17 @@ const ok = (c, m) => { if (c) { pass++; console.log('PASS ' + m); } else { fail+
   ok(!(await page.locator('.shell').getAttribute('class')).includes('nav-open'), '点导航后自动收起');
   await page.screenshot({ path: OUT + 'v1910-mobile.png' });
 
+  /* 手机端：右上角用户区不能是一块实白板，品牌列不能被搜索框挤成 0 */
+  const mobBox = await page.evaluate(() => {
+    const ub = document.querySelector('.userbox').getBoundingClientRect();
+    const brand = document.querySelector('.brand').getBoundingClientRect();
+    const cs = getComputedStyle(document.querySelector('.userbox'));
+    return { bg: cs.backgroundColor, img: cs.backgroundImage, h: ub.height, brandW: brand.width };
+  });
+  ok(mobBox.bg === 'rgba(0, 0, 0, 0)' && mobBox.img === 'none', '手机端用户区背景透明，不再是一块白底  <' + mobBox.bg + '>');
+  ok(mobBox.brandW > 40, '手机端品牌列没被搜索框挤成 0  <' + mobBox.brandW.toFixed(0) + 'px>');
+  ok(mobBox.h < 60, '手机端用户区高度不超标  <' + mobBox.h.toFixed(1) + 'px>');
+
   /* 换回桌面，登录后截图参考 */
   await page.setViewportSize({ width: 1500, height: 1000 });
   await page.goto(BASE + '#/login');

@@ -942,8 +942,12 @@ details.verlog>div{max-height:420px;overflow:auto;padding-right:6px}
   .brand-text span{display:none}
   .brand-text .brand-ver{margin-top:0}
   .userbox{grid-column:3;grid-row:1;border:0;padding:6px 0 6px 4px;gap:7px;background:transparent}
+  .userbox .who{min-width:0;max-width:96px}
+  .userbox .who b,
+  .userbox .who span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .tb-search{grid-column:1/-1;grid-row:2}
   .nav{
-    grid-column:1/-1;grid-row:2;display:none;flex-direction:column;gap:0;
+    grid-column:1/-1;grid-row:3;display:none;flex-direction:column;gap:0;
     padding:6px 2px 12px;margin-top:2px;border-top:1px dashed #edf1f8;
     max-height:calc(100vh - 64px);overflow:auto;overscroll-behavior:contain
   }
