@@ -8,9 +8,10 @@
   import Button from '$lib/components/ui/button.svelte';
   import Input from '$lib/components/ui/input.svelte';
   import Select from '$lib/components/ui/select.svelte';
+  import Segmented from '$lib/components/ui/segmented.svelte';
   import Stat from '$lib/components/ui/stat.svelte';
   import Empty from '$lib/components/ui/empty.svelte';
-  import { tableCls, thCls, tdCls, rowCls } from '$lib/components/ui/table.js';
+  import { tableCls, thCls, thRightCls, tdCls, tdRightCls, rowCls } from '$lib/components/ui/table.js';
 
   let { ctx, params, onReady }: { ctx: Ctx; params: URLSearchParams; onReady?: () => void } = $props();
 
@@ -23,12 +24,14 @@
   const from0 = untrack(() => params.get('from') || '');
   const to0 = untrack(() => params.get('to') || '');
   const page0 = untrack(() => Math.max(1, Number(params.get('page') || 1) || 1));
+  const view0 = untrack(() => (params.get('view') === 'day' ? 'day' : 'list'));
 
   let kw = $state(kw0);
   let action = $state(action0);
   let userId = $state(userId0);
   let from = $state(from0);
   let to = $state(to0);
+  let mode = $state<'list' | 'day'>(view0);
 
   let data = $state<any>(null);
   let error = $state('');
@@ -42,9 +45,29 @@
       const v = k in patch ? patch[k] : v0;
       if (v) p.set(k, v);
     }
-    const page = patch.page != null ? patch.page : page0;
+    const view = 'view' in patch ? patch.view : mode;
+    if (view === 'day') p.set('view', 'day');
+    const page = 'page' in patch ? patch.page : view === 'day' ? 1 : page0;
     if (page && Number(page) > 1) p.set('page', String(page));
     return '#/logs' + (p.toString() ? '?' + p.toString() : '');
+  }
+
+  const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  function weekday(day: string) {
+    const d = new Date(day + 'T00:00:00');
+    return Number.isNaN(d.getTime()) ? '' : WEEK[d.getDay()];
+  }
+
+  /* 点某一天 = 把日期范围收窄到那一天，仍留在按天视图 */
+  function dayHref(day: string) {
+    const p = new URLSearchParams();
+    p.set('view', 'day');
+    p.set('from', day);
+    p.set('to', day);
+    if (kw0) p.set('kw', kw0);
+    if (action0) p.set('action', action0);
+    if (userId0) p.set('user_id', userId0);
+    return '#/logs?' + p.toString();
   }
 
   async function load() {
@@ -152,14 +175,65 @@
           <Button type="submit" size="sm">筛选</Button>
           <Button variant="ghost" size="sm" href="#/logs">重置</Button>
         </form>
-        <div class="flex items-center gap-2">
-          <span class="text-[12px] tabular-nums text-muted-foreground">命中 {data.total} 条 · 第 {data.page} / {data.pages} 页</span>
-          {#if data.page > 1}<Button variant="outline" size="xs" href={logHash({ page: data.page - 1 })}>上一页</Button>{/if}
-          {#if data.page < data.pages}<Button variant="outline" size="xs" href={logHash({ page: data.page + 1 })}>下一页</Button>{/if}
+        <div class="flex flex-wrap items-center gap-2">
+          <Segmented
+            size="sm"
+            value={mode}
+            options={[{ value: 'list', label: '明细' }, { value: 'day', label: '按天' }]}
+            onchange={(v) => ctx.nav(logHash({ view: v, page: 1 }))}
+          />
+          {#if mode === 'day'}
+            <span class="text-[12px] tabular-nums text-muted-foreground">{(data.days || []).length} 天有记录</span>
+          {:else}
+            <span class="text-[12px] tabular-nums text-muted-foreground">命中 {data.total} 条 · 第 {data.page} / {data.pages} 页</span>
+            {#if data.page > 1}<Button variant="outline" size="xs" href={logHash({ page: data.page - 1 })}>上一页</Button>{/if}
+            {#if data.page < data.pages}<Button variant="outline" size="xs" href={logHash({ page: data.page + 1 })}>下一页</Button>{/if}
+          {/if}
         </div>
       </div>
 
-      {#if !data.items.length}
+      {#if mode === 'day'}
+        {#if !(data.days || []).length}
+          <div class="p-4"><Empty title="这段时间没有日志" desc="换个关键词或清掉日期范围再试" icon /></div>
+        {:else}
+          <div class="overflow-x-auto">
+            <table class={tableCls}>
+              <thead>
+                <tr>
+                  <th class={thCls}>日期</th>
+                  <th class={thRightCls}>条数</th>
+                  <th class={thRightCls}>涉及成员</th>
+                  <th class={thRightCls}>删除类操作</th>
+                  <th class={thRightCls}>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {#each data.days as d (d.day)}
+                  <tr class={rowCls}>
+                    <td class={cn(tdCls, 'whitespace-nowrap tabular-nums text-foreground/85')}>
+                      {d.day}<span class="ml-2 text-[11.5px] text-muted-foreground">{weekday(d.day)}</span>
+                    </td>
+                    <td class={cn(tdRightCls, 'tabular-nums')}>
+                      <span class="font-medium text-foreground">{d.count}</span>
+                    </td>
+                    <td class={cn(tdRightCls, 'tabular-nums text-muted-foreground')}>{d.members || '—'}</td>
+                    <td class={cn(tdRightCls, 'tabular-nums')}>
+                      {#if d.danger}
+                        <span class="inline-flex items-center rounded-[5px] bg-destructive/10 px-1.5 py-0.5 text-[11px] font-medium text-destructive">{d.danger}</span>
+                      {:else}
+                        <span class="text-muted-foreground">—</span>
+                      {/if}
+                    </td>
+                    <td class={cn(tdRightCls, 'whitespace-nowrap')}>
+                      <Button variant="outline" size="xs" href={dayHref(d.day)}>看这一天</Button>
+                    </td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        {/if}
+      {:else if !data.items.length}
         <div class="p-4"><Empty title="没有符合条件的日志" desc="换个关键词或清掉日期范围再试" icon /></div>
       {:else}
         <div class="overflow-x-auto">
@@ -203,7 +277,11 @@
         </div>
       {/if}
       <div class="border-t border-border px-4 py-2.5 text-[11.5px] text-muted-foreground">
-        日志由服务端在每次操作时自动写入，页面上只能查看和导出，不能修改或删除；建议定期导出存档。
+        {#if mode === 'day'}
+          按天汇总：点「看这一天」把范围收窄到当天，再切回「明细」看具体操作；删除类操作单独标出来，方便回头查是哪天动的数据。
+        {:else}
+          日志由服务端在每次操作时自动写入，页面上只能查看和导出，不能修改或删除；建议定期导出存档。
+        {/if}
       </div>
     </Card>
   {/if}

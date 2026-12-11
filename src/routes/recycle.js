@@ -53,8 +53,8 @@ function pickIds(v, max = 500) {
   return out;
 }
 
-/* 批量：逐条执行，成功计数、失败带回原因，避免一条坏数据挡住整批 */
-function bulk(ctx, each, label) {
+/* 批量：逐条执行，成功计数、失败带回名称与原因，避免一条坏数据挡住整批 */
+function bulk(ctx, each, label, nameOf) {
   const ids = pickIds(ctx.body && ctx.body.ids);
   if (!ids.length) throw bad(`没有选择${label}`);
   let done = 0;
@@ -64,11 +64,19 @@ function bulk(ctx, each, label) {
       each(id);
       done++;
     } catch (e) {
-      failed.push({ id, reason: e && e.message ? e.message : '操作失败' });
+      let name = '';
+      if (nameOf) {
+        try { name = nameOf(id) || ''; } catch { name = ''; }
+      }
+      failed.push({ id, name, reason: e && e.message ? e.message : '操作失败' });
     }
   }
   return { total: ids.length, done, failed };
 }
+
+/* 失败清单里给用户看的是单号 / 文件名，不是内部 id */
+const docName = (id) => (get('SELECT doc_no FROM documents WHERE id=?', id) || {}).doc_no || `单据 #${id}`;
+const fileName = (id) => (get('SELECT name FROM files WHERE id=?', id) || {}).name || `文件 #${id}`;
 
 export function register(router) {
   router.get('/api/recycle', (ctx) => {
@@ -157,14 +165,14 @@ export function register(router) {
   router.post('/api/recycle/documents/batch-restore', (ctx) => bulk(ctx, (id) => {
     const d = doRestoreDoc(ctx.user, id);
     audit(ctx.user.id, 'recycle.restore', d.doc_no, '单据批量恢复', ctx.req.socket.remoteAddress);
-  }, '单据'));
+  }, '单据', docName));
 
   /* 批量移出回收站（转保管区） */
   router.post('/api/recycle/documents/batch-purge', (ctx) => {
     const r = bulk(ctx, (id) => {
       const d = doPurgeDoc(ctx.user, id);
       audit(ctx.user.id, 'recycle.purge', d.doc_no, '单据批量永久删除，转入保管区', ctx.req.socket.remoteAddress);
-    }, '单据');
+    }, '单据', docName);
     return isAdmin(ctx.user) ? { ...r, vault_days: VAULT_DAYS } : r;
   });
 
@@ -178,13 +186,13 @@ export function register(router) {
   router.post('/api/recycle/files/batch-restore', (ctx) => bulk(ctx, (id) => {
     const f = doRestoreFile(ctx.user, id);
     audit(ctx.user.id, 'recycle.restore', f.name, '文件批量恢复', ctx.req.socket.remoteAddress);
-  }, '文件'));
+  }, '文件', fileName));
 
   router.post('/api/recycle/files/batch-purge', (ctx) => {
     const r = bulk(ctx, (id) => {
       const f = doPurgeFile(ctx.user, id);
       audit(ctx.user.id, 'recycle.purge', f.name, '文件批量永久删除，转入保管区', ctx.req.socket.remoteAddress);
-    }, '文件');
+    }, '文件', fileName);
     return isAdmin(ctx.user) ? { ...r, vault_days: VAULT_DAYS } : r;
   });
 
@@ -225,7 +233,7 @@ export function register(router) {
     return bulk(ctx, (id) => {
       if (!restoreFromVault('document', id)) throw notFound('保管区里没有这张单据');
       audit(ctx.user.id, 'recycle.vault.restore', String(id), '保管区单据批量恢复', ctx.req.socket.remoteAddress);
-    }, '单据');
+    }, '单据', docName);
   });
 
   router.post('/api/recycle/vault/files/batch-restore', (ctx) => {
@@ -233,7 +241,7 @@ export function register(router) {
     return bulk(ctx, (id) => {
       if (!restoreFromVault('file', id)) throw notFound('保管区里没有这个文件');
       audit(ctx.user.id, 'recycle.vault.restore', String(id), '保管区文件批量恢复', ctx.req.socket.remoteAddress);
-    }, '文件');
+    }, '文件', fileName);
   });
 
   router.post('/api/recycle/vault/documents/batch-destroy', (ctx) => {
@@ -243,7 +251,7 @@ export function register(router) {
       if (!d) throw notFound('保管区里没有这张单据');
       destroyDocument(d.id);
       audit(ctx.user.id, 'recycle.vault.destroy', d.doc_no, '保管区单据批量彻底删除', ctx.req.socket.remoteAddress);
-    }, '单据');
+    }, '单据', docName);
   });
 
   router.post('/api/recycle/vault/files/batch-destroy', (ctx) => {
@@ -253,7 +261,7 @@ export function register(router) {
       if (!f) throw notFound('保管区里没有这个文件');
       destroyFile(f);
       audit(ctx.user.id, 'recycle.vault.destroy', f.name, '保管区文件批量彻底删除', ctx.req.socket.remoteAddress);
-    }, '文件');
+    }, '文件', fileName);
   });
 
   /* 立即彻底删除：跳过剩余保管期，直接清记录 + 删磁盘文件 */

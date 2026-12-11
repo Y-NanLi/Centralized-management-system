@@ -1,5 +1,5 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { y as comment, l as first_child, i as if_block, b as append, c as pop, d as push, e as set, g as get, s as state, j as child, C as Card, r as reset, B as Button, w as next, J as text, m as sibling, o as only_child, v as html, t as template_effect, q as set_text, f as from_html } from "./mount.js";
+import { D as comment, l as first_child, i as if_block, b as append, c as pop, d as push, e as set, g as get, s as state, j as child, C as Card, r as reset, B as Button, w as next, J as text, m as sibling, o as only_child, v as html, t as template_effect, q as set_text, f as from_html } from "./mount.js";
 import { o as onMount } from "./index-client.js";
 import { E as Empty } from "./empty.js";
 var root = from_html(`<div class="ui-v2"><!></div>`);

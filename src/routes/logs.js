@@ -79,6 +79,18 @@ const SELECT = `SELECT a.id,a.user_id,a.action,a.target,a.detail,a.ip,a.created_
     u.name AS user_name,u.username,u.role
   FROM audit a LEFT JOIN users u ON u.id=a.user_id`;
 
+/* 破坏性操作：删除、停用这类点下去就收不回的动作，按天聚合时单独数一列 */
+const DANGER_RE = /(delete|disable|purge|destroy)/;
+
+const pad2 = (n) => String(n).padStart(2, '0');
+
+/* 按本地时区分天：日志页显示的是本地时间，UTC 直接切字符串会在早上 8 点前算错天 */
+function localDay(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
 function toISO(v) {
   const s = String(v || '').trim();
   if (!s) return '';
@@ -142,7 +154,25 @@ export function register(router) {
       .map((u) => ({ ...u, display_name: u.name || u.username, role_label: ROLE_LABEL[u.role] || u.role }));
     const actions = all('SELECT action, COUNT(*) AS c FROM audit GROUP BY action ORDER BY c DESC, action')
       .map((r) => ({ action: r.action, label: labelOf(r.action), count: r.c }));
-    return { items, total, page, pages, size, summary, members, actions };
+    /* 按天聚合：同一个筛选条件下每天多少条、几个成员、其中多少是删除类操作。
+       日志总量在万级以内，取回来在 JS 里按本地时区分桶比 SQL 拼时间函数更稳 */
+    const dayRows = all(`SELECT a.created_at, a.user_id, a.action
+      FROM audit a LEFT JOIN users u ON u.id=a.user_id ${where} ORDER BY a.id DESC LIMIT 200000`, ...params);
+    const buckets = new Map();
+    for (const r of dayRows) {
+      const day = localDay(r.created_at);
+      if (!day) continue;
+      let b = buckets.get(day);
+      if (!b) { b = { day, count: 0, members: new Set(), danger: 0 }; buckets.set(day, b); }
+      b.count++;
+      if (r.user_id != null) b.members.add(r.user_id);
+      if (DANGER_RE.test(String(r.action || ''))) b.danger++;
+    }
+    const days = [...buckets.values()]
+      .map((b) => ({ day: b.day, count: b.count, members: b.members.size, danger: b.danger }))
+      .sort((a, b) => (a.day < b.day ? 1 : -1))
+      .slice(0, 90);
+    return { items, total, page, pages, size, summary, members, actions, days };
   }, { roles: ['admin'] });
 
   /* 导出当前筛选条件下的日志（最多 2 万行，带 BOM，Excel 直接打开不乱码） */

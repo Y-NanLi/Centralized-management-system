@@ -1,5 +1,5 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { d as push, H as prop, U as attribute_effect, A as cn, j as child, i as if_block, m as sibling, o as only_child, Q as snippet, R as noop, r as reset, t as template_effect, q as set_text, b as append, c as pop, W as rest_props, f as from_html, P as from_svg } from "./mount.js";
+import { d as push, H as prop, U as attribute_effect, y as cn, j as child, i as if_block, m as sibling, o as only_child, Q as snippet, R as noop, r as reset, t as template_effect, q as set_text, b as append, c as pop, W as rest_props, f as from_html, P as from_svg } from "./mount.js";
 var rest_excludes = /* @__PURE__ */ new Set([
   "$$slots",
   "$$events",

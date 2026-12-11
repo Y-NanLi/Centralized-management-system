@@ -101,6 +101,15 @@ const nameOf = (list, kw) => (list || []).filter((x) => (x.name || '').indexOf(k
   await confirmOk(page);
   const flist = await api(page, '/api/files?category=other&q=ZZ测试文件');
   ok(nameOf(flist.data, 'ZZ测试文件') === 0, '文件库 批量删除后剩 0');
+  ok((await page.locator('[aria-label="批量操作结果"]').count()) === 0, '文件库 全部成功时不出现失败清单');
+
+  /* 失败回执必须带名称，否则清单里只能看到 id */
+  const miss = await api(page, '/api/files/batch-delete', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [99999999] }),
+  });
+  const missRow = ((miss.data && miss.data.failed) || [])[0] || {};
+  ok(!!missRow.name && /#/.test(String(missRow.name)) && /不存在/.test(String(missRow.reason)),
+    '文件库 失败回执带名称与原因', JSON.stringify(missRow));
 
   /* ---------------- 回收站 · 批量恢复 ---------------- */
   await page.goto(BASE + '#/recycle?kind=file');

@@ -193,6 +193,25 @@ const errs = [];
     ok('编辑器 挂载', ed.len > 30 || ed.iframe > 0, 'len=' + ed.len + ' iframe=' + ed.iframe);
   }
 
+  /* 12. 系统日志按天汇总：切到按天、点某天收窄 */
+  await page.goto(BASE + '#/logs?view=day');
+  await page.waitForTimeout(2400);
+  const dayRows = page.locator('table tbody tr');
+  const dayN = await dayRows.count();
+  const dayTxt = dayN ? (await dayRows.first().innerText()).replace(/\s+/g, ' ') : '';
+  ok('日志 按天视图有行', dayN > 0, dayTxt.slice(0, 40));
+  ok('日志 按天首行是日期+条数', /^\d{4}-\d{2}-\d{2}/.test(dayTxt) && /周[一二三四五六日]/.test(dayTxt), dayTxt.slice(0, 40));
+  ok('日志 按天带删除类列', (await page.locator('th', { hasText: '删除类操作' }).count()) > 0);
+  await page.screenshot({ path: OUT + 'logs-day.png' });
+  const drill = page.locator('button:has-text("看这一天"), a:has-text("看这一天")').first();
+  if (await drill.count()) {
+    await drill.click();
+    await page.waitForTimeout(1800);
+    const u = page.url();
+    const n2 = await dayRows.count();
+    ok('日志 点某天收窄到当天', /from=\d{4}-\d{2}-\d{2}/.test(u) && n2 <= dayN, 'rows=' + n2 + ' ' + u.split('#')[1]);
+  } else ok('日志 有看这一天按钮', false);
+
   const fatal = errs.filter((e) => !/favicon|404/i.test(e));
   ok('无 JS 异常', fatal.length === 0, fatal.slice(0, 2).join(' | '));
 

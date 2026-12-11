@@ -94,7 +94,9 @@
   }
 
   function barHeight(amount: number) {
-    return Math.max(3, Math.round(((Number(amount) || 0) / maxAmt) * 118));
+    const a = Number(amount) || 0;
+    if (a <= 0) return 0;
+    return Math.max(4, Math.round((a / maxAmt) * 150));
   }
 
   function wan(amount: number) {
@@ -172,22 +174,40 @@
       />
     </div>
 
-    <div class="grid grid-cols-[1.25fr_1fr] gap-3.5 max-[1180px]:grid-cols-1">
+    <div class="grid grid-cols-[1.25fr_1fr] items-start gap-3.5 max-[1180px]:grid-cols-1">
       <Card>
         <div class="mb-1 flex items-center gap-2">
           <span class="h-[15px] w-[3px] rounded-full bg-primary"></span>
           <h3 class="text-[14.5px] font-semibold text-foreground">近 6 个月合同金额</h3>
         </div>
-        <p class="mb-4 text-[12px] text-muted-foreground">按合同日期统计，已取消的不计</p>
-        <div class="flex h-[172px] items-end gap-3 px-1">
-          {#each data.trend as t (t.month)}
-            <div class="flex flex-1 flex-col items-center justify-end gap-1.5">
-              <span class="text-[10.5px] text-muted-foreground">{wan(t.contract_amount)}</span>
+        <p class="mb-4 text-[12px] text-muted-foreground">按合同日期统计，已取消的不计；没有合同的月份留空槽</p>
+        <div class="flex h-[228px] items-end gap-3 px-1">
+          {#each data.trend as t, i (t.month)}
+            <div class="flex flex-1 flex-col items-center gap-1.5">
+              <span
+                class={cn(
+                  'h-[13px] text-[10.5px] tabular-nums',
+                  i === data.trend.length - 1 ? 'font-medium text-foreground/70' : 'text-muted-foreground',
+                )}
+              >{wan(t.contract_amount) || '—'}</span>
               <div
-                class="w-full max-w-[46px] rounded-t-[6px] rounded-b-[2px] bg-gradient-to-b from-[#5f9bf0] to-primary shadow-[0_10px_18px_-14px_rgba(30,75,143,.9)]"
-                style="height:{barHeight(t.contract_amount)}px"
-              ></div>
-              <span class="text-[10.5px] text-muted-foreground">{t.month.slice(5)}月</span>
+                class={cn(
+                  'relative w-full max-w-[46px] overflow-hidden rounded-[5px]',
+                  i === data.trend.length - 1 ? 'bg-primary/[.13] ring-1 ring-inset ring-primary/15' : 'bg-muted/55',
+                )}
+                style="height:150px"
+              >
+                <div
+                  class="absolute inset-x-0 bottom-0 rounded-t-[5px] bg-gradient-to-b from-[#5f9bf0] to-primary shadow-[0_10px_18px_-14px_rgba(30,75,143,.9)]"
+                  style="height:{barHeight(t.contract_amount)}px"
+                ></div>
+              </div>
+              <span
+                class={cn(
+                  'text-[10.5px]',
+                  i === data.trend.length - 1 ? 'font-medium text-foreground/80' : 'text-muted-foreground',
+                )}
+              >{t.month.slice(5)}月</span>
             </div>
           {/each}
         </div>
@@ -201,7 +221,11 @@
         <p class="mb-3 text-[12px] leading-relaxed text-muted-foreground">
           报价还没转合同；合同没结束的列在这里（草稿、已签订、交货中），已完成和已取消的自动收起
         </p>
-        <div class="thin-scroll flex max-h-[560px] flex-col gap-2 overflow-y-auto pr-0.5">
+        <div class="mb-1.5 flex items-center justify-between">
+          <span class="text-[11.5px] font-medium text-foreground/70">报价未转合同</span>
+          <span class="text-[11px] tabular-nums text-muted-foreground">{data.tasks.quote_no_contract.length} 张</span>
+        </div>
+        <div class="thin-scroll flex max-h-[252px] flex-col gap-2 overflow-y-auto pr-0.5">
           {#each data.tasks.quote_no_contract as x (x.id)}
             <button
               type="button"
@@ -228,7 +252,11 @@
             <Empty class="py-5" title="没有待转合同的报价单" />
           {/each}
         </div>
-        <div class="mt-2 flex flex-col gap-2">
+        <div class="mb-1.5 mt-3 flex items-center justify-between border-t border-border/70 pt-3">
+          <span class="text-[11.5px] font-medium text-foreground/70">合同待跟进</span>
+          <span class="text-[11px] tabular-nums text-muted-foreground">{data.tasks.contract_no_delivery.length} 张</span>
+        </div>
+        <div class="thin-scroll flex max-h-[252px] flex-col gap-2 overflow-y-auto pr-0.5">
           {#each data.tasks.contract_no_delivery as x (x.id)}            <button
               type="button"
               class="group flex w-full items-center gap-2.5 rounded-[9px] border border-border/70 px-3 py-2.5 text-left transition-colors hover:border-border hover:bg-muted/60"

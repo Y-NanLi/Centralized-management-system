@@ -11,6 +11,7 @@
   import Empty from '$lib/components/ui/empty.svelte';
   import Check from '$lib/components/ui/check.svelte';
   import BulkBar from '$lib/components/ui/bulkbar.svelte';
+  import OpsResult from '$lib/components/ui/ops-result.svelte';
   import { ICON } from '$icons';
 
   let { ctx, params, onReady }: { ctx: Ctx; params: URLSearchParams; onReady?: () => void } = $props();
@@ -38,6 +39,8 @@
   let loading = $state(true);
   let busy = $state(false);
   let fileInput: HTMLInputElement | undefined = $state();
+  /* 批量操作结果：失败项目逐条留着，直到用户点关闭 */
+  let opResult = $state<{ title: string; done: number; total: number; unit: string; failed: any[] } | null>(null);
 
   /* 排列方式：图标（缩略图卡片，默认）/ 列表（一行一个，信息更密），记在本机 */
   const VIEW_KEY = 'crm_files_view';
@@ -199,12 +202,12 @@
     if (!sel.length) return;
     if (!(await ctx.confirmBox(`把选中的 ${sel.length} 个文件移入回收站？30 天内可恢复。`, '批量删除'))) return;
     busy = true;
+    opResult = null;
     try {
       const r: any = await ctx.api('/files/batch-delete', { method: 'POST', body: { ids: sel } });
       const failed = (r && r.failed) || [];
       if (failed.length) {
-        const why = failed.slice(0, 2).map((x: any) => x.reason).join('；');
-        ctx.toast(`已移入回收站 ${r.done} 个，${failed.length} 个没删成：${why}`, true);
+        opResult = { title: '批量删除', done: Number(r.done) || 0, total: Number(r.total) || sel.length, unit: '个', failed };
       } else {
         ctx.toast(`已把 ${r.done} 个文件移入回收站，30 天内可恢复`);
       }
@@ -292,6 +295,18 @@
   </Card>
 
   <div class="mt-3.5">
+    {#if opResult}
+      <div class="mb-3">
+        <OpsResult
+          title={opResult.title}
+          done={opResult.done}
+          total={opResult.total}
+          unit={opResult.unit}
+          failed={opResult.failed}
+          onclose={() => (opResult = null)}
+        />
+      </div>
+    {/if}
     {#if sel.length}
       <div class="mb-3">
         <BulkBar count={sel.length} total={deletable.length} unit="个" onall={selectAll} onclear={clearSel}>

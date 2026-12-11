@@ -118,6 +118,12 @@ export function register(router) {
   router.post('/api/files/batch-delete', (ctx) => {
     const ids = pickIds(ctx.body && ctx.body.ids);
     if (!ids.length) throw bad('没有选择文件');
+    /* 先把名字查出来：失败的也要能指名道姓，前端才能逐条列清单 */
+    const nameOf = new Map(
+      (ids.length
+        ? all(`SELECT id,name FROM files WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids)
+        : []).map((r) => [Number(r.id), r.name]),
+    );
     const done = [];
     const failed = [];
     for (const id of ids) {
@@ -126,7 +132,7 @@ export function register(router) {
         audit(ctx.user.id, 'file.delete', row.name, '批量移入回收站', ctx.req.socket.remoteAddress);
         done.push({ id, name: row.name, stampdocs });
       } catch (e) {
-        failed.push({ id, reason: e && e.message ? e.message : '删除失败' });
+        failed.push({ id, name: nameOf.get(id) || `文件 #${id}`, reason: e && e.message ? e.message : '删除失败' });
       }
     }
     return { total: ids.length, done: done.length, failed };

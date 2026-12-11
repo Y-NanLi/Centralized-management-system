@@ -1,12 +1,13 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { H as prop, s as state, p as proxy, C as Card, i as if_block, b as append, c as pop, d as push, m as sibling, l as first_child, L as Label, J as text, I as Input, e as set, g as get, t as template_effect, j as child, h as user_derived, F as delegated, v as html, q as set_text, o as only_child, B as Button, f as from_html, w as next, r as reset, E as set_class, G as set_attribute, y as comment, n as each, k as delegate, z as clsx } from "./mount.js";
+import { H as prop, s as state, p as proxy, C as Card, i as if_block, b as append, c as pop, d as push, m as sibling, l as first_child, L as Label, J as text, I as Input, e as set, g as get, t as template_effect, j as child, h as user_derived, F as delegated, v as html, q as set_text, o as only_child, B as Button, f as from_html, w as next, r as reset, z as set_class, G as set_attribute, D as comment, n as each, k as delegate, x as clsx } from "./mount.js";
 import { o as onMount } from "./index-client.js";
 import { P as Page_head } from "./page-head.js";
 import { S as Select } from "./select.js";
 import { B as Badge } from "./badge.js";
 import { E as Empty } from "./empty.js";
 import { D as Dialog } from "./dialog.js";
-const CHANGELOG_HTML = `v2.7.0 ① 搜索能纯键盘用：输完按 ↓ / ↑ 在结果里移动，高亮行左侧有一条主色竖线，Enter 直接打开，Esc 收起，鼠标划过也会同步高亮。② 用户管理收拾干净：临时游客里「一点数据都没有」的身份默认收起来，只显示一个「N 个空游客」小标；想看就点「显示空游客」，想清就点「清理空游客」——只删没建过单据 / 客户 / 货品 / 文件、且一小时没活动的身份，回收站里还挂着东西的不动。③ 回归不再留垃圾：npm run e2e 最后新增一组，把回归自己造的游客身份清掉。<br>
+const CHANGELOG_HTML = `v2.8.0 ① 批量操作失败逐条交代：一次删 20 个只成功 5 个时，页面不再只弹一句「3 个没删成」，而是列出清单——第几条、哪个文件 / 哪张单、为什么不行，可一键复制，自己点关闭才走；文件库批量删除、回收站与保管区的批量恢复 / 删除共用这套清单。② 系统日志能按天看：右上加「明细 / 按天」，按天汇总每天多少条、几个成员动过、其中多少是删除类操作；点某天把范围收窄到当天，再切回明细看具体操作。日期按本地时区切，凌晨的操作不会算到前一天。③ 工作台不再大片空白：近 6 个月合同金额图表固定高度、每月都有空槽，没合同的月份显示「—」，当前月高亮；待跟进分成「报价未转合同」和「合同待跟进」两块各自滚动。<br>
+v2.7.0 ① 搜索能纯键盘用：输完按 ↓ / ↑ 在结果里移动，高亮行左侧有一条主色竖线，Enter 直接打开，Esc 收起，鼠标划过也会同步高亮。② 用户管理收拾干净：临时游客里「一点数据都没有」的身份默认收起来，只显示一个「N 个空游客」小标；想看就点「显示空游客」，想清就点「清理空游客」——只删没建过单据 / 客户 / 货品 / 文件、且一小时没活动的身份，回收站里还挂着东西的不动。③ 回归不再留垃圾：npm run e2e 最后新增一组，把回归自己造的游客身份清掉。<br>
 v2.6.1 搜索面板细节打磨：面板浮到最上层（侧栏是毛玻璃，之前会被工作台卡片盖住，结果只露一半），宽度按侧栏位置自适应（最少 330px，不再被窄侧栏挤成一条），单据行副标题不再出现「报价单 · 报价单」这种重复，客户没留联系方式时显示「—」，结果超过一屏时列表自己滚动、底部「查看全部结果」常驻可见，长文件名用省略号收尾。<br>
 v2.6.0 ① 全局搜索：侧栏品牌下方一个搜索框，输单号、客户名、品名规格或文件名，一次查四类内容（各取前 5 条并给总数），点结果直接进单据详情 / 客户详情 / 货品库 / 文件库；结果按账号权限过滤，普通账号搜不到别人的单据和客户。手机展开侧栏同样能用。② 客户档案分页：与文件库、货品库一致，每页 50 家，底部「第 X / Y 页 · 共 N 家」，接口不带 page 时仍返回数组，开单时客户联想不受影响。③ 批量删除说清原因：文件删不掉时直接告诉你「是单据 AC-20261210001 的附件」「是客户某某的档案附件」「是公司主体的 Logo」，不用再自己翻。<br>
 v2.5.0 三件工程债一次清完。① 回归脚本入库：原来散在临时目录的浏览器回归搬进 tools/e2e/，npm run e2e 一条命令跑 8 组（主流程 70 项、外壳 23、详情 6、编辑 12、经典编辑器 7、静态缓存、列表分页 16、批量操作 16）。② 旧前端退役：14 个手写页面（约 8700 行）删掉，?classic=1 的经典编辑器和首启安装向导保留，前端产物从约 600KB 降到约 230KB；组件资源取不到时不再悄悄退回老页面，改给一个「刷新页面 / 回工作台」的提示。③ 列表分页：文件库、货品库和单据列表统一每页 50 条，底部显示「第 X / Y 页 · 共 N 个」与上/下一页；接口不带 page 时仍返回数组，开单联想这类老调用不受影响。<br>

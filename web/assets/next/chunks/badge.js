@@ -1,5 +1,5 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { d as push, H as prop, U as attribute_effect, A as cn, j as child, i as if_block, m as sibling, Q as snippet, R as noop, r as reset, b as append, c as pop, W as rest_props, f as from_html } from "./mount.js";
+import { d as push, H as prop, U as attribute_effect, y as cn, j as child, i as if_block, m as sibling, Q as snippet, R as noop, r as reset, b as append, c as pop, W as rest_props, f as from_html } from "./mount.js";
 const badgeVariants = {
   default: "border-transparent bg-primary/10 text-primary",
   secondary: "border-transparent bg-secondary text-secondary-foreground",

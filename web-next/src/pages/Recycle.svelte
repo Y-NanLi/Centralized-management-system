@@ -13,6 +13,7 @@
   import Segmented from '$lib/components/ui/segmented.svelte';
   import Check from '$lib/components/ui/check.svelte';
   import BulkBar from '$lib/components/ui/bulkbar.svelte';
+  import OpsResult from '$lib/components/ui/ops-result.svelte';
   import { tableCls, thCls, thRightCls, tdCls, tdRightCls, rowCls } from '$lib/components/ui/table.js';
 
   let { ctx, params, onReady }: { ctx: Ctx; params: URLSearchParams; onReady?: () => void } = $props();
@@ -29,6 +30,8 @@
   let loading = $state(true);
   let preview = $state<any>(null);
   let previewLoading = $state(false);
+  /* 批量操作结果：有失败就常驻列清单，直到用户关掉 */
+  let opResult = $state<{ title: string; done: number; total: number; unit: string; failed: any[] } | null>(null);
 
   const purgeLabel = $derived(isAdmin ? '移出回收站' : '永久删除');
   const purgeAskDoc = $derived(
@@ -120,16 +123,29 @@
     return (rows || []).map((r: any) => Number(r.id));
   }
 
-  /* 批量操作：逐个执行，失败原因带回来；成功后清空选择并重新加载 */
-  async function bulkAct(path: string, ids: number[], doneText: (r: any) => string, ask?: string) {
+  /* 批量操作：逐个执行，失败的带名称与原因列成清单；成功后清空选择并重新加载 */
+  async function bulkAct(
+    path: string,
+    ids: number[],
+    doneText: (r: any) => string,
+    opts: { title?: string; unit?: string; ask?: string } = {},
+  ) {
     if (!ids.length) return;
-    if (ask && !(await ctx.confirmBox(ask, purgeLabel))) return;
+    const unit = opts.unit || '个';
+    if (opts.ask && !(await ctx.confirmBox(opts.ask, purgeLabel))) return;
+    opResult = null;
     try {
       const r: any = await ctx.api(path, { method: 'POST', body: { ids } });
       const failed = (r && r.failed) || [];
       if (failed.length) {
-        const why = failed.slice(0, 2).map((x: any) => x.reason).join('；');
-        ctx.toast(`成功 ${r.done} 个，${failed.length} 个没处理成：${why}`, true);
+        opResult = {
+          title: opts.title || '批量操作',
+          done: Number(r.done) || 0,
+          total: Number(r.total) || ids.length,
+          unit,
+          failed,
+        };
+        ctx.toast(`成功 ${r.done} ${unit}，${failed.length} ${unit}没处理成`, true);
       } else {
         ctx.toast(doneText(r));
       }
@@ -221,6 +237,18 @@
   {:else if loading && !data}
     <Card><Empty title="正在加载回收站…" /></Card>
   {:else if data}
+    {#if opResult}
+      <div class="mb-3">
+        <OpsResult
+          title={opResult.title}
+          done={opResult.done}
+          total={opResult.total}
+          unit={opResult.unit}
+          failed={opResult.failed}
+          onclose={() => (opResult = null)}
+        />
+      </div>
+    {/if}
     <Card padded={false}>
       <div class="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3">
         <Segmented
@@ -254,10 +282,10 @@
               <BulkBar count={selVDocs.length} total={data.vault_documents.length} unit="张"
                 onall={() => setSel('vdoc', idsOf(data.vault_documents))} onclear={() => setSel('vdoc', [])}>
                 <Button variant="outline" size="xs"
-                  onclick={() => bulkAct('/recycle/vault/documents/batch-restore', selVDocs, (r) => `已恢复 ${r.done} 张单据回正常列表`)}>批量恢复</Button>
+                  onclick={() => bulkAct('/recycle/vault/documents/batch-restore', selVDocs, (r) => `已恢复 ${r.done} 张单据回正常列表`, { title: '批量恢复单据', unit: '张' })}>批量恢复</Button>
                 <button type="button"
                   class="inline-flex h-7 items-center rounded-[6px] border border-destructive/35 bg-card px-2 text-[12px] font-medium text-destructive transition-colors hover:bg-destructive/10"
-                  onclick={() => bulkAct('/recycle/vault/documents/batch-destroy', selVDocs, (r) => `已彻底删除 ${r.done} 张单据`, `跳过剩余保管期，立刻彻底删除选中的 ${selVDocs.length} 张单据和它们的附件？删除后无法恢复。`)}>彻底删除</button>
+                  onclick={() => bulkAct('/recycle/vault/documents/batch-destroy', selVDocs, (r) => `已彻底删除 ${r.done} 张单据`, { title: '彻底删除单据', unit: '张', ask: `跳过剩余保管期，立刻彻底删除选中的 ${selVDocs.length} 张单据和它们的附件？删除后无法恢复。` })}>彻底删除</button>
               </BulkBar>
             </div>
           {/if}
@@ -315,10 +343,10 @@
               <BulkBar count={selVFiles.length} total={data.vault_files.length} unit="个"
                 onall={() => setSel('vfile', idsOf(data.vault_files))} onclear={() => setSel('vfile', [])}>
                 <Button variant="outline" size="xs"
-                  onclick={() => bulkAct('/recycle/vault/files/batch-restore', selVFiles, (r) => `已恢复 ${r.done} 个文件回文件库`)}>批量恢复</Button>
+                  onclick={() => bulkAct('/recycle/vault/files/batch-restore', selVFiles, (r) => `已恢复 ${r.done} 个文件回文件库`, { title: '批量恢复文件', unit: '个' })}>批量恢复</Button>
                 <button type="button"
                   class="inline-flex h-7 items-center rounded-[6px] border border-destructive/35 bg-card px-2 text-[12px] font-medium text-destructive transition-colors hover:bg-destructive/10"
-                  onclick={() => bulkAct('/recycle/vault/files/batch-destroy', selVFiles, (r) => `已彻底删除 ${r.done} 个文件`, `跳过剩余保管期，立刻彻底删除选中的 ${selVFiles.length} 个文件和磁盘实体？删除后无法恢复。`)}>彻底删除</button>
+                  onclick={() => bulkAct('/recycle/vault/files/batch-destroy', selVFiles, (r) => `已彻底删除 ${r.done} 个文件`, { title: '彻底删除文件', unit: '个', ask: `跳过剩余保管期，立刻彻底删除选中的 ${selVFiles.length} 个文件和磁盘实体？删除后无法恢复。` })}>彻底删除</button>
               </BulkBar>
             </div>
           {/if}
@@ -369,10 +397,10 @@
               <BulkBar count={selDocs.length} total={data.documents.length} unit="张"
                 onall={() => setSel('doc', idsOf(data.documents))} onclear={() => setSel('doc', [])}>
                 <Button variant="outline" size="xs"
-                  onclick={() => bulkAct('/recycle/documents/batch-restore', selDocs, (r) => `已恢复 ${r.done} 张单据`)}>批量恢复</Button>
+                  onclick={() => bulkAct('/recycle/documents/batch-restore', selDocs, (r) => `已恢复 ${r.done} 张单据`, { title: '批量恢复单据', unit: '张' })}>批量恢复</Button>
                 <button type="button"
                   class="inline-flex h-7 items-center rounded-[6px] border border-destructive/35 bg-card px-2 text-[12px] font-medium text-destructive transition-colors hover:bg-destructive/10"
-                  onclick={() => bulkAct('/recycle/documents/batch-purge', selDocs, (r) => `已${purgeLabel} ${r.done} 张单据`, askBulkDoc)}>{purgeLabel}</button>
+                  onclick={() => bulkAct('/recycle/documents/batch-purge', selDocs, (r) => `已${purgeLabel} ${r.done} 张单据`, { title: `${purgeLabel}单据`, unit: '张', ask: askBulkDoc })}>{purgeLabel}</button>
               </BulkBar>
             </div>
           {/if}
@@ -426,10 +454,10 @@
               <BulkBar count={selFiles.length} total={data.files.length} unit="个"
                 onall={() => setSel('file', idsOf(data.files))} onclear={() => setSel('file', [])}>
                 <Button variant="outline" size="xs"
-                  onclick={() => bulkAct('/recycle/files/batch-restore', selFiles, (r) => `已恢复 ${r.done} 个文件`)}>批量恢复</Button>
+                  onclick={() => bulkAct('/recycle/files/batch-restore', selFiles, (r) => `已恢复 ${r.done} 个文件`, { title: '批量恢复文件', unit: '个' })}>批量恢复</Button>
                 <button type="button"
                   class="inline-flex h-7 items-center rounded-[6px] border border-destructive/35 bg-card px-2 text-[12px] font-medium text-destructive transition-colors hover:bg-destructive/10"
-                  onclick={() => bulkAct('/recycle/files/batch-purge', selFiles, (r) => `已${purgeLabel} ${r.done} 个文件`, askBulkFile)}>{purgeLabel}</button>
+                  onclick={() => bulkAct('/recycle/files/batch-purge', selFiles, (r) => `已${purgeLabel} ${r.done} 个文件`, { title: `${purgeLabel}文件`, unit: '个', ask: askBulkFile })}>{purgeLabel}</button>
               </BulkBar>
             </div>
           {/if}
