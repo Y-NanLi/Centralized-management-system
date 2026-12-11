@@ -20,6 +20,8 @@ const SUITE = [
   ['page', '列表分页'],
   ['search', '全局搜索与客户分页'],
   ['bulk', '多选与批量操作'],
+  /* 放最后：detail 会造一个游客身份，这一组顺手把空游客清干净，回归不留垃圾 */
+  ['guests', '游客折叠与清理'],
 ];
 
 const filter = process.argv[2] || '';

@@ -89,6 +89,18 @@ async function api(page, path, opt) {
   await page.waitForTimeout(2000);
   ok(/#\/doc\?id=/.test(page.url()), '点结果跳到单据详情', page.url());
 
+  /* 键盘：↓ 选第一条，Enter 直接打开 */
+  await page.goto(BASE + '#/dashboard');
+  await page.waitForTimeout(1800);
+  await box.fill(aDoc && aDoc.doc_no ? aDoc.doc_no : 'JXT');
+  await page.waitForTimeout(1400);
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(300);
+  ok((await page.locator('.tb-panel .tb-row.on').count()) === 1, '按 ↓ 高亮第一条结果');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(1800);
+  ok(/#\/doc\?id=/.test(page.url()), 'Enter 直接打开高亮结果', page.url());
+
   /* Esc 收起 */
   await page.goto(BASE + '#/dashboard');
   await page.waitForTimeout(1800);

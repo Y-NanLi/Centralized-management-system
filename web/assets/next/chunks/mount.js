@@ -5987,7 +5987,7 @@ var root_3$2 = /* @__PURE__ */ from_html(`<button type="button" class="tb-clear 
 var root_4$1 = /* @__PURE__ */ from_html(`<div class="tb-empty svelte-3xbw6c">搜索中…</div>`);
 var root_5$1 = /* @__PURE__ */ from_html(`<div class="tb-empty svelte-3xbw6c">搜索失败，稍后再试</div>`);
 var root_6$1 = /* @__PURE__ */ from_html(`<div class="tb-empty svelte-3xbw6c"> </div>`);
-var root_7$1 = /* @__PURE__ */ from_html(`<button type="button" class="tb-row svelte-3xbw6c"><b class="svelte-3xbw6c"> </b> <span class="tb-sub svelte-3xbw6c"> </span></button>`);
+var root_7$1 = /* @__PURE__ */ from_html(`<button type="button"><b class="svelte-3xbw6c"> </b> <span class="tb-sub svelte-3xbw6c"> </span></button>`);
 var root_8$1 = /* @__PURE__ */ from_html(`<div class="tb-grp svelte-3xbw6c">单据 <span class="svelte-3xbw6c"> </span></div> <!>`, 1);
 var root_9 = /* @__PURE__ */ from_html(`<div class="tb-grp svelte-3xbw6c">客户 <span class="svelte-3xbw6c"> </span></div> <!>`, 1);
 var root_10 = /* @__PURE__ */ from_html(`<div class="tb-grp svelte-3xbw6c">货品 <span class="svelte-3xbw6c"> </span></div> <!>`, 1);
@@ -6073,6 +6073,24 @@ function Shell($$anchor, $$props) {
   let askSeq = 0;
   const q0 = /* @__PURE__ */ user_derived(() => get(kw).trim());
   const hitTotal = /* @__PURE__ */ user_derived(() => get(hits) ? get(hits).counts.docs + get(hits).counts.customers + get(hits).counts.products + get(hits).counts.files : 0);
+  const hitRows = /* @__PURE__ */ user_derived(() => {
+    const out = [];
+    if (!get(hits)) return out;
+    for (const d of get(hits).docs || []) out.push({ kind: "doc", hit: d });
+    for (const c of get(hits).customers || []) out.push({ kind: "customer", hit: c });
+    for (const p of get(hits).products || []) out.push({ kind: "product", hit: p });
+    for (const f of get(hits).files || []) out.push({ kind: "file", hit: f });
+    return out;
+  });
+  let active = /* @__PURE__ */ state(-1);
+  function rowIndex(kind, id) {
+    return get(hitRows).findIndex((r2) => r2.kind === kind && Number(r2.hit.id) === Number(id));
+  }
+  function scrollActive() {
+    const rows = document.querySelectorAll(".tb-panel .tb-row");
+    const el = rows[get(active)];
+    if (el) el.scrollIntoView({ block: "nearest" });
+  }
   function onKwInput() {
     clearTimeout(timer);
     if (!get(q0)) {
@@ -6083,6 +6101,7 @@ function Shell($$anchor, $$props) {
     }
     placePanel();
     set(panelOpen, true);
+    set(active, -1);
     timer = setTimeout(() => void runSearch(get(q0)), 220);
   }
   function toBody(node) {
@@ -6107,6 +6126,7 @@ function Shell($$anchor, $$props) {
       const r2 = await $$props.ctx.api("/search?q=" + encodeURIComponent(q));
       if (mine !== askSeq) return;
       set(hits, r2, true);
+      set(active, -1);
     } catch {
       if (mine === askSeq) set(hits, null);
     } finally {
@@ -6243,18 +6263,24 @@ function Shell($$anchor, $$props) {
               var node_7 = sibling(div_11, 2);
               each(node_7, 17, () => get(hits).docs, (d) => d.id, ($$anchor5, d) => {
                 var button_2 = root_7$1();
+                let classes_1;
                 var b_1 = child(button_2);
                 var text_6 = only_child(b_1, true);
                 var span_2 = sibling(b_1, 2);
                 var text_7 = only_child(span_2, true);
                 reset(button_2);
                 template_effect(
-                  ($0) => {
+                  ($0, $1) => {
+                    classes_1 = set_class(button_2, 1, "tb-row svelte-3xbw6c", null, classes_1, { on: $0 });
                     set_text(text_6, get(d).doc_no);
-                    set_text(text_7, $0);
+                    set_text(text_7, $1);
                   },
-                  [() => docSub(get(d))]
+                  [
+                    () => get(active) === rowIndex("doc", get(d).id),
+                    () => docSub(get(d))
+                  ]
                 );
+                event("mouseenter", button_2, () => set(active, rowIndex("doc", get(d).id), true));
                 delegated("click", button_2, () => pick(get(d), "doc"));
                 append($$anchor5, button_2);
               });
@@ -6276,15 +6302,21 @@ function Shell($$anchor, $$props) {
               var node_9 = sibling(div_12, 2);
               each(node_9, 17, () => get(hits).customers, (c) => c.id, ($$anchor5, c) => {
                 var button_3 = root_7$1();
+                let classes_2;
                 var b_2 = child(button_3);
                 var text_9 = only_child(b_2, true);
                 var span_4 = sibling(b_2, 2);
                 var text_10 = only_child(span_4, true);
                 reset(button_3);
-                template_effect(() => {
-                  set_text(text_9, get(c).name);
-                  set_text(text_10, get(c).contact || get(c).phone || get(c).short_name || "—");
-                });
+                template_effect(
+                  ($0) => {
+                    classes_2 = set_class(button_3, 1, "tb-row svelte-3xbw6c", null, classes_2, { on: $0 });
+                    set_text(text_9, get(c).name);
+                    set_text(text_10, get(c).contact || get(c).phone || get(c).short_name || "—");
+                  },
+                  [() => get(active) === rowIndex("customer", get(c).id)]
+                );
+                event("mouseenter", button_3, () => set(active, rowIndex("customer", get(c).id), true));
                 delegated("click", button_3, () => pick(get(c), "customer"));
                 append($$anchor5, button_3);
               });
@@ -6306,20 +6338,24 @@ function Shell($$anchor, $$props) {
               var node_11 = sibling(div_13, 2);
               each(node_11, 17, () => get(hits).products, (p) => p.id, ($$anchor5, p) => {
                 var button_4 = root_7$1();
+                let classes_3;
                 var b_3 = child(button_4);
                 var text_12 = only_child(b_3, true);
                 var span_6 = sibling(b_3, 2);
                 var text_13 = only_child(span_6);
                 reset(button_4);
                 template_effect(
-                  ($0) => {
+                  ($0, $1) => {
+                    classes_3 = set_class(button_4, 1, "tb-row svelte-3xbw6c", null, classes_3, { on: $0 });
                     set_text(text_12, get(p).name);
-                    set_text(text_13, `${(get(p).spec || "—") ?? ""} · ￥${$0 ?? ""}`);
+                    set_text(text_13, `${(get(p).spec || "—") ?? ""} · ￥${$1 ?? ""}`);
                   },
                   [
+                    () => get(active) === rowIndex("product", get(p).id),
                     () => $$props.ctx.fmt ? $$props.ctx.fmt(get(p).price) : get(p).price
                   ]
                 );
+                event("mouseenter", button_4, () => set(active, rowIndex("product", get(p).id), true));
                 delegated("click", button_4, () => pick(get(p), "product"));
                 append($$anchor5, button_4);
               });
@@ -6341,18 +6377,24 @@ function Shell($$anchor, $$props) {
               var node_13 = sibling(div_14, 2);
               each(node_13, 17, () => get(hits).files, (f) => f.id, ($$anchor5, f) => {
                 var button_5 = root_7$1();
+                let classes_4;
                 var b_4 = child(button_5);
                 var text_15 = only_child(b_4, true);
                 var span_8 = sibling(b_4, 2);
                 var text_16 = only_child(span_8);
                 reset(button_5);
                 template_effect(
-                  ($0) => {
+                  ($0, $1) => {
+                    classes_4 = set_class(button_5, 1, "tb-row svelte-3xbw6c", null, classes_4, { on: $0 });
                     set_text(text_15, get(f).name);
-                    set_text(text_16, `${$0 ?? ""} KB`);
+                    set_text(text_16, `${$1 ?? ""} KB`);
                   },
-                  [() => Math.max(1, Math.round((get(f).size || 0) / 1024))]
+                  [
+                    () => get(active) === rowIndex("file", get(f).id),
+                    () => Math.max(1, Math.round((get(f).size || 0) / 1024))
+                  ]
                 );
+                event("mouseenter", button_5, () => set(active, rowIndex("file", get(f).id), true));
                 delegated("click", button_5, () => pick(get(f), "file"));
                 append($$anchor5, button_5);
               });
@@ -6397,14 +6439,14 @@ function Shell($$anchor, $$props) {
     {
       var consequent_11 = ($$anchor3) => {
         var a = root_14();
-        let classes_1;
+        let classes_5;
         var span_9 = child(a);
         html(span_9, () => get(n).icon, true);
         reset(span_9);
         var text_18 = sibling(span_9, 1, true);
         reset(a);
         template_effect(() => {
-          classes_1 = set_class(a, 1, "nav-item", null, classes_1, { active: shellStore.active === get(n).key });
+          classes_5 = set_class(a, 1, "nav-item", null, classes_5, { active: shellStore.active === get(n).key });
           set_attribute(a, "data-nav", get(n).key);
           set_attribute(a, "href", get(n).href);
           set_text(text_18, get(n).label);
@@ -6414,9 +6456,9 @@ function Shell($$anchor, $$props) {
       };
       var alternate_2 = ($$anchor3) => {
         var div_16 = root_16();
-        let classes_2;
+        let classes_6;
         var button_7 = child(div_16);
-        let classes_3;
+        let classes_7;
         var span_10 = child(button_7);
         html(span_10, () => get(n).icon, true);
         reset(span_10);
@@ -6426,11 +6468,11 @@ function Shell($$anchor, $$props) {
         var div_17 = sibling(button_7, 2);
         each(div_17, 21, () => get(n).kids, (c) => c.key, ($$anchor4, c) => {
           var a_1 = root_15();
-          let classes_4;
+          let classes_8;
           var text_20 = sibling(child(a_1), 1, true);
           reset(a_1);
           template_effect(() => {
-            classes_4 = set_class(a_1, 1, "nav-item sub", null, classes_4, { active: shellStore.active === get(c).key });
+            classes_8 = set_class(a_1, 1, "nav-item sub", null, classes_8, { active: shellStore.active === get(c).key });
             set_attribute(a_1, "data-nav", get(c).key);
             set_attribute(a_1, "href", get(c).href);
             set_text(text_20, get(c).label);
@@ -6442,9 +6484,9 @@ function Shell($$anchor, $$props) {
         reset(div_16);
         template_effect(
           ($0, $1, $2) => {
-            classes_2 = set_class(div_16, 1, "nav-group", null, classes_2, { open: $0 });
+            classes_6 = set_class(div_16, 1, "nav-group", null, classes_6, { open: $0 });
             set_attribute(div_16, "data-navgroup", get(n).key);
-            classes_3 = set_class(button_7, 1, "nav-group-head", null, classes_3, { active: $1 });
+            classes_7 = set_class(button_7, 1, "nav-group-head", null, classes_7, { active: $1 });
             set_attribute(button_7, "aria-expanded", $2);
             set_text(text_19, `${get(n).label ?? ""} `);
           },
@@ -6467,7 +6509,7 @@ function Shell($$anchor, $$props) {
   reset(nav_1);
   var div_18 = sibling(nav_1, 2);
   var button_8 = child(div_18);
-  let classes_5;
+  let classes_9;
   var node_15 = child(button_8);
   {
     var consequent_12 = ($$anchor2) => {
@@ -6532,7 +6574,7 @@ function Shell($$anchor, $$props) {
       set_attribute(button, "aria-expanded", get(mobileOpen));
       set_text(text_1, get(sysName));
       set_text(text_2, get(isWh) ? "仓库打单" : get(sysSub));
-      classes_5 = set_class(button_8, 1, "avatar", null, classes_5, { "has-img": !!(get(me) && get(me).avatar) });
+      classes_9 = set_class(button_8, 1, "avatar", null, classes_9, { "has-img": !!(get(me) && get(me).avatar) });
       set_text(text_22, get(userName));
       set_text(text_23, `${$0 ?? ""}${get(isGuest) ? " · 免登录" : ""}`);
       set_attribute(div_20, "hidden", shellStore.topbarHidden);
@@ -6554,6 +6596,24 @@ function Shell($$anchor, $$props) {
     if (e.key === "Escape") {
       set(panelOpen, false);
       e.currentTarget.blur();
+      return;
+    }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (!get(hitRows).length) return;
+      e.preventDefault();
+      const n = get(hitRows).length;
+      set(
+        active,
+        e.key === "ArrowDown" ? (get(active) + 1) % n : get(active) <= 0 ? n - 1 : get(active) - 1,
+        true
+      );
+      scrollActive();
+      return;
+    }
+    if (e.key === "Enter" && get(active) >= 0 && get(hitRows)[get(active)]) {
+      const r2 = get(hitRows)[get(active)];
+      e.preventDefault();
+      pick(r2.hit, r2.kind);
     }
   });
   bind_value(input, () => get(kw), ($$value) => set(kw, $$value));

@@ -127,7 +127,15 @@ const errs = [];
 
   await page.goto(BASE + '#/users');
   await page.waitForTimeout(2200);
-  ok('用户 有转移入口', (await page.getByRole('button', { name: /转移/ }).count()) > 0);
+  /* 空游客默认收起：先展开，再看游客行有没有转移入口；一个游客都没有时看空态 */
+  const showGuest = page.locator('button:has-text("显示空游客")');
+  if (await showGuest.count()) {
+    await showGuest.first().click();
+    await page.waitForTimeout(600);
+  }
+  ok('用户 有游客区', (await page.getByText('临时游客').count()) > 0);
+  const guestRows = await page.locator('button:has-text("转移数据")').count();
+  ok('用户 游客行带转移入口', guestRows > 0 || (await page.getByText(/还没有游客使用过系统|都没有在用的数据/).count()) > 0);
 
   await page.goto(BASE + '#/stamps');
   await page.waitForTimeout(2200);

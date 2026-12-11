@@ -47,6 +47,9 @@ export function register(router) {
       (SELECT COUNT(*) FROM customers c WHERE c.created_by=u.id) AS customer_count,
       (SELECT COUNT(*) FROM products p WHERE p.owner_id=u.id) AS product_count,
       (SELECT COUNT(*) FROM files f WHERE f.owner_id=u.id AND f.deleted_at IS NULL) AS file_count,
+      /* 回收站/保管区里还挂着的也算他的数据，清空游客时不能连带删掉 */
+      (SELECT COUNT(*) FROM documents d WHERE d.owner_id=u.id AND d.deleted_at IS NOT NULL) AS trash_docs,
+      (SELECT COUNT(*) FROM files f WHERE f.owner_id=u.id AND f.deleted_at IS NOT NULL) AS trash_files,
       COALESCE(
         u.last_seen_at,
         (SELECT MAX(d.updated_at) FROM documents d WHERE d.owner_id=u.id),
@@ -72,6 +75,39 @@ export function register(router) {
     const merged = mergeGuestData(guest.id, target.id);
     audit(ctx.user.id, 'guest.transfer', 'user', `${guest.id}->${target.id}`, ctx.req.socket.remoteAddress);
     return { ok: true, guest: guest.name || `游客 #${guest.id}`, target: target.name || target.username, merged };
+  }, { roles: ['admin'] });
+
+  /* 清理空游客：只在完全没有数据、且一小时没活动过的游客里删，避免打断正在用的人。
+     回归脚本刚建的游客都还在活动窗口内，带 ?force=1 才连它们一起清（只给测试用）。 */
+  router.del('/api/guests/empty', (ctx) => {
+    const force = String(ctx.query.get('force') || '') === '1';
+    const cutoff = force ? '9999-12-31T00:00:00.000Z' : new Date(Date.now() - 3600e3).toISOString();
+    const rows = all(`
+      SELECT u.id, u.name FROM users u
+      WHERE u.role='guest'
+        AND COALESCE(u.last_seen_at, u.created_at) < ?
+        AND NOT EXISTS (SELECT 1 FROM documents d WHERE d.owner_id=u.id)
+        AND NOT EXISTS (SELECT 1 FROM customers c WHERE c.created_by=u.id)
+        AND NOT EXISTS (SELECT 1 FROM products p WHERE p.owner_id=u.id)
+        AND NOT EXISTS (SELECT 1 FROM files f WHERE f.owner_id=u.id)
+        AND NOT EXISTS (SELECT 1 FROM stamps s WHERE s.owner_id=u.id)
+        AND NOT EXISTS (SELECT 1 FROM stamp_docs s WHERE s.owner_id=u.id)
+        AND NOT EXISTS (SELECT 1 FROM cost_sheets s WHERE s.owner_id=u.id)
+        AND NOT EXISTS (SELECT 1 FROM term_templates t WHERE t.owner_id=u.id)
+        AND NOT EXISTS (SELECT 1 FROM receivables r WHERE r.owner_id=u.id)
+        AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.owner_id=u.id)
+    `, cutoff);
+    let removed = 0;
+    for (const u of rows) {
+      try {
+        run('DELETE FROM users WHERE id=? AND role=\'guest\'', u.id);
+        removed++;
+      } catch {
+        /* 还有别的表挂着这个 id（外键挡着），跳过，不硬删 */
+      }
+    }
+    if (removed) audit(ctx.user.id, 'guest.clean', 'guest', `${removed} 个空游客`, ctx.req.socket.remoteAddress);
+    return { removed, checked: rows.length };
   }, { roles: ['admin'] });
 
   router.post('/api/users', (ctx) => {

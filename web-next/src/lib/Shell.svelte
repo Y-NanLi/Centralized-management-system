@@ -110,6 +110,28 @@
     hits ? hits.counts.docs + hits.counts.customers + hits.counts.products + hits.counts.files : 0,
   );
 
+  /* 结果按渲染顺序摊平，键盘上下选中的就是这一串 */
+  const hitRows = $derived.by(() => {
+    const out: { kind: string; hit: any }[] = [];
+    if (!hits) return out;
+    for (const d of hits.docs || []) out.push({ kind: 'doc', hit: d });
+    for (const c of hits.customers || []) out.push({ kind: 'customer', hit: c });
+    for (const p of hits.products || []) out.push({ kind: 'product', hit: p });
+    for (const f of hits.files || []) out.push({ kind: 'file', hit: f });
+    return out;
+  });
+  let active = $state(-1);
+
+  function rowIndex(kind: string, id: number) {
+    return hitRows.findIndex((r) => r.kind === kind && Number(r.hit.id) === Number(id));
+  }
+
+  function scrollActive() {
+    const rows = document.querySelectorAll('.tb-panel .tb-row');
+    const el = rows[active] as HTMLElement | undefined;
+    if (el) el.scrollIntoView({ block: 'nearest' });
+  }
+
   function onKwInput() {
     clearTimeout(timer);
     if (!q0) {
@@ -120,6 +142,7 @@
     }
     placePanel();
     panelOpen = true;
+    active = -1;
     timer = setTimeout(() => void runSearch(q0), 220);
   }
 
@@ -149,6 +172,7 @@
       const r: any = await ctx.api('/search?q=' + encodeURIComponent(q));
       if (mine !== askSeq) return;
       hits = r;
+      active = -1;
     } catch {
       if (mine === askSeq) hits = null;
     } finally {
@@ -259,7 +283,24 @@
             }
           }}
           onkeydown={(e) => {
-            if (e.key === 'Escape') { panelOpen = false; (e.currentTarget as HTMLInputElement).blur(); }
+            if (e.key === 'Escape') {
+              panelOpen = false;
+              (e.currentTarget as HTMLInputElement).blur();
+              return;
+            }
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              if (!hitRows.length) return;
+              e.preventDefault();
+              const n = hitRows.length;
+              active = e.key === 'ArrowDown' ? (active + 1) % n : (active <= 0 ? n - 1 : active - 1);
+              scrollActive();
+              return;
+            }
+            if (e.key === 'Enter' && active >= 0 && hitRows[active]) {
+              const r = hitRows[active];
+              e.preventDefault();
+              pick(r.hit, r.kind);
+            }
           }}
           placeholder="搜单号 / 客户 / 货品 / 文件"
           aria-label="全局搜索"
@@ -284,7 +325,13 @@
             {#if hits.docs.length}
               <div class="tb-grp">单据 <span>{hits.counts.docs}</span></div>
               {#each hits.docs as d (d.id)}
-                <button type="button" class="tb-row" onclick={() => pick(d, 'doc')}>
+                <button
+                  type="button"
+                  class="tb-row"
+                  class:on={active === rowIndex('doc', d.id)}
+                  onmouseenter={() => (active = rowIndex('doc', d.id))}
+                  onclick={() => pick(d, 'doc')}
+                >
                   <b>{d.doc_no}</b>
                   <span class="tb-sub">{docSub(d)}</span>
                 </button>
@@ -293,7 +340,13 @@
             {#if hits.customers.length}
               <div class="tb-grp">客户 <span>{hits.counts.customers}</span></div>
               {#each hits.customers as c (c.id)}
-                <button type="button" class="tb-row" onclick={() => pick(c, 'customer')}>
+                <button
+                  type="button"
+                  class="tb-row"
+                  class:on={active === rowIndex('customer', c.id)}
+                  onmouseenter={() => (active = rowIndex('customer', c.id))}
+                  onclick={() => pick(c, 'customer')}
+                >
                   <b>{c.name}</b>
                   <span class="tb-sub">{c.contact || c.phone || c.short_name || '—'}</span>
                 </button>
@@ -302,7 +355,13 @@
             {#if hits.products.length}
               <div class="tb-grp">货品 <span>{hits.counts.products}</span></div>
               {#each hits.products as p (p.id)}
-                <button type="button" class="tb-row" onclick={() => pick(p, 'product')}>
+                <button
+                  type="button"
+                  class="tb-row"
+                  class:on={active === rowIndex('product', p.id)}
+                  onmouseenter={() => (active = rowIndex('product', p.id))}
+                  onclick={() => pick(p, 'product')}
+                >
                   <b>{p.name}</b>
                   <span class="tb-sub">{p.spec || '—'} · ￥{ctx.fmt ? ctx.fmt(p.price) : p.price}</span>
                 </button>
@@ -311,7 +370,13 @@
             {#if hits.files.length}
               <div class="tb-grp">文件 <span>{hits.counts.files}</span></div>
               {#each hits.files as f (f.id)}
-                <button type="button" class="tb-row" onclick={() => pick(f, 'file')}>
+                <button
+                  type="button"
+                  class="tb-row"
+                  class:on={active === rowIndex('file', f.id)}
+                  onmouseenter={() => (active = rowIndex('file', f.id))}
+                  onclick={() => pick(f, 'file')}
+                >
                   <b>{f.name}</b>
                   <span class="tb-sub">{Math.max(1, Math.round((f.size || 0) / 1024))} KB</span>
                 </button>
@@ -504,9 +569,14 @@
     font: inherit;
   }
   .tb-row:hover,
+  .tb-row.on,
   .tb-row:focus-visible {
     background: rgba(47, 111, 208, 0.07);
     outline: 0;
+  }
+  .tb-row.on {
+    background: rgba(47, 111, 208, 0.13);
+    box-shadow: inset 2px 0 0 var(--primary, #2f6fd0);
   }
   .tb-row b {
     flex: 0 1 auto;

@@ -34,6 +34,31 @@
   let transferTo = $state<any>(null);
   let tfUser = $state('');
 
+  /* 空游客（一点数据都没有）默认折叠：几十个测试身份会把整页占满，真正有数据的反而被埋掉 */
+  let showEmpty = $state(false);
+  let cleaning = $state(false);
+  const busyGuests = $derived(guests.filter((g: any) => guestTotal(g) > 0));
+  const emptyGuests = $derived(guests.filter((g: any) => guestTotal(g) === 0 && !g.trash_docs && !g.trash_files));
+  const trashGuests = $derived(guests.filter((g: any) => guestTotal(g) === 0 && (g.trash_docs || g.trash_files)));
+  const shownGuests = $derived(showEmpty ? guests : busyGuests);
+
+  async function cleanEmpty() {
+    if (cleaning) return;
+    if (!(await ctx.confirmBox(`清理 ${emptyGuests.length} 个没有任何数据的游客？只会删掉从没建过单据、客户、货品、文件，且一小时没活动的身份。`, '清理空游客'))) return;
+    cleaning = true;
+    try {
+      const r: any = await ctx.api('/guests/empty', { method: 'DELETE' });
+      const rest = r.checked - r.removed;
+      if (!r.removed && rest > 0) ctx.toast(`这 ${rest} 个游客最近一小时还在用系统，等它们闲下来再清`);
+      else ctx.toast(`清掉 ${r.removed} 个空游客${rest > 0 ? `，${rest} 个还挂着数据没动` : ''}`);
+      await load();
+    } catch (e: any) {
+      ctx.toast(String(e?.message || e || '清理失败'), true);
+    } finally {
+      cleaning = false;
+    }
+  }
+
   async function load() {
     loading = true;
     error = '';
@@ -208,16 +233,49 @@
 
     <Card padded={false} class="mt-3.5">
       <div class="border-b border-border px-4 py-3">
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <span class="text-[13px] font-semibold text-foreground">临时游客</span>
-          <Badge variant="secondary">{guests.length}</Badge>
+          <Badge variant="secondary">{busyGuests.length}</Badge>
+          {#if emptyGuests.length}
+            <Badge variant="outline" class="text-muted-foreground">{emptyGuests.length} 个空游客</Badge>
+          {/if}
+          {#if trashGuests.length}
+            <Badge variant="outline" class="text-muted-foreground">{trashGuests.length} 个只剩回收站</Badge>
+          {/if}
+          <div class="ml-auto flex items-center gap-3">
+            {#if emptyGuests.length || trashGuests.length}
+              <button
+                type="button"
+                class="text-[12px] text-foreground/70 hover:underline"
+                onclick={() => (showEmpty = !showEmpty)}>{showEmpty ? '收起空游客' : '显示空游客'}</button
+              >
+            {/if}
+            {#if emptyGuests.length}
+              <button
+                type="button"
+                class="text-[12px] text-destructive hover:underline disabled:opacity-50"
+                disabled={cleaning}
+                onclick={cleanEmpty}>{cleaning ? '清理中…' : '清理空游客'}</button
+              >
+            {/if}
+          </div>
         </div>
         <p class="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">
           免登录身份不进账号列表；这里按最近活动排序，可看到每个游客的 ID 和数据量。游客注册或登录后，数据会自动并入账号。
+          {#if emptyGuests.length}空游客是指从没建过单据、客户、货品和文件的身份，默认收起来。{/if}
         </p>
       </div>
-      {#if !guests.length}
-        <div class="p-4"><Empty title="还没有游客使用过系统" /></div>
+      {#if !shownGuests.length}
+        <div class="p-4">
+          <Empty
+            title={guests.length ? `这 ${guests.length} 个游客都没有在用的数据` : '还没有游客使用过系统'}
+            desc={guests.length
+              ? emptyGuests.length
+                ? '点右上角「显示空游客」能看到它们，或用「清理空游客」清掉。'
+                : '它们名下只剩回收站里的东西，清空回收站后就能清理。'
+              : ''}
+          />
+        </div>
       {:else}
         <div class="overflow-x-auto">
           <table class={tableCls}>
@@ -234,7 +292,7 @@
               </tr>
             </thead>
             <tbody>
-              {#each guests as g (g.id)}
+              {#each shownGuests as g (g.id)}
                 <tr class={rowCls}>
                   <td class={tdCls}>
                     <div class="font-medium text-foreground">{g.display_name}</div>
