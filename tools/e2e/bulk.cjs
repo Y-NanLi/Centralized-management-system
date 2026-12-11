@@ -96,6 +96,18 @@ const nameOf = (list, kw) => (list || []).filter((x) => (x.name || '').indexOf(k
   await page.waitForTimeout(400);
   const fbar = page.locator('[role="status"][aria-label="多选操作"]');
   ok(/2/.test((await fbar.count()) ? await fbar.innerText() : ''), '文件库 批量条显示已选 2 个');
+  /* 勾必须真的在框里居中：check 是 button，继承来的左右 padding 会把勾挤到一边 */
+  const cgeo = await page.locator(`[aria-label="选择 ${fA}"]`).evaluate((el) => {
+    const svg = el.querySelector('svg');
+    const er = el.getBoundingClientRect();
+    const sr = svg.getBoundingClientRect();
+    return { dx: sr.x - er.x, dy: sr.y - er.y, rest: er.right - sr.right, bottom: er.bottom - sr.bottom };
+  });
+  ok(
+    Math.abs(cgeo.dx - cgeo.rest) <= 1 && Math.abs(cgeo.dy - cgeo.bottom) <= 1 && cgeo.dx >= 2,
+    '文件库 勾选框里的小勾居中',
+    JSON.stringify(cgeo),
+  );
   await page.screenshot({ path: OUT + 'bulk-files.png' });
   await fbar.locator('button:has-text("批量删除")').click();
   await confirmOk(page);

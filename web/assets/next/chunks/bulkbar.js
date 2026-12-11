@@ -32,7 +32,7 @@ function Check($$anchor, $$props) {
     },
     [
       () => clsx(cn(
-        "grid size-[19px] shrink-0 place-items-center rounded-[6px] border transition-[background-color,border-color,box-shadow] duration-150",
+        "grid size-[19px] shrink-0 place-items-center overflow-hidden p-0 rounded-[6px] border transition-[background-color,border-color,box-shadow] duration-150",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
         checked() || indeterminate() ? "border-primary bg-primary text-primary-foreground shadow-[0_1px_2px_rgba(47,111,208,.28)]" : "border-[#c6ccd8] bg-card shadow-[inset_0_1px_2px_rgba(16,24,40,.06)] hover:border-primary/55 hover:bg-card",
         disabled() && "cursor-not-allowed opacity-45",
