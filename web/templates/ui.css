@@ -172,6 +172,8 @@ table.edit td input:focus{background:#eef5ff;box-shadow:inset 0 0 0 2px rgba(31,
 table.edit td.idx,table.edit td.amt{background:#fbfcfe;color:#64748b}
 table.edit td.amt{color:#111827;font-weight:600}
 table.items td.num{background:#fbfcfe}
+/* 纸面（报价单 / 合同打印预览与打印）里的明细表头：白底黑字加粗，不沿用录入表的灰底渐变 */
+.doc table.items th{background:#fff;color:#000;font-weight:700}
 .itemScroll .rowSum,.rowSum{margin-top:12px}
 .rowSum b{font-size:17px;font-variant-numeric:tabular-nums}
 
