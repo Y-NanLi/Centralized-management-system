@@ -108,6 +108,40 @@ const nameOf = (list, kw) => (list || []).filter((x) => (x.name || '').indexOf(k
     '文件库 勾选框里的小勾居中',
     JSON.stringify(cgeo),
   );
+
+  /* 重命名：自己的文件能改；把扩展名删掉会按原文件补回；空名被拦；改回原名不破坏后续步骤 */
+  const fA2 = 'ZZ测试文件A改' + stamp;
+  const cardA = page.locator('div.group.relative', { hasText: fA }).first();
+  const renameBtn = cardA.locator('button:has-text("重命名")');
+  ok((await renameBtn.count()) === 1, '文件库 卡片上有重命名按钮');
+  await renameBtn.click();
+  await page.waitForTimeout(400);
+  const rInput = page.locator('#rf-name');
+  ok((await rInput.count()) === 1 && (await rInput.inputValue()) === fA, '文件库 重命名弹窗带出原文件名');
+  await rInput.fill(fA2);
+  await page.locator('[role="dialog"] button:has-text("保存")').click();
+  await page.waitForTimeout(1200);
+  const renamed = await api(page, '/api/files?category=other&q=' + encodeURIComponent(fA2));
+  const rItems = Array.isArray(renamed.data) ? renamed.data : ((renamed.data && renamed.data.items) || []);
+  ok(rItems.some((x) => x.name === fA2 + '.txt'), '文件库 重命名保存成功且自动补回扩展名');
+  ok((await page.locator(`div.group.relative:has-text("${fA2}.txt")`).count()) >= 1, '文件库 重命名后列表立即显示新名称');
+  await page.screenshot({ path: OUT + 'bulk-files-rename.png' });
+  const rItem = rItems.find((x) => x.name === fA2 + '.txt') || {};
+  const emptyTry = await api(page, '/api/files/' + rItem.id, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: '   ' }),
+  });
+  ok(emptyTry.ok === false && /不能为空/.test(String(emptyTry.error)), '文件库 空文件名被后端拦下');
+  const backTry = await api(page, '/api/files/' + rItem.id, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: fA }),
+  });
+  ok(backTry.ok === true && backTry.data && backTry.data.name === fA, '文件库 重命名改回原名');
+  await page.goto(BASE + '#/files?cat=other&q=ZZ测试文件');
+  await page.reload();
+  await page.waitForTimeout(2200);
+  await page.locator(`[aria-label="选择 ${fA}"]`).click();
+  await page.locator(`[aria-label="选择 ${fB}"]`).click();
+  await page.waitForTimeout(400);
+
   await page.screenshot({ path: OUT + 'bulk-files.png' });
   await fbar.locator('button:has-text("批量删除")').click();
   await confirmOk(page);

@@ -7,7 +7,9 @@
   import Card from '$lib/components/ui/card.svelte';
   import Button from '$lib/components/ui/button.svelte';
   import Input from '$lib/components/ui/input.svelte';
+  import Label from '$lib/components/ui/label.svelte';
   import Select from '$lib/components/ui/select.svelte';
+  import Dialog from '$lib/components/ui/dialog.svelte';
   import Empty from '$lib/components/ui/empty.svelte';
   import Check from '$lib/components/ui/check.svelte';
   import BulkBar from '$lib/components/ui/bulkbar.svelte';
@@ -173,6 +175,42 @@
       await load();
     } catch (e: any) {
       ctx.toast(e.message, true);
+    }
+  }
+
+  /* ---------- 重命名：上传人自己的文件 / 管理员所有文件 ---------- */
+  let renameFile = $state<any>(null);
+  let renameName = $state('');
+  let renameBusy = $state(false);
+
+  function askRename(f: any) {
+    if (!mine(f)) return;
+    renameFile = f;
+    renameName = f.name || '';
+  }
+
+  async function doRename() {
+    if (!renameFile || renameBusy) return;
+    const name = String(renameName || '').trim();
+    if (!name) {
+      ctx.toast('文件名不能为空', true);
+      return;
+    }
+    if (name === renameFile.name) {
+      renameFile = null;
+      return;
+    }
+    renameBusy = true;
+    try {
+      const r: any = await ctx.api('/files/' + renameFile.id, { method: 'PUT', body: { name } });
+      const finalName = r && r.name ? r.name : name;
+      renameFile = null;
+      ctx.toast(finalName !== name ? `已重命名为「${finalName}」` : '已重命名');
+      await load();
+    } catch (e: any) {
+      ctx.toast(e.message, true);
+    } finally {
+      renameBusy = false;
     }
   }
 
@@ -366,6 +404,7 @@
                 </span>
               {/if}
               {#if mine(f)}
+                <Button variant="ghost" size="xs" onclick={() => askRename(f)}>重命名</Button>
                 <Button variant="ghost" size="xs" class="text-destructive hover:bg-destructive/10 hover:text-destructive" onclick={() => del(f)}>删除</Button>
               {/if}
             </div>
@@ -423,6 +462,7 @@
                 <Button variant="ghost" size="xs" onclick={() => toStamp(f)}>导入章库</Button>
               {/if}
               {#if mine(f)}
+                <Button variant="ghost" size="xs" onclick={() => askRename(f)}>重命名</Button>
                 <Button variant="ghost" size="xs" class="ml-auto text-destructive hover:bg-destructive/10 hover:text-destructive" onclick={() => del(f)}>删除</Button>
               {/if}
             </div>
@@ -443,4 +483,29 @@
       </div>
     {/if}
   </div>
+
+  {#if renameFile}
+    <Dialog title="重命名文件" onclose={() => (renameFile = null)}>
+      <div class="space-y-1.5">
+        <Label for="rf-name">文件名</Label>
+        <Input
+          id="rf-name"
+          maxlength="200"
+          autocomplete="off"
+          bind:value={renameName}
+          onkeydown={(e: KeyboardEvent) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              doRename();
+            }
+          }}
+        />
+        <div class="text-[11.5px] text-muted-foreground">只改文件在列表、预览和下载时的名称，文件内容不变。</div>
+      </div>
+      {#snippet footer()}
+        <Button variant="outline" onclick={() => (renameFile = null)}>取消</Button>
+        <Button disabled={renameBusy} onclick={doRename}>保存</Button>
+      {/snippet}
+    </Dialog>
+  {/if}
 </div>

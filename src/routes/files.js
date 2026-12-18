@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { all, get, run } from '../db.js';
-import { bad, notFound, str } from '../util.js';
+import { bad, notFound, str, extOf } from '../util.js';
 import { saveUpload, absFile, fileById } from '../service.js';
 import { assertOwner, isAdmin, isCompanyAsset, requestedOwner } from '../scope.js';
 import { softDeleteFile } from '../recycle.js';
@@ -107,6 +107,27 @@ export function register(router) {
 
   router.get('/api/files/:id/raw', (ctx) => sendFile(ctx, false), { auth: true });
   router.get('/api/files/:id/download', (ctx) => sendFile(ctx, true), { auth: true });
+
+  /* 重命名：上传人改自己的文件，管理员可以改所有文件；只改展示名（列表、预览、下载都跟着变），磁盘上的随机存储名不动 */
+  router.put('/api/files/:id', (ctx) => {
+    const id = Number(ctx.params.id);
+    const row = get('SELECT * FROM files WHERE id=?', id);
+    if (!row) throw notFound('文件不存在');
+    if (row.deleted_at) throw notFound('文件已删除');
+    assertOwner(ctx.user, row);
+    const raw = String((ctx.body && ctx.body.name) || '').replace(/[\\/\u0000-\u001f\u007f]/g, '_');
+    let name = str(raw, 200);
+    if (!name) throw bad('文件名不能为空');
+    if (/^\.+$/.test(name)) throw bad('文件名不能只用点号');
+    /* 把扩展名删掉了就按原文件补回去，免得下载下来没有类型 */
+    const oldExt = extOf(row.name);
+    if (oldExt && !/\.[a-z0-9]{1,8}$/i.test(name)) name = str(name + oldExt, 200);
+    if (name !== row.name) {
+      run('UPDATE files SET name=? WHERE id=?', name, id);
+      audit(ctx.user.id, 'file.rename', row.name, `改为「${name}」`, ctx.req.socket.remoteAddress);
+    }
+    return { ok: true, id, name };
+  });
 
   router.del('/api/files/:id', (ctx) => {
     const { row, stampdocs } = removeOne(ctx.user, Number(ctx.params.id));

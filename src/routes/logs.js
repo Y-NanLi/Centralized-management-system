@@ -45,6 +45,7 @@ const LABELS = {
   'warehouse.done': '仓库完成',
   'import.legacy': '旧数据导入',
   'file.delete': '删除文件',
+  'file.rename': '重命名文件',
   'recycle.restore': '回收站恢复',
   'recycle.purge': '永久删除（转保管区）',
   'recycle.vault.restore': '保管区恢复',

@@ -45,7 +45,7 @@ $env:E2E_PLAYWRIGHT_DIR = 'C:\Temp\pwtest\node_modules'
 | `detail.cjs` | 单据详情页渲染与跳转 |
 | `edit.cjs` | 编辑已有单据，确认生成器拿到详情页那份数据 |
 | `cache.cjs` | 静态资源 ETag / 304 |
-| `bulk.cjs` | 多选与批量操作全链路（货品库、文件库、回收站、保管区） |
+| `bulk.cjs` | 多选与批量操作全链路（货品库、文件库、回收站、保管区）+ 文件重命名 |
 
 `bulk.cjs` 会自己造 `ZZ测试*` 数据并在结束时清干净，正常情况不会留下垃圾。
 

@@ -1,7 +1,8 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { u as untrack, s as state, p as proxy, a as user_effect, M as bind_this, C as Card, i as if_block, F as delegated, b as append, c as pop, d as push, D as comment, l as first_child, g as get, n as each, v as html, I as Input, e as set, B as Button, J as text, t as template_effect, x as clsx, y as cn, z as set_class, G as set_attribute, K as event, j as child, m as sibling, f as from_html, h as user_derived, w as next, q as set_text, o as only_child, r as reset, N as to_array, k as delegate } from "./mount.js";
+import { u as untrack, s as state, p as proxy, a as user_effect, M as bind_this, C as Card, i as if_block, F as delegated, b as append, c as pop, d as push, D as comment, l as first_child, g as get, n as each, v as html, I as Input, e as set, B as Button, J as text, t as template_effect, x as clsx, y as cn, z as set_class, G as set_attribute, K as event, j as child, m as sibling, f as from_html, h as user_derived, w as next, q as set_text, o as only_child, r as reset, N as to_array, k as delegate, L as Label } from "./mount.js";
 import { P as Page_head } from "./page-head.js";
 import { S as Select } from "./select.js";
+import { D as Dialog } from "./dialog.js";
 import { E as Empty } from "./empty.js";
 import { B as Bulkbar, C as Check } from "./bulkbar.js";
 import { O as Ops_result } from "./ops-result.js";
@@ -16,15 +17,17 @@ var root_6 = from_html(`<img class="max-h-[34px] max-w-[34px] object-contain p-0
 var root_7 = from_html(`<span class="text-[9px] font-semibold tracking-wide text-muted-foreground"> </span>`);
 var root_8 = from_html(`<span class="hidden sm:inline"> </span>`);
 var root_9 = from_html(`<span class="hidden md:contents"><!></span>`);
-var root_10 = from_html(`<div><div class="flex shrink-0 items-center gap-2"><!> <button type="button" class="grid size-9 shrink-0 place-items-center overflow-hidden rounded-md border border-border bg-[repeating-conic-gradient(#f2f4f7_0_25%,#fafbfc_0_50%)] bg-[length:10px_10px]" title="点击预览"><!></button></div> <div class="min-w-0 flex-1"><div class="truncate text-[12.5px] font-medium text-foreground"> </div> <div class="mt-0.5 truncate text-[11.5px] tabular-nums text-muted-foreground"> <!> <!></div></div> <div class="flex shrink-0 items-center gap-1 max-sm:w-full max-sm:justify-end"><!> <!> <!> <!></div></div>`);
-var root_11 = from_html(`<div class="overflow-hidden rounded-xl border border-border bg-card"></div>`);
-var root_12 = from_html(`<div class="absolute left-2 top-2 z-10"><!></div>`);
-var root_13 = from_html(`<img class="max-h-[116px] max-w-full object-contain p-2" loading="lazy" alt=""/>`);
-var root_14 = from_html(`<span class="rounded-md bg-card px-2.5 py-1 text-[12px] font-semibold tracking-wide text-muted-foreground shadow-sm"> </span>`);
-var root_15 = from_html(`<div><!> <div class="relative grid h-[132px] cursor-pointer place-items-center overflow-hidden border-b border-border bg-[repeating-conic-gradient(#f2f4f7_0_25%,#fafbfc_0_50%)] bg-[length:14px_14px]" role="button" tabindex="0" title="点击预览"><!></div> <div class="min-w-0 px-3 pt-2.5"><div class="truncate text-[12.5px] font-medium text-foreground"> </div> <div class="mt-1 truncate text-[11.5px] tabular-nums text-muted-foreground"> <!> <!></div></div> <div class="mt-auto flex flex-wrap items-center gap-1 px-2.5 py-2.5"><!> <!> <!> <!></div></div>`);
-var root_16 = from_html(`<div class="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3.5"></div>`);
-var root_17 = from_html(`<div class="mt-3 flex flex-wrap items-center justify-end gap-2"><span class="text-[12px] tabular-nums text-muted-foreground"> </span> <!> <!></div>`);
-var root_18 = from_html(`<div class="ui-v2"><!> <input type="file" multiple="" hidden=""/> <!> <div class="mt-3.5"><!> <!> <!> <!></div></div>`);
+var root_10 = from_html(`<!> <!>`, 1);
+var root_11 = from_html(`<div><div class="flex shrink-0 items-center gap-2"><!> <button type="button" class="grid size-9 shrink-0 place-items-center overflow-hidden rounded-md border border-border bg-[repeating-conic-gradient(#f2f4f7_0_25%,#fafbfc_0_50%)] bg-[length:10px_10px]" title="点击预览"><!></button></div> <div class="min-w-0 flex-1"><div class="truncate text-[12.5px] font-medium text-foreground"> </div> <div class="mt-0.5 truncate text-[11.5px] tabular-nums text-muted-foreground"> <!> <!></div></div> <div class="flex shrink-0 items-center gap-1 max-sm:w-full max-sm:justify-end"><!> <!> <!> <!></div></div>`);
+var root_12 = from_html(`<div class="overflow-hidden rounded-xl border border-border bg-card"></div>`);
+var root_13 = from_html(`<div class="absolute left-2 top-2 z-10"><!></div>`);
+var root_14 = from_html(`<img class="max-h-[116px] max-w-full object-contain p-2" loading="lazy" alt=""/>`);
+var root_15 = from_html(`<span class="rounded-md bg-card px-2.5 py-1 text-[12px] font-semibold tracking-wide text-muted-foreground shadow-sm"> </span>`);
+var root_16 = from_html(`<div><!> <div class="relative grid h-[132px] cursor-pointer place-items-center overflow-hidden border-b border-border bg-[repeating-conic-gradient(#f2f4f7_0_25%,#fafbfc_0_50%)] bg-[length:14px_14px]" role="button" tabindex="0" title="点击预览"><!></div> <div class="min-w-0 px-3 pt-2.5"><div class="truncate text-[12.5px] font-medium text-foreground"> </div> <div class="mt-1 truncate text-[11.5px] tabular-nums text-muted-foreground"> <!> <!></div></div> <div class="mt-auto flex flex-wrap items-center gap-1 px-2.5 py-2.5"><!> <!> <!> <!></div></div>`);
+var root_17 = from_html(`<div class="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3.5"></div>`);
+var root_18 = from_html(`<div class="mt-3 flex flex-wrap items-center justify-end gap-2"><span class="text-[12px] tabular-nums text-muted-foreground"> </span> <!> <!></div>`);
+var root_19 = from_html(`<div class="space-y-1.5"><!> <!> <div class="text-[11.5px] text-muted-foreground">只改文件在列表、预览和下载时的名称，文件内容不变。</div></div>`);
+var root_20 = from_html(`<div class="ui-v2"><!> <input type="file" multiple="" hidden=""/> <!> <div class="mt-3.5"><!> <!> <!> <!></div> <!></div>`);
 function Files($$anchor, $$props) {
   push($$props, true);
   const me = user_derived(() => $$props.ctx.state.user);
@@ -174,6 +177,38 @@ function Files($$anchor, $$props) {
       $$props.ctx.toast(e.message, true);
     }
   }
+  let renameFile = state(null);
+  let renameName = state("");
+  let renameBusy = state(false);
+  function askRename(f) {
+    if (!mine(f)) return;
+    set(renameFile, f, true);
+    set(renameName, f.name || "", true);
+  }
+  async function doRename() {
+    if (!get(renameFile) || get(renameBusy)) return;
+    const name = String(get(renameName) || "").trim();
+    if (!name) {
+      $$props.ctx.toast("文件名不能为空", true);
+      return;
+    }
+    if (name === get(renameFile).name) {
+      set(renameFile, null);
+      return;
+    }
+    set(renameBusy, true);
+    try {
+      const r = await $$props.ctx.api("/files/" + get(renameFile).id, { method: "PUT", body: { name } });
+      const finalName = r && r.name ? r.name : name;
+      set(renameFile, null);
+      $$props.ctx.toast(finalName !== name ? `已重命名为「${finalName}」` : "已重命名");
+      await load();
+    } catch (e) {
+      $$props.ctx.toast(e.message, true);
+    } finally {
+      set(renameBusy, false);
+    }
+  }
   function mine(f) {
     return get(isAdmin) || Number(f.owner_id) === Number(get(me)?.id);
   }
@@ -224,7 +259,7 @@ function Files($$anchor, $$props) {
       set(busy, false);
     }
   }
-  var div = root_18();
+  var div = root_20();
   var node = child(div);
   {
     let $0 = user_derived(() => owner ? "成员文件库" : "文件库");
@@ -494,9 +529,9 @@ function Files($$anchor, $$props) {
       });
     };
     var consequent_13 = ($$anchor2) => {
-      var div_8 = root_11();
+      var div_8 = root_12();
       each(div_8, 23, () => get(list), (f) => f.id, ($$anchor3, f, i) => {
-        var div_9 = root_10();
+        var div_9 = root_11();
         var div_10 = child(div_9);
         var node_13 = child(div_10);
         {
@@ -630,18 +665,33 @@ function Files($$anchor, $$props) {
         var node_21 = sibling(node_19, 2);
         {
           var consequent_12 = ($$anchor4) => {
-            Button($$anchor4, {
+            var fragment_13 = root_10();
+            var node_22 = first_child(fragment_13);
+            Button(node_22, {
+              variant: "ghost",
+              size: "xs",
+              onclick: () => askRename(get(f)),
+              children: ($$anchor5, $$slotProps) => {
+                next();
+                var text_13 = text("重命名");
+                append($$anchor5, text_13);
+              },
+              $$slots: { default: true }
+            });
+            var node_23 = sibling(node_22, 2);
+            Button(node_23, {
               variant: "ghost",
               size: "xs",
               class: "text-destructive hover:bg-destructive/10 hover:text-destructive",
               onclick: () => del(get(f)),
               children: ($$anchor5, $$slotProps) => {
                 next();
-                var text_13 = text("删除");
-                append($$anchor5, text_13);
+                var text_14 = text("删除");
+                append($$anchor5, text_14);
               },
               $$slots: { default: true }
             });
+            append($$anchor4, fragment_13);
           };
           var d_3 = user_derived(() => mine(get(f)));
           if_block(node_21, ($$render) => {
@@ -670,18 +720,18 @@ function Files($$anchor, $$props) {
       append($$anchor2, div_8);
     };
     var alternate_3 = ($$anchor2) => {
-      var div_15 = root_16();
+      var div_15 = root_17();
       each(div_15, 21, () => get(list), (f) => f.id, ($$anchor3, f) => {
-        var div_16 = root_15();
-        var node_22 = child(div_16);
+        var div_16 = root_16();
+        var node_24 = child(div_16);
         {
           var consequent_14 = ($$anchor4) => {
-            var div_17 = root_12();
-            var node_23 = child(div_17);
+            var div_17 = root_13();
+            var node_25 = child(div_17);
             {
               let $0 = user_derived(() => get(selSet).has(Number(get(f).id)));
               let $1 = user_derived(() => "选择 " + get(f).name);
-              Check(node_23, {
+              Check(node_25, {
                 get checked() {
                   return get($0);
                 },
@@ -696,26 +746,26 @@ function Files($$anchor, $$props) {
             append($$anchor4, div_17);
           };
           var d_4 = user_derived(() => mine(get(f)));
-          if_block(node_22, ($$render) => {
+          if_block(node_24, ($$render) => {
             if (get(d_4)) $$render(consequent_14);
           });
         }
-        var div_18 = sibling(node_22, 2);
-        var node_24 = child(div_18);
+        var div_18 = sibling(node_24, 2);
+        var node_26 = child(div_18);
         {
           var consequent_15 = ($$anchor4) => {
-            var img_1 = root_13();
+            var img_1 = root_14();
             template_effect(($0) => set_attribute(img_1, "src", $0), [() => $$props.ctx.fileUrl(get(f).id)]);
             append($$anchor4, img_1);
           };
           var d_5 = user_derived(() => isImg(get(f)));
           var alternate_2 = ($$anchor4) => {
-            var span_5 = root_14();
-            var text_14 = only_child(span_5, true);
-            template_effect(($0) => set_text(text_14, $0), [() => extLabel(get(f).name)]);
+            var span_5 = root_15();
+            var text_15 = only_child(span_5, true);
+            template_effect(($0) => set_text(text_15, $0), [() => extLabel(get(f).name)]);
             append($$anchor4, span_5);
           };
-          if_block(node_24, ($$render) => {
+          if_block(node_26, ($$render) => {
             if (get(d_5)) $$render(consequent_15);
             else $$render(alternate_2, -1);
           });
@@ -723,50 +773,50 @@ function Files($$anchor, $$props) {
         reset(div_18);
         var div_19 = sibling(div_18, 2);
         var div_20 = child(div_19);
-        var text_15 = only_child(div_20, true);
+        var text_16 = only_child(div_20, true);
         var div_21 = sibling(div_20, 2);
-        var text_16 = child(div_21);
-        var node_25 = sibling(text_16);
+        var text_17 = child(div_21);
+        var node_27 = sibling(text_17);
         {
           var consequent_16 = ($$anchor4) => {
-            var text_17 = text();
-            template_effect(() => set_text(text_17, `· 关联 ${get(f).doc_count ?? ""}`));
-            append($$anchor4, text_17);
+            var text_18 = text();
+            template_effect(() => set_text(text_18, `· 关联 ${get(f).doc_count ?? ""}`));
+            append($$anchor4, text_18);
           };
-          if_block(node_25, ($$render) => {
+          if_block(node_27, ($$render) => {
             if (get(f).doc_count) $$render(consequent_16);
           });
         }
-        var node_26 = sibling(node_25, 2);
+        var node_28 = sibling(node_27, 2);
         {
           var consequent_17 = ($$anchor4) => {
-            var text_18 = text();
-            template_effect(() => set_text(text_18, `· ${(get(f).owner_name || get(f).owner_username || "—") ?? ""}`));
-            append($$anchor4, text_18);
+            var text_19 = text();
+            template_effect(() => set_text(text_19, `· ${(get(f).owner_name || get(f).owner_username || "—") ?? ""}`));
+            append($$anchor4, text_19);
           };
-          if_block(node_26, ($$render) => {
+          if_block(node_28, ($$render) => {
             if (get(showOwner)) $$render(consequent_17);
           });
         }
         reset(div_21);
         reset(div_19);
         var div_22 = sibling(div_19, 2);
-        var node_27 = child(div_22);
-        Button(node_27, {
+        var node_29 = child(div_22);
+        Button(node_29, {
           variant: "outline",
           size: "xs",
           onclick: () => $$props.ctx.previewFile(get(f)),
           children: ($$anchor4, $$slotProps) => {
             next();
-            var text_19 = text("预览");
-            append($$anchor4, text_19);
+            var text_20 = text("预览");
+            append($$anchor4, text_20);
           },
           $$slots: { default: true }
         });
-        var node_28 = sibling(node_27, 2);
+        var node_30 = sibling(node_29, 2);
         {
           let $0 = user_derived(() => `/api/files/${get(f).id}/download?token=${encodeURIComponent($$props.ctx.state.token || "")}`);
-          Button(node_28, {
+          Button(node_30, {
             variant: "outline",
             size: "xs",
             get href() {
@@ -774,13 +824,13 @@ function Files($$anchor, $$props) {
             },
             children: ($$anchor4, $$slotProps) => {
               next();
-              var text_20 = text("下载");
-              append($$anchor4, text_20);
+              var text_21 = text("下载");
+              append($$anchor4, text_21);
             },
             $$slots: { default: true }
           });
         }
-        var node_29 = sibling(node_28, 2);
+        var node_31 = sibling(node_30, 2);
         {
           var consequent_18 = ($$anchor4) => {
             Button($$anchor4, {
@@ -789,35 +839,50 @@ function Files($$anchor, $$props) {
               onclick: () => toStamp(get(f)),
               children: ($$anchor5, $$slotProps) => {
                 next();
-                var text_21 = text("导入章库");
-                append($$anchor5, text_21);
+                var text_22 = text("导入章库");
+                append($$anchor5, text_22);
               },
               $$slots: { default: true }
             });
           };
           var d_6 = user_derived(() => isImg(get(f)) && mine(get(f)));
-          if_block(node_29, ($$render) => {
+          if_block(node_31, ($$render) => {
             if (get(d_6)) $$render(consequent_18);
           });
         }
-        var node_30 = sibling(node_29, 2);
+        var node_32 = sibling(node_31, 2);
         {
           var consequent_19 = ($$anchor4) => {
-            Button($$anchor4, {
+            var fragment_17 = root_10();
+            var node_33 = first_child(fragment_17);
+            Button(node_33, {
+              variant: "ghost",
+              size: "xs",
+              onclick: () => askRename(get(f)),
+              children: ($$anchor5, $$slotProps) => {
+                next();
+                var text_23 = text("重命名");
+                append($$anchor5, text_23);
+              },
+              $$slots: { default: true }
+            });
+            var node_34 = sibling(node_33, 2);
+            Button(node_34, {
               variant: "ghost",
               size: "xs",
               class: "ml-auto text-destructive hover:bg-destructive/10 hover:text-destructive",
               onclick: () => del(get(f)),
               children: ($$anchor5, $$slotProps) => {
                 next();
-                var text_22 = text("删除");
-                append($$anchor5, text_22);
+                var text_24 = text("删除");
+                append($$anchor5, text_24);
               },
               $$slots: { default: true }
             });
+            append($$anchor4, fragment_17);
           };
           var d_7 = user_derived(() => mine(get(f)));
-          if_block(node_30, ($$render) => {
+          if_block(node_32, ($$render) => {
             if (get(d_7)) $$render(consequent_19);
           });
         }
@@ -827,8 +892,8 @@ function Files($$anchor, $$props) {
           ($0, $1, $2) => {
             set_class(div_16, 1, $0);
             set_attribute(div_20, "title", get(f).name);
-            set_text(text_15, get(f).name);
-            set_text(text_16, `${$1 ?? ""} KB · ${$2 ?? ""} `);
+            set_text(text_16, get(f).name);
+            set_text(text_17, `${$1 ?? ""} KB · ${$2 ?? ""} `);
           },
           [
             () => clsx(cn("group relative flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(15,23,42,.04)] transition-shadow hover:shadow-[0_6px_18px_-8px_rgba(15,23,42,.22)]", get(selSet).has(Number(get(f).id)) && "border-primary ring-2 ring-primary/25")),
@@ -856,13 +921,13 @@ function Files($$anchor, $$props) {
       else $$render(alternate_3, -1);
     });
   }
-  var node_31 = sibling(node_12, 2);
+  var node_35 = sibling(node_12, 2);
   {
     var consequent_22 = ($$anchor2) => {
-      var div_23 = root_17();
+      var div_23 = root_18();
       var span_6 = child(div_23);
-      var text_23 = only_child(span_6);
-      var node_32 = sibling(span_6, 2);
+      var text_25 = only_child(span_6);
+      var node_36 = sibling(span_6, 2);
       {
         var consequent_20 = ($$anchor3) => {
           {
@@ -875,18 +940,18 @@ function Files($$anchor, $$props) {
               },
               children: ($$anchor4, $$slotProps) => {
                 next();
-                var text_24 = text("上一页");
-                append($$anchor4, text_24);
+                var text_26 = text("上一页");
+                append($$anchor4, text_26);
               },
               $$slots: { default: true }
             });
           }
         };
-        if_block(node_32, ($$render) => {
+        if_block(node_36, ($$render) => {
           if (page0 > 1) $$render(consequent_20);
         });
       }
-      var node_33 = sibling(node_32, 2);
+      var node_37 = sibling(node_36, 2);
       {
         var consequent_21 = ($$anchor3) => {
           {
@@ -899,26 +964,104 @@ function Files($$anchor, $$props) {
               },
               children: ($$anchor4, $$slotProps) => {
                 next();
-                var text_25 = text("下一页");
-                append($$anchor4, text_25);
+                var text_27 = text("下一页");
+                append($$anchor4, text_27);
               },
               $$slots: { default: true }
             });
           }
         };
-        if_block(node_33, ($$render) => {
+        if_block(node_37, ($$render) => {
           if (page0 < get(pages)) $$render(consequent_21);
         });
       }
       reset(div_23);
-      template_effect(() => set_text(text_23, `第 ${page0 ?? ""} / ${get(pages) ?? ""} 页 · 共 ${get(total) ?? ""} 个`));
+      template_effect(() => set_text(text_25, `第 ${page0 ?? ""} / ${get(pages) ?? ""} 页 · 共 ${get(total) ?? ""} 个`));
       append($$anchor2, div_23);
     };
-    if_block(node_31, ($$render) => {
+    if_block(node_35, ($$render) => {
       if (get(pages) > 1) $$render(consequent_22);
     });
   }
   reset(div_5);
+  var node_38 = sibling(div_5, 2);
+  {
+    var consequent_23 = ($$anchor2) => {
+      {
+        const footer = ($$anchor3) => {
+          var fragment_21 = root_10();
+          var node_39 = first_child(fragment_21);
+          Button(node_39, {
+            variant: "outline",
+            onclick: () => set(renameFile, null),
+            children: ($$anchor4, $$slotProps) => {
+              next();
+              var text_28 = text("取消");
+              append($$anchor4, text_28);
+            },
+            $$slots: { default: true }
+          });
+          var node_40 = sibling(node_39, 2);
+          Button(node_40, {
+            get disabled() {
+              return get(renameBusy);
+            },
+            onclick: doRename,
+            children: ($$anchor4, $$slotProps) => {
+              next();
+              var text_29 = text("保存");
+              append($$anchor4, text_29);
+            },
+            $$slots: { default: true }
+          });
+          append($$anchor3, fragment_21);
+        };
+        Dialog($$anchor2, {
+          title: "重命名文件",
+          onclose: () => set(renameFile, null),
+          footer,
+          children: ($$anchor3, $$slotProps) => {
+            var div_24 = root_19();
+            var node_41 = child(div_24);
+            Label(node_41, {
+              for: "rf-name",
+              children: ($$anchor4, $$slotProps2) => {
+                next();
+                var text_30 = text("文件名");
+                append($$anchor4, text_30);
+              },
+              $$slots: { default: true }
+            });
+            var node_42 = sibling(node_41, 2);
+            Input(node_42, {
+              id: "rf-name",
+              maxlength: "200",
+              autocomplete: "off",
+              onkeydown: (e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  doRename();
+                }
+              },
+              get value() {
+                return get(renameName);
+              },
+              set value($$value) {
+                set(renameName, $$value, true);
+              }
+            });
+            next(2);
+            reset(div_24);
+            append($$anchor3, div_24);
+          },
+          $$slots: { footer: true, default: true }
+        });
+      }
+    };
+    if_block(node_38, ($$render) => {
+      if (get(renameFile)) $$render(consequent_23);
+    });
+  }
   reset(div);
   delegated("change", input_1, onUpload);
   append($$anchor, div);
