@@ -50,6 +50,8 @@ CREATE TABLE IF NOT EXISTS customers (
   phone TEXT DEFAULT '',
   fax TEXT DEFAULT '',
   tax_no TEXT DEFAULT '',
+  bank_name TEXT DEFAULT '',
+  bank_account TEXT DEFAULT '',
   note TEXT DEFAULT '',
   created_by INTEGER,
   created_at TEXT NOT NULL,
@@ -407,6 +409,9 @@ function ensureColumn(table, column, ddl) {
 ensureColumn('documents', 'warehouse_status', "warehouse_status TEXT NOT NULL DEFAULT 'none'");
 /* v1.93.0 客户简称：导出 PDF / Word / Excel 时文件名用「简称-单据号」 */
 ensureColumn('customers', 'short_name', "short_name TEXT DEFAULT ''");
+/* v2.10.0 客户对公开户信息：开户行、对公账户 */
+ensureColumn('customers', 'bank_name', "bank_name TEXT DEFAULT ''");
+ensureColumn('customers', 'bank_account', "bank_account TEXT DEFAULT ''");
 /* v1.60.0 个人中心：每个账号自己选皮肤配色（blue / pink / yellow / green / purple） */
 ensureColumn('users', 'skin', "skin TEXT NOT NULL DEFAULT 'blue'");
 /* v1.61.0 个人中心：自定义头像，存 data/avatars 下的文件名（空表示用姓名首字） */

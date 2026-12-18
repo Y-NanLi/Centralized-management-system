@@ -26,7 +26,7 @@
   let loading = $state(true);
 
   let editing = $state<any>(null);
-  let cf = $state({ name: '', short_name: '', contact: '', phone: '', fax: '', addr: '', tax_no: '', note: '' });
+  let cf = $state({ name: '', short_name: '', contact: '', phone: '', fax: '', addr: '', tax_no: '', bank_name: '', bank_account: '', note: '' });
   let saving = $state(false);
   let invalid = $state(false);
 
@@ -62,6 +62,8 @@
       fax: String(d.fax || ''),
       addr: String(d.addr || ''),
       tax_no: String(d.tax_no || ''),
+      bank_name: String(d.bank_name || ''),
+      bank_account: String(d.bank_account || ''),
       note: String(d.note || ''),
     };
     invalid = false;
@@ -171,6 +173,23 @@
       <Stat label="报价单" value={d.stats.quote_count} tone="muted" />
       <Stat label="送货单" value={d.stats.delivery_count} tone="success" />
     </div>
+
+    <Card class="mt-3.5" title="开票与对公信息">
+      <div class="grid grid-cols-1 gap-x-8 gap-y-2 text-[13.5px] sm:grid-cols-2">
+        <div class="min-w-0">
+          <span class="text-muted-foreground">税号：</span>
+          <span class="text-foreground/90">{d.tax_no || '—'}</span>
+        </div>
+        <div class="min-w-0">
+          <span class="text-muted-foreground">开户行：</span>
+          <span class="text-foreground/90">{d.bank_name || '—'}</span>
+        </div>
+        <div class="min-w-0 sm:col-span-2">
+          <span class="text-muted-foreground">对公账户：</span>
+          <span class="tabular-nums text-foreground/90">{d.bank_account || '—'}</span>
+        </div>
+      </div>
+    </Card>
 
     <Card class="mt-3.5" title="客户备注">
       {#if d.note}
@@ -286,6 +305,10 @@
           <Input id="ec-phone" bind:value={cf.phone} />
         </div>
         <div class={fieldCls}>
+          <Label for="ec-tax">税号</Label>
+          <Input id="ec-tax" bind:value={cf.tax_no} />
+        </div>
+        <div class={fieldCls}>
           <Label for="ec-fax">传真</Label>
           <Input id="ec-fax" bind:value={cf.fax} />
         </div>
@@ -294,8 +317,12 @@
           <Input id="ec-addr" bind:value={cf.addr} />
         </div>
         <div class={fieldCls}>
-          <Label for="ec-tax">税号</Label>
-          <Input id="ec-tax" bind:value={cf.tax_no} />
+          <Label for="ec-bank">开户行</Label>
+          <Input id="ec-bank" bind:value={cf.bank_name} maxlength={100} placeholder="如：中国建设银行苏州分行营业部" />
+        </div>
+        <div class={fieldCls}>
+          <Label for="ec-account">对公账户</Label>
+          <Input id="ec-account" class="tabular-nums" bind:value={cf.bank_account} maxlength={60} placeholder="如：3225010123456789" />
         </div>
         <div class={cn(fieldCls, 'sm:col-span-2')}>
           <Label for="ec-note">备注</Label>

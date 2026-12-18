@@ -21,7 +21,7 @@ var root_11 = from_html(`<form class="flex flex-wrap items-center gap-2 border-b
 var root_12 = from_html(`<!> <!>`, 1);
 var root_13 = from_html(`客户名称 <span class="text-destructive">*</span>`, 1);
 var root_14 = from_html(`<p class="text-[11.5px] text-destructive">请填写客户名称</p>`);
-var root_15 = from_html(`<div class="grid grid-cols-1 gap-3 sm:grid-cols-2"><div><!> <!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div></div>`);
+var root_15 = from_html(`<div class="grid grid-cols-1 gap-3 sm:grid-cols-2"><div><!> <!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div></div>`);
 var root_16 = from_html(`<div class="ui-v2"><!> <!> <!></div>`);
 function Customers($$anchor, $$props) {
   push($$props, true);
@@ -48,6 +48,8 @@ function Customers($$anchor, $$props) {
     fax: "",
     addr: "",
     tax_no: "",
+    bank_name: "",
+    bank_account: "",
     note: ""
   }));
   let saving = state(false);
@@ -60,6 +62,8 @@ function Customers($$anchor, $$props) {
     fax: "",
     addr: "",
     tax_no: "",
+    bank_name: "",
+    bank_account: "",
     note: ""
   };
   async function load() {
@@ -115,6 +119,8 @@ function Customers($$anchor, $$props) {
         fax: String(c.fax || ""),
         addr: String(c.addr || ""),
         tax_no: String(c.tax_no || ""),
+        bank_name: String(c.bank_name || ""),
+        bank_account: String(c.bank_account || ""),
         note: String(c.note || "")
       },
       true
@@ -682,61 +688,16 @@ function Customers($$anchor, $$props) {
             set_class(div_14, 1, clsx(fieldCls));
             var node_31 = child(div_14);
             Label(node_31, {
-              for: "cf-fax",
+              for: "cf-tax",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var text_21 = text("传真");
+                var text_21 = text("税号");
                 append($$anchor4, text_21);
               },
               $$slots: { default: true }
             });
             var node_32 = sibling(node_31, 2);
             Input(node_32, {
-              id: "cf-fax",
-              get value() {
-                return get(cf).fax;
-              },
-              set value($$value) {
-                get(cf).fax = $$value;
-              }
-            });
-            reset(div_14);
-            var div_15 = sibling(div_14, 2);
-            var node_33 = child(div_15);
-            Label(node_33, {
-              for: "cf-addr",
-              children: ($$anchor4, $$slotProps2) => {
-                next();
-                var text_22 = text("地址");
-                append($$anchor4, text_22);
-              },
-              $$slots: { default: true }
-            });
-            var node_34 = sibling(node_33, 2);
-            Input(node_34, {
-              id: "cf-addr",
-              get value() {
-                return get(cf).addr;
-              },
-              set value($$value) {
-                get(cf).addr = $$value;
-              }
-            });
-            reset(div_15);
-            var div_16 = sibling(div_15, 2);
-            set_class(div_16, 1, clsx(fieldCls));
-            var node_35 = child(div_16);
-            Label(node_35, {
-              for: "cf-tax",
-              children: ($$anchor4, $$slotProps2) => {
-                next();
-                var text_23 = text("税号");
-                append($$anchor4, text_23);
-              },
-              $$slots: { default: true }
-            });
-            var node_36 = sibling(node_35, 2);
-            Input(node_36, {
               id: "cf-tax",
               get value() {
                 return get(cf).tax_no;
@@ -745,20 +706,116 @@ function Customers($$anchor, $$props) {
                 get(cf).tax_no = $$value;
               }
             });
-            reset(div_16);
-            var div_17 = sibling(div_16, 2);
-            var node_37 = child(div_17);
-            Label(node_37, {
-              for: "cf-note",
+            reset(div_14);
+            var div_15 = sibling(div_14, 2);
+            set_class(div_15, 1, clsx(fieldCls));
+            var node_33 = child(div_15);
+            Label(node_33, {
+              for: "cf-fax",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var text_24 = text("备注");
+                var text_22 = text("传真");
+                append($$anchor4, text_22);
+              },
+              $$slots: { default: true }
+            });
+            var node_34 = sibling(node_33, 2);
+            Input(node_34, {
+              id: "cf-fax",
+              get value() {
+                return get(cf).fax;
+              },
+              set value($$value) {
+                get(cf).fax = $$value;
+              }
+            });
+            reset(div_15);
+            var div_16 = sibling(div_15, 2);
+            var node_35 = child(div_16);
+            Label(node_35, {
+              for: "cf-addr",
+              children: ($$anchor4, $$slotProps2) => {
+                next();
+                var text_23 = text("地址");
+                append($$anchor4, text_23);
+              },
+              $$slots: { default: true }
+            });
+            var node_36 = sibling(node_35, 2);
+            Input(node_36, {
+              id: "cf-addr",
+              get value() {
+                return get(cf).addr;
+              },
+              set value($$value) {
+                get(cf).addr = $$value;
+              }
+            });
+            reset(div_16);
+            var div_17 = sibling(div_16, 2);
+            set_class(div_17, 1, clsx(fieldCls));
+            var node_37 = child(div_17);
+            Label(node_37, {
+              for: "cf-bank",
+              children: ($$anchor4, $$slotProps2) => {
+                next();
+                var text_24 = text("开户行");
                 append($$anchor4, text_24);
               },
               $$slots: { default: true }
             });
             var node_38 = sibling(node_37, 2);
-            Textarea(node_38, {
+            Input(node_38, {
+              id: "cf-bank",
+              maxlength: 100,
+              placeholder: "如：中国建设银行苏州分行营业部",
+              get value() {
+                return get(cf).bank_name;
+              },
+              set value($$value) {
+                get(cf).bank_name = $$value;
+              }
+            });
+            reset(div_17);
+            var div_18 = sibling(div_17, 2);
+            set_class(div_18, 1, clsx(fieldCls));
+            var node_39 = child(div_18);
+            Label(node_39, {
+              for: "cf-account",
+              children: ($$anchor4, $$slotProps2) => {
+                next();
+                var text_25 = text("对公账户");
+                append($$anchor4, text_25);
+              },
+              $$slots: { default: true }
+            });
+            var node_40 = sibling(node_39, 2);
+            Input(node_40, {
+              id: "cf-account",
+              class: "tabular-nums",
+              maxlength: 60,
+              placeholder: "如：3225010123456789",
+              get value() {
+                return get(cf).bank_account;
+              },
+              set value($$value) {
+                get(cf).bank_account = $$value;
+              }
+            });
+            reset(div_18);
+            var div_19 = sibling(div_18, 2);
+            var node_41 = child(div_19);
+            Label(node_41, {
+              for: "cf-note",
+              children: ($$anchor4, $$slotProps2) => {
+                next();
+                var text_26 = text("备注");
+                append($$anchor4, text_26);
+              },
+              $$slots: { default: true }
+            });
+            var node_42 = sibling(node_41, 2);
+            Textarea(node_42, {
               id: "cf-note",
               rows: 4,
               placeholder: "例如：付款方式、账期、成本加点、开票要求等",
@@ -769,12 +826,12 @@ function Customers($$anchor, $$props) {
                 get(cf).note = $$value;
               }
             });
-            reset(div_17);
+            reset(div_19);
             reset(div_9);
             template_effect(
               ($02, $1) => {
-                set_class(div_15, 1, $02);
-                set_class(div_17, 1, $1);
+                set_class(div_16, 1, $02);
+                set_class(div_19, 1, $1);
               },
               [
                 () => clsx(cn(fieldCls, "sm:col-span-2")),

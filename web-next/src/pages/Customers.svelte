@@ -33,10 +33,10 @@
   let loading = $state(true);
 
   let editing = $state<any>(null);
-  let cf = $state({ name: '', short_name: '', contact: '', phone: '', fax: '', addr: '', tax_no: '', note: '' });
+  let cf = $state({ name: '', short_name: '', contact: '', phone: '', fax: '', addr: '', tax_no: '', bank_name: '', bank_account: '', note: '' });
   let saving = $state(false);
   let invalid = $state(false);
-  const emptyCf = { name: '', short_name: '', contact: '', phone: '', fax: '', addr: '', tax_no: '', note: '' };
+  const emptyCf = { name: '', short_name: '', contact: '', phone: '', fax: '', addr: '', tax_no: '', bank_name: '', bank_account: '', note: '' };
 
   async function load() {
     loading = true;
@@ -96,6 +96,8 @@
       fax: String(c.fax || ''),
       addr: String(c.addr || ''),
       tax_no: String(c.tax_no || ''),
+      bank_name: String(c.bank_name || ''),
+      bank_account: String(c.bank_account || ''),
       note: String(c.note || ''),
     };
     invalid = false;
@@ -258,6 +260,10 @@
           <Input id="cf-phone" bind:value={cf.phone} />
         </div>
         <div class={fieldCls}>
+          <Label for="cf-tax">税号</Label>
+          <Input id="cf-tax" bind:value={cf.tax_no} />
+        </div>
+        <div class={fieldCls}>
           <Label for="cf-fax">传真</Label>
           <Input id="cf-fax" bind:value={cf.fax} />
         </div>
@@ -266,8 +272,12 @@
           <Input id="cf-addr" bind:value={cf.addr} />
         </div>
         <div class={fieldCls}>
-          <Label for="cf-tax">税号</Label>
-          <Input id="cf-tax" bind:value={cf.tax_no} />
+          <Label for="cf-bank">开户行</Label>
+          <Input id="cf-bank" bind:value={cf.bank_name} maxlength={100} placeholder="如：中国建设银行苏州分行营业部" />
+        </div>
+        <div class={fieldCls}>
+          <Label for="cf-account">对公账户</Label>
+          <Input id="cf-account" class="tabular-nums" bind:value={cf.bank_account} maxlength={60} placeholder="如：3225010123456789" />
         </div>
         <div class={cn(fieldCls, 'sm:col-span-2')}>
           <Label for="cf-note">备注</Label>

@@ -959,6 +959,10 @@
     column-gap: calc(var(--spacing) * 5);
   }
 
+  .gap-x-8 {
+    column-gap: calc(var(--spacing) * 8);
+  }
+
   .gap-y-1 {
     row-gap: var(--spacing);
   }
