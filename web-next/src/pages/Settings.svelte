@@ -26,6 +26,8 @@
   let adminConfirm = $state('2');
   let authPwd = $state('');
   let hasPassword = $state(false);
+  let noPwdUsers = $state(0);
+  let pwdMissing = $state(false);
   let authError = $state('');
   let savingSys = $state(false);
 
@@ -432,9 +434,40 @@
   }
 
   /* ---------------- 初始化 ---------------- */
+  /* 选「需要密码登录」时给个明确提示：管理员没密码就让他当场设；已有密码就说明留空保持、填写即重设 */
+  function onAuthModePicked() {
+    pwdMissing = false;
+    if (authMode !== 'password') {
+      authPwd = '';
+      return;
+    }
+    if (!hasPassword) {
+      ctx.toast('需要密码登录：请先在右侧给管理员设置登录密码（至少 4 位）');
+    } else if (noPwdUsers > 0) {
+      ctx.toast(`管理员已有登录密码；另有 ${noPwdUsers} 个成员还没设密码，切换后他们无法登录，请到「用户管理」重置`);
+    } else {
+      ctx.toast('管理员已有登录密码：要换新密码就在右侧密码框填写，留空则保持原密码');
+    }
+    setTimeout(() => document.getElementById('st-pwd')?.focus(), 0);
+  }
+
   async function saveSystem() {
     const name = String(sysName || '').trim();
     if (!name) { ctx.toast('系统名称不能空', true); return; }
+    const pwd = String(authPwd || '');
+    if (!openMode) {
+      if (!hasPassword && pwd.length < 4) {
+        pwdMissing = true;
+        ctx.toast('改成密码登录前，先给管理员设一个至少 4 位的登录密码', true);
+        document.getElementById('st-pwd')?.focus();
+        return;
+      }
+      if (pwd && pwd.length < 4) {
+        ctx.toast('管理员密码至少 4 位', true);
+        return;
+      }
+    }
+    pwdMissing = false;
     savingSys = true;
     try {
       await ctx.api('/system/brand', { method: 'PUT', body: { sys_name: name, sys_sub: String(sysSub || '').trim() } });
@@ -443,11 +476,15 @@
         body: {
           auth_mode: authMode,
           admin_confirm: Number(adminConfirm) || 2,
-          password: !openMode && !hasPassword ? String(authPwd || '') : '',
+          password: !openMode ? pwd : '',
         },
       });
+      if (!openMode && pwd) {
+        hasPassword = true;
+        authPwd = '';
+      }
       hasPassword = auth.auth_mode === 'password' ? true : hasPassword;
-      ctx.toast('已保存，刷新页面后侧栏与登录页生效');
+      ctx.toast(!openMode && pwd ? '已保存，管理员密码已更新，下次登录用新密码' : '已保存，刷新页面后侧栏与登录页生效');
       setTimeout(() => location.reload(), 700);
     } catch (e: any) {
       ctx.toast(e.message, true);
@@ -491,6 +528,7 @@
       adminConfirm = String(s.admin_confirm || 2);
       sysLogo = s.sys_logo || '';
       hasPassword = !!s.has_password;
+      noPwdUsers = Number(s.no_password_users || 0);
     } catch (e: any) {
       authError = '系统信息读取失败：' + e.message;
     }
@@ -567,7 +605,7 @@
       <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div class="space-y-1.5">
           <Label for="st-auth">登录方式</Label>
-          <Select id="st-auth" disabled={!isAdmin} bind:value={authMode}>
+          <Select id="st-auth" disabled={!isAdmin} bind:value={authMode} onchange={onAuthModePicked}>
             <option value="open">免密码登录（输用户名就进）</option>
             <option value="password">需要密码登录</option>
           </Select>
@@ -579,10 +617,20 @@
               {#each [1, 2, 3, 4, 5] as n (n)}<option value={String(n)}>{n} 次</option>{/each}
             </Select>
           </div>
-        {:else if !hasPassword}
+        {:else}
           <div class="space-y-1.5">
-            <Label for="st-pwd">管理员密码（改成密码登录时必填）</Label>
-            <Input id="st-pwd" type="password" maxlength="64" autocomplete="new-password" placeholder="至少 4 位" bind:value={authPwd} />
+            <Label for="st-pwd">{hasPassword ? '管理员密码（留空保持现有密码，填写即重设）' : '管理员密码（改成密码登录时必填）'}</Label>
+            <Input
+              id="st-pwd"
+              type="password"
+              maxlength="64"
+              autocomplete="new-password"
+              class={pwdMissing && !hasPassword ? 'border-destructive' : ''}
+              placeholder={hasPassword ? '要重设管理员密码就填新密码，至少 4 位' : '至少 4 位'}
+              bind:value={authPwd}
+              oninput={() => (pwdMissing = false)}
+            />
+            {#if pwdMissing && !hasPassword}<p class="text-[11.5px] text-destructive">请先给管理员设置一个至少 4 位的登录密码</p>{/if}
           </div>
         {/if}
       </div>
@@ -592,8 +640,12 @@
           {authError}
         {:else if openMode}
           免密登录：普通用户输 1 次用户名就进；管理员按上面的次数连续输入用户名才进得去。
+        {:else if !hasPassword}
+          密码登录：所有人用「用户名 + 密码」登录，管理员不再重复确认。保存前必须先给管理员设一个至少 4 位的密码。
+        {:else if noPwdUsers > 0}
+          密码登录：所有人用「用户名 + 密码」登录。管理员已设有密码（忘记可在这里直接填新密码重设）；还有 {noPwdUsers} 个成员没设密码，切换后他们无法登录，请到「用户管理」逐个重置。
         {:else}
-          密码登录：所有人用「用户名 + 密码」登录，管理员不再重复确认。
+          密码登录：所有人用「用户名 + 密码」登录，管理员不再重复确认。管理员已设有密码，忘记时可在上面直接填新密码重设，留空则保持原密码。
         {/if}
       </p>
 

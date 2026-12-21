@@ -1,6 +1,6 @@
 ﻿# CRM系统（报价 / 合同 / 送货单）
 
-> 当前版本：**v2.10.0**（2026-12-18）
+> 当前版本：**v2.10.1**（2026-12-21）
 >
 > 系统名称就是 **CRM系统**：侧栏、登录页、安装向导的默认名称都是它，装好后可在「设置 → 系统信息」里改名。
 > 仓库名、镜像名（`centralized-management-system`）、目录名和本文的历史段落仍用 `集中管理系统`，指的是同一套系统。
@@ -266,6 +266,8 @@ $env:BACKUP_HOUR = "2"                           # 每天几点跑，默认 2 �
 ├── tsconfig.web.json       前端 TS 编译配置（web/assets/ts → web/assets/js）
 ├── tools/build-web.mjs     前端构建脚本：tsc 编译 + 给产物加「勿手改」头注释
 ├── tools/build-next.mjs    组件版构建脚本：vite build + 加同样的头注释
+├── tools/reset-password.js 重置账号密码：不带参数 = admin 恢复默认密码 admin；带「账号 新密码」= 指定账号改密码
+├── 恢复默认密码.bat       Windows 双击入口：把 admin 密码恢复成默认的 admin（用内置 Node 运行时）
 ├── Dockerfile
 ├── docker-compose.yml      源码本地构建版
 ├── docker-compose.ghcr.yml GHCR 拉取 + Watchtower 自动更新版
@@ -294,6 +296,8 @@ npm run dev:next     # 组件版的 vite dev server（改 .svelte 热更新，�
 `web/assets/js` 里的文件头部都有提示，直接改会在下次构建时被覆盖。三个单据模板（`web/templates/*.html`）是经典脚本，不是 ES module，它们共用的打印工具在 `web/assets/ts/print-kit.ts`（编译成 `print-kit.js`，挂 `window.PrintKit`）。**v2.5.0 起老前端只剩一条「经典编辑器」链路**：`core` / `shell` / `icons` / `preview` / `print` / `print-kit` / `editor` / `template-editor` / `template-bridge` / `setup`，负责 `?classic=1` 的编辑器、单据模板桥接和首启安装向导兜底；其余 14 个页面已删除，改页面只改 `web-next/`。所有剩余源文件都在类型检查里，`npm run typecheck` 全绿才算改完。
 
 **回归**：`npm run e2e`（脚本在 `tools/e2e/`，说明见该目录 README）。需要本机有 playwright 与 chromium，脚本会依次找项目内、`E2E_PLAYWRIGHT_DIR`、`C:\Temp\pwtest\node_modules`。
+
+**忘记管理员密码**：双击项目目录的 `恢复默认密码.bat`（或命令行执行 `runtime\node\node.exe tools\reset-password.js`，Docker 里进容器执行 `node tools/reset-password.js`）会把 `admin` 的密码恢复成默认的 `admin` 并重新启用该账号；不带参数即默认恢复，也可以 `tools/reset-password.js <账号> <新密码>` 改任意账号（4–64 位）。已登录时也可以直接在「系统设置 → 系统信息」切到密码登录的那一栏填新密码重设，或在「个人中心 → 登录密码」修改。恢复默认密码后请尽快改掉。
 
 **21 个路由已经全部换成 Svelte 5 + Vite，前端迁移到此收口。** `web-next/` 是独立的构建单元：页面用 runes（`$state` / `$derived` / `$effect`）写，`src/mount.ts` 导出 `mountPage(name, target, ctx, params, onReady)`，`ctx` 由老的 `app.js` 注入（`api` / `state` / 格式化 / 弹窗 / 跳转），两套代码共用同一份登录态和同一个 HTTP 封装，不重复拉配置。
 
@@ -450,6 +454,7 @@ npm run dev:next     # 组件版的 vite dev server（改 .svelte 热更新，�
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| v2.10.1 | 2026-12-21 | **登录方式切密码登录的提示 + 恢复默认密码**：① 系统设置选择「需要密码登录」时，右侧固定出现管理员密码框并给出提示——管理员还没设过密码会提示必填（不填点保存会被拦下并标红），已经设过则说明「留空保持现有密码、填写即重设」；后端同步支持在密码模式下重设管理员密码，忘记密码时不用停服务也能在这里直接改；页脚还会提示还有几个成员没设密码、切换后他们无法登录、需要到用户管理重置。② 新增 `恢复默认密码.bat`（双击即可，自动用安装包内置的 Node 运行时）和 `tools/reset-password.js`：不带参数把 `admin` 的密码恢复成默认的 `admin` 并恢复启用，带「账号 新密码」可改任意账号（4–64 位，原脚本 6 位下限已放宽到与系统一致的 4 位） |
 | v2.10.0 | 2026-12-18 | **客户档案新增「对公账户」和「开户行」**：新增客户、列表行「编辑」、详情页「编辑资料」三处表单都加了这两个输入框，表单排版为税号和传真一行、地址一整行、开户行和对公账户一行、备注一整行；保存后随客户档案一起入库。客户详情页新增「开票与对公信息」卡片，把税号、开户行、对公账户列在一起。数据库自动补 `bank_name` / `bank_account` 两列，老数据留空不受影响；开单、导出等原有流程不变 |
 | v2.9.1 | 2026-12-18 | **合同 / 报价单纸面表头改白底黑字**：打印预览和打印出来的明细表头（品名 / 型号 / 数量 / 单价 / 总价那一行）原来被录入表的灰底渐变样式带偏，呈灰蓝底灰字；现在纸面里的 `table.items th` 单独固定为白底、纯黑、加粗，录入页的明细表头不变 |
 | v2.9.0 | 2026-12-18 | **文件库可以重命名了**：上传人自己的文件、管理员查看的所有成员文件，在图标卡片和列表行的操作区都多了「重命名」按钮，弹窗带出原文件名，回车或点保存即生效。只改列表、预览、下载时的名称，文件内容与磁盘存储名不动；改名时把扩展名删掉了，会按原文件自动补回（如 `.pdf`），空文件名和小数点这类纯点号会被拦下。新增接口 `PUT /api/files/:id`，非本人且非管理员返回 404；重命名写进系统日志（「重命名文件」）。回归 bulk 组新增 6 项断言（按钮、带出原名、补扩展名、列表即时刷新、空名拦截、改回原名） |

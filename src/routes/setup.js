@@ -203,9 +203,11 @@ export function register(router) {
   /* ---------- 装好之后：系统设置里改品牌 / 登录方式（只有管理员能改） ---------- */
   router.get('/api/system/settings', (ctx) => {
     const me = get('SELECT password FROM users WHERE id=?', ctx.user.id);
+    const noPwd = get("SELECT COUNT(*) AS n FROM users WHERE role<>'guest' AND active=1 AND (password IS NULL OR password='')");
     return {
       ...brandInfo(),
       has_password: !!(me && me.password),
+      no_password_users: Number(noPwd ? noPwd.n : 0),
       db_mode: settingOf('db_mode'),
     };
   }, { roles: ['admin'] });
@@ -237,15 +239,19 @@ export function register(router) {
     return brandInfo();
   }, { roles: ['admin'] });
 
-  /* 切换登录方式：改成密码登录时，管理员自己必须已经有密码，没有就当场设一个 */
+  /* 切换登录方式：改成密码登录时，管理员自己必须已经有密码，没有就当场设一个；
+   已有密码也可以在这里填新密码重设（忘记管理员密码时不用再停服务跑脚本） */
   router.put('/api/system/auth', (ctx) => {
     const mode = ctx.body.auth_mode === 'password' ? 'password' : 'open';
     const me = get('SELECT * FROM users WHERE id=?', ctx.user.id);
-    if (mode === 'password' && !me.password) {
-      const pwd = String(ctx.body.password || '');
-      if (pwd.length < 4) throw bad('改成密码登录前，先给管理员设一个至少 4 位的密码');
-      if (pwd.length > 64) throw bad('密码不要超过 64 位');
-      run('UPDATE users SET password=?, updated_at=? WHERE id=?', hashPassword(pwd), nowISO(), me.id);
+    const pwd = String(ctx.body.password || '');
+    if (mode === 'password') {
+      if (!me.password && pwd.length < 4) throw bad('改成密码登录前，先给管理员设一个至少 4 位的密码');
+      if (pwd) {
+        if (pwd.length < 4) throw bad('管理员密码至少 4 位');
+        if (pwd.length > 64) throw bad('密码不要超过 64 位');
+        run('UPDATE users SET password=?, updated_at=? WHERE id=?', hashPassword(pwd), nowISO(), me.id);
+      }
     }
     const times = mode === 'open' ? Math.min(5, Math.max(1, Math.round(num(ctx.body.admin_confirm)) || 2)) : 1;
     saveSetting('auth_mode', mode);
