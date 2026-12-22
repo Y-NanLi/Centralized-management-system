@@ -90,7 +90,7 @@ function one(id) {
     FROM cost_sheets c
     LEFT JOIN users u ON u.id=c.owner_id
     LEFT JOIN documents d ON d.id=c.quote_id AND d.deleted_at IS NULL
-    WHERE c.id=?`, id);
+    WHERE c.id=? AND c.deleted_at IS NULL`, id);
 }
 
 export function register(router) {
@@ -98,7 +98,7 @@ export function register(router) {
     const owner = requestedOwner(ctx.user, ctx.query);
     const oc = ownerCondition('c', owner);
     const kw = String(ctx.query.get('q') || '').trim();
-    const where = ['1=1' + oc.sql];
+    const where = ['c.deleted_at IS NULL' + oc.sql];
     const params = [...oc.params];
     if (kw) { where.push('(c.name LIKE ? OR c.customer_name LIKE ?)'); params.push(`%${kw}%`, `%${kw}%`); }
     return all(`SELECT c.id,c.name,c.customer_id,c.customer_name,c.tax_rate,c.total_net,c.total_gross,
@@ -132,7 +132,7 @@ export function register(router) {
     const id = num(body.id);
     const productName = str(body.product_name, 120);
     if (id) {
-      const row = assertOwner(ctx.user, get('SELECT * FROM cost_sheets WHERE id=?', id));
+      const row = assertOwner(ctx.user, get('SELECT * FROM cost_sheets WHERE id=? AND deleted_at IS NULL', id));
       run(`UPDATE cost_sheets SET name=?, product_name=?, customer_id=?, customer_name=?, tax_rate=?, items=?, plans=?,
           field_text=?, total_net=?, total_gross=?, updated_at=? WHERE id=?`,
         name, productName, customerId, customerName, num(body.tax_rate), JSON.stringify(items), JSON.stringify(plans),
@@ -152,8 +152,10 @@ export function register(router) {
   }, { roles: COST_ROLES });
 
   router.del('/api/costs/:id', (ctx) => {
-    const row = assertOwner(ctx.user, get('SELECT * FROM cost_sheets WHERE id=?', Number(ctx.params.id)));
-    run('DELETE FROM cost_sheets WHERE id=?', row.id);
+    const row = assertOwner(ctx.user, get('SELECT * FROM cost_sheets WHERE id=? AND deleted_at IS NULL', Number(ctx.params.id)));
+    /* 软删：离线客户端同步要靠这一行把「已删除」传回主站 / 从主站拉到本机 */
+    const now = nowISO();
+    run('UPDATE cost_sheets SET deleted_at=?, deleted_by=?, updated_at=? WHERE id=?', now, ctx.user.id, now, row.id);
     audit(ctx.user.id, 'cost.delete', String(row.id), row.name, ctx.req.socket.remoteAddress);
     return { ok: true };
   }, { roles: COST_ROLES });

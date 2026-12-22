@@ -76,7 +76,7 @@ function docDetail(id, user) {
   }
   out.files = all(`SELECT f.id,f.name,f.mime,f.size,f.category,df.category AS link_category,df.created_at
     FROM document_files df JOIN files f ON f.id=df.file_id
-    WHERE df.document_id=? AND f.deleted_at IS NULL ORDER BY df.id DESC`, id);
+    WHERE df.document_id=? AND df.deleted_at IS NULL AND f.deleted_at IS NULL ORDER BY df.id DESC`, id);
   out.children = all(`SELECT id,doc_no,type,status,doc_date,amount,title FROM documents
     WHERE parent_id=? AND deleted_at IS NULL${isWarehouse(user) ? " AND type='delivery'" : ''} ORDER BY id`, id);
   out.downstream_count = out.children.length;
@@ -468,7 +468,7 @@ export function register(router) {
     return all(
       `SELECT f.id,f.name,f.mime,f.size,f.category,df.category AS link_category,df.created_at
        FROM document_files df JOIN files f ON f.id=df.file_id
-       WHERE df.document_id=? AND f.deleted_at IS NULL ORDER BY df.id DESC`,
+       WHERE df.document_id=? AND df.deleted_at IS NULL AND f.deleted_at IS NULL ORDER BY df.id DESC`,
       Number(ctx.params.id));
   });
 
@@ -484,8 +484,7 @@ export function register(router) {
     const added = [];
     for (const f of files) {
       const fid = saveUpload(f, d.owner_id || ctx.user.id, category);
-      run('INSERT OR IGNORE INTO document_files (document_id,file_id,category,created_at) VALUES (?,?,?,?)',
-        id, fid, category, new Date().toISOString());
+      attachFile(id, fid, category);
       added.push(fileById(fid));
     }
     audit(ctx.user.id, 'doc.file', String(id), `${files.length} 个文件`, ctx.req.socket.remoteAddress);
@@ -498,7 +497,21 @@ export function register(router) {
     if (!d) throw notFound('单据不存在');
     assertDocumentAccess(ctx.user, d);
     const fileId = Number(ctx.params.fileId);
-    run('DELETE FROM document_files WHERE document_id=? AND file_id=?', docId, fileId);
+    const now = new Date().toISOString();
+    /* 软删关联：离线同步要能知道「这张单把附件移除了」 */
+    run('UPDATE document_files SET deleted_at=?, updated_at=? WHERE document_id=? AND file_id=? AND deleted_at IS NULL', now, now, docId, fileId);
     return { ok: true };
   });
+}
+
+/* 单据挂附件：已经挂过（或以前移除过）的同一对单据+文件复用原来那行，只清掉删除标记，避免撞 UNIQUE(document_id,file_id) */
+function attachFile(docId, fileId, category) {
+  const now = new Date().toISOString();
+  const old = get('SELECT id FROM document_files WHERE document_id=? AND file_id=?', docId, fileId);
+  if (old) {
+    run('UPDATE document_files SET deleted_at=NULL, category=?, updated_at=? WHERE id=?', category, now, old.id);
+  } else {
+    run('INSERT INTO document_files (document_id,file_id,category,created_at,updated_at) VALUES (?,?,?,?,?)',
+      docId, fileId, category, now, now);
+  }
 }

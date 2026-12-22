@@ -181,7 +181,7 @@ export function register(router) {
     };
     const files = all(`SELECT f.id,f.name,f.mime,f.size,f.category,cf.created_at
       FROM customer_files cf JOIN files f ON f.id=cf.file_id
-      WHERE cf.customer_id=? AND f.deleted_at IS NULL ORDER BY f.id DESC`, c.id);
+      WHERE cf.customer_id=? AND cf.deleted_at IS NULL AND f.deleted_at IS NULL ORDER BY f.id DESC`, c.id);
     return { ...c, documents: docs, stats, files };
   });
 
@@ -196,8 +196,10 @@ export function register(router) {
     const added = [];
     for (const f of files) {
       const fid = saveUpload(f, c.created_by || ctx.user.id, 'customer');
-      run('INSERT OR IGNORE INTO customer_files (customer_id,file_id,category,created_at) VALUES (?,?,?,?)',
-        id, fid, 'customer', new Date().toISOString());
+      const now = new Date().toISOString();
+      const old = get('SELECT id FROM customer_files WHERE customer_id=? AND file_id=?', id, fid);
+      if (old) run('UPDATE customer_files SET deleted_at=NULL, category=?, updated_at=? WHERE id=?', 'customer', now, old.id);
+      else run('INSERT INTO customer_files (customer_id,file_id,category,created_at,updated_at) VALUES (?,?,?,?,?)', id, fid, 'customer', now, now);
       added.push(fileById(fid));
     }
     audit(ctx.user.id, 'customer.file', String(id), `${files.length} 个文件`, ctx.req.socket.remoteAddress);
@@ -209,7 +211,9 @@ export function register(router) {
     const c = get('SELECT * FROM customers WHERE id=?', id);
     if (!c) throw notFound('客户不存在');
     assertOwner(ctx.user, c, 'created_by');
-    run('DELETE FROM customer_files WHERE customer_id=? AND file_id=?', id, Number(ctx.params.fileId));
+    const now = new Date().toISOString();
+    /* 软删关联：离线同步要能知道「这个客户把档案去掉了」 */
+    run('UPDATE customer_files SET deleted_at=?, updated_at=? WHERE customer_id=? AND file_id=? AND deleted_at IS NULL', now, now, id, Number(ctx.params.fileId));
     return { ok: true };
   });
 

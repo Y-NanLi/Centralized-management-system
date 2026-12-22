@@ -22,7 +22,7 @@ function doRestoreFile(user, id) {
   if (!f) throw notFound('回收站里没有这个文件');
   assertOwner(user, f);
   if (f.purged_at) throw notFound('回收站里没有这个文件');
-  run('UPDATE files SET deleted_at=NULL, deleted_by=NULL WHERE id=?', id);
+  run('UPDATE files SET deleted_at=NULL, deleted_by=NULL, updated_at=? WHERE id=?', new Date().toISOString(), id);
   return f;
 }
 
@@ -144,7 +144,7 @@ export function register(router) {
     delete d.payload;
     const files = all(`SELECT f.id,f.name,f.mime,f.size,f.category,df.created_at
       FROM document_files df JOIN files f ON f.id=df.file_id
-      WHERE df.document_id=? AND f.deleted_at IS NULL ORDER BY df.id DESC`, id);
+      WHERE df.document_id=? AND df.deleted_at IS NULL AND f.deleted_at IS NULL ORDER BY df.id DESC`, id);
     const parent = d.parent_id ? get(`SELECT id,doc_no,type,status FROM documents
       WHERE id=? AND deleted_at IS NULL`, d.parent_id) : null;
     return {

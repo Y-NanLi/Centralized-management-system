@@ -43,6 +43,20 @@ const findCust = async (base, tok, name) => listOf((await req(base, `/api/custom
 const findProd = async (base, tok, name) => listOf((await req(base, `/api/products?q=${encodeURIComponent(name)}`, {}, tok)).data).find((x) => x.name === name);
 const findDoc = async (base, tok, title) => listOf((await req(base, `/api/documents?q=${encodeURIComponent(title)}`, {}, tok)).data).find((x) => x.title === title);
 
+async function uploadFile(base, p, token, name, content, type = 'text/plain') {
+  const fd = new FormData();
+  fd.append('file', new Blob([content], { type }), name);
+  const r = await fetch(base + p, { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: fd });
+  const text = await r.text();
+  let j = null;
+  try { j = JSON.parse(text); } catch { j = { raw: text.slice(0, 200) }; }
+  return { status: r.status, j, data: j && j.ok ? j.data : null };
+}
+async function rawGet(base, p, token) {
+  const r = await fetch(base + p, { headers: { Authorization: 'Bearer ' + token } });
+  return { status: r.status, buf: Buffer.from(await r.arrayBuffer()) };
+}
+
 async function getClientExe(tok, user, outFile) {
   const r = await fetch(MAIN + '/api/offline/client', { headers: { Authorization: 'Bearer ' + tok } });
   if (!r.ok) throw new Error('生成客户端失败 HTTP ' + r.status + ' ' + (await r.text()).slice(0, 200));
@@ -81,7 +95,7 @@ function launch(exe, home, port) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'crm-e2e-offline-'));
   const children = [];
   let tokM = '';
-  const created = { docs: [], customers: [], products: [] };
+  const created = { docs: [], customers: [], products: [], users: [] };
 
   try {
     tokM = await login(MAIN, USER, PWD);
@@ -212,6 +226,161 @@ function launch(exe, home, port) {
       }
       const st3 = await req(LOCAL, '/api/offline/status', {}, tokL);
       ok(st3.data && st3.data.last_sync && st3.data.last_result && st3.data.last_result.ok === true, '离线状态里有 last_sync / last_result.ok');
+    }
+
+    /* ---------- 7b. v2.12 同步范围扩展（附件 / 成本表 / 应收回款 / 电子章 / 用户列表）+ 冲突提示 ---------- */
+    {
+      /* 7b-1 附件：离线给单据传附件 → 同步（元数据 + 文件内容）→ 主站下载到同样字节；主站新附件 → 离线拉回 */
+      if (hit) {
+        const f1Name = 'ZZ离线E2E附件离线' + stamp + '.txt';
+        const f1Body = 'hello-from-offline-' + stamp;
+        const up1 = await uploadFile(LOCAL, `/api/documents/${hit.id}/files`, tokL, f1Name, f1Body);
+        ok(up1.j && up1.j.ok && up1.data && up1.data.length === 1, '离线给单据上传附件', JSON.stringify(up1.j).slice(0, 160));
+        const stA = await req(LOCAL, '/api/offline/status', {}, tokL);
+        ok(stA.data && stA.data.pending && stA.data.pending.files >= 1 && stA.data.pending.document_files >= 1, '附件与挂接关系都进入待同步', JSON.stringify(stA.data && stA.data.pending));
+        const sA = await req(LOCAL, '/api/offline/sync', { method: 'POST', body: {} }, tokL);
+        ok(sA.j && sA.j.ok && sA.data.failed.length === 0 && sA.data.blobs && sA.data.blobs.up >= 1 && sA.data.pending_total === 0, '同步把附件元数据和文件内容都传上主站', JSON.stringify(sA.data && { failed: sA.data.failed, blobs: sA.data.blobs }).slice(0, 240));
+        const mf1 = listOf((await req(MAIN, `/api/documents/${hit.id}/files`, {}, tokM)).data).find((f) => f.name === f1Name);
+        ok(!!mf1, '主站单据附件列表出现离线传的附件');
+        if (mf1) {
+          const raw = await rawGet(MAIN, `/api/files/${mf1.id}/download`, tokM);
+          ok(raw.status === 200 && raw.buf.toString('utf8') === f1Body, '主站附件内容字节与离线一致');
+        }
+        const f2Name = 'ZZ离线E2E附件主站' + stamp + '.txt';
+        const f2Body = 'hello-from-main-' + stamp;
+        const up2 = await uploadFile(MAIN, `/api/documents/${hit.id}/files`, tokM, f2Name, f2Body);
+        ok(up2.j && up2.j.ok && up2.data && up2.data.length === 1, '主站给单据上传附件');
+        const sB = await req(LOCAL, '/api/offline/sync', { method: 'POST', body: {} }, tokL);
+        ok(sB.j && sB.j.ok && sB.data.failed.length === 0 && sB.data.blobs && sB.data.blobs.down >= 1, '离线同步拉回主站新附件（含文件内容）', JSON.stringify(sB.data && { failed: sB.data.failed, blobs: sB.data.blobs }).slice(0, 240));
+        const lf2 = listOf((await req(LOCAL, `/api/documents/${hit.id}/files`, {}, tokL)).data).find((f) => f.name === f2Name);
+        ok(!!lf2, '离线单据附件列表出现主站传的附件');
+        if (lf2) {
+          const rawL = await rawGet(LOCAL, `/api/files/${lf2.id}/download`, tokL);
+          ok(rawL.status === 200 && rawL.buf.toString('utf8') === f2Body, '离线附件内容字节与主站一致');
+          const delL = await req(LOCAL, `/api/documents/${hit.id}/files/${lf2.id}`, { method: 'DELETE' }, tokL);
+          ok(delL.j && delL.j.ok, '离线从单据移除附件');
+          const sC = await req(LOCAL, '/api/offline/sync', { method: 'POST', body: {} }, tokL);
+          ok(sC.j && sC.j.ok && sC.data.failed.length === 0, '移除附件同步成功');
+          const mls = listOf((await req(MAIN, `/api/documents/${hit.id}/files`, {}, tokM)).data);
+          ok(!mls.some((f) => f.name === f2Name), '主站单据附件列表里已移除该附件');
+        }
+      }
+
+      /* 7b-2 成本表双向：离线新建 → 主站；主站改名 / 删除 → 离线 */
+      if (custHit) {
+        const costName = 'ZZ离线E2E成本' + stamp;
+        const costItems = [{ part: 'ZZ离线E2E配件' + stamp, model: 'C' + stamp, qty: 1, net: 100, gross: 113 }];
+        const cc = await req(LOCAL, '/api/costs', { method: 'POST', body: { name: costName, items: costItems, plans: [10, 20], tax_rate: 13 } }, tokL);
+        ok(cc.j && cc.j.ok && cc.data && cc.data.id >= 900000000, '离线新建成本表', JSON.stringify(cc.j).slice(0, 160));
+        const sD = await req(LOCAL, '/api/offline/sync', { method: 'POST', body: {} }, tokL);
+        ok(sD.j && sD.j.ok && sD.data.failed.length === 0, '成本表同步成功', JSON.stringify(sD.data && sD.data.failed).slice(0, 200));
+        const mCost = listOf((await req(MAIN, '/api/costs?q=' + encodeURIComponent(costName), {}, tokM)).data).find((x) => x.name === costName);
+        ok(!!mCost, '主站查到离线新建的成本表');
+        if (mCost && cc.data) {
+          const lcLoc = await req(LOCAL, `/api/costs/${mCost.id}`, {}, tokL);
+          ok(lcLoc.j && lcLoc.j.ok && lcLoc.data && lcLoc.data.id === mCost.id && (lcLoc.data.items || []).length === 1, '本地成本表 id 已改为主站 id 且明细完整');
+          const costName2 = costName + '主站改';
+          const um = await req(MAIN, '/api/costs', { method: 'POST', body: { id: mCost.id, name: costName2, customer_id: custHit.id, tax_rate: 13, items: costItems, plans: [10] } }, tokM);
+          ok(um.j && um.j.ok, '主站改成本表名称');
+          const sE = await req(LOCAL, '/api/offline/sync', { method: 'POST', body: {} }, tokL);
+          const lc2 = await req(LOCAL, `/api/costs/${mCost.id}`, {}, tokL);
+          ok(sE.j && sE.j.ok && lc2.data && lc2.data.name === costName2, '主站改名同步到离线客户端', String(lc2.data && lc2.data.name));
+          const dm = await req(MAIN, `/api/costs/${mCost.id}`, { method: 'DELETE' }, tokM);
+          ok(dm.j && dm.j.ok, '主站删除成本表（软删）');
+          const sF = await req(LOCAL, '/api/offline/sync', { method: 'POST', body: {} }, tokL);
+          const still = listOf((await req(LOCAL, '/api/costs?q=' + encodeURIComponent(costName), {}, tokL)).data).some((x) => x.id === mCost.id);
+          ok(sF.j && sF.j.ok && !still, '主站删除成本表同步到离线客户端');
+        }
+      }
+
+      /* 7b-3 应收 / 回款双向（核销明细跟着回款一起同步） */
+      if (custHit) {
+        const arTitle = 'ZZ离线E2E应收' + stamp;
+        const ar = await req(LOCAL, '/api/receivables', { method: 'POST', body: { customer_id: custHit.id, title: arTitle, amount: 1000, due_date: '2026-12-31' } }, tokL);
+        ok(ar.j && ar.j.ok && ar.data && ar.data.id >= 900000000, '离线新建应收', JSON.stringify(ar.j).slice(0, 160));
+        const arIdLocal = ar.data && ar.data.id;
+        const payRef = 'ZZPAY' + stamp;
+        const pay = await req(LOCAL, '/api/payments', { method: 'POST', body: { customer_id: custHit.id, amount: 400, pay_date: '2026-12-22', method: 'bank', ref_no: payRef, note: 'ZZ离线E2E回款', allocs: [{ receivable_id: arIdLocal, amount: 400 }] } }, tokL);
+        ok(pay.j && pay.j.ok && pay.data && pay.data.id >= 900000000 && (pay.data.allocs || []).length === 1, '离线新建回款并核销本地应收', JSON.stringify(pay.j).slice(0, 200));
+        const sG = await req(LOCAL, '/api/offline/sync', { method: 'POST', body: {} }, tokL);
+        ok(sG.j && sG.j.ok && sG.data.failed.length === 0, '应收回款同步成功', JSON.stringify(sG.data && sG.data.failed).slice(0, 200));
+        const mar = listOf((await req(MAIN, '/api/receivables?q=' + encodeURIComponent(arTitle), {}, tokM)).data).find((x) => x.title === arTitle);
+        ok(!!mar && mar.amount === 1000 && mar.received === 400, '主站查到离线应收且已收 400', JSON.stringify(mar && { a: mar.amount, r: mar.received }));
+        const mpay = listOf((await req(MAIN, '/api/payments?q=' + encodeURIComponent(payRef), {}, tokM)).data).find((x) => x.ref_no === payRef);
+        ok(!!mpay && mpay.amount === 400 && mpay.alloc_count === 1, '主站查到离线回款且核销 1 笔', JSON.stringify(mpay && { a: mpay.amount, n: mpay.alloc_count }));
+        if (mar && mpay) {
+          const mpFull = await req(MAIN, `/api/payments/${mpay.id}`, {}, tokM);
+          const al0 = mpFull.data && mpFull.data.allocs && mpFull.data.allocs[0];
+          ok(!!al0 && al0.receivable_id === mar.id && Math.abs(al0.alloc_amount - 400) < 0.001, '主站回款核销指向主站应收 id');
+          const mpUpd = await req(MAIN, `/api/payments/${mpay.id}`, { method: 'PUT', body: { amount: 600, allocs: [{ receivable_id: mar.id, amount: 600 }] } }, tokM);
+          ok(mpUpd.j && mpUpd.j.ok, '主站把回款改成 600 并改核销金额');
+          const sH = await req(LOCAL, '/api/offline/sync', { method: 'POST', body: {} }, tokL);
+          const lp = await req(LOCAL, `/api/payments/${mpay.id}`, {}, tokL);
+          const lr = await req(LOCAL, `/api/receivables/${mar.id}`, {}, tokL);
+          ok(sH.j && sH.j.ok && lp.data && Math.abs(lp.data.amount - 600) < 0.001 && (lp.data.allocs || []).length === 1 && Math.abs(lp.data.allocs[0].alloc_amount - 600) < 0.001, '主站改回款与核销同步到离线客户端', JSON.stringify(lp.data && { a: lp.data.amount, al: lp.data.allocs }));
+          ok(lr.data && Math.abs(lr.data.received - 600) < 0.001 && Math.abs(lr.data.outstanding - 400) < 0.001, '离线应收已收 / 未收跟着核销变化', JSON.stringify(lr.data && { r: lr.data.received, o: lr.data.outstanding }));
+          const mDelP = await req(MAIN, `/api/payments/${mpay.id}`, { method: 'DELETE' }, tokM);
+          ok(mDelP.j && mDelP.j.ok, '主站删除回款');
+          const sI = await req(LOCAL, '/api/offline/sync', { method: 'POST', body: {} }, tokL);
+          const lr2 = await req(LOCAL, `/api/receivables/${mar.id}`, {}, tokL);
+          ok(sI.j && sI.j.ok && lr2.data && Math.abs(lr2.data.received) < 0.001, '主站删回款后离线应收已收归零', JSON.stringify(lr2.data && lr2.data.received));
+          const mDelR = await req(MAIN, `/api/receivables/${mar.id}`, { method: 'DELETE' }, tokM);
+          ok(mDelR.j && mDelR.j.ok, '主站删除应收');
+          const sJ = await req(LOCAL, '/api/offline/sync', { method: 'POST', body: {} }, tokL);
+          const lrGone = listOf((await req(LOCAL, '/api/receivables?q=' + encodeURIComponent(arTitle), {}, tokL)).data).some((x) => x.id === mar.id);
+          ok(sJ.j && sJ.j.ok && !lrGone, '主站删除应收同步到离线客户端');
+        }
+      }
+
+      /* 7b-4 电子章双向（章图二进制一起传） */
+      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+      const stampName = 'ZZ离线E2E电子章' + stamp;
+      const lsUp = await uploadFile(LOCAL, '/api/stamps', tokL, stampName + '.png', png, 'image/png');
+      ok(lsUp.j && lsUp.j.ok && lsUp.data && lsUp.data.length === 1, '离线上传电子章', JSON.stringify(lsUp.j).slice(0, 160));
+      const sK = await req(LOCAL, '/api/offline/sync', { method: 'POST', body: {} }, tokL);
+      ok(sK.j && sK.j.ok && sK.data.failed.length === 0 && sK.data.blobs.up >= 1, '电子章与章图同步到主站', JSON.stringify(sK.data && { f: sK.data.failed, b: sK.data.blobs }).slice(0, 240));
+      const mSt = listOf((await req(MAIN, '/api/stamps', {}, tokM)).data).find((x) => x.name === stampName);
+      ok(!!mSt, '主站章库查到离线传的电子章');
+      if (mSt) {
+        const rawS = await rawGet(MAIN, `/api/files/${mSt.file_id}/download`, tokM);
+        ok(rawS.status === 200 && Buffer.compare(rawS.buf, png) === 0, '主站章图文件内容与离线一致');
+      }
+      const mSt2Name = 'ZZ离线E2E主站章' + stamp;
+      const mSt2 = await uploadFile(MAIN, '/api/stamps', tokM, mSt2Name + '.png', png, 'image/png');
+      ok(mSt2.j && mSt2.j.ok, '主站新建电子章');
+      const sL = await req(LOCAL, '/api/offline/sync', { method: 'POST', body: {} }, tokL);
+      const lSt2 = listOf((await req(LOCAL, '/api/stamps', {}, tokL)).data).find((x) => x.name === mSt2Name);
+      ok(sL.j && sL.j.ok && !!lSt2, '主站新电子章同步到离线客户端');
+      if (lSt2) {
+        const rawLS = await rawGet(LOCAL, `/api/files/${lSt2.file_id}/download`, tokL);
+        ok(rawLS.status === 200 && Buffer.compare(rawLS.buf, png) === 0, '离线拿到主站新章图内容');
+      }
+
+      /* 7b-5 用户列表：主站新增用户 → 离线客户端用户列表跟着更新 */
+      const newUName = 'zzoffnew' + stamp;
+      const nu = await req(MAIN, '/api/users', { method: 'POST', body: { username: newUName, name: 'ZZ离线E2E新同事' + stamp, role: 'sales', password: 'zzpass1234' } }, tokM);
+      ok(nu.j && nu.j.ok && nu.data && nu.data.id, '主站在线新增一个业务员账号', JSON.stringify(nu.j).slice(0, 160));
+      const sM = await req(LOCAL, '/api/offline/sync', { method: 'POST', body: {} }, tokL);
+      const lu = listOf((await req(LOCAL, '/api/users', {}, tokL)).data).find((x) => x.username === newUName);
+      ok(sM.j && sM.j.ok && lu && lu.name === 'ZZ离线E2E新同事' + stamp && lu.role === 'sales', '主站新增用户同步到离线客户端用户列表', JSON.stringify(lu).slice(0, 160));
+      if (nu.data && nu.data.id) created.users.push(nu.data.id);
+
+      /* 7b-6 冲突提示：两边都改同一客户（服务器更新）→ 同步返回 overwritten 明细并以服务器为准 */
+      if (custHit) {
+        const e1 = await req(LOCAL, `/api/customers/${custHit.id}`, { method: 'PUT', body: { name: custName, contact: '离线先改', phone: '13900000001' } }, tokL);
+        ok(e1.j && e1.j.ok, '离线先改客户联系人');
+        await new Promise((r) => setTimeout(r, 60));
+        const e2 = await req(MAIN, `/api/customers/${custHit.id}`, { method: 'PUT', body: { name: custName, contact: '主站后改', phone: '13900000002' } }, tokM);
+        ok(e2.j && e2.j.ok, '主站后改同一客户（时间更新）');
+        await new Promise((r) => setTimeout(r, 30));
+        const sN = await req(LOCAL, '/api/offline/sync', { method: 'POST', body: {} }, tokL);
+        const ov = (sN.data && sN.data.overwritten) || [];
+        ok(sN.j && sN.j.ok && sN.data.failed.length === 0 && ov.length >= 1 && ov.some((x) => x.tbl === 'customers' && String(x.label || '').includes(custName) && x.server_updated_at > x.local_updated_at), '同步返回「被服务器较新版本覆盖」明细', JSON.stringify(ov).slice(0, 240));
+        const lc3 = await req(LOCAL, `/api/customers/${custHit.id}`, {}, tokL);
+        ok(lc3.data && lc3.data.contact === '主站后改', '冲突后本地客户以服务器版本为准', lc3.data && lc3.data.contact);
+        const stN = await req(LOCAL, '/api/offline/status', {}, tokL);
+        ok(stN.data && stN.data.last_result && stN.data.last_result.overwritten >= 1 && stN.data.pending_total === 0, '离线状态 last_result 记下冲突条数且待同步归零', JSON.stringify(stN.data && stN.data.last_result));
+      }
     }
 
     /* ---------- 8. 鉴权 ---------- */
@@ -351,14 +520,17 @@ function launch(exe, home, port) {
       for (const d of ds) if (String(d.title || '').startsWith(kw)) { created.docs.push(d.id); }
       const cs = listOf((await req(MAIN, `/api/customers?q=${encodeURIComponent(kw)}`, {}, tokM)).data);
       for (const x of cs) if (String(x.name || '').startsWith(kw)) created.customers.push(x.id);
-      const ps = listOf((await req(MAIN, `/api/products?q=${encodeURIComponent(kw)}`, {}, tokM)).data);
+      const ps = listOf((await req(MAIN, '/api/products?q=' + encodeURIComponent(kw), {}, tokM)).data);
       for (const x of ps) if (String(x.name || '').startsWith(kw)) created.products.push(x.id);
+      const ss = listOf((await req(MAIN, '/api/stamps', {}, tokM)).data);
+      for (const x of ss) if (String(x.name || '').startsWith(kw)) await req(MAIN, `/api/stamps/${x.id}`, { method: 'DELETE' }, tokM);
     }
     const seen = new Set();
     for (const id of created.docs) { if (!id || seen.has(id)) continue; seen.add(id); await req(MAIN, `/api/documents/${id}`, { method: 'DELETE' }, tokM); }
     for (const id of created.customers) await req(MAIN, `/api/customers/${id}`, { method: 'DELETE' }, tokM);
     for (const id of created.products) await req(MAIN, `/api/products/${id}`, { method: 'DELETE' }, tokM);
-    console.log(`（清理：单据 ${seen.size} / 客户 ${created.customers.length} / 货品 ${created.products.length}，单据进入回收站）`);
+    for (const id of created.users) await req(MAIN, `/api/users/${id}`, { method: 'DELETE' }, tokM);
+    console.log(`（清理：单据 ${seen.size} / 客户 ${created.customers.length} / 货品 ${created.products.length} / 新增用户 ${created.users.length}，单据进入回收站）`);
   } catch (e) {
     fail++;
     console.log('FATAL ' + (e && e.stack || e));

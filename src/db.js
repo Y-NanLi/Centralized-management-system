@@ -484,8 +484,25 @@ if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'last_s
   }
 }
 
-/* ---------- v2.11 离线客户端：三张可同步表加全局唯一 uid，新行由触发器补 ---------- */
-for (const t of ['customers', 'products', 'documents']) {
+/* ---------- v2.11 离线客户端：可同步表加全局唯一 uid，新行由触发器补 ----------
+   v2.12 起同步范围扩到：附件（files + 单据/客户关联）、成本表、应收/回款、电子章/盖章记录、用户列表 */
+const SYNCED_TABLES = [
+  'customers', 'products', 'documents', 'files', 'cost_sheets', 'receivables', 'payments', 'stamps', 'stamp_docs',
+  'document_files', 'customer_files',
+];
+/* 同步靠 updated_at 比较新旧：文件以前没有这列（改名、软删都不记时间），成本表以前是硬删，关联表也没有 updated_at/软删 */
+ensureColumn('files', 'updated_at', "updated_at TEXT NOT NULL DEFAULT ''");
+ensureColumn('cost_sheets', 'deleted_at', 'deleted_at TEXT');
+ensureColumn('cost_sheets', 'deleted_by', 'deleted_by INTEGER');
+for (const t of ['document_files', 'customer_files']) {
+  ensureColumn(t, 'updated_at', "updated_at TEXT NOT NULL DEFAULT ''");
+  ensureColumn(t, 'deleted_at', 'deleted_at TEXT');
+}
+db.exec("UPDATE files SET updated_at = created_at WHERE updated_at IS NULL OR updated_at = ''");
+for (const t of ['document_files', 'customer_files']) {
+  db.exec(`UPDATE ${t} SET updated_at = created_at WHERE updated_at IS NULL OR updated_at = ''`);
+}
+for (const t of SYNCED_TABLES) {
   ensureColumn(t, 'uid', 'uid TEXT');
   /* 老数据回填一次，之后 WHERE 条件扫不到行，几乎不花时间 */
   db.exec(`UPDATE ${t} SET uid = lower(hex(randomblob(16))) WHERE uid IS NULL OR uid = ''`);
@@ -506,7 +523,7 @@ if (OFFLINE_MODE) {
   /* 离线模式：本机改动记进 sync_dirty，等「同步到服务器」时推上去。
      触发器合并成一个：补 uid + 记脏，替代普通模式下的 trg_<t>_uid */
   db.exec('CREATE TABLE IF NOT EXISTS sync_dirty (tbl TEXT NOT NULL, uid TEXT NOT NULL, PRIMARY KEY (tbl, uid))');
-  for (const t of ['customers', 'products', 'documents']) {
+  for (const t of SYNCED_TABLES) {
     db.exec(`DROP TRIGGER IF EXISTS trg_${t}_uid`);
     db.exec(`DROP TRIGGER IF EXISTS trg_${t}_offline_ins`);
     db.exec(`DROP TRIGGER IF EXISTS trg_${t}_offline_upd`);
@@ -519,14 +536,14 @@ if (OFFLINE_MODE) {
     END`);
   }
   /* 本机新建的行 id 从 10 亿起：快照里的服务器行 id 都在 10 亿以内，两边同时新增也不会撞 id。
-     有单据引用时，同步后客户端按服务端返回的 idmap 把引用一起改掉 */
-  for (const t of ['customers', 'products', 'documents']) {
+     有引用时，同步后客户端按服务端返回的 idmap 把引用一起改掉 */
+  for (const t of SYNCED_TABLES) {
     const seq = db.prepare('SELECT seq FROM sqlite_sequence WHERE name = ?').get(t);
     if (seq && Number(seq.seq) < 900000000) db.prepare('UPDATE sqlite_sequence SET seq = 900000000 WHERE name = ?').run(t);
     if (!seq) db.prepare('INSERT INTO sqlite_sequence(name, seq) SELECT ?, 900000000 WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?)').run(t, 'table', t);
   }
 } else {
-  for (const t of ['customers', 'products', 'documents']) {
+  for (const t of SYNCED_TABLES) {
     db.exec(`CREATE TRIGGER IF NOT EXISTS trg_${t}_uid AFTER INSERT ON ${t} WHEN NEW.uid IS NULL OR NEW.uid = '' BEGIN
       UPDATE ${t} SET uid = lower(hex(randomblob(16))) WHERE id = NEW.id;
     END`);

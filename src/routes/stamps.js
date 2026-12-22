@@ -101,7 +101,7 @@ export function register(router) {
     const fid = saveUpload(file, ctx.user.id, 'stamp');
     if (cropped) {
       const marked = markCropped(stamp.name);
-      run('UPDATE files SET name=? WHERE id=?', `${marked}.png`, fid);
+      run('UPDATE files SET name=?, updated_at=? WHERE id=?', `${marked}.png`, nowISO(), fid);
       run('UPDATE stamps SET file_id=?, name=?, updated_at=? WHERE id=?', fid, marked, nowISO(), id);
       audit(ctx.user.id, 'stamp.crop', 'stamp', marked, ctx.req.socket.remoteAddress);
     } else {

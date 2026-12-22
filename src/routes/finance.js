@@ -248,7 +248,8 @@ export function register(router) {
     const row = assertOwner(ctx.user, get('SELECT * FROM receivables WHERE id=? AND deleted_at IS NULL', Number(ctx.params.id)));
     const used = get('SELECT COUNT(*) AS c FROM payment_allocs WHERE receivable_id=?', row.id).c;
     if (used) throw bad('这张应收已经有回款核销，先把对应的回款记录删掉再删应收');
-    run('UPDATE receivables SET deleted_at=?,deleted_by=? WHERE id=?', nowISO(), ctx.user.id, row.id);
+    const now = nowISO();
+    run('UPDATE receivables SET deleted_at=?,deleted_by=?,updated_at=? WHERE id=?', now, ctx.user.id, now, row.id);
     audit(ctx.user.id, 'ar.delete', String(row.id), row.title, ctx.req.socket.remoteAddress);
     return { ok: true };
   }, { roles: ROLES });
@@ -366,9 +367,10 @@ export function register(router) {
 
   router.del('/api/payments/:id', (ctx) => {
     const old = assertOwner(ctx.user, get('SELECT * FROM payments WHERE id=? AND deleted_at IS NULL', Number(ctx.params.id)));
+    const now = nowISO();
     tx(() => {
       run('DELETE FROM payment_allocs WHERE payment_id=?', old.id);
-      run('UPDATE payments SET deleted_at=?,deleted_by=? WHERE id=?', nowISO(), ctx.user.id, old.id);
+      run('UPDATE payments SET deleted_at=?,deleted_by=?,updated_at=? WHERE id=?', now, ctx.user.id, now, old.id);
     });
     audit(ctx.user.id, 'pay.delete', String(old.id), `￥${money(old.amount)}`, ctx.req.socket.remoteAddress);
     return { ok: true };

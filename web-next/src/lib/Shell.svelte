@@ -318,23 +318,41 @@
       const j = await r.json().catch(() => null);
       if (!r.ok || !j || !j.ok) throw new Error((j && j.error) || ('HTTP ' + r.status));
       const d = j.data || {};
-      const pushed = d.pushed ? (d.pushed.customers || 0) + (d.pushed.products || 0) + (d.pushed.documents || 0) : 0;
+      const pushed = d.pushed ? Object.values(d.pushed as Record<string, number>).reduce((a, b) => a + (Number(b) || 0), 0) : 0;
       const pulled = d.pulled || 0;
       const badN = d.failed ? d.failed.length : 0;
+      /* 两边都改了同一条：服务器上 updated_at 更新，本机那次的改动被覆盖，这里把明细捞出来提示 */
+      const conflicts: any[] = Array.isArray(d.overwritten) ? d.overwritten : [];
       /* 只弹一条提示：toast 是单例，弹两次会把「恢复在线」那条立刻盖掉 */
       let tip = '';
       if (mode === 'reconnect') tip = `服务器已恢复在线，已自动同步：上传 ${pushed} 条，拉取 ${pulled} 条`;
       else if (mode === 'manual') tip = `同步完成：上传 ${pushed} 条，拉取 ${pulled} 条`;
-      else if (pushed || pulled) tip = `已自动同步：上传 ${pushed} 条，拉取 ${pulled} 条`;
-      if (tip && badN) tip += `，${badN} 条失败`;
+      else if (pushed || pulled || conflicts.length) tip = `已自动同步：上传 ${pushed} 条，拉取 ${pulled} 条`;
+      if (tip && conflicts.length) tip += `；${conflicts.length} 条本地改动被服务器较新版本覆盖`;
       let refreshNow = false;
+      let doReload = false;
       if (pushed || pulled) {
-        if (mode === 'manual') setTimeout(() => location.reload(), 900);
+        if (mode === 'manual') doReload = true;
         else if (canAutoRefresh()) refreshNow = true;
-        else if (tip) tip += '（刷新页面查看新数据）';
+        else if (mode === 'auto' && tip) tip += '（刷新页面查看新数据）';
       }
+      if (tip && badN) tip += `，${badN} 条失败`;
       if (tip) ctx.toast(tip);
       await loadOffline();
+      if (conflicts.length && mode !== 'auto') {
+        const TBL: Record<string, string> = {
+          documents: '单据', customers: '客户', products: '货品', files: '附件', cost_sheets: '成本表',
+          receivables: '应收', payments: '回款', stamps: '电子章', stamp_docs: '盖章记录',
+          document_files: '单据附件', customer_files: '客户档案',
+        };
+        const names = conflicts.slice(0, 5).map((c: any) => `${TBL[c.tbl] || c.tbl}「${c.label || String(c.uid || '').slice(0, 8)}」`);
+        const more = conflicts.length > 5 ? ` 等 ${conflicts.length} 条` : '';
+        await ctx.confirmBox(
+          `本次同步有 ${conflicts.length} 条本地改动因服务器上已有较新版本而被覆盖（以服务器为准）：${names.join('、')}${more}。如果被覆盖的内容还需要，请按服务器版本重新填写。`,
+          '知道了',
+        );
+      }
+      if (doReload) setTimeout(() => location.reload(), 900);
       if (refreshNow) setTimeout(softRefreshPage, 400);
       return d;
     } catch (e: any) {

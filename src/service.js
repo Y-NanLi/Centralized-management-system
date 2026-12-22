@@ -141,9 +141,10 @@ export function saveUpload(file, userId, category = 'other') {
   const stored = randomName(ext.toLowerCase());
   const full = path.join(dir, stored);
   fs.writeFileSync(full, file.data);
-  return run('INSERT INTO files (name,stored,mime,size,sha256,category,owner_id,created_at) VALUES (?,?,?,?,?,?,?,?)',
+  const now = nowISO();
+  return run('INSERT INTO files (name,stored,mime,size,sha256,category,owner_id,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)',
     original, `${sub}/${stored}`, file.contentType || 'application/octet-stream', file.data.length,
-    sha256(file.data), str(category, 30) || 'other', userId || null, nowISO()).lastId;
+    sha256(file.data), str(category, 30) || 'other', userId || null, now, now).lastId;
 }
 
 export function fileById(id) {

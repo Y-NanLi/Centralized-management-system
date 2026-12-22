@@ -6298,22 +6298,44 @@ function Shell($$anchor, $$props) {
       const j = await r2.json().catch(() => null);
       if (!r2.ok || !j || !j.ok) throw new Error(j && j.error || "HTTP " + r2.status);
       const d = j.data || {};
-      const pushed = d.pushed ? (d.pushed.customers || 0) + (d.pushed.products || 0) + (d.pushed.documents || 0) : 0;
+      const pushed = d.pushed ? Object.values(d.pushed).reduce((a, b) => a + (Number(b) || 0), 0) : 0;
       const pulled = d.pulled || 0;
       const badN = d.failed ? d.failed.length : 0;
+      const conflicts = Array.isArray(d.overwritten) ? d.overwritten : [];
       let tip = "";
       if (mode === "reconnect") tip = `服务器已恢复在线，已自动同步：上传 ${pushed} 条，拉取 ${pulled} 条`;
       else if (mode === "manual") tip = `同步完成：上传 ${pushed} 条，拉取 ${pulled} 条`;
-      else if (pushed || pulled) tip = `已自动同步：上传 ${pushed} 条，拉取 ${pulled} 条`;
-      if (tip && badN) tip += `，${badN} 条失败`;
+      else if (pushed || pulled || conflicts.length) tip = `已自动同步：上传 ${pushed} 条，拉取 ${pulled} 条`;
+      if (tip && conflicts.length) tip += `；${conflicts.length} 条本地改动被服务器较新版本覆盖`;
       let refreshNow = false;
+      let doReload = false;
       if (pushed || pulled) {
-        if (mode === "manual") setTimeout(() => location.reload(), 900);
+        if (mode === "manual") doReload = true;
         else if (canAutoRefresh()) refreshNow = true;
-        else if (tip) tip += "（刷新页面查看新数据）";
+        else if (mode === "auto" && tip) tip += "（刷新页面查看新数据）";
       }
+      if (tip && badN) tip += `，${badN} 条失败`;
       if (tip) $$props.ctx.toast(tip);
       await loadOffline();
+      if (conflicts.length && mode !== "auto") {
+        const TBL = {
+          documents: "单据",
+          customers: "客户",
+          products: "货品",
+          files: "附件",
+          cost_sheets: "成本表",
+          receivables: "应收",
+          payments: "回款",
+          stamps: "电子章",
+          stamp_docs: "盖章记录",
+          document_files: "单据附件",
+          customer_files: "客户档案"
+        };
+        const names = conflicts.slice(0, 5).map((c) => `${TBL[c.tbl] || c.tbl}「${c.label || String(c.uid || "").slice(0, 8)}」`);
+        const more = conflicts.length > 5 ? ` 等 ${conflicts.length} 条` : "";
+        await $$props.ctx.confirmBox(`本次同步有 ${conflicts.length} 条本地改动因服务器上已有较新版本而被覆盖（以服务器为准）：${names.join("、")}${more}。如果被覆盖的内容还需要，请按服务器版本重新填写。`, "知道了");
+      }
+      if (doReload) setTimeout(() => location.reload(), 900);
       if (refreshNow) setTimeout(softRefreshPage, 400);
       return d;
     } catch (e) {
