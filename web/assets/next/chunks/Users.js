@@ -10,7 +10,7 @@ var root = from_html(`<!> <!>`, 1);
 var root_1 = from_html(`<div class="p-4"><!></div>`);
 var root_2 = from_html(`<span class="ml-1.5 text-[11px] text-muted-foreground">（我）</span>`);
 var root_3 = from_html(`<button type="button" class="ml-2.5 text-[12px] text-destructive hover:underline">停用</button>`);
-var root_4 = from_html(`<tr><td><div class="font-medium text-foreground"> <!> <!></div> <div class="mt-0.5 text-[11.5px] text-muted-foreground"> </div></td><td> </td><td> </td><td><!></td><td> </td><td><button type="button" class="text-[12px] text-primary hover:underline">编辑</button> <a class="ml-2.5 text-[12px] text-foreground/70 hover:underline">工作台</a> <!></td></tr>`);
+var root_4 = from_html(`<tr><td><div class="font-medium text-foreground"> <!> <!></div> <div class="mt-0.5 text-[11.5px] text-muted-foreground"> </div></td><td> </td><td> </td><td><!></td><td> </td><td><button type="button" class="text-[12px] text-primary hover:underline">编辑</button> <button type="button" class="ml-2.5 text-[12px] text-primary hover:underline">改密码</button> <a class="ml-2.5 text-[12px] text-foreground/70 hover:underline">工作台</a> <!></td></tr>`);
 var root_5 = from_html(`<div class="overflow-x-auto"><table><thead><tr><th>姓名 / 用户名</th><th>角色</th><th>电话</th><th>状态</th><th>创建</th><th>操作</th></tr></thead><tbody></tbody></table></div>`);
 var root_6 = from_html(`<button type="button" class="text-[12px] text-foreground/70 hover:underline"> </button>`);
 var root_7 = from_html(`<button type="button" class="text-[12px] text-destructive hover:underline disabled:opacity-50"> </button>`);
@@ -32,7 +32,9 @@ var root_22 = from_html(`接收数据的账号 <span class="text-destructive">*<
 var root_23 = from_html(`<div class="space-y-3 text-[13px] leading-relaxed text-foreground/85"><p>把 <b class="text-foreground"> </b> </p> <p class="rounded-lg bg-muted/70 px-3 py-2 text-[12px] text-muted-foreground"> </p> <!></div>`);
 var root_24 = from_html(`<div class="flex items-center gap-2.5 py-2.5"><div class="min-w-0 flex-1"><div class="text-[12.5px] font-medium text-foreground"> </div> <div class="mt-0.5 text-[11.5px] text-muted-foreground"> </div></div> <span class="rounded bg-muted px-2 py-1 font-mono text-[12.5px] text-foreground select-all"> </span></div>`);
 var root_25 = from_html(`<p class="rounded-lg bg-muted/70 px-3 py-2 text-[11.5px] leading-relaxed text-muted-foreground"> </p> <div class="mt-2 divide-y divide-border/70"></div>`, 1);
-var root_26 = from_html(`<div class="ui-v2"><!> <!> <!> <!> <!></div>`);
+var root_26 = from_html(`<div class="space-y-3"><p class="text-[13px] leading-relaxed text-foreground/85">已为 <b class="text-foreground"> </b> </p> <div class="flex items-center gap-2 rounded-lg bg-muted/70 px-3 py-2.5"><span class="min-w-0 flex-1 font-mono text-[14px] text-foreground select-all"> </span> <!></div> <p class="text-[11.5px] text-muted-foreground">新密码只显示这一次，关闭后无法再查看。</p></div>`);
+var root_27 = from_html(`<div class="space-y-3"><p class="text-[12.5px] leading-relaxed text-muted-foreground">直接为 <b class="text-foreground"> </b> </p> <div><!> <!></div></div>`);
+var root_28 = from_html(`<div class="ui-v2"><!> <!> <!> <!> <!> <!></div>`);
 function Users($$anchor, $$props) {
   push($$props, true);
   let ctx = prop($$props, "ctx", 7);
@@ -59,6 +61,46 @@ function Users($$anchor, $$props) {
   const noPwdUsers = user_derived(() => get(list).filter((u) => u.active && !Number(u.has_password)));
   let genList = state(null);
   let generating = state(false);
+  let pwdUser = state(null);
+  let pwdInput = state("");
+  let pwdResult = state(null);
+  let pwdSaving = state(false);
+  function openResetPwd(u) {
+    set(pwdUser, u, true);
+    set(pwdInput, "");
+    set(pwdResult, null);
+  }
+  async function doResetPwd() {
+    if (!get(pwdUser) || get(pwdSaving)) return;
+    const v = String(get(pwdInput) || "");
+    if (v && v.length < 4) {
+      ctx().toast("密码至少 4 位", true);
+      return;
+    }
+    if (v.length > 64) {
+      ctx().toast("密码不要超过 64 位", true);
+      return;
+    }
+    set(pwdSaving, true);
+    try {
+      const r = await ctx().api(`/users/${get(pwdUser).id}/password`, { method: "POST", body: { password: v } });
+      set(pwdResult, r, true);
+      await load();
+    } catch (e) {
+      ctx().toast(String(e?.message || e || "修改失败"), true);
+    } finally {
+      set(pwdSaving, false);
+    }
+  }
+  async function copyOnePwd() {
+    if (!get(pwdResult)) return;
+    try {
+      await navigator.clipboard.writeText(`登录密码：${get(pwdResult).password}`);
+      ctx().toast("已复制");
+    } catch {
+      ctx().toast("复制失败，请手动选中复制", true);
+    }
+  }
   async function genMissing() {
     if (get(generating) || !get(noPwdUsers).length) return;
     if (!await ctx().confirmBox(`给 ${get(noPwdUsers).length} 个还没设过登录密码的成员批量生成初始密码？生成后请把新密码分别发给本人，对方登录后可在个人中心修改。`, "生成初始密码")) return;
@@ -232,7 +274,7 @@ function Users($$anchor, $$props) {
     return (g.doc_count || 0) + (g.customer_count || 0) + (g.product_count || 0) + (g.file_count || 0);
   }
   const fieldCls = "space-y-1.5";
-  var div = root_26();
+  var div = root_28();
   var node = child(div);
   Page_head(node, {
     title: "用户管理",
@@ -387,13 +429,14 @@ function Users($$anchor, $$props) {
                 var text_9 = only_child(td_4, true);
                 var td_5 = sibling(td_4);
                 var button = child(td_5);
-                var a = sibling(button, 2);
+                var button_1 = sibling(button, 2);
+                var a = sibling(button_1, 2);
                 var node_10 = sibling(a, 2);
                 {
                   var consequent_5 = ($$anchor6) => {
-                    var button_1 = root_3();
-                    delegated("click", button_1, () => disable(get(u)));
-                    append($$anchor6, button_1);
+                    var button_2 = root_3();
+                    delegated("click", button_2, () => disable(get(u)));
+                    append($$anchor6, button_2);
                   };
                   if_block(node_10, ($$render) => {
                     if (get(u).active) $$render(consequent_5);
@@ -426,6 +469,7 @@ function Users($$anchor, $$props) {
                   ]
                 );
                 delegated("click", button, () => openEdit(get(u)));
+                delegated("click", button_1, () => openResetPwd(get(u)));
                 append($$anchor5, tr_1);
               });
               reset(tbody);
@@ -512,11 +556,11 @@ function Users($$anchor, $$props) {
           var node_15 = child(div_7);
           {
             var consequent_8 = ($$anchor4) => {
-              var button_2 = root_6();
-              var text_13 = only_child(button_2, true);
+              var button_3 = root_6();
+              var text_13 = only_child(button_3, true);
               template_effect(() => set_text(text_13, get(showEmpty) ? "收起空游客" : "显示空游客"));
-              delegated("click", button_2, () => set(showEmpty, !get(showEmpty)));
-              append($$anchor4, button_2);
+              delegated("click", button_3, () => set(showEmpty, !get(showEmpty)));
+              append($$anchor4, button_3);
             };
             if_block(node_15, ($$render) => {
               if (get(emptyGuests).length || get(trashGuests).length) $$render(consequent_8);
@@ -525,14 +569,14 @@ function Users($$anchor, $$props) {
           var node_16 = sibling(node_15, 2);
           {
             var consequent_9 = ($$anchor4) => {
-              var button_3 = root_7();
-              var text_14 = only_child(button_3, true);
+              var button_4 = root_7();
+              var text_14 = only_child(button_4, true);
               template_effect(() => {
-                button_3.disabled = get(cleaning);
+                button_4.disabled = get(cleaning);
                 set_text(text_14, get(cleaning) ? "清理中…" : "清理空游客");
               });
-              delegated("click", button_3, cleanEmpty);
-              append($$anchor4, button_3);
+              delegated("click", button_4, cleanEmpty);
+              append($$anchor4, button_4);
             };
             if_block(node_16, ($$render) => {
               if (get(emptyGuests).length) $$render(consequent_9);
@@ -639,7 +683,7 @@ function Users($$anchor, $$props) {
                     if (get(d_2)) $$render(consequent_12);
                   });
                 }
-                var button_4 = sibling(node_21, 2);
+                var button_5 = sibling(node_21, 2);
                 reset(td_13);
                 reset(tr_3);
                 template_effect(
@@ -671,7 +715,7 @@ function Users($$anchor, $$props) {
                     () => clsx(cn(tdRightCls, "whitespace-nowrap"))
                   ]
                 );
-                delegated("click", button_4, () => openTransfer(get(g)));
+                delegated("click", button_5, () => openTransfer(get(g)));
                 append($$anchor5, tr_3);
               });
               reset(tbody_1);
@@ -1002,7 +1046,7 @@ function Users($$anchor, $$props) {
             template_effect(
               ($02) => {
                 set_class(div_19, 1, $02);
-                set_text(text_32, get(needPwd) ? "当前是需要密码登录：新用户必须设密码，用户自己可以在个人中心改密码；忘记密码就由管理员在这里重置。" : "当前是免密码登录，凭用户名识别身份。用户名可用中文、字母、数字、下划线、点或短横。");
+                set_text(text_32, get(needPwd) ? "当前是需要密码登录：新用户必须设密码，用户自己可以在个人中心改密码；忘记密码就由管理员在这里重置，也可以点列表里的「改密码」直接设定新密码。" : "当前是免密码登录，凭用户名识别身份。用户名可用中文、字母、数字、下划线、点或短横；管理员可以点列表里的「改密码」提前为成员设置登录密码。");
               },
               [() => clsx(cn(fieldCls, "sm:col-span-2"))]
             );
@@ -1220,6 +1264,160 @@ function Users($$anchor, $$props) {
     };
     if_block(node_51, ($$render) => {
       if (get(genList) && get(genList).length) $$render(consequent_23);
+    });
+  }
+  var node_54 = sibling(node_51, 2);
+  {
+    var consequent_26 = ($$anchor2) => {
+      {
+        const footer = ($$anchor3) => {
+          var fragment_33 = comment();
+          var node_55 = first_child(fragment_33);
+          {
+            var consequent_24 = ($$anchor4) => {
+              Button($$anchor4, {
+                onclick: () => set(pwdUser, null),
+                children: ($$anchor5, $$slotProps) => {
+                  next();
+                  var text_45 = text("完成");
+                  append($$anchor5, text_45);
+                },
+                $$slots: { default: true }
+              });
+            };
+            var alternate_4 = ($$anchor4) => {
+              var fragment_35 = root();
+              var node_56 = first_child(fragment_35);
+              Button(node_56, {
+                variant: "outline",
+                onclick: () => set(pwdUser, null),
+                children: ($$anchor5, $$slotProps) => {
+                  next();
+                  var text_46 = text("取消");
+                  append($$anchor5, text_46);
+                },
+                $$slots: { default: true }
+              });
+              var node_57 = sibling(node_56, 2);
+              Button(node_57, {
+                get disabled() {
+                  return get(pwdSaving);
+                },
+                onclick: doResetPwd,
+                children: ($$anchor5, $$slotProps) => {
+                  next();
+                  var text_47 = text();
+                  template_effect(() => set_text(text_47, get(pwdSaving) ? "保存中…" : "确认修改"));
+                  append($$anchor5, text_47);
+                },
+                $$slots: { default: true }
+              });
+              append($$anchor4, fragment_35);
+            };
+            if_block(node_55, ($$render) => {
+              if (get(pwdResult)) $$render(consequent_24);
+              else $$render(alternate_4, -1);
+            });
+          }
+          append($$anchor3, fragment_33);
+        };
+        let $0 = user_derived(() => `改密码 · ${get(pwdUser).name || get(pwdUser).username}`);
+        Dialog($$anchor2, {
+          get title() {
+            return get($0);
+          },
+          onclose: () => set(pwdUser, null),
+          footer,
+          children: ($$anchor3, $$slotProps) => {
+            var fragment_37 = comment();
+            var node_58 = first_child(fragment_37);
+            {
+              var consequent_25 = ($$anchor4) => {
+                var div_27 = root_26();
+                var p_8 = child(div_27);
+                var b_1 = sibling(child(p_8));
+                var text_48 = only_child(b_1, true);
+                var text_49 = sibling(b_1);
+                reset(p_8);
+                var div_28 = sibling(p_8, 2);
+                var span_3 = child(div_28);
+                var text_50 = only_child(span_3, true);
+                var node_59 = sibling(span_3, 2);
+                Button(node_59, {
+                  variant: "outline",
+                  size: "xs",
+                  onclick: copyOnePwd,
+                  children: ($$anchor5, $$slotProps2) => {
+                    next();
+                    var text_51 = text("复制");
+                    append($$anchor5, text_51);
+                  },
+                  $$slots: { default: true }
+                });
+                reset(div_28);
+                next(2);
+                reset(div_27);
+                template_effect(() => {
+                  set_text(text_48, get(pwdResult).name);
+                  set_text(text_49, `（${get(pwdResult).username ?? ""}）${get(pwdResult).generated ? "生成并设置" : "设置"}新密码，请复制后告知本人；对方登录后可在「个人中心」修改。`);
+                  set_text(text_50, get(pwdResult).password);
+                });
+                append($$anchor4, div_27);
+              };
+              var alternate_5 = ($$anchor4) => {
+                var div_29 = root_27();
+                var p_9 = child(div_29);
+                var b_2 = sibling(child(p_9));
+                var text_52 = only_child(b_2, true);
+                var text_53 = sibling(b_2);
+                reset(p_9);
+                var div_30 = sibling(p_9, 2);
+                set_class(div_30, 1, clsx(fieldCls));
+                var node_60 = child(div_30);
+                Label(node_60, {
+                  for: "rp-pwd",
+                  children: ($$anchor5, $$slotProps2) => {
+                    next();
+                    var text_54 = text("新密码");
+                    append($$anchor5, text_54);
+                  },
+                  $$slots: { default: true }
+                });
+                var node_61 = sibling(node_60, 2);
+                Input(node_61, {
+                  id: "rp-pwd",
+                  type: "text",
+                  maxlength: "64",
+                  autocomplete: "off",
+                  placeholder: "至少 4 位；留空则自动生成 8 位随机密码",
+                  get value() {
+                    return get(pwdInput);
+                  },
+                  set value($$value) {
+                    set(pwdInput, $$value, true);
+                  }
+                });
+                reset(div_30);
+                reset(div_29);
+                template_effect(() => {
+                  set_text(text_52, get(pwdUser).name);
+                  set_text(text_53, `（${get(pwdUser).username ?? ""}）设置新的登录密码，不需要知道原密码；改完旧密码立即失效。`);
+                });
+                append($$anchor4, div_29);
+              };
+              if_block(node_58, ($$render) => {
+                if (get(pwdResult)) $$render(consequent_25);
+                else $$render(alternate_5, -1);
+              });
+            }
+            append($$anchor3, fragment_37);
+          },
+          $$slots: { footer: true, default: true }
+        });
+      }
+    };
+    if_block(node_54, ($$render) => {
+      if (get(pwdUser)) $$render(consequent_26);
     });
   }
   reset(div);

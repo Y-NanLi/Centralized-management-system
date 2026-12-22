@@ -1747,6 +1747,19 @@ function register2(router2) {
     if (users.length) audit(ctx.user.id, "user.reset_missing", "user", `${users.length} \u4E2A\u672A\u8BBE\u5BC6\u7801\u8D26\u53F7`, ctx.req.socket.remoteAddress);
     return { count: users.length, users };
   }, { roles: ["admin"] });
+  router2.post("/api/users/:id/password", (ctx) => {
+    const id = Number(ctx.params.id);
+    const u = get("SELECT id,username,name,role FROM users WHERE id=? AND role<>'guest'", id);
+    if (!u) throw notFound("\u7528\u6237\u4E0D\u5B58\u5728");
+    const input = String(ctx.body.password || "");
+    const generated = !input;
+    const pwd = generated ? randomPassword(8) : input;
+    if (pwd.length < 4) throw bad("\u5BC6\u7801\u81F3\u5C11 4 \u4F4D");
+    if (pwd.length > 64) throw bad("\u5BC6\u7801\u4E0D\u8981\u8D85\u8FC7 64 \u4F4D");
+    run("UPDATE users SET password=?, updated_at=? WHERE id=?", hashPassword(pwd), (/* @__PURE__ */ new Date()).toISOString(), id);
+    audit(ctx.user.id, "user.reset_password", "user", u.username, ctx.req.socket.remoteAddress);
+    return { id: u.id, username: u.username, name: u.name, role: u.role, password: pwd, generated };
+  }, { roles: ["admin"] });
   router2.get("/api/owners", () => all(`
     SELECT u.id,u.username,u.name,u.role,u.active,
       (SELECT COUNT(*) FROM documents d WHERE d.owner_id=u.id AND d.deleted_at IS NULL) AS doc_count,

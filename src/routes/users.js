@@ -50,6 +50,21 @@ export function register(router) {
     return { count: users.length, users };
   }, { roles: ['admin'] });
 
+  /* 管理员直接给任意成员改密码（不需要知道对方原密码）：留空则生成 8 位随机密码；明文只返回这一次 */
+  router.post('/api/users/:id/password', (ctx) => {
+    const id = Number(ctx.params.id);
+    const u = get("SELECT id,username,name,role FROM users WHERE id=? AND role<>'guest'", id);
+    if (!u) throw notFound('用户不存在');
+    const input = String(ctx.body.password || '');
+    const generated = !input;
+    const pwd = generated ? randomPassword(8) : input;
+    if (pwd.length < 4) throw bad('密码至少 4 位');
+    if (pwd.length > 64) throw bad('密码不要超过 64 位');
+    run('UPDATE users SET password=?, updated_at=? WHERE id=?', hashPassword(pwd), new Date().toISOString(), id);
+    audit(ctx.user.id, 'user.reset_password', 'user', u.username, ctx.req.socket.remoteAddress);
+    return { id: u.id, username: u.username, name: u.name, role: u.role, password: pwd, generated };
+  }, { roles: ['admin'] });
+
   /* 管理员查看“所有人工作台”的成员选择器：含已有数据的游客 */
   router.get('/api/owners', () => all(`
     SELECT u.id,u.username,u.name,u.role,u.active,

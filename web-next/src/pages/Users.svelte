@@ -39,6 +39,49 @@
   let genList = $state<any[] | null>(null);
   let generating = $state(false);
 
+  /* 管理员给任意成员直接改密码：留空则自动生成 8 位随机密码，结果只显示一次 */
+  let pwdUser = $state<any>(null);
+  let pwdInput = $state('');
+  let pwdResult = $state<any>(null);
+  let pwdSaving = $state(false);
+
+  function openResetPwd(u: any) {
+    pwdUser = u;
+    pwdInput = '';
+    pwdResult = null;
+  }
+  async function doResetPwd() {
+    if (!pwdUser || pwdSaving) return;
+    const v = String(pwdInput || '');
+    if (v && v.length < 4) {
+      ctx.toast('密码至少 4 位', true);
+      return;
+    }
+    if (v.length > 64) {
+      ctx.toast('密码不要超过 64 位', true);
+      return;
+    }
+    pwdSaving = true;
+    try {
+      const r: any = await ctx.api(`/users/${pwdUser.id}/password`, { method: 'POST', body: { password: v } });
+      pwdResult = r;
+      await load();
+    } catch (e: any) {
+      ctx.toast(String(e?.message || e || '修改失败'), true);
+    } finally {
+      pwdSaving = false;
+    }
+  }
+  async function copyOnePwd() {
+    if (!pwdResult) return;
+    try {
+      await navigator.clipboard.writeText(`登录密码：${pwdResult.password}`);
+      ctx.toast('已复制');
+    } catch {
+      ctx.toast('复制失败，请手动选中复制', true);
+    }
+  }
+
   async function genMissing() {
     if (generating || !noPwdUsers.length) return;
     if (!(await ctx.confirmBox(`给 ${noPwdUsers.length} 个还没设过登录密码的成员批量生成初始密码？生成后请把新密码分别发给本人，对方登录后可在个人中心修改。`, '生成初始密码'))) return;
@@ -256,6 +299,7 @@
                   <td class={cn(tdCls, 'whitespace-nowrap text-[12px] tabular-nums text-muted-foreground')}>{day(u.created_at)}</td>
                   <td class={cn(tdRightCls, 'whitespace-nowrap')}>
                     <button type="button" class="text-[12px] text-primary hover:underline" onclick={() => openEdit(u)}>编辑</button>
+                    <button type="button" class="ml-2.5 text-[12px] text-primary hover:underline" onclick={() => openResetPwd(u)}>改密码</button>
                     <a class="ml-2.5 text-[12px] text-foreground/70 hover:underline" href={`#/dashboard?owner=${u.id}`}>工作台</a>
                     {#if u.active}
                       <button type="button" class="ml-2.5 text-[12px] text-destructive hover:underline" onclick={() => disable(u)}>停用</button>
@@ -417,8 +461,8 @@
         <div class={cn(fieldCls, 'sm:col-span-2')}>
           <p class="rounded-lg bg-muted/70 px-3 py-2 text-[11.5px] leading-relaxed text-muted-foreground">
             {needPwd
-              ? '当前是需要密码登录：新用户必须设密码，用户自己可以在个人中心改密码；忘记密码就由管理员在这里重置。'
-              : '当前是免密码登录，凭用户名识别身份。用户名可用中文、字母、数字、下划线、点或短横。'}
+              ? '当前是需要密码登录：新用户必须设密码，用户自己可以在个人中心改密码；忘记密码就由管理员在这里重置，也可以点列表里的「改密码」直接设定新密码。'
+              : '当前是免密码登录，凭用户名识别身份。用户名可用中文、字母、数字、下划线、点或短横；管理员可以点列表里的「改密码」提前为成员设置登录密码。'}
           </p>
         </div>
       </div>
@@ -484,6 +528,48 @@
       {#snippet footer()}
         <Button variant="outline" onclick={copyGen}>复制全部</Button>
         <Button onclick={() => (genList = null)}>完成</Button>
+      {/snippet}
+    </Dialog>
+  {/if}
+
+  {#if pwdUser}
+    <Dialog title={`改密码 · ${pwdUser.name || pwdUser.username}`} onclose={() => (pwdUser = null)}>
+      {#if pwdResult}
+        <div class="space-y-3">
+          <p class="text-[13px] leading-relaxed text-foreground/85">
+            已为 <b class="text-foreground">{pwdResult.name}</b>（{pwdResult.username}）{pwdResult.generated ? '生成并设置' : '设置'}新密码，请复制后告知本人；对方登录后可在「个人中心」修改。
+          </p>
+          <div class="flex items-center gap-2 rounded-lg bg-muted/70 px-3 py-2.5">
+            <span class="min-w-0 flex-1 font-mono text-[14px] text-foreground select-all">{pwdResult.password}</span>
+            <Button variant="outline" size="xs" onclick={copyOnePwd}>复制</Button>
+          </div>
+          <p class="text-[11.5px] text-muted-foreground">新密码只显示这一次，关闭后无法再查看。</p>
+        </div>
+      {:else}
+        <div class="space-y-3">
+          <p class="text-[12.5px] leading-relaxed text-muted-foreground">
+            直接为 <b class="text-foreground">{pwdUser.name}</b>（{pwdUser.username}）设置新的登录密码，不需要知道原密码；改完旧密码立即失效。
+          </p>
+          <div class={fieldCls}>
+            <Label for="rp-pwd">新密码</Label>
+            <Input
+              id="rp-pwd"
+              type="text"
+              maxlength="64"
+              autocomplete="off"
+              placeholder="至少 4 位；留空则自动生成 8 位随机密码"
+              bind:value={pwdInput}
+            />
+          </div>
+        </div>
+      {/if}
+      {#snippet footer()}
+        {#if pwdResult}
+          <Button onclick={() => (pwdUser = null)}>完成</Button>
+        {:else}
+          <Button variant="outline" onclick={() => (pwdUser = null)}>取消</Button>
+          <Button disabled={pwdSaving} onclick={doResetPwd}>{pwdSaving ? '保存中…' : '确认修改'}</Button>
+        {/if}
       {/snippet}
     </Dialog>
   {/if}
