@@ -62,6 +62,9 @@ export function applyServerSync(body, user) {
   const stats = { applied: 0, skipped: 0 };
 
   const validUser = (id) => { const n = Number(id); return Number.isFinite(n) && n > 0 && get('SELECT id FROM users WHERE id=?', n) ? n : null; };
+  /* 管理员 / 仓库：全量同步；业务员（以及其它角色）：只能动、也只能拉自己名下的行 */
+  const ownOnly = !['admin', 'warehouse'].includes(user.role);
+  const isOwn = (table, row) => !ownOnly || Number(table === 'customers' ? row.created_by : row.owner_id) === Number(user.id);
 
   tx(() => {
     /* ---- 客户 ---- */
@@ -71,11 +74,12 @@ export function applyServerSync(body, user) {
       try {
         const existing = get('SELECT * FROM customers WHERE uid=?', uid);
         if (existing) {
+          if (!isOwn('customers', existing)) { failed.push({ tbl: 'customers', uid, reason: '无权修改他人的客户' }); continue; }
           idmap.customers[uid] = existing.id;
           pushedUids.customers.push(uid);
           if (String(row.updated_at || '') > String(existing.updated_at || '')) {
             const next = { ...existing, ...pickCols('customers', row), uid, id: existing.id };
-            next.created_by = validUser(row.created_by) || existing.created_by;
+            next.created_by = ownOnly ? user.id : (validUser(row.created_by) || existing.created_by);
             next.name = str(row.name, 200) || existing.name;
             /* 改名后不能撞到别人 */
             const clash = get('SELECT id FROM customers WHERE name=? AND created_by=? AND id<>?', next.name, next.created_by, existing.id);
@@ -85,7 +89,7 @@ export function applyServerSync(body, user) {
           } else stats.skipped++;
           continue;
         }
-        const createdBy = validUser(row.created_by) || user.id;
+        const createdBy = ownOnly ? user.id : (validUser(row.created_by) || user.id);
         const name = str(row.name, 200);
         if (!name) throw new Error('客户名称为空');
         const dup = get('SELECT * FROM customers WHERE name=? AND created_by=?', name, createdBy);
@@ -121,6 +125,7 @@ export function applyServerSync(body, user) {
       try {
         const existing = get('SELECT * FROM products WHERE uid=?', uid);
         if (existing) {
+          if (!isOwn('products', existing)) { failed.push({ tbl: 'products', uid, reason: '无权修改他人的货品' }); continue; }
           idmap.products[uid] = existing.id;
           pushedUids.products.push(uid);
           if (String(row.updated_at || '') > String(existing.updated_at || '')) {
@@ -129,7 +134,7 @@ export function applyServerSync(body, user) {
             next.spec = str(row.spec, 200);
             const clash = get('SELECT id FROM products WHERE name=? AND spec=? AND id<>?', next.name, next.spec, existing.id);
             if (clash) { next.name = existing.name; next.spec = existing.spec; }
-            next.owner_id = validUser(row.owner_id) || existing.owner_id;
+            next.owner_id = ownOnly ? user.id : (validUser(row.owner_id) || existing.owner_id);
             updateRow('products', existing.id, next);
             stats.applied++;
           } else stats.skipped++;
@@ -145,6 +150,7 @@ export function applyServerSync(body, user) {
           pushedUids.products.push(uid, dup.uid);
           if (String(row.updated_at || '') > String(dup.updated_at || '')) {
             const next = { ...pickCols('products', row), uid: dup.uid, name: dup.name, spec: dup.spec };
+            if (ownOnly) next.owner_id = user.id;
             updateRow('products', dup.id, next);
             stats.applied++;
           } else stats.skipped++;
@@ -152,7 +158,7 @@ export function applyServerSync(body, user) {
         }
         const next = pickCols('products', row);
         next.uid = uid; next.name = name; next.spec = spec;
-        next.owner_id = validUser(row.owner_id) || user.id;
+        next.owner_id = ownOnly ? user.id : (validUser(row.owner_id) || user.id);
         if (!next.created_at) next.created_at = now;
         if (!next.updated_at) next.updated_at = now;
         const newId = insertRow('products', next, false);
@@ -187,11 +193,12 @@ export function applyServerSync(body, user) {
       try {
         const existing = get('SELECT * FROM documents WHERE uid=?', uid);
         if (existing) {
+          if (!isOwn('documents', existing)) { failed.push({ tbl: 'documents', uid, reason: '无权修改他人的单据' }); continue; }
           idmap.documents[uid] = existing.id;
           pushedUids.documents.push(uid);
           if (String(row.updated_at || '') > String(existing.updated_at || '')) {
             const next = { ...existing, ...pickCols('documents', row), uid, id: existing.id };
-            next.owner_id = validUser(row.owner_id) || existing.owner_id;
+            next.owner_id = ownOnly ? user.id : (validUser(row.owner_id) || existing.owner_id);
             next.company_id = Number.isFinite(Number(row.company_id)) && row.company_id != null ? Number(row.company_id) : existing.company_id;
             const cu = cleanUid(row.customer_uid);
             if (cu && maps.customers.has(cu)) next.customer_id = maps.customers.get(cu);
@@ -213,7 +220,7 @@ export function applyServerSync(body, user) {
         }
         const next = pickCols('documents', row);
         next.uid = uid;
-        next.owner_id = validUser(row.owner_id) || user.id;
+        next.owner_id = ownOnly ? user.id : (validUser(row.owner_id) || user.id);
         next.company_id = Number.isFinite(Number(row.company_id)) && row.company_id != null ? Number(row.company_id) : null;
         const cu = cleanUid(row.customer_uid);
         next.customer_id = cu && maps.customers.has(cu) ? maps.customers.get(cu) : (row.customer_id != null && get('SELECT id FROM customers WHERE id=?', Number(row.customer_id)) ? Number(row.customer_id) : null);
@@ -263,7 +270,14 @@ export function applyServerSync(body, user) {
     }
     return out;
   };
-  const sinceRows = (table) => (since ? all(`SELECT ${selectCols(table)} FROM ${table} WHERE updated_at > ? ORDER BY updated_at`, since) : []);
+  const sinceRows = (table) => {
+    if (!since) return [];
+    if (ownOnly) {
+      const col = table === 'customers' ? 'created_by' : 'owner_id';
+      return all(`SELECT ${selectCols(table)} FROM ${table} WHERE updated_at > ? AND ${col} = ? ORDER BY updated_at`, since, user.id);
+    }
+    return all(`SELECT ${selectCols(table)} FROM ${table} WHERE updated_at > ? ORDER BY updated_at`, since);
+  };
   const mergeRows = (a, b) => {
     const m = new Map();
     for (const r of a) m.set(r.uid, r);

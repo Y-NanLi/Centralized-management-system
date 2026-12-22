@@ -22,7 +22,7 @@ export function register(router) {
   if (OFFLINE_MODE) {
     /* ---------- 离线客户端本机 ---------- */
     router.get('/api/offline/ping', () => ({ offline: true, version: APP_VERSION, time: nowISO() }), { auth: false });
-    router.get('/api/offline/status', async () => offlineStatus(readClientConfig()), { roles: ['admin', 'warehouse'] });
+    router.get('/api/offline/status', async () => offlineStatus(readClientConfig()), { roles: ['admin', 'warehouse', 'sales'] });
 
     router.post('/api/offline/sync', async () => {
       const cfg = readClientConfig();
@@ -43,12 +43,12 @@ export function register(router) {
         } catch { /* 写状态失败不影响报错 */ }
         throw new HttpError(502, '同步失败：' + e.message, 'sync_failed');
       }
-    }, { roles: ['admin', 'warehouse'] });
+    }, { roles: ['admin', 'warehouse', 'sales'] });
 
     /* 页面里「生成客户端」按钮在离线客户端里也可能被点到：给一句明确提示 */
     router.get('/api/offline/client', () => {
       throw new HttpError(400, '当前已经在离线客户端里，不需要再生成客户端；服务器恢复后用页面底部的「同步到服务器」把改动传回去', 'already_offline');
-    }, { roles: ['admin', 'warehouse'] });
+    }, { roles: ['admin', 'warehouse', 'sales'] });
     return;
   }
 
@@ -63,7 +63,7 @@ export function register(router) {
     let user = key ? userByClientKey(key) : null;
     if (!user) {
       const u = currentUser(ctx.req, ctx.res, ctx.url);
-      if (!u || !['admin', 'warehouse'].includes(u.role)) throw new HttpError(401, '客户端密钥无效或已被吊销', 'unauthorized');
+      if (!u || !['admin', 'warehouse', 'sales'].includes(u.role)) throw new HttpError(401, '客户端密钥无效或已被吊销', 'unauthorized');
       user = { id: u.id, username: u.username, name: u.name, role: u.role, client_id: null };
     }
     const r = applyServerSync(ctx.body || {}, user);
@@ -105,7 +105,7 @@ export function register(router) {
       if (!ctx.res.headersSent) throw new HttpError(500, '生成客户端失败：' + e.message, 'client_build_failed');
       return undefined;
     }
-  }, { roles: ['admin', 'warehouse'] });
+  }, { roles: ['admin', 'warehouse', 'sales'] });
 
   router.get('/api/offline/clients', () => ({
     items: all(`SELECT c.id, c.name, c.created_at, c.last_sync_at, c.revoked_at,

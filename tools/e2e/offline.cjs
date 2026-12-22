@@ -13,6 +13,8 @@ const USER = process.env.E2E_OFF_USER || 'admin';
 const PWD = process.env.E2E_OFF_PWD || process.env.E2E_ADMIN_PWD || '';
 const WH_USER = process.env.E2E_OFF_WH_USER || '';
 const WH_PWD = process.env.E2E_OFF_WH_PWD || PWD;
+const SALES_USER = process.env.E2E_OFF_SALES_USER || '';
+const SALES_PWD = process.env.E2E_OFF_SALES_PWD || PWD;
 
 let pass = 0, fail = 0;
 const ok = (c, m, extra = '') => { if (c) { pass++; console.log('PASS ' + m); } else { fail++; console.log('FAIL ' + m + (extra ? '  ' + extra : '')); } };
@@ -235,6 +237,82 @@ function launch(exe, home, port) {
       }
     } else {
       console.log('（未给 E2E_OFF_WH_USER，跳过仓库账号版检查）');
+    }
+
+    /* ---------- 9b. 业务员版（可选：给了 E2E_OFF_SALES_USER 才跑） ---------- */
+    if (SALES_USER) {
+      const tokS = await login(MAIN, SALES_USER, SALES_PWD);
+      const meS = await req(MAIN, '/api/auth/me', {}, tokS);
+      const salesId = meS.data && meS.data.user && meS.data.user.id;
+      ok(!!salesId && meS.data.user.role === 'sales', '业务员在主站登录成功', JSON.stringify(meS.data && meS.data.user && meS.data.user.role));
+
+      /* 先在主站给业务员本人建一条客户 + 报价，验证快照会带上他自己的数据 */
+      const sc = await req(MAIN, '/api/customers', { method: 'POST', body: { name: 'ZZ离线E2E业务客户' + stamp, contact: '本人' } }, tokS);
+      ok(sc.j && sc.j.ok, '业务员在主站建自己的客户', JSON.stringify(sc.j).slice(0, 160));
+      const sq = await req(MAIN, '/api/documents', { method: 'POST', body: { type: 'quote', customer_id: sc.data && sc.data.id, title: 'ZZ离线E2E业务报价' + stamp, payload: { cust: { name: 'ZZ离线E2E业务客户' + stamp }, items: [{ name: 'ZZ离线E2E业务货品' + stamp, spec: 'B1', qty: 1, price: 9 }] } } }, tokS);
+      ok(sq.j && sq.j.ok, '业务员在主站建自己的报价单', JSON.stringify(sq.j).slice(0, 160));
+
+      const sexe = path.join(tmp, 'sales.exe');
+      const slen = await getClientExe(tokS, SALES_USER, sexe);
+      ok(slen > 30 * 1024 * 1024, '业务员版 exe 生成成功', `${slen} B`);
+      const sport = PORT + 2;
+      const sl = 'http://127.0.0.1:' + sport;
+      children.push(launch(sexe, path.join(tmp, 'home-sales'), sport));
+      ok(await waitReady(sport), '业务员版客户端启动成功', '');
+      const st = await login(sl, SALES_USER, SALES_PWD);
+
+      /* 快照里不该出现管理员的数据，只该有业务员自己的 */
+      const lc = listOf((await req(sl, '/api/customers', {}, st)).data);
+      ok(lc.length > 0 && lc.every((x) => String(x.name).startsWith('ZZ离线E2E业务')), '业务员客户端只带自己的客户', `${lc.length} 条`);
+      const ld = listOf((await req(sl, '/api/documents?pageSize=200', {}, st)).data);
+      ok(ld.length > 0 && ld.every((x) => String(x.title).startsWith('ZZ离线E2E业务')), '业务员客户端只带自己的单据（管理员的单没进来）', `${ld.length} 条`);
+      ok(!(await findDoc(sl, st, 'ZZ离线E2E报价' + stamp)), '管理员的单据确实不在业务员客户端里');
+      const lp = listOf((await req(sl, '/api/products', {}, st)).data);
+      ok(lp.every((x) => String(x.name).startsWith('ZZ离线E2E业务')), '业务员客户端只带自己的货品', `${lp.length} 条`);
+      ok((await req(sl, '/api/users', {}, st)).status === 403, '业务员在客户端里也看不到用户管理');
+      const stt = await req(sl, '/api/offline/status', {}, st);
+      ok(stt.data && stt.data.offline === true && stt.data.role === 'sales', '业务员客户端拿到离线状态', JSON.stringify(stt.j).slice(0, 160));
+
+      /* 离线新增 + 同步回主站 */
+      const sc2 = await req(sl, '/api/customers', { method: 'POST', body: { name: 'ZZ离线E2E业务离线客户' + stamp, contact: '王六' } }, st);
+      ok(sc2.data && sc2.data.id >= 900000000, '业务员离线新建客户', JSON.stringify(sc2.j).slice(0, 160));
+      const sq2 = await req(sl, '/api/documents', { method: 'POST', body: { type: 'quote', customer_id: sc2.data && sc2.data.id, title: 'ZZ离线E2E业务离线报价' + stamp, payload: { cust: { name: 'ZZ离线E2E业务离线客户' + stamp }, items: [{ name: 'ZZ离线E2E业务离线货品' + stamp, spec: 'B2', qty: 2, price: 30 }] } } }, st);
+      ok(sq2.j && sq2.j.ok, '业务员离线新建报价单', JSON.stringify(sq2.j).slice(0, 160));
+      const ss = await req(sl, '/api/offline/sync', { method: 'POST', body: {} }, st);
+      ok(ss.j && ss.j.ok && ss.data.failed.length === 0 && ss.data.pending_total === 0, '业务员离线改动同步回主站', JSON.stringify(ss.data && { pushed: ss.data.pushed, pulled: ss.data.pulled, failed: ss.data.failed }).slice(0, 240));
+      const mainHit = await findDoc(MAIN, tokM, 'ZZ离线E2E业务离线报价' + stamp);
+      ok(!!mainHit, '主站查到业务员离线建的报价单');
+      if (mainHit) {
+        const dm = await req(MAIN, `/api/documents/${mainHit.id}`, {}, tokM);
+        ok(dm.data && dm.data.owner_id === salesId, '主站该单归属业务员本人', String(dm.data && dm.data.owner_id));
+      }
+
+      /* 隔离：主站上管理员另建一张单，业务员同步不该把它拉下来；主站改业务员自己的单要能拉到 */
+      const ad = await req(MAIN, '/api/documents', { method: 'POST', body: { type: 'quote', title: 'ZZ离线E2E管理员私单' + stamp, payload: { cust: { name: 'ZZ离线E2E主站客户' + stamp }, items: [] } } }, tokM);
+      ok(ad.j && ad.j.ok, '主站管理员另建一张不属于业务员的单');
+      const ss2 = await req(sl, '/api/offline/sync', { method: 'POST', body: {} }, st);
+      ok(ss2.j && ss2.j.ok, '业务员再同步一次成功');
+      ok(!(await findDoc(sl, st, 'ZZ离线E2E管理员私单' + stamp)), '主站别人的新单不会被拉到业务员客户端');
+      if (mainHit) {
+        const rs = await req(MAIN, `/api/documents/${mainHit.id}/status`, { method: 'POST', body: { status: 'sent' } }, tokM);
+        const ss3 = await req(sl, '/api/offline/sync', { method: 'POST', body: {} }, st);
+        const lq = await req(sl, `/api/documents/${mainHit.id}`, {}, st);
+        ok(rs.j && rs.j.ok && ss3.j && ss3.j.ok && lq.data && lq.data.status === 'sent', '主站改业务员自己的单，能拉回业务员客户端', JSON.stringify([rs.j && rs.j.ok, lq.data && lq.data.status]));
+      }
+      /* 越权推送：业务员拿管理员那张单的 uid 硬推上来，服务器应拒收 */
+      const adRow = mainHit && ad.data ? await req(MAIN, `/api/documents/${ad.data.id}`, {}, tokM) : null;
+      if (adRow && adRow.data) {
+        const forged = await fetch(MAIN + '/api/offline/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tokS },
+          body: JSON.stringify({ since: '', changes: { documents: [{ uid: adRow.data.uid, title: '被业务员篡改', updated_at: new Date(Date.now() + 60000).toISOString() }] } }),
+        }).then((r) => r.json());
+        ok(forged.ok && (forged.data.failed || []).some((f) => f.tbl === 'documents' && f.uid === adRow.data.uid), '业务员越权改别人的单会被服务器拒收', JSON.stringify(forged.data && forged.data.failed));
+        const chk = await req(MAIN, `/api/documents/${ad.data.id}`, {}, tokM);
+        ok(chk.data && chk.data.title === 'ZZ离线E2E管理员私单' + stamp, '被拒后管理员的单保持原样');
+      }
+    } else {
+      console.log('（未给 E2E_OFF_SALES_USER，跳过业务员版检查）');
     }
 
     /* ---------- 10. 清理主站测试数据（回收站路径） ---------- */

@@ -31,6 +31,36 @@
   const isGuest = $derived(me?.role === 'guest');
   const ownerFromUrl = $derived(isAdmin ? String(params.get('owner') || '') : '');
 
+  /* 业务员没有系统设置页：工作台右上角直接给「生成客户端（.exe）」入口（管理员在系统设置、仓库在仓库打单页） */
+  let clientBusy = $state(false);
+  async function genClient() {
+    if (clientBusy) return;
+    clientBusy = true;
+    ctx.toast('正在生成离线客户端，首次约需 10–60 秒…');
+    try {
+      const res = await fetch('/api/offline/client', { headers: { Authorization: 'Bearer ' + (ctx.state.token || '') } });
+      if (!res.ok) {
+        let msg = '生成失败（HTTP ' + res.status + '）';
+        try { const j = await res.json(); if (j && j.error) msg = j.error; } catch { /* 非 JSON 响应 */ }
+        throw new Error(msg);
+      }
+      const blob = await res.blob();
+      const ver = (ctx.state.meta && ctx.state.meta.version) || '';
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `CRM离线客户端-v${ver}.exe`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      ctx.toast(`客户端已生成（${(blob.size / 1048576).toFixed(1)} MB），双击运行即可`);
+    } catch (e: any) {
+      ctx.toast(e.message || '生成失败', true);
+    } finally {
+      clientBusy = false;
+    }
+  }
+
   let owner = $state(untrack(() => String(params.get('owner') || '')));
   let data = $state<DashboardData | null>(null);
   let quote = $state<{ text?: string } | null>(null);
@@ -140,6 +170,9 @@
         <Button onclick={() => ctx.nav('#/doc/new?type=quote')}>{@html ICON('file-text')}报价单</Button>
         <Button variant="outline" onclick={() => ctx.nav('#/doc/new?type=contract')}>{@html ICON('file-done')}合同</Button>
         <Button variant="outline" onclick={() => ctx.nav('#/doc/new?type=delivery')}>{@html ICON('printer')}送货单</Button>
+        {#if me?.role === 'sales'}
+          <Button variant="outline" disabled={clientBusy} onclick={genClient}>{clientBusy ? '正在生成…' : '生成客户端（.exe）'}</Button>
+        {/if}
       {/if}
     </PageHead>
 

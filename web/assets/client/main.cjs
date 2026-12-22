@@ -28842,6 +28842,8 @@ function applyServerSync(body, user) {
     const n = Number(id);
     return Number.isFinite(n) && n > 0 && get("SELECT id FROM users WHERE id=?", n) ? n : null;
   };
+  const ownOnly = !["admin", "warehouse"].includes(user.role);
+  const isOwn = (table, row) => !ownOnly || Number(table === "customers" ? row.created_by : row.owner_id) === Number(user.id);
   tx(() => {
     for (const row of arr(changes.customers)) {
       const uid = cleanUid(row && row.uid);
@@ -28852,11 +28854,15 @@ function applyServerSync(body, user) {
       try {
         const existing = get("SELECT * FROM customers WHERE uid=?", uid);
         if (existing) {
+          if (!isOwn("customers", existing)) {
+            failed.push({ tbl: "customers", uid, reason: "\u65E0\u6743\u4FEE\u6539\u4ED6\u4EBA\u7684\u5BA2\u6237" });
+            continue;
+          }
           idmap.customers[uid] = existing.id;
           pushedUids.customers.push(uid);
           if (String(row.updated_at || "") > String(existing.updated_at || "")) {
             const next2 = { ...existing, ...pickCols("customers", row), uid, id: existing.id };
-            next2.created_by = validUser(row.created_by) || existing.created_by;
+            next2.created_by = ownOnly ? user.id : validUser(row.created_by) || existing.created_by;
             next2.name = str(row.name, 200) || existing.name;
             const clash = get("SELECT id FROM customers WHERE name=? AND created_by=? AND id<>?", next2.name, next2.created_by, existing.id);
             if (clash) next2.name = existing.name;
@@ -28865,7 +28871,7 @@ function applyServerSync(body, user) {
           } else stats.skipped++;
           continue;
         }
-        const createdBy = validUser(row.created_by) || user.id;
+        const createdBy = ownOnly ? user.id : validUser(row.created_by) || user.id;
         const name = str(row.name, 200);
         if (!name) throw new Error("\u5BA2\u6237\u540D\u79F0\u4E3A\u7A7A");
         const dup = get("SELECT * FROM customers WHERE name=? AND created_by=?", name, createdBy);
@@ -28904,6 +28910,10 @@ function applyServerSync(body, user) {
       try {
         const existing = get("SELECT * FROM products WHERE uid=?", uid);
         if (existing) {
+          if (!isOwn("products", existing)) {
+            failed.push({ tbl: "products", uid, reason: "\u65E0\u6743\u4FEE\u6539\u4ED6\u4EBA\u7684\u8D27\u54C1" });
+            continue;
+          }
           idmap.products[uid] = existing.id;
           pushedUids.products.push(uid);
           if (String(row.updated_at || "") > String(existing.updated_at || "")) {
@@ -28915,7 +28925,7 @@ function applyServerSync(body, user) {
               next2.name = existing.name;
               next2.spec = existing.spec;
             }
-            next2.owner_id = validUser(row.owner_id) || existing.owner_id;
+            next2.owner_id = ownOnly ? user.id : validUser(row.owner_id) || existing.owner_id;
             updateRow("products", existing.id, next2);
             stats.applied++;
           } else stats.skipped++;
@@ -28931,6 +28941,7 @@ function applyServerSync(body, user) {
           pushedUids.products.push(uid, dup.uid);
           if (String(row.updated_at || "") > String(dup.updated_at || "")) {
             const next2 = { ...pickCols("products", row), uid: dup.uid, name: dup.name, spec: dup.spec };
+            if (ownOnly) next2.owner_id = user.id;
             updateRow("products", dup.id, next2);
             stats.applied++;
           } else stats.skipped++;
@@ -28940,7 +28951,7 @@ function applyServerSync(body, user) {
         next.uid = uid;
         next.name = name;
         next.spec = spec;
-        next.owner_id = validUser(row.owner_id) || user.id;
+        next.owner_id = ownOnly ? user.id : validUser(row.owner_id) || user.id;
         if (!next.created_at) next.created_at = now;
         if (!next.updated_at) next.updated_at = now;
         const newId = insertRow("products", next, false);
@@ -28973,11 +28984,15 @@ function applyServerSync(body, user) {
       try {
         const existing = get("SELECT * FROM documents WHERE uid=?", uid);
         if (existing) {
+          if (!isOwn("documents", existing)) {
+            failed.push({ tbl: "documents", uid, reason: "\u65E0\u6743\u4FEE\u6539\u4ED6\u4EBA\u7684\u5355\u636E" });
+            continue;
+          }
           idmap.documents[uid] = existing.id;
           pushedUids.documents.push(uid);
           if (String(row.updated_at || "") > String(existing.updated_at || "")) {
             const next2 = { ...existing, ...pickCols("documents", row), uid, id: existing.id };
-            next2.owner_id = validUser(row.owner_id) || existing.owner_id;
+            next2.owner_id = ownOnly ? user.id : validUser(row.owner_id) || existing.owner_id;
             next2.company_id = Number.isFinite(Number(row.company_id)) && row.company_id != null ? Number(row.company_id) : existing.company_id;
             const cu2 = cleanUid(row.customer_uid);
             if (cu2 && maps.customers.has(cu2)) next2.customer_id = maps.customers.get(cu2);
@@ -28998,7 +29013,7 @@ function applyServerSync(body, user) {
         }
         const next = pickCols("documents", row);
         next.uid = uid;
-        next.owner_id = validUser(row.owner_id) || user.id;
+        next.owner_id = ownOnly ? user.id : validUser(row.owner_id) || user.id;
         next.company_id = Number.isFinite(Number(row.company_id)) && row.company_id != null ? Number(row.company_id) : null;
         const cu = cleanUid(row.customer_uid);
         next.customer_id = cu && maps.customers.has(cu) ? maps.customers.get(cu) : row.customer_id != null && get("SELECT id FROM customers WHERE id=?", Number(row.customer_id)) ? Number(row.customer_id) : null;
@@ -29046,7 +29061,14 @@ function applyServerSync(body, user) {
     }
     return out;
   };
-  const sinceRows = (table) => since ? all(`SELECT ${selectCols(table)} FROM ${table} WHERE updated_at > ? ORDER BY updated_at`, since) : [];
+  const sinceRows = (table) => {
+    if (!since) return [];
+    if (ownOnly) {
+      const col = table === "customers" ? "created_by" : "owner_id";
+      return all(`SELECT ${selectCols(table)} FROM ${table} WHERE updated_at > ? AND ${col} = ? ORDER BY updated_at`, since, user.id);
+    }
+    return all(`SELECT ${selectCols(table)} FROM ${table} WHERE updated_at > ? ORDER BY updated_at`, since);
+  };
   const mergeRows = (a, b) => {
     const m = /* @__PURE__ */ new Map();
     for (const r of a) m.set(r.uid, r);
@@ -29290,7 +29312,7 @@ function userByClientKey(key) {
   const row = get(`SELECT c.id AS cid, c.user_id, c.revoked_at, u.username, u.name, u.role, u.active
     FROM offline_clients c JOIN users u ON u.id = c.user_id WHERE c.key_hash = ?`, sha256(k));
   if (!row || row.revoked_at || !row.active) return null;
-  if (row.role !== "admin" && row.role !== "warehouse") return null;
+  if (!["admin", "warehouse", "sales"].includes(row.role)) return null;
   return { id: row.user_id, username: row.username, name: row.name, role: row.role, client_id: row.cid };
 }
 function touchClientSync(clientId) {
@@ -29327,15 +29349,53 @@ function trimWarehouseSnapshot(sdb, user) {
     DELETE FROM users WHERE id <> ${Number(user.id)};
   `);
 }
+function trimSalesSnapshot(sdb, user) {
+  const uid = Number(user.id) || 0;
+  sdb.exec("PRAGMA foreign_keys = OFF");
+  sdb.exec(`
+    DELETE FROM documents WHERE owner_id <> ${uid} OR deleted_at IS NOT NULL;
+    DELETE FROM document_files WHERE document_id NOT IN (SELECT id FROM documents);
+    DELETE FROM customers WHERE created_by <> ${uid};
+    DELETE FROM customer_files WHERE customer_id NOT IN (SELECT id FROM customers);
+    DELETE FROM products WHERE owner_id <> ${uid};
+    DELETE FROM cost_sheets WHERE owner_id <> ${uid};
+    DELETE FROM receivables WHERE owner_id <> ${uid};
+    DELETE FROM payments WHERE owner_id <> ${uid};
+    DELETE FROM payment_allocs WHERE payment_id NOT IN (SELECT id FROM payments) OR receivable_id NOT IN (SELECT id FROM receivables);
+    DELETE FROM term_templates WHERE owner_id <> ${uid};
+    DELETE FROM stamps WHERE owner_id <> ${uid};
+    DELETE FROM stamp_docs WHERE owner_id <> ${uid};
+    DELETE FROM quote_daily WHERE user_id <> ${uid};
+    DELETE FROM audit;
+    DELETE FROM offline_clients;
+    DELETE FROM files WHERE id NOT IN (SELECT file_id FROM document_files)
+      AND id NOT IN (SELECT file_id FROM customer_files)
+      AND id NOT IN (SELECT file_id FROM stamps)
+      AND id NOT IN (SELECT file_id FROM stamp_docs)
+      AND id NOT IN (SELECT result_file_id FROM stamp_docs WHERE result_file_id IS NOT NULL)
+      AND id NOT IN (SELECT logo_file_id FROM companies WHERE logo_file_id IS NOT NULL)
+      AND id NOT IN (SELECT stamp_file_id FROM companies WHERE stamp_file_id IS NOT NULL);
+    UPDATE documents SET parent_id = NULL WHERE parent_id IS NOT NULL AND parent_id NOT IN (SELECT id FROM documents);
+    UPDATE documents SET root_id = NULL WHERE root_id IS NOT NULL AND root_id NOT IN (SELECT id FROM documents);
+    DELETE FROM users WHERE id <> ${uid};
+  `);
+}
 function snapshotDb(user) {
   const dir = clientDir();
   import_node_fs15.default.mkdirSync(dir, { recursive: true });
   const tmp = import_node_path10.default.join(dir, `snap-${process.pid}-${Date.now()}-${import_node_crypto8.default.randomBytes(3).toString("hex")}.db`);
   db.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`);
-  if (user.role !== "admin") {
+  if (user.role === "warehouse") {
     const sdb = new import_node_sqlite2.DatabaseSync(tmp);
     try {
       trimWarehouseSnapshot(sdb, user);
+    } finally {
+      sdb.close();
+    }
+  } else if (user.role !== "admin") {
+    const sdb = new import_node_sqlite2.DatabaseSync(tmp);
+    try {
+      trimSalesSnapshot(sdb, user);
     } finally {
       sdb.close();
     }
@@ -29551,7 +29611,7 @@ function writeClientConfig(cfg) {
 function register21(router2) {
   if (OFFLINE_MODE) {
     router2.get("/api/offline/ping", () => ({ offline: true, version: APP_VERSION, time: nowISO() }), { auth: false });
-    router2.get("/api/offline/status", async () => offlineStatus(readClientConfig()), { roles: ["admin", "warehouse"] });
+    router2.get("/api/offline/status", async () => offlineStatus(readClientConfig()), { roles: ["admin", "warehouse", "sales"] });
     router2.post("/api/offline/sync", async () => {
       const cfg = readClientConfig();
       try {
@@ -29572,10 +29632,10 @@ function register21(router2) {
         }
         throw new HttpError(502, "\u540C\u6B65\u5931\u8D25\uFF1A" + e.message, "sync_failed");
       }
-    }, { roles: ["admin", "warehouse"] });
+    }, { roles: ["admin", "warehouse", "sales"] });
     router2.get("/api/offline/client", () => {
       throw new HttpError(400, "\u5F53\u524D\u5DF2\u7ECF\u5728\u79BB\u7EBF\u5BA2\u6237\u7AEF\u91CC\uFF0C\u4E0D\u9700\u8981\u518D\u751F\u6210\u5BA2\u6237\u7AEF\uFF1B\u670D\u52A1\u5668\u6062\u590D\u540E\u7528\u9875\u9762\u5E95\u90E8\u7684\u300C\u540C\u6B65\u5230\u670D\u52A1\u5668\u300D\u628A\u6539\u52A8\u4F20\u56DE\u53BB", "already_offline");
-    }, { roles: ["admin", "warehouse"] });
+    }, { roles: ["admin", "warehouse", "sales"] });
     return;
   }
   router2.get("/api/offline/ping", () => ({ offline: false, version: APP_VERSION, time: nowISO() }), { auth: false });
@@ -29585,7 +29645,7 @@ function register21(router2) {
     let user = key ? userByClientKey(key) : null;
     if (!user) {
       const u = currentUser(ctx.req, ctx.res, ctx.url);
-      if (!u || !["admin", "warehouse"].includes(u.role)) throw new HttpError(401, "\u5BA2\u6237\u7AEF\u5BC6\u94A5\u65E0\u6548\u6216\u5DF2\u88AB\u540A\u9500", "unauthorized");
+      if (!u || !["admin", "warehouse", "sales"].includes(u.role)) throw new HttpError(401, "\u5BA2\u6237\u7AEF\u5BC6\u94A5\u65E0\u6548\u6216\u5DF2\u88AB\u540A\u9500", "unauthorized");
       user = { id: u.id, username: u.username, name: u.name, role: u.role, client_id: null };
     }
     const r = applyServerSync(ctx.body || {}, user);
@@ -29644,7 +29704,7 @@ function register21(router2) {
       if (!ctx.res.headersSent) throw new HttpError(500, "\u751F\u6210\u5BA2\u6237\u7AEF\u5931\u8D25\uFF1A" + e.message, "client_build_failed");
       return void 0;
     }
-  }, { roles: ["admin", "warehouse"] });
+  }, { roles: ["admin", "warehouse", "sales"] });
   router2.get("/api/offline/clients", () => ({
     items: all(`SELECT c.id, c.name, c.created_at, c.last_sync_at, c.revoked_at,
         u.username, u.name AS user_name, u.role

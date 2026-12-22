@@ -34,7 +34,7 @@ export function userByClientKey(key) {
   const row = get(`SELECT c.id AS cid, c.user_id, c.revoked_at, u.username, u.name, u.role, u.active
     FROM offline_clients c JOIN users u ON u.id = c.user_id WHERE c.key_hash = ?`, sha256(k));
   if (!row || row.revoked_at || !row.active) return null;
-  if (row.role !== 'admin' && row.role !== 'warehouse') return null;
+  if (!['admin', 'warehouse', 'sales'].includes(row.role)) return null;
   return { id: row.user_id, username: row.username, name: row.name, role: row.role, client_id: row.cid };
 }
 
@@ -76,14 +76,52 @@ function trimWarehouseSnapshot(sdb, user) {
   `);
 }
 
+/* 业务员：只带「自己名下」的东西 —— 自己的单据（未删）、自己的客户 / 货品 / 成本表 / 应收回款 / 章，
+   别人的数据一律裁掉（与主站按账号隔离的规则一致）；公司抬头保留，打印要用 */
+function trimSalesSnapshot(sdb, user) {
+  const uid = Number(user.id) || 0;
+  sdb.exec('PRAGMA foreign_keys = OFF');
+  sdb.exec(`
+    DELETE FROM documents WHERE owner_id <> ${uid} OR deleted_at IS NOT NULL;
+    DELETE FROM document_files WHERE document_id NOT IN (SELECT id FROM documents);
+    DELETE FROM customers WHERE created_by <> ${uid};
+    DELETE FROM customer_files WHERE customer_id NOT IN (SELECT id FROM customers);
+    DELETE FROM products WHERE owner_id <> ${uid};
+    DELETE FROM cost_sheets WHERE owner_id <> ${uid};
+    DELETE FROM receivables WHERE owner_id <> ${uid};
+    DELETE FROM payments WHERE owner_id <> ${uid};
+    DELETE FROM payment_allocs WHERE payment_id NOT IN (SELECT id FROM payments) OR receivable_id NOT IN (SELECT id FROM receivables);
+    DELETE FROM term_templates WHERE owner_id <> ${uid};
+    DELETE FROM stamps WHERE owner_id <> ${uid};
+    DELETE FROM stamp_docs WHERE owner_id <> ${uid};
+    DELETE FROM quote_daily WHERE user_id <> ${uid};
+    DELETE FROM audit;
+    DELETE FROM offline_clients;
+    DELETE FROM files WHERE id NOT IN (SELECT file_id FROM document_files)
+      AND id NOT IN (SELECT file_id FROM customer_files)
+      AND id NOT IN (SELECT file_id FROM stamps)
+      AND id NOT IN (SELECT file_id FROM stamp_docs)
+      AND id NOT IN (SELECT result_file_id FROM stamp_docs WHERE result_file_id IS NOT NULL)
+      AND id NOT IN (SELECT logo_file_id FROM companies WHERE logo_file_id IS NOT NULL)
+      AND id NOT IN (SELECT stamp_file_id FROM companies WHERE stamp_file_id IS NOT NULL);
+    UPDATE documents SET parent_id = NULL WHERE parent_id IS NOT NULL AND parent_id NOT IN (SELECT id FROM documents);
+    UPDATE documents SET root_id = NULL WHERE root_id IS NOT NULL AND root_id NOT IN (SELECT id FROM documents);
+    DELETE FROM users WHERE id <> ${uid};
+  `);
+}
+
 function snapshotDb(user) {
   const dir = clientDir();
   fs.mkdirSync(dir, { recursive: true });
   const tmp = path.join(dir, `snap-${process.pid}-${Date.now()}-${crypto.randomBytes(3).toString('hex')}.db`);
   db.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`);
-  if (user.role !== 'admin') {
+  if (user.role === 'warehouse') {
     const sdb = new DatabaseSync(tmp);
     try { trimWarehouseSnapshot(sdb, user); } finally { sdb.close(); }
+  } else if (user.role !== 'admin') {
+    /* 业务员（以及其它非管理员角色）：只带本人数据 */
+    const sdb = new DatabaseSync(tmp);
+    try { trimSalesSnapshot(sdb, user); } finally { sdb.close(); }
   }
   return tmp;
 }
