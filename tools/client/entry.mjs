@@ -1,8 +1,10 @@
 /* 离线客户端 exe 的入口（tools/client/build.mjs 用 esbuild 打成 web/assets/client/main.cjs，
    再由主站在网页「生成客户端」时注入到 node.exe 的 SEA 载荷里）。
    启动流程：
+     0. Windows 上双击 exe 会先弹一个黑色控制台窗口：先把自己以「无窗口」方式重新拉起来并立刻退出，
+        已经有客户端在跑时直接把浏览器指向它（单实例）；
      1. 读自身末尾的配置区（server_url / client_key / 用户信息）和快照区；
-     2. 把 SEA 里内嵌的 web/ 前端资源解到 %LOCALAPPDATA%\CRM离线客户端\app；
+     2. 把 SEA 里内嵌的 web/ 前端资源（和每日语料）解到 %LOCALAPPDATA%\CRM离线客户端\app；
      3. 首次启动时把数据快照（app.db + 附件）解到 ...\data；
      4. 设环境变量后启动本地服务（127.0.0.1 高位端口），自动开浏览器。
    注意：src 里的模块必须在设完 CRM_ROOT / DATA_DIR / CRM_OFFLINE 之后再 import，所以用动态 import。 */
@@ -26,12 +28,94 @@ function openBrowser(url) {
   } catch { /* 打不开就让用户手动复制地址 */ }
 }
 
+/* 无窗口模式下没有控制台可看：把 stdout/stderr 同步追加到 home/client.log，方便排查启动失败 */
+function redirectLogTo(file) {
+  try {
+    const fd = fs.openSync(file, 'a');
+    const write = (chunk, enc, cb) => {
+      try {
+        fs.writeSync(fd, typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
+      } catch { /* 写不进日志不影响主流程 */ }
+      if (typeof enc === 'function') enc();
+      else if (typeof cb === 'function') cb();
+      return true;
+    };
+    process.stdout.write = write;
+    process.stderr.write = write;
+  } catch { /* 忽略 */ }
+}
+
 function safeRel(name) {
   return String(name || '')
     .replace(/\\/g, '/')
     .split('/')
     .filter((p) => p && p !== '.' && p !== '..')
     .join(path.sep);
+}
+
+/* 探测某个端口上跑的是不是本客户端 */
+async function probeOffline(port) {
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}/api/offline/ping`, { signal: AbortSignal.timeout(1200) });
+    if (!r.ok) return false;
+    const j = await r.json().catch(() => null);
+    return !!(j && j.ok && j.data && j.data.offline === true);
+  } catch { return false; }
+}
+
+/* Windows 双击 exe：隐藏控制台窗口重新拉起自己。
+   返回 'detached'（已交给无窗口子进程，本进程应退出）/ 'running'（已有实例在跑，浏览器已打开，本进程应退出）/ false（正常继续启动）。 */
+async function detachHidden(home) {
+  if (process.platform !== 'win32') return false;
+  if (process.env.CRM_NO_HIDE === '1') return false;
+  if (process.env.CRM_CLIENT_HIDDEN === '1') return false;
+  const lock = path.join(home, 'start.lock');
+  const runFile = path.join(home, 'run.json');
+  const readRun = () => { try { return JSON.parse(fs.readFileSync(runFile, 'utf8')) || null; } catch { return null; } };
+  const running = async () => {
+    const run = readRun();
+    return run && run.port && (await probeOffline(run.port)) ? run : null;
+  };
+  const openExisting = (run) => {
+    if (process.env.CRM_NO_OPEN !== '1') openBrowser(`http://127.0.0.1:${run.port}/`);
+    return 'running';
+  };
+  /* 已经在跑的实例：直接把浏览器指向它，不再起第二个（否则两个进程抢同一个本地库） */
+  const already = await running();
+  if (already) return openExisting(already);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let gotLock = false;
+    try {
+      fs.mkdirSync(home, { recursive: true });
+      fs.writeFileSync(lock, String(process.pid), { flag: 'wx' });
+      gotLock = true;
+    } catch { gotLock = false; }
+    if (gotLock) {
+      /* 拿到锁后再确认一次：防止刚好有另一个实例刚写完 run.json */
+      const again = await running();
+      if (again) { try { fs.rmSync(lock, { force: true }); } catch { /* 忽略 */ } return openExisting(again); }
+      const child = spawn(process.execPath, [], {
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: true,
+        env: { ...process.env, CRM_CLIENT_HIDDEN: '1' },
+      });
+      child.unref();
+      return 'detached';
+    }
+    /* 已经有一个在启动：等它的 run.json 落盘并确认端口可访问 */
+    const t0 = Date.now();
+    while (Date.now() - t0 < 25000) {
+      const run = await running();
+      if (run) return openExisting(run);
+      let hasLock = true;
+      try { fs.statSync(lock); } catch { hasLock = false; }
+      if (!hasLock) break; /* 锁没了：要么启动完成（上面已探测到），要么上一个没起来就退出了，重新抢锁 */
+      await new Promise((r) => setTimeout(r, 400));
+    }
+    try { fs.rmSync(lock, { force: true }); } catch { /* 忽略 */ }
+  }
+  return false;
 }
 
 async function main() {
@@ -43,6 +127,23 @@ async function main() {
   fs.mkdirSync(dataDir, { recursive: true });
   fs.mkdirSync(appDir, { recursive: true });
 
+  const det = await detachHidden(home);
+  if (det) process.exit(0);
+  const hidden = process.env.CRM_CLIENT_HIDDEN === '1';
+  const lockFile = path.join(home, 'start.lock');
+  const runFile = path.join(home, 'run.json');
+  const cleanupRun = () => {
+    try {
+      const run = JSON.parse(fs.readFileSync(runFile, 'utf8'));
+      if (run && run.pid === process.pid) fs.rmSync(runFile, { force: true });
+    } catch { /* 没有或不是自己的 */ }
+    try {
+      if (fs.readFileSync(lockFile, 'utf8') === String(process.pid)) fs.rmSync(lockFile, { force: true });
+    } catch { /* 没有 */ }
+  };
+  process.on('exit', cleanupRun);
+  if (hidden) redirectLogTo(path.join(home, 'client.log'));
+
   const tr = readTrailer(exePath);
   if (!tr || !tr.config || tr.config.kind !== 'crm-offline-client') {
     console.error('这个 exe 里没有离线客户端配置。请回到系统网页重新点「生成客户端」下载。');
@@ -50,14 +151,15 @@ async function main() {
   }
   const cfg = tr.config;
 
-  /* 1. 内置前端资源 */
+  /* 1. 内置前端资源（以及每日语料 src/data/quotes.json） */
   const keys = typeof sea.getAssetKeys === 'function' ? sea.getAssetKeys() : [];
   if (!keys.length) {
     console.error('exe 内没有内嵌资源，文件可能损坏。请重新生成客户端。');
     process.exit(1);
   }
+  const wantAsset = (key) => key === 'VERSION' || key.startsWith('web/') || key === 'src/data/quotes.json';
   for (const key of keys) {
-    if (key !== 'VERSION' && !key.startsWith('web/')) continue;
+    if (!wantAsset(key)) continue;
     const rel = safeRel(key);
     if (!rel) continue;
     const src = Buffer.from(sea.getAsset(key));
@@ -89,12 +191,14 @@ async function main() {
     }
   }
 
-  /* 3. 合并本机已有的同步游标，写回 client.json */
+  /* 3. 合并本机已有的同步游标，写回 client.json（本机改过的 server_url 优先保留） */
   const cfgFile = path.join(dataDir, 'client.json');
   let old = {};
-  try { old = JSON.parse(fs.readFileSync(cfgFile, 'utf8')) || {}; } catch { old = {}; }
+  try { old = JSON.parse(fs.readFileSync(cfgFile, 'utf8').replace(/^\uFEFF/, '')) || {}; } catch { old = {}; }
+  /* 页面里改过 server_url 的，重启同一个 exe 要保留本机配置；换成新生成的 exe（generated_at 更新）则用新 exe 里的地址 */
+  const exeIsNewer = !old.generated_at || String(cfg.generated_at || '') > String(old.generated_at);
   const clientCfg = {
-    server_url: cfg.server_url || old.server_url || '',
+    server_url: (exeIsNewer ? (cfg.server_url || old.server_url) : (old.server_url || cfg.server_url)) || '',
     client_key: cfg.client_key || old.client_key || '',
     user_id: cfg.user_id || old.user_id || null,
     user_name: cfg.user_name || old.user_name || '',
@@ -132,14 +236,19 @@ async function main() {
   }
 
   const url = `http://127.0.0.1:${started.port}/`;
+  try {
+    fs.writeFileSync(runFile, JSON.stringify({ pid: process.pid, port: started.port, started_at: new Date().toISOString() }));
+  } catch { /* 单实例探测失败不影响使用 */ }
+  try { fs.rmSync(lockFile, { force: true }); } catch { /* 没有 */ }
+
   console.log('');
-  console.log(`  CRM 离线客户端 v${cfg.version || ''} 已启动`);
+  console.log(`  CRM 离线客户端 v${cfg.version || ''} 已启动（${new Date().toLocaleString()}）`);
   console.log(`  本机地址：${url}`);
   console.log(`  登录账号：${cfg.username || ''}（${cfg.user_name || ''}）`);
   console.log(`  数据目录：${dataDir}`);
-  console.log(`  同步服务器：${cfg.server_url || '(未配置)'}`);
-  console.log('  服务器连不上时照常使用；恢复后在页面底部点「同步到服务器」把离线期间的改动传回去。');
-  console.log('  关闭这个窗口即退出客户端。');
+  console.log(`  同步服务器：${clientCfg.server_url || '(未配置)'}`);
+  console.log('  服务器连不上时照常使用；恢复后在页面底部状态条点「双向同步」：本机改动上传、服务器改动拉回。');
+  console.log('  要退出客户端：点状态条上的「退出」，或在任务管理器里结束本进程。');
   console.log('');
 
   if (process.env.CRM_NO_OPEN !== '1') openBrowser(url);

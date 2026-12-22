@@ -163,8 +163,9 @@
 **离线客户端 exe（v2.11.0）**
 - 入口三处：系统设置（管理员）、仓库打单页右上角（仓库 / 管理员）、工作台右上角（业务员）。下载的都是单文件 Windows exe，管理员版约 114MB 带全量快照，仓库版约 99MB 只带送货单及其客户 / 货品，业务员版只带本人名下的单据、客户、货品、成本表、应收回款和电子章；双击即可脱离服务器在本机运行整套系统
 - 首次启动把内置数据快照解压到 `%LOCALAPPDATA%\CRM离线客户端`（可用环境变量 `CRM_CLIENT_HOME` 改位置），页面固定开在 `http://127.0.0.1:19000`（被占用自动往后找端口），数据存在本机 `data\app.db`；断网、服务器停机期间照常开单、改客户、收货
-- 离线期间的改动记进待同步表，页面底部常驻状态条显示待同步条数、上次同步时间、服务器是否连得上；点「同步到服务器」执行双向同步：离线改动推回主站，主站的新数据拉回本机（单据 / 客户 / 货品；同一条两边都改以 `updated_at` 较新的为准；客户按名称 + 制单人、货品按名称 + 规格自动合并；单据撞号由服务器换号并写回客户端，父子关系跟着改）
-- 每次生成带一把专属同步密钥，系统设置「离线客户端」卡片能看到已生成的客户端并吊销；主站接口 `GET /api/offline/client`、`GET /api/offline/clients`、`DELETE /api/offline/clients/:id`、`POST /api/offline/sync`，离线端还有 `GET /api/offline/status`、`POST /api/offline/sync`
+- 离线期间的改动记进待同步表，页面底部常驻状态条：绿点 = 服务器在线、红点 + 橙红底 = 服务器离线（照常离线使用），显示待同步条数与上次同步时间；点「双向同步」：离线改动推回主站，主站的新数据拉回本机（单据 / 客户 / 货品；同一条两边都改以 `updated_at` 较新的为准；客户按名称 + 制单人、货品按名称 + 规格自动合并；单据撞号由服务器换号并写回客户端，父子关系跟着改）；服务器在线且有待同步改动时每 60 秒也会自动同步一次（v2.11.2）
+- 状态条上的「改地址」可当场修改同步服务器地址（服务器换 IP / 从局域网切到外网不用重新生成客户端，写入本机 `data\client.json` 的 `server_url`），「退出」结束本机客户端进程；exe 在 Windows 上双击不再弹黑色控制台窗口（以无窗口子进程启动，重复双击只会重新打开已有实例的页面，启动日志写到 `%LOCALAPPDATA%\CRM离线客户端\client.log`）（v2.11.2）
+- 每次生成带一把专属同步密钥，系统设置「离线客户端」卡片能看到已生成的客户端并吊销；主站接口 `GET /api/offline/client`、`GET /api/offline/clients`、`DELETE /api/offline/clients/:id`、`POST /api/offline/sync`，离线端还有 `GET /api/offline/status`、`POST /api/offline/sync`、`POST /api/offline/config`（改 `server_url`）、`POST /api/offline/exit`
 - 主站数据库给 customers / products / documents 补了 `uid` 列（迁移时老数据自动回填随机 uid，之后新行由触发器补），新增 `offline_clients` 表；离线模式（`CRM_OFFLINE=1`）下用 `sync_dirty` 表和触发器记录脏行
 - 改了 `src/` 之后要重新 `npm run build:client`（生成 `web/assets/client/main.cjs`，入库）；`docs/` 部署文档未同步这一节
 

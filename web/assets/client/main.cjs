@@ -29517,7 +29517,9 @@ async function doBuildBaseExe(log) {
   const dir = clientDir();
   import_node_fs15.default.mkdirSync(dir, { recursive: true });
   const webFiles = walkFiles(import_node_path10.default.join(ROOT, "web")).filter((f) => !import_node_path10.default.relative(ROOT, f).replace(/\\/g, "/").startsWith("web/assets/client/"));
-  const sig = bundleSignature(mainPath, webFiles);
+  const quotesPath = import_node_path10.default.join(ROOT, "src", "data", "quotes.json");
+  const extraAssets = import_node_fs15.default.existsSync(quotesPath) ? [quotesPath] : [];
+  const sig = bundleSignature(mainPath, [...webFiles, ...extraAssets]);
   const out = import_node_path10.default.join(dir, `base-${APP_VERSION}-${process.versions.node}-${sig}.exe`);
   if (import_node_fs15.default.existsSync(out) && import_node_fs15.default.statSync(out).size > 4e7) {
     cleanupOldBases(dir, out);
@@ -29528,6 +29530,7 @@ async function doBuildBaseExe(log) {
   try {
     const assets = {};
     for (const f of webFiles) assets["web/" + import_node_path10.default.relative(import_node_path10.default.join(ROOT, "web"), f).replace(/\\/g, "/")] = f;
+    for (const f of extraAssets) assets[import_node_path10.default.relative(ROOT, f).replace(/\\/g, "/")] = f;
     const vf = import_node_path10.default.join(ROOT, "VERSION");
     if (import_node_fs15.default.existsSync(vf)) assets["VERSION"] = vf;
     const blob = import_node_path10.default.join(work, "sea-prep.blob");
@@ -29600,7 +29603,7 @@ var init_exe = __esm({
 // src/routes/offline.js
 function readClientConfig() {
   try {
-    return JSON.parse(import_node_fs16.default.readFileSync(clientCfgPath(), "utf8")) || {};
+    return JSON.parse(import_node_fs16.default.readFileSync(clientCfgPath(), "utf8").replace(/^\uFEFF/, "")) || {};
   } catch {
     return {};
   }
@@ -29633,8 +29636,29 @@ function register21(router2) {
         throw new HttpError(502, "\u540C\u6B65\u5931\u8D25\uFF1A" + e.message, "sync_failed");
       }
     }, { roles: ["admin", "warehouse", "sales"] });
+    router2.post("/api/offline/config", async (ctx) => {
+      const raw = String(ctx.body && ctx.body.server_url || "").trim();
+      let u = null;
+      try {
+        u = new URL(raw);
+      } catch {
+        u = null;
+      }
+      if (!u || !/^https?:$/.test(u.protocol) || !u.hostname) {
+        throw new HttpError(400, "\u670D\u52A1\u5668\u5730\u5740\u683C\u5F0F\u4E0D\u5BF9\uFF0C\u8BF7\u586B http:// \u6216 https:// \u5F00\u5934\u7684\u5B8C\u6574\u5730\u5740\uFF0C\u4F8B\u5982 http://192.168.1.10:9000", "bad_server_url");
+      }
+      const clean = (u.origin + (u.pathname === "/" ? "" : u.pathname)).replace(/\/+$/, "");
+      const cfg = readClientConfig();
+      cfg.server_url = clean;
+      writeClientConfig(cfg);
+      return await offlineStatus(cfg);
+    }, { roles: ["admin", "warehouse", "sales"] });
+    router2.post("/api/offline/exit", (ctx) => {
+      ctx.res.on("finish", () => setTimeout(() => process.exit(0), 200));
+      return { bye: true };
+    }, { roles: ["admin", "warehouse", "sales"] });
     router2.get("/api/offline/client", () => {
-      throw new HttpError(400, "\u5F53\u524D\u5DF2\u7ECF\u5728\u79BB\u7EBF\u5BA2\u6237\u7AEF\u91CC\uFF0C\u4E0D\u9700\u8981\u518D\u751F\u6210\u5BA2\u6237\u7AEF\uFF1B\u670D\u52A1\u5668\u6062\u590D\u540E\u7528\u9875\u9762\u5E95\u90E8\u7684\u300C\u540C\u6B65\u5230\u670D\u52A1\u5668\u300D\u628A\u6539\u52A8\u4F20\u56DE\u53BB", "already_offline");
+      throw new HttpError(400, "\u5F53\u524D\u5DF2\u7ECF\u5728\u79BB\u7EBF\u5BA2\u6237\u7AEF\u91CC\uFF0C\u4E0D\u9700\u8981\u518D\u751F\u6210\u5BA2\u6237\u7AEF\uFF1B\u670D\u52A1\u5668\u6062\u590D\u540E\u5728\u9875\u9762\u5E95\u90E8\u72B6\u6001\u6761\u70B9\u300C\u53CC\u5411\u540C\u6B65\u300D\u628A\u6539\u52A8\u4F20\u56DE\u53BB", "already_offline");
     }, { roles: ["admin", "warehouse", "sales"] });
     return;
   }
@@ -30129,8 +30153,105 @@ function openBrowser(url) {
   } catch {
   }
 }
+function redirectLogTo(file) {
+  try {
+    const fd = import_node_fs18.default.openSync(file, "a");
+    const write = (chunk, enc, cb) => {
+      try {
+        import_node_fs18.default.writeSync(fd, typeof chunk === "string" ? Buffer.from(chunk) : chunk);
+      } catch {
+      }
+      if (typeof enc === "function") enc();
+      else if (typeof cb === "function") cb();
+      return true;
+    };
+    process.stdout.write = write;
+    process.stderr.write = write;
+  } catch {
+  }
+}
 function safeRel(name) {
   return String(name || "").replace(/\\/g, "/").split("/").filter((p) => p && p !== "." && p !== "..").join(import_node_path13.default.sep);
+}
+async function probeOffline(port) {
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}/api/offline/ping`, { signal: AbortSignal.timeout(1200) });
+    if (!r.ok) return false;
+    const j = await r.json().catch(() => null);
+    return !!(j && j.ok && j.data && j.data.offline === true);
+  } catch {
+    return false;
+  }
+}
+async function detachHidden(home) {
+  if (process.platform !== "win32") return false;
+  if (process.env.CRM_NO_HIDE === "1") return false;
+  if (process.env.CRM_CLIENT_HIDDEN === "1") return false;
+  const lock = import_node_path13.default.join(home, "start.lock");
+  const runFile = import_node_path13.default.join(home, "run.json");
+  const readRun = () => {
+    try {
+      return JSON.parse(import_node_fs18.default.readFileSync(runFile, "utf8")) || null;
+    } catch {
+      return null;
+    }
+  };
+  const running = async () => {
+    const run2 = readRun();
+    return run2 && run2.port && await probeOffline(run2.port) ? run2 : null;
+  };
+  const openExisting = (run2) => {
+    if (process.env.CRM_NO_OPEN !== "1") openBrowser(`http://127.0.0.1:${run2.port}/`);
+    return "running";
+  };
+  const already = await running();
+  if (already) return openExisting(already);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let gotLock = false;
+    try {
+      import_node_fs18.default.mkdirSync(home, { recursive: true });
+      import_node_fs18.default.writeFileSync(lock, String(process.pid), { flag: "wx" });
+      gotLock = true;
+    } catch {
+      gotLock = false;
+    }
+    if (gotLock) {
+      const again = await running();
+      if (again) {
+        try {
+          import_node_fs18.default.rmSync(lock, { force: true });
+        } catch {
+        }
+        return openExisting(again);
+      }
+      const child = (0, import_node_child_process3.spawn)(process.execPath, [], {
+        detached: true,
+        stdio: "ignore",
+        windowsHide: true,
+        env: { ...process.env, CRM_CLIENT_HIDDEN: "1" }
+      });
+      child.unref();
+      return "detached";
+    }
+    const t0 = Date.now();
+    while (Date.now() - t0 < 25e3) {
+      const run2 = await running();
+      if (run2) return openExisting(run2);
+      let hasLock = true;
+      try {
+        import_node_fs18.default.statSync(lock);
+      } catch {
+        hasLock = false;
+      }
+      if (!hasLock) break;
+      await new Promise((r) => setTimeout(r, 400));
+    }
+    try {
+      import_node_fs18.default.rmSync(lock, { force: true });
+    } catch {
+    }
+  }
+  return false;
 }
 async function main() {
   const exePath = process.execPath;
@@ -30139,6 +30260,24 @@ async function main() {
   const appDir = import_node_path13.default.join(home, "app");
   import_node_fs18.default.mkdirSync(dataDir, { recursive: true });
   import_node_fs18.default.mkdirSync(appDir, { recursive: true });
+  const det = await detachHidden(home);
+  if (det) process.exit(0);
+  const hidden = process.env.CRM_CLIENT_HIDDEN === "1";
+  const lockFile = import_node_path13.default.join(home, "start.lock");
+  const runFile = import_node_path13.default.join(home, "run.json");
+  const cleanupRun = () => {
+    try {
+      const run2 = JSON.parse(import_node_fs18.default.readFileSync(runFile, "utf8"));
+      if (run2 && run2.pid === process.pid) import_node_fs18.default.rmSync(runFile, { force: true });
+    } catch {
+    }
+    try {
+      if (import_node_fs18.default.readFileSync(lockFile, "utf8") === String(process.pid)) import_node_fs18.default.rmSync(lockFile, { force: true });
+    } catch {
+    }
+  };
+  process.on("exit", cleanupRun);
+  if (hidden) redirectLogTo(import_node_path13.default.join(home, "client.log"));
   const tr = readTrailer(exePath);
   if (!tr || !tr.config || tr.config.kind !== "crm-offline-client") {
     console.error("\u8FD9\u4E2A exe \u91CC\u6CA1\u6709\u79BB\u7EBF\u5BA2\u6237\u7AEF\u914D\u7F6E\u3002\u8BF7\u56DE\u5230\u7CFB\u7EDF\u7F51\u9875\u91CD\u65B0\u70B9\u300C\u751F\u6210\u5BA2\u6237\u7AEF\u300D\u4E0B\u8F7D\u3002");
@@ -30150,8 +30289,9 @@ async function main() {
     console.error("exe \u5185\u6CA1\u6709\u5185\u5D4C\u8D44\u6E90\uFF0C\u6587\u4EF6\u53EF\u80FD\u635F\u574F\u3002\u8BF7\u91CD\u65B0\u751F\u6210\u5BA2\u6237\u7AEF\u3002");
     process.exit(1);
   }
+  const wantAsset = (key) => key === "VERSION" || key.startsWith("web/") || key === "src/data/quotes.json";
   for (const key of keys) {
-    if (key !== "VERSION" && !key.startsWith("web/")) continue;
+    if (!wantAsset(key)) continue;
     const rel = safeRel(key);
     if (!rel) continue;
     const src = Buffer.from(sea.getAsset(key));
@@ -30183,12 +30323,13 @@ async function main() {
   const cfgFile = import_node_path13.default.join(dataDir, "client.json");
   let old = {};
   try {
-    old = JSON.parse(import_node_fs18.default.readFileSync(cfgFile, "utf8")) || {};
+    old = JSON.parse(import_node_fs18.default.readFileSync(cfgFile, "utf8").replace(/^\uFEFF/, "")) || {};
   } catch {
     old = {};
   }
+  const exeIsNewer = !old.generated_at || String(cfg.generated_at || "") > String(old.generated_at);
   const clientCfg = {
-    server_url: cfg.server_url || old.server_url || "",
+    server_url: (exeIsNewer ? cfg.server_url || old.server_url : old.server_url || cfg.server_url) || "",
     client_key: cfg.client_key || old.client_key || "",
     user_id: cfg.user_id || old.user_id || null,
     user_name: cfg.user_name || old.user_name || "",
@@ -30222,14 +30363,22 @@ async function main() {
     process.exit(1);
   }
   const url = `http://127.0.0.1:${started.port}/`;
+  try {
+    import_node_fs18.default.writeFileSync(runFile, JSON.stringify({ pid: process.pid, port: started.port, started_at: (/* @__PURE__ */ new Date()).toISOString() }));
+  } catch {
+  }
+  try {
+    import_node_fs18.default.rmSync(lockFile, { force: true });
+  } catch {
+  }
   console.log("");
-  console.log(`  CRM \u79BB\u7EBF\u5BA2\u6237\u7AEF v${cfg.version || ""} \u5DF2\u542F\u52A8`);
+  console.log(`  CRM \u79BB\u7EBF\u5BA2\u6237\u7AEF v${cfg.version || ""} \u5DF2\u542F\u52A8\uFF08${(/* @__PURE__ */ new Date()).toLocaleString()}\uFF09`);
   console.log(`  \u672C\u673A\u5730\u5740\uFF1A${url}`);
   console.log(`  \u767B\u5F55\u8D26\u53F7\uFF1A${cfg.username || ""}\uFF08${cfg.user_name || ""}\uFF09`);
   console.log(`  \u6570\u636E\u76EE\u5F55\uFF1A${dataDir}`);
-  console.log(`  \u540C\u6B65\u670D\u52A1\u5668\uFF1A${cfg.server_url || "(\u672A\u914D\u7F6E)"}`);
-  console.log("  \u670D\u52A1\u5668\u8FDE\u4E0D\u4E0A\u65F6\u7167\u5E38\u4F7F\u7528\uFF1B\u6062\u590D\u540E\u5728\u9875\u9762\u5E95\u90E8\u70B9\u300C\u540C\u6B65\u5230\u670D\u52A1\u5668\u300D\u628A\u79BB\u7EBF\u671F\u95F4\u7684\u6539\u52A8\u4F20\u56DE\u53BB\u3002");
-  console.log("  \u5173\u95ED\u8FD9\u4E2A\u7A97\u53E3\u5373\u9000\u51FA\u5BA2\u6237\u7AEF\u3002");
+  console.log(`  \u540C\u6B65\u670D\u52A1\u5668\uFF1A${clientCfg.server_url || "(\u672A\u914D\u7F6E)"}`);
+  console.log("  \u670D\u52A1\u5668\u8FDE\u4E0D\u4E0A\u65F6\u7167\u5E38\u4F7F\u7528\uFF1B\u6062\u590D\u540E\u5728\u9875\u9762\u5E95\u90E8\u72B6\u6001\u6761\u70B9\u300C\u53CC\u5411\u540C\u6B65\u300D\uFF1A\u672C\u673A\u6539\u52A8\u4E0A\u4F20\u3001\u670D\u52A1\u5668\u6539\u52A8\u62C9\u56DE\u3002");
+  console.log("  \u8981\u9000\u51FA\u5BA2\u6237\u7AEF\uFF1A\u70B9\u72B6\u6001\u6761\u4E0A\u7684\u300C\u9000\u51FA\u300D\uFF0C\u6216\u5728\u4EFB\u52A1\u7BA1\u7406\u5668\u91CC\u7ED3\u675F\u672C\u8FDB\u7A0B\u3002");
   console.log("");
   if (process.env.CRM_NO_OPEN !== "1") openBrowser(url);
 }

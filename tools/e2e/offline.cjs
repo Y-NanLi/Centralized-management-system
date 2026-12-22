@@ -69,7 +69,7 @@ function launch(exe, home, port) {
   const out = path.join(home, 'client.log');
   const fd = fs.openSync(out, 'a');
   const child = spawn(exe, [], {
-    env: { ...process.env, CRM_CLIENT_HOME: home, CRM_NO_OPEN: '1', CRM_CLIENT_PORT: String(port) },
+    env: { ...process.env, CRM_CLIENT_HOME: home, CRM_NO_OPEN: '1', CRM_NO_HIDE: '1', CRM_CLIENT_PORT: String(port) },
     stdio: ['ignore', fd, fd],
     windowsHide: true,
   });
@@ -102,6 +102,12 @@ function launch(exe, home, port) {
     children.push(child1);
     ok(await waitReady(PORT), '离线客户端启动成功（本机 ' + PORT + '）', '');
     const tokL = await login(LOCAL, USER, PWD);
+
+    /* 内置每日语料：以前快照里 quotes 表被清空但语料文件没打进 SEA，启动报 ENOENT 且「今日毒鸡汤」取不出来 */
+    const logTxt = (() => { try { return fs.readFileSync(path.join(home, 'client.log'), 'utf8'); } catch { return ''; } })();
+    ok(!logTxt.includes('毒鸡汤语料导入失败') && fs.existsSync(path.join(home, 'app', 'src', 'data', 'quotes.json')), '离线客户端带上了毒鸡汤语料文件，启动不再报 ENOENT');
+    const dq = await req(LOCAL, '/api/daily-quote', {}, tokL);
+    ok(dq.j && dq.j.ok && dq.data && typeof dq.data.text === 'string' && dq.data.text.length > 0, '离线客户端 /api/daily-quote 正常返回', JSON.stringify(dq.j).slice(0, 160));
 
     const st0 = await req(LOCAL, '/api/offline/status', {}, tokL);
     ok(st0.data && st0.data.offline === true, '本机 /api/offline/status 返回 offline:true', JSON.stringify(st0.j).slice(0, 160));
@@ -210,6 +216,23 @@ function launch(exe, home, port) {
     ok((await req(MAIN, '/api/offline/sync', { method: 'POST', body: { since: '', changes: {} } }, '')).status === 401, '主站同步接口无密钥 401');
     ok((await req(MAIN, '/api/offline/status', {}, tokM)).data.offline === false, '主站 /api/offline/status 明确回 offline:false');
 
+    /* ---------- 8b. 状态条：改服务器地址 + 退出客户端 ---------- */
+    const badCfg = await req(LOCAL, '/api/offline/config', { method: 'POST', body: { server_url: 'ftp://x' } }, tokL);
+    ok(badCfg.status === 400, '非法服务器地址被拒绝（400）', String(badCfg.status));
+    const offCfg = await req(LOCAL, '/api/offline/config', { method: 'POST', body: { server_url: 'http://127.0.0.1:1/' } }, tokL);
+    ok(offCfg.j && offCfg.j.ok && offCfg.data.server_url === 'http://127.0.0.1:1' && offCfg.data.reachable === false, '改到不可达地址：去尾斜杠保存，reachable=false（状态条红点）', JSON.stringify(offCfg.data && { u: offCfg.data.server_url, r: offCfg.data.reachable }));
+    const backCfg = await req(LOCAL, '/api/offline/config', { method: 'POST', body: { server_url: MAIN + '/' } }, tokL);
+    ok(backCfg.j && backCfg.j.ok && backCfg.data.server_url === MAIN && backCfg.data.reachable === true, '改回主站地址后 reachable=true（状态条绿点）', JSON.stringify(backCfg.data && { u: backCfg.data.server_url, r: backCfg.data.reachable }));
+    const cj = JSON.parse(fs.readFileSync(path.join(home, 'data', 'client.json'), 'utf8'));
+    ok(cj.server_url === MAIN, '改后的地址已写入本机 data/client.json', String(cj.server_url));
+    const ex = await req(LOCAL, '/api/offline/exit', { method: 'POST', body: {} }, tokL);
+    ok(ex.j && ex.j.ok, '退出接口返回成功');
+    const exited = await Promise.race([
+      new Promise((r) => child1.once('exit', () => r(true))),
+      new Promise((r) => setTimeout(() => r(false), 5000)),
+    ]);
+    ok(exited, '调用「退出」后本机客户端进程退出');
+
     /* ---------- 9. 仓库账号版（可选：给了 E2E_OFF_WH_USER 才跑） ---------- */
     if (WH_USER) {
       const tokW = await login(MAIN, WH_USER, WH_PWD);
@@ -220,6 +243,8 @@ function launch(exe, home, port) {
       const wl = 'http://127.0.0.1:' + wport;
       children.push(launch(wexe, path.join(tmp, 'home-wh'), wport));
       ok(await waitReady(wport), '仓库版客户端启动成功');
+      const wlog = (() => { try { return fs.readFileSync(path.join(tmp, 'home-wh', 'client.log'), 'utf8'); } catch { return ''; } })();
+      ok(wlog.includes('毒鸡汤语料已导入') && !wlog.includes('毒鸡汤语料导入失败'), '仓库版客户端首次启动语料导入成功（不再 ENOENT）');
       const wt = await login(wl, WH_USER, WH_PWD);
       const wh = await req(wl, '/api/warehouse/deliveries', {}, wt);
       const items = (wh.data && wh.data.items) || [];

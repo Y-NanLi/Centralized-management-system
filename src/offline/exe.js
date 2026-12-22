@@ -236,7 +236,10 @@ async function doBuildBaseExe(log) {
   const dir = clientDir();
   fs.mkdirSync(dir, { recursive: true });
   const webFiles = walkFiles(path.join(ROOT, 'web')).filter((f) => !path.relative(ROOT, f).replace(/\\/g, '/').startsWith('web/assets/client/'));
-  const sig = bundleSignature(mainPath, webFiles);
+  /* 离线客户端里 db.js 还会读 src/data/quotes.json（每日毒鸡汤语料），以前没打进底包，启动时报 ENOENT */
+  const quotesPath = path.join(ROOT, 'src', 'data', 'quotes.json');
+  const extraAssets = fs.existsSync(quotesPath) ? [quotesPath] : [];
+  const sig = bundleSignature(mainPath, [...webFiles, ...extraAssets]);
   const out = path.join(dir, `base-${APP_VERSION}-${process.versions.node}-${sig}.exe`);
   if (fs.existsSync(out) && fs.statSync(out).size > 40e6) {
     cleanupOldBases(dir, out);
@@ -248,6 +251,7 @@ async function doBuildBaseExe(log) {
   try {
     const assets = {};
     for (const f of webFiles) assets['web/' + path.relative(path.join(ROOT, 'web'), f).replace(/\\/g, '/')] = f;
+    for (const f of extraAssets) assets[path.relative(ROOT, f).replace(/\\/g, '/')] = f;
     const vf = path.join(ROOT, 'VERSION');
     if (fs.existsSync(vf)) assets['VERSION'] = vf;
 

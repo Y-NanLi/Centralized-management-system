@@ -12,7 +12,7 @@ import { createClientExe, publicBaseUrl, touchClientSync, userByClientKey } from
 
 const clientCfgPath = () => path.join(DATA_DIR, 'client.json');
 function readClientConfig() {
-  try { return JSON.parse(fs.readFileSync(clientCfgPath(), 'utf8')) || {}; } catch { return {}; }
+  try { return JSON.parse(fs.readFileSync(clientCfgPath(), 'utf8').replace(/^\uFEFF/, '')) || {}; } catch { return {}; }
 }
 function writeClientConfig(cfg) {
   fs.writeFileSync(clientCfgPath(), JSON.stringify(cfg, null, 2));
@@ -45,9 +45,30 @@ export function register(router) {
       }
     }, { roles: ['admin', 'warehouse', 'sales'] });
 
+    /* 在状态条上直接改同步服务器地址（服务器 IP 换了、或者从局域网切到外网时不用重新生成客户端） */
+    router.post('/api/offline/config', async (ctx) => {
+      const raw = String((ctx.body && ctx.body.server_url) || '').trim();
+      let u = null;
+      try { u = new URL(raw); } catch { u = null; }
+      if (!u || !/^https?:$/.test(u.protocol) || !u.hostname) {
+        throw new HttpError(400, '服务器地址格式不对，请填 http:// 或 https:// 开头的完整地址，例如 http://192.168.1.10:9000', 'bad_server_url');
+      }
+      const clean = (u.origin + (u.pathname === '/' ? '' : u.pathname)).replace(/\/+$/, '');
+      const cfg = readClientConfig();
+      cfg.server_url = clean;
+      writeClientConfig(cfg);
+      return await offlineStatus(cfg);
+    }, { roles: ['admin', 'warehouse', 'sales'] });
+
+    /* 退出离线客户端：exe 现在不弹黑窗口了，状态条上的「退出」走这里把本机进程关掉（未同步改动仍留在本地） */
+    router.post('/api/offline/exit', (ctx) => {
+      ctx.res.on('finish', () => setTimeout(() => process.exit(0), 200));
+      return { bye: true };
+    }, { roles: ['admin', 'warehouse', 'sales'] });
+
     /* 页面里「生成客户端」按钮在离线客户端里也可能被点到：给一句明确提示 */
     router.get('/api/offline/client', () => {
-      throw new HttpError(400, '当前已经在离线客户端里，不需要再生成客户端；服务器恢复后用页面底部的「同步到服务器」把改动传回去', 'already_offline');
+      throw new HttpError(400, '当前已经在离线客户端里，不需要再生成客户端；服务器恢复后在页面底部状态条点「双向同步」把改动传回去', 'already_offline');
     }, { roles: ['admin', 'warehouse', 'sales'] });
     return;
   }

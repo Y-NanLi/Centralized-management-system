@@ -229,18 +229,25 @@
      主站没有这个接口（404），什么都不显示，线上界面不受影响。 */
   let off = $state<any>(null);
   let offSyncing = $state(false);
+  let offEditing = $state(false);
+  let offUrl = $state('');
+  let offSaving = $state(false);
+  let offQuit = $state(false);
 
   async function loadOffline() {
-    if (!ctx.state.user || isGuest) { off = null; return; }
+    if (!ctx.state.user || isGuest) { off = null; return null; }
     try {
       const r = await fetch('/api/offline/status', { headers: { Authorization: 'Bearer ' + (ctx.state.token || '') } });
-      if (!r.ok) { off = null; return; }
+      if (!r.ok) { off = null; return null; }
       const j = await r.json();
       off = j && j.ok && j.data && j.data.offline ? j.data : null;
     } catch { off = null; }
+    return off;
   }
 
-  async function syncOffline() {
+  /* 同步本来就是双向的：本机改动上传 + 服务器上（恢复后补录或别人改的）数据拉回。
+     auto=true 用于定时静默同步：不弹成功提示、不自动刷新页面。 */
+  async function syncOffline(auto = false) {
     if (offSyncing) return;
     offSyncing = true;
     try {
@@ -253,15 +260,69 @@
       if (!r.ok || !j || !j.ok) throw new Error((j && j.error) || ('HTTP ' + r.status));
       const d = j.data || {};
       const pushed = d.pushed ? (d.pushed.customers || 0) + (d.pushed.products || 0) + (d.pushed.documents || 0) : 0;
+      const pulled = d.pulled || 0;
       const badN = d.failed ? d.failed.length : 0;
-      ctx.toast(`同步完成：上传 ${pushed} 条，拉取 ${d.pulled || 0} 条${badN ? '，' + badN + ' 条失败' : ''}`);
+      if (!auto || pushed || pulled || badN) {
+        ctx.toast(`同步完成：上传 ${pushed} 条，拉取 ${pulled} 条${badN ? '，' + badN + ' 条失败' : ''}`);
+      }
       await loadOffline();
-      if (pushed || (d.pulled || 0)) setTimeout(() => location.reload(), 900);
+      if (pushed || pulled) {
+        if (auto) ctx.toast('已自动同步到新数据，刷新页面即可看到');
+        else setTimeout(() => location.reload(), 900);
+      }
     } catch (e: any) {
-      ctx.toast(String(e.message || e), true);
+      if (!auto) ctx.toast(String(e.message || e), true);
       await loadOffline();
     } finally {
       offSyncing = false;
+    }
+  }
+
+  /* 60 秒轮询：刷新状态；服务器在线且本机有待同步改动时静默跑一次双向同步 */
+  async function onOffTick() {
+    const st = await loadOffline();
+    if (st && st.reachable !== false && st.pending_total > 0 && !offSyncing && !offEditing) syncOffline(true);
+  }
+
+  function startEditServer() {
+    offUrl = (off && off.server_url) || '';
+    offEditing = true;
+  }
+
+  async function saveOffServer() {
+    if (offSaving) return;
+    offSaving = true;
+    try {
+      const r = await fetch('/api/offline/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (ctx.state.token || '') },
+        body: JSON.stringify({ server_url: offUrl }),
+      });
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j || !j.ok) throw new Error((j && j.error) || ('HTTP ' + r.status));
+      if (j.data && j.data.offline) off = j.data;
+      offEditing = false;
+      ctx.toast('同步服务器地址已改为 ' + ((j.data && j.data.server_url) || offUrl));
+      await loadOffline();
+    } catch (e: any) {
+      ctx.toast(String(e.message || e), true);
+    } finally {
+      offSaving = false;
+    }
+  }
+
+  async function quitOffline() {
+    const ok = await ctx.confirmBox('退出离线客户端？未同步的改动仍保存在本机，下次双击 exe 可继续同步。', '退出客户端');
+    if (!ok) return;
+    try {
+      await fetch('/api/offline/exit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (ctx.state.token || '') },
+        body: '{}',
+      });
+      offQuit = true;
+    } catch (e: any) {
+      ctx.toast(String(e.message || e), true);
     }
   }
 
@@ -269,7 +330,7 @@
     const who = ctx.state.user && !isGuest ? ctx.state.user.id : 0;
     if (!who) return;
     loadOffline();
-    const t = setInterval(loadOffline, 60000);
+    const t = setInterval(onOffTick, 60000);
     return () => clearInterval(t);
   });
 </script>
@@ -520,22 +581,53 @@
       <div class="tiny">{topInfo}</div>
     </div>
     <div class="content" id="view"></div>
-    {#if off}
-      <div class="off-bar" class:off-down={off.reachable === false} role="status" aria-label="离线客户端同步">
-        <span class="off-dot"></span>
-        <span class="off-tag">离线客户端</span>
-        <span class="off-info">
-          {#if off.pending_total > 0}<b>待同步 {off.pending_total} 条</b>{:else}待同步 0 条{/if}
-          <span class="off-sep">·</span>上次同步：{off.last_sync ? ctx.dt(off.last_sync) : '从未'}
-          {#if off.reachable === false}<span class="off-sep">·</span><span class="off-warn">服务器连不上</span>{/if}
-        </span>
-        <button type="button" class="off-btn" disabled={offSyncing} onclick={syncOffline}>
-          {offSyncing ? '正在同步…' : '同步到服务器'}
-        </button>
-      </div>
+    {#if off && !offQuit}
+      {#if offEditing}
+        <div class="off-bar off-editing" role="dialog" aria-label="修改同步服务器地址">
+          <span class="off-tag">同步服务器</span>
+          <input
+            class="off-input"
+            type="url"
+            bind:value={offUrl}
+            placeholder="http://192.168.1.10:9000"
+            spellcheck="false"
+            onkeydown={(e) => {
+              if (e.key === 'Enter') saveOffServer();
+              if (e.key === 'Escape') offEditing = false;
+            }}
+          />
+          <button type="button" class="off-btn" disabled={offSaving} onclick={saveOffServer}>
+            {offSaving ? '保存中…' : '保存'}
+          </button>
+          <button type="button" class="off-btn off-btn-ghost" onclick={() => (offEditing = false)}>取消</button>
+        </div>
+      {:else}
+        <div class="off-bar" class:off-down={off.reachable === false} role="status" aria-label="离线客户端同步">
+          <span class="off-dot" title={off.reachable === false ? '服务器离线' : '服务器在线'}></span>
+          <span class="off-tag">离线客户端</span>
+          <span class="off-info">
+            {#if off.pending_total > 0}<b>待同步 {off.pending_total} 条</b>{:else}待同步 0 条{/if}
+            <span class="off-sep">·</span>上次同步：{off.last_sync ? ctx.dt(off.last_sync) : '从未'}
+            {#if off.reachable === false}<span class="off-sep">·</span><span class="off-warn">服务器离线</span>{/if}
+          </span>
+          <button type="button" class="off-btn" disabled={offSyncing} onclick={() => syncOffline(false)}>
+            {offSyncing ? '同步中…' : '双向同步'}
+          </button>
+          <button type="button" class="off-btn off-btn-ghost" onclick={startEditServer} title="修改同步服务器地址">改地址</button>
+          <button type="button" class="off-btn off-btn-ghost off-btn-quit" onclick={quitOffline} title="退出离线客户端">退出</button>
+        </div>
+      {/if}
     {/if}
   </div>
 </div>
+{#if offQuit}
+  <div class="off-bye" role="alertdialog" aria-label="离线客户端已退出">
+    <div class="off-bye-card">
+      <b>离线客户端已退出</b>
+      <p>可以关闭本页面了。数据仍保存在本机，未同步的改动会在下次打开后点「双向同步」传回服务器。</p>
+    </div>
+  </div>
+{/if}
 
 <style>
   .tb-search {
@@ -717,17 +809,20 @@
     white-space: nowrap;
   }
   .off-bar.off-down {
-    border-color: rgba(217, 119, 6, 0.5);
+    border-color: rgba(220, 38, 38, 0.5);
+    background: rgba(255, 247, 247, 0.96);
   }
   .off-dot {
     flex: none;
-    width: 7px;
-    height: 7px;
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
     background: #16a34a;
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.16);
   }
   .off-bar.off-down .off-dot {
-    background: #d97706;
+    background: #dc2626;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16);
   }
   .off-tag {
     flex: none;
@@ -746,7 +841,7 @@
     color: #9ca3af;
   }
   .off-warn {
-    color: #b45309;
+    color: #dc2626;
     font-weight: 600;
   }
   .off-btn {
@@ -768,6 +863,71 @@
     opacity: 0.6;
     cursor: default;
   }
+  .off-btn-ghost {
+    background: rgba(47, 111, 208, 0.1);
+    color: var(--primary, #2f6fd0);
+  }
+  .off-btn-ghost:hover {
+    filter: none;
+    background: rgba(47, 111, 208, 0.18);
+  }
+  .off-btn-quit {
+    background: transparent;
+    color: #6b7280;
+    box-shadow: inset 0 0 0 1px rgba(107, 114, 128, 0.35);
+  }
+  .off-btn-quit:hover {
+    background: rgba(107, 114, 128, 0.1);
+  }
+  .off-bar.off-editing {
+    padding-left: 14px;
+  }
+  .off-input {
+    width: min(320px, 46vw);
+    height: 26px;
+    padding: 0 11px;
+    border: 1px solid rgba(47, 111, 208, 0.35);
+    border-radius: 999px;
+    outline: 0;
+    background: #fff;
+    font: inherit;
+    color: #1f2937;
+  }
+  .off-input:focus {
+    border-color: var(--primary, #2f6fd0);
+    box-shadow: 0 0 0 3px rgba(47, 111, 208, 0.14);
+  }
+  .off-bye {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: rgba(15, 23, 42, 0.55);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+  }
+  .off-bye-card {
+    max-width: 360px;
+    padding: 22px 24px;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.3);
+    font-size: 13px;
+    color: #374151;
+    text-align: center;
+  }
+  .off-bye-card b {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 16px;
+    color: #111827;
+  }
+  .off-bye-card p {
+    margin: 0;
+    line-height: 1.7;
+  }
   @media (max-width: 640px) {
     .off-bar {
       gap: 6px;
@@ -775,7 +935,10 @@
       font-size: 11.5px;
     }
     .off-info {
-      max-width: 44vw;
+      max-width: 40vw;
+    }
+    .off-btn {
+      padding: 0 9px;
     }
   }
 </style>
