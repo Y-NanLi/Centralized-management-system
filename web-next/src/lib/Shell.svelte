@@ -431,6 +431,66 @@
   });
 </script>
 
+{#snippet offStatusCard()}
+  {#if offEditing}
+    <div class="off-side off-editing" role="dialog" aria-label="修改同步服务器地址">
+      <span class="off-tag">同步服务器</span>
+      <input
+        class="off-input"
+        type="url"
+        bind:value={offUrl}
+        placeholder="http://192.168.1.10:9000"
+        spellcheck="false"
+        onkeydown={(e) => {
+          if (e.key === 'Enter') saveOffServer();
+          if (e.key === 'Escape') offEditing = false;
+        }}
+      />
+      <div class="off-side-actions">
+        <button type="button" class="off-btn" disabled={offSaving} onclick={saveOffServer}>
+          {offSaving ? '保存中…' : '保存'}
+        </button>
+        <button type="button" class="off-btn off-btn-ghost" onclick={() => (offEditing = false)}>取消</button>
+      </div>
+    </div>
+  {:else}
+    <div class="off-side" class:off-down={off.mode === 'local'} role="status" aria-label={off.mode === 'local' ? '离线模式，使用本机数据' : '在线，使用云端数据'}>
+      <div class="off-side-row">
+        <span class="off-dot" title={off.mode === 'local' ? '服务器连不上' : '服务器在线'}></span>
+        {#if off.mode === 'local'}
+          <span class="off-tag">离线模式</span>
+          <span class="off-state">使用本机数据</span>
+        {:else}
+          <span class="off-tag">离线客户端</span>
+          <span class="off-state">在线 · 云端数据</span>
+        {/if}
+        {#if offOutdated}
+          <button type="button" class="off-new" onclick={explainNewVersion} title="服务器已是 v{off.server_version}，当前客户端 v{off.version}，建议重新生成客户端升级">有新版本</button>
+        {/if}
+      </div>
+      <div class="off-side-info">
+        {#if off.mode === 'local'}
+          {#if off.pending_total > 0}<b>待上传 {off.pending_total} 条</b>{:else}本机改动已全部上传{/if}
+          <span class="off-sep">·</span>上次上传：{off.last_sync ? ctx.dt(off.last_sync) : '从未'}
+          <div class="off-warn">服务器恢复后自动上传并切回云端</div>
+        {:else}
+          上次上传：{off.last_sync ? ctx.dt(off.last_sync) : '从未'}
+          <span class="off-sep">·</span>使用云端数据
+        {/if}
+      </div>
+      <div class="off-side-actions">
+        {#if off.mode === 'local'}
+          <button type="button" class="off-btn" disabled={offSyncing} onclick={uploadLocal}>
+            {offSyncing ? '上传中…' : (off.pending_total > 0 ? '上传本机改动' : '重试连接')}
+          </button>
+        {/if}
+        <button type="button" class="off-btn off-btn-ghost" onclick={startEditServer} title="修改同步服务器地址">改地址</button>
+        <button type="button" class="off-btn off-btn-ghost off-btn-quit" onclick={quitOffline} title="退出离线客户端">退出</button>
+      </div>
+    </div>
+  {/if}
+{/snippet}
+
 <div class="shell" class:nav-open={mobileOpen} class:has-off={!!off}>
   <aside class="sidebar">
     <button
@@ -642,6 +702,9 @@
         {/if}
       {/each}
     </nav>
+    {#if off && !offQuit}
+      <div class="off-inbar">{@render offStatusCard()}</div>
+    {/if}
     <div class="userbox">
       <button
         class="avatar"
@@ -670,6 +733,9 @@
       {/if}
     </div>
   </aside>
+  {#if off && !offQuit}
+    <div class="off-mobile">{@render offStatusCard()}</div>
+  {/if}
   <div class="main">
     <div class="topbar" hidden={shellStore.topbarHidden}>
       <div class="crumb">{shellStore.crumb || '工作台'}</div>
@@ -677,57 +743,6 @@
       <div class="tiny">{topInfo}</div>
     </div>
     <div class="content" id="view"></div>
-    {#if off && !offQuit}
-      {#if offEditing}
-        <div class="off-bar off-editing" role="dialog" aria-label="修改同步服务器地址">
-          <span class="off-tag">同步服务器</span>
-          <input
-            class="off-input"
-            type="url"
-            bind:value={offUrl}
-            placeholder="http://192.168.1.10:9000"
-            spellcheck="false"
-            onkeydown={(e) => {
-              if (e.key === 'Enter') saveOffServer();
-              if (e.key === 'Escape') offEditing = false;
-            }}
-          />
-          <button type="button" class="off-btn" disabled={offSaving} onclick={saveOffServer}>
-            {offSaving ? '保存中…' : '保存'}
-          </button>
-          <button type="button" class="off-btn off-btn-ghost" onclick={() => (offEditing = false)}>取消</button>
-        </div>
-      {:else}
-        <div class="off-bar" class:off-down={off.mode === 'local'} role="status" aria-label={off.mode === 'local' ? '离线模式，使用本机数据' : '在线，使用云端数据'}>
-          <span class="off-dot" title={off.mode === 'local' ? '服务器连不上' : '服务器在线'}></span>
-          {#if off.mode === 'local'}
-            <span class="off-tag">离线模式</span>
-            <span class="off-state">使用本机数据</span>
-            <span class="off-info">
-              {#if off.pending_total > 0}<b>待上传 {off.pending_total} 条</b>{:else}本机改动已全部上传{/if}
-              <span class="off-sep">·</span>上次上传：{off.last_sync ? ctx.dt(off.last_sync) : '从未'}
-              <span class="off-sep">·</span><span class="off-warn">服务器恢复后自动上传并切回云端</span>
-            </span>
-          {:else}
-            <span class="off-tag">离线客户端</span>
-            <span class="off-state">在线 · 使用云端数据</span>
-            <span class="off-info">
-              <span class="off-sep">·</span>上次上传：{off.last_sync ? ctx.dt(off.last_sync) : '从未'}
-            </span>
-          {/if}
-          {#if offOutdated}
-            <button type="button" class="off-new" onclick={explainNewVersion} title="服务器已是 v{off.server_version}，当前客户端 v{off.version}，建议重新生成客户端升级">有新版本</button>
-          {/if}
-          {#if off.mode === 'local'}
-            <button type="button" class="off-btn" disabled={offSyncing} onclick={uploadLocal}>
-              {offSyncing ? '上传中…' : (off.pending_total > 0 ? '上传本机改动' : '重试连接')}
-            </button>
-          {/if}
-          <button type="button" class="off-btn off-btn-ghost" onclick={startEditServer} title="修改同步服务器地址">改地址</button>
-          <button type="button" class="off-btn off-btn-ghost off-btn-quit" onclick={quitOffline} title="退出离线客户端">退出</button>
-        </div>
-      {/if}
-    {/if}
   </div>
 </div>
 {#if offQuit}
@@ -893,34 +908,48 @@
   }
   /* 手机 / 平板：侧栏是抽屉，展开后同样能用搜索，不额外收起 */
 
-  /* ---------- 离线客户端底部状态条（只有 exe 离线客户端里才会出现） ---------- */
-  .shell.has-off .content {
-    padding-bottom: 58px;
+  /* ---------- 离线客户端状态卡（只有 exe 离线客户端里才会出现，贴在侧栏底部用户区上方） ---------- */
+  .off-inbar {
+    flex: none;
   }
-  .off-bar {
-    position: fixed;
-    left: 50%;
-    bottom: 14px;
-    transform: translateX(-50%);
-    z-index: 60;
+  .off-mobile {
+    display: none;
+  }
+  .off-side {
+    flex: none;
+    margin: 0 10px 8px;
+    padding: 9px 10px;
+    border: 1px solid rgba(47, 111, 208, 0.26);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.86);
+    box-shadow: 0 8px 20px -16px rgba(15, 23, 42, 0.45);
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: #1f2937;
+  }
+  .off-side.off-down {
+    border-color: rgba(220, 38, 38, 0.45);
+    background: rgba(255, 247, 247, 0.92);
+  }
+  .off-side-row {
     display: flex;
     align-items: center;
-    gap: 8px;
-    max-width: calc(100vw - 20px);
-    padding: 7px 10px 7px 12px;
-    border: 1px solid rgba(47, 111, 208, 0.28);
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.94);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
-    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
-    font-size: 12px;
-    color: #1f2937;
-    white-space: nowrap;
+    flex-wrap: wrap;
+    gap: 6px;
   }
-  .off-bar.off-down {
-    border-color: rgba(220, 38, 38, 0.5);
-    background: rgba(255, 247, 247, 0.96);
+  .off-side-info {
+    margin-top: 4px;
+    color: #4b5563;
+    word-break: break-all;
+  }
+  .off-side-info b {
+    color: #1f2937;
+  }
+  .off-side-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 7px;
   }
   .off-dot {
     flex: none;
@@ -930,7 +959,7 @@
     background: #16a34a;
     box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.16);
   }
-  .off-bar.off-down .off-dot {
+  .off-side.off-down .off-dot {
     background: #dc2626;
     box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16);
   }
@@ -938,40 +967,32 @@
     flex: none;
     font-weight: 600;
   }
-  .off-bar.off-down .off-tag {
+  .off-side.off-down .off-tag {
     color: #b91c1c;
   }
   .off-state {
     flex: none;
-    padding: 1px 8px;
+    padding: 0 6px;
     border-radius: 999px;
     background: rgba(22, 163, 74, 0.12);
     color: #15803d;
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 600;
   }
   .off-new {
     flex: none;
-    padding: 2px 9px;
+    padding: 1px 7px;
     border: 0;
     border-radius: 999px;
     background: #fef3c7;
     color: #b45309;
     font: inherit;
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 600;
     cursor: pointer;
   }
   .off-new:hover {
     background: #fde68a;
-  }
-  .off-info {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    color: #4b5563;
-  }
-  .off-info b {
-    color: #1f2937;
   }
   .off-sep {
     margin: 0 3px;
@@ -983,13 +1004,14 @@
   }
   .off-btn {
     flex: none;
-    height: 26px;
-    padding: 0 11px;
+    height: 24px;
+    padding: 0 9px;
     border: 0;
     border-radius: 999px;
     background: var(--primary, #2f6fd0);
     color: #fff;
     font: inherit;
+    font-size: 11.5px;
     font-weight: 600;
     cursor: pointer;
   }
@@ -1016,19 +1038,18 @@
   .off-btn-quit:hover {
     background: rgba(107, 114, 128, 0.1);
   }
-  .off-bar.off-editing {
-    padding-left: 14px;
-  }
   .off-input {
-    width: min(320px, 46vw);
+    width: 100%;
     height: 26px;
-    padding: 0 11px;
+    margin-top: 5px;
+    padding: 0 9px;
     border: 1px solid rgba(47, 111, 208, 0.35);
-    border-radius: 999px;
+    border-radius: 8px;
     outline: 0;
     background: #fff;
     font: inherit;
     color: #1f2937;
+    box-sizing: border-box;
   }
   .off-input:focus {
     border-color: var(--primary, #2f6fd0);
@@ -1065,17 +1086,36 @@
     margin: 0;
     line-height: 1.7;
   }
-  @media (max-width: 640px) {
-    .off-bar {
-      gap: 6px;
-      padding: 6px 8px 6px 10px;
-      font-size: 11.5px;
+  /* 手机 / 平板：侧栏收成顶部抽屉（带毛玻璃，fixed 子元素会被困在侧栏里），
+     改用侧栏外的独立节点固定到页面左下角，不占侧栏网格 */
+  @media (max-width: 900px) {
+    .shell.has-off .content {
+      padding-bottom: 86px;
     }
-    .off-info {
-      max-width: 40vw;
+    .off-inbar {
+      display: none;
     }
-    .off-btn {
-      padding: 0 9px;
+    .off-mobile {
+      display: block;
+    }
+    .off-mobile .off-side {
+      position: fixed;
+      left: 8px;
+      bottom: 8px;
+      z-index: 60;
+      width: min(300px, calc(100vw - 16px));
+      margin: 0;
+      background: rgba(255, 255, 255, 0.95);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
+    }
+    .off-mobile .off-side.off-down {
+      background: rgba(255, 247, 247, 0.96);
+    }
+    /* 手机端离线客户端有底部状态卡时，提示条抬到卡片上方，别把按钮盖住 */
+    :global(body:has(.shell.has-off) .toast) {
+      bottom: 154px;
     }
   }
 </style>

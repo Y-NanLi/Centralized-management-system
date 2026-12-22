@@ -6,11 +6,6 @@
       --tw-translate-x: 0;
       --tw-translate-y: 0;
       --tw-translate-z: 0;
-      --tw-rotate-x: initial;
-      --tw-rotate-y: initial;
-      --tw-rotate-z: initial;
-      --tw-skew-x: initial;
-      --tw-skew-y: initial;
       --tw-space-y-reverse: 0;
       --tw-divide-y-reverse: 0;
       --tw-border-style: solid;
@@ -785,10 +780,6 @@
 
   .-rotate-90 {
     rotate: -90deg;
-  }
-
-  .transform {
-    transform: var(--tw-rotate-x, ) var(--tw-rotate-y, ) var(--tw-rotate-z, ) var(--tw-skew-x, ) var(--tw-skew-y, );
   }
 
   .animate-pulse {
@@ -3022,31 +3013,6 @@
   initial-value: 0;
 }
 
-@property --tw-rotate-x {
-  syntax: "*";
-  inherits: false
-}
-
-@property --tw-rotate-y {
-  syntax: "*";
-  inherits: false
-}
-
-@property --tw-rotate-z {
-  syntax: "*";
-  inherits: false
-}
-
-@property --tw-skew-x {
-  syntax: "*";
-  inherits: false
-}
-
-@property --tw-skew-y {
-  syntax: "*";
-  inherits: false
-}
-
 @property --tw-space-y-reverse {
   syntax: "*";
   inherits: false;
@@ -3534,34 +3500,48 @@
   }
   /* 手机 / 平板：侧栏是抽屉，展开后同样能用搜索，不额外收起 */
 
-  /* ---------- 离线客户端底部状态条（只有 exe 离线客户端里才会出现） ---------- */
-  .shell.has-off.svelte-3xbw6c .content:where(.svelte-3xbw6c) {
-    padding-bottom: 58px;
+  /* ---------- 离线客户端状态卡（只有 exe 离线客户端里才会出现，贴在侧栏底部用户区上方） ---------- */
+  .off-inbar.svelte-3xbw6c {
+    flex: none;
   }
-  .off-bar.svelte-3xbw6c {
-    position: fixed;
-    left: 50%;
-    bottom: 14px;
-    transform: translateX(-50%);
-    z-index: 60;
+  .off-mobile.svelte-3xbw6c {
+    display: none;
+  }
+  .off-side.svelte-3xbw6c {
+    flex: none;
+    margin: 0 10px 8px;
+    padding: 9px 10px;
+    border: 1px solid rgba(47, 111, 208, 0.26);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.86);
+    box-shadow: 0 8px 20px -16px rgba(15, 23, 42, 0.45);
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: #1f2937;
+  }
+  .off-side.off-down.svelte-3xbw6c {
+    border-color: rgba(220, 38, 38, 0.45);
+    background: rgba(255, 247, 247, 0.92);
+  }
+  .off-side-row.svelte-3xbw6c {
     display: flex;
     align-items: center;
-    gap: 8px;
-    max-width: calc(100vw - 20px);
-    padding: 7px 10px 7px 12px;
-    border: 1px solid rgba(47, 111, 208, 0.28);
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.94);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
-    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
-    font-size: 12px;
-    color: #1f2937;
-    white-space: nowrap;
+    flex-wrap: wrap;
+    gap: 6px;
   }
-  .off-bar.off-down.svelte-3xbw6c {
-    border-color: rgba(220, 38, 38, 0.5);
-    background: rgba(255, 247, 247, 0.96);
+  .off-side-info.svelte-3xbw6c {
+    margin-top: 4px;
+    color: #4b5563;
+    word-break: break-all;
+  }
+  .off-side-info.svelte-3xbw6c b:where(.svelte-3xbw6c) {
+    color: #1f2937;
+  }
+  .off-side-actions.svelte-3xbw6c {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 7px;
   }
   .off-dot.svelte-3xbw6c {
     flex: none;
@@ -3571,7 +3551,7 @@
     background: #16a34a;
     box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.16);
   }
-  .off-bar.off-down.svelte-3xbw6c .off-dot:where(.svelte-3xbw6c) {
+  .off-side.off-down.svelte-3xbw6c .off-dot:where(.svelte-3xbw6c) {
     background: #dc2626;
     box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16);
   }
@@ -3579,40 +3559,32 @@
     flex: none;
     font-weight: 600;
   }
-  .off-bar.off-down.svelte-3xbw6c .off-tag:where(.svelte-3xbw6c) {
+  .off-side.off-down.svelte-3xbw6c .off-tag:where(.svelte-3xbw6c) {
     color: #b91c1c;
   }
   .off-state.svelte-3xbw6c {
     flex: none;
-    padding: 1px 8px;
+    padding: 0 6px;
     border-radius: 999px;
     background: rgba(22, 163, 74, 0.12);
     color: #15803d;
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 600;
   }
   .off-new.svelte-3xbw6c {
     flex: none;
-    padding: 2px 9px;
+    padding: 1px 7px;
     border: 0;
     border-radius: 999px;
     background: #fef3c7;
     color: #b45309;
     font: inherit;
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 600;
     cursor: pointer;
   }
   .off-new.svelte-3xbw6c:hover {
     background: #fde68a;
-  }
-  .off-info.svelte-3xbw6c {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    color: #4b5563;
-  }
-  .off-info.svelte-3xbw6c b:where(.svelte-3xbw6c) {
-    color: #1f2937;
   }
   .off-sep.svelte-3xbw6c {
     margin: 0 3px;
@@ -3624,13 +3596,14 @@
   }
   .off-btn.svelte-3xbw6c {
     flex: none;
-    height: 26px;
-    padding: 0 11px;
+    height: 24px;
+    padding: 0 9px;
     border: 0;
     border-radius: 999px;
     background: var(--primary, #2f6fd0);
     color: #fff;
     font: inherit;
+    font-size: 11.5px;
     font-weight: 600;
     cursor: pointer;
   }
@@ -3657,19 +3630,18 @@
   .off-btn-quit.svelte-3xbw6c:hover {
     background: rgba(107, 114, 128, 0.1);
   }
-  .off-bar.off-editing.svelte-3xbw6c {
-    padding-left: 14px;
-  }
   .off-input.svelte-3xbw6c {
-    width: min(320px, 46vw);
+    width: 100%;
     height: 26px;
-    padding: 0 11px;
+    margin-top: 5px;
+    padding: 0 9px;
     border: 1px solid rgba(47, 111, 208, 0.35);
-    border-radius: 999px;
+    border-radius: 8px;
     outline: 0;
     background: #fff;
     font: inherit;
     color: #1f2937;
+    box-sizing: border-box;
   }
   .off-input.svelte-3xbw6c:focus {
     border-color: var(--primary, #2f6fd0);
@@ -3706,16 +3678,35 @@
     margin: 0;
     line-height: 1.7;
   }
-  @media (max-width: 640px) {
-    .off-bar.svelte-3xbw6c {
-      gap: 6px;
-      padding: 6px 8px 6px 10px;
-      font-size: 11.5px;
+  /* 手机 / 平板：侧栏收成顶部抽屉（带毛玻璃，fixed 子元素会被困在侧栏里），
+     改用侧栏外的独立节点固定到页面左下角，不占侧栏网格 */
+  @media (max-width: 900px) {
+    .shell.has-off.svelte-3xbw6c .content:where(.svelte-3xbw6c) {
+      padding-bottom: 86px;
     }
-    .off-info.svelte-3xbw6c {
-      max-width: 40vw;
+    .off-inbar.svelte-3xbw6c {
+      display: none;
     }
-    .off-btn.svelte-3xbw6c {
-      padding: 0 9px;
+    .off-mobile.svelte-3xbw6c {
+      display: block;
+    }
+    .off-mobile.svelte-3xbw6c .off-side:where(.svelte-3xbw6c) {
+      position: fixed;
+      left: 8px;
+      bottom: 8px;
+      z-index: 60;
+      width: min(300px, calc(100vw - 16px));
+      margin: 0;
+      background: rgba(255, 255, 255, 0.95);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
+    }
+    .off-mobile.svelte-3xbw6c .off-side.off-down:where(.svelte-3xbw6c) {
+      background: rgba(255, 247, 247, 0.96);
+    }
+    /* 手机端离线客户端有底部状态卡时，提示条抬到卡片上方，别把按钮盖住 */
+    body:has(.shell.has-off) .toast {
+      bottom: 154px;
     }
   }
