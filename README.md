@@ -160,16 +160,18 @@
 - 每张回收站单据可点“查看”只读核对：客户、联系人、金额、明细、备注、附件、删除人和剩余天数；确认后再恢复或永久删除，降低误删风险
 - 超过 30 天的条目由服务在启动时和每 6 小时自动物理清理；单据附件实体不会随单据删除立即消失，避免误删文件库
 
-**离线客户端 exe（v2.13.0）**
-- 入口三处：系统设置（管理员）、仓库打单页右上角（仓库 / 管理员）、工作台右上角（业务员）。下载的都是单文件 Windows exe，管理员版约 110MB 带全量快照，仓库版约 99MB 只带送货单及其客户 / 货品，业务员版只带本人名下的单据、客户、货品快照；双击即可脱离服务器在本机运行整套系统
-- 首次启动把内置数据快照解压到 `%LOCALAPPDATA%\CRM离线客户端`（可用环境变量 `CRM_CLIENT_HOME` 改位置），页面固定开在 `http://127.0.0.1:19000`（被占用自动往后找端口），数据存在本机 `data\app.db`；exe 升级时如版本与上次运行不一致会自动结束旧实例、清空并重新解压前端资源，避免旧实例配新资源报「组件资源没取到」
+**离线客户端 exe（v2.14.0）**
+- 入口三处：系统设置（管理员）、仓库打单页右上角（仓库 / 管理员）、工作台右上角（业务员）。下载的都是单文件 Windows exe，管理员版约 107MB（其中约 83MB 是自带的 Node 运行时），仓库版约 95MB 只带送货单及其客户 / 货品，业务员版只带本人名下的单据、客户、货品快照；双击即可脱离服务器在本机运行整套系统
+- 结构（v2.14.0）：exe = Node 运行时（83MB，固定底座）+ SEA 启动器 `web/assets/client/main.cjs`（约 20KB）+ 内嵌资源包 `app.pack`（tar.gz，约 4.3MB：前端 web/**、服务端 `app.cjs`、VERSION、每日语料）+ 尾部数据快照；`src/offline/exe.js` 的 `ensureAppPack()` 按版本+sha256 缓存 `data/client/hot-*.pack`，同一进程只构建一次
+- **自动热更新（v2.14.0）**：主站新增 `GET /api/offline/hot/manifest`（返回 `{version, sha256, size}`）与 `GET /api/offline/hot/pack`（流式下发资源包），都用客户端的 `x-client-key` 鉴权，密钥被吊销则 401。客户端启动时若服务器版本比 exe 自带版本新，就下载资源包、校验 sha256、整目录替换到 `%LOCALAPPDATA%\CRM离线客户端\app`（先解到 `app.new` 再改名），把 `{from, to, sha256, at}` 写进 `app/hot.json`，并从磁盘 `require app/app.cjs` 启动服务端——新版本前端和服务端代码立即生效，不用重新下载、重新分发 exe；服务器连不上或下载失败时自动跳过，继续用上次热更新的版本（`hot.json` 的 `from` 等于当前 exe 版本）或 exe 内嵌版本；换了新 exe（自带版本变化）则丢弃旧热更新、重新解内嵌包。`/api/offline/status` 返回的 `version` 是实际生效版本（热更新后为 `to`），另带 `exe_version`、`hot`、`hot_capable`；状态条和系统设置据此提示「关闭后重新双击客户端图标会自动更新」
+- 首次启动把内置数据快照解压到 `%LOCALAPPDATA%\CRM离线客户端`（可用环境变量 `CRM_CLIENT_HOME` 改位置），页面固定开在 `http://127.0.0.1:19000`（被占用自动往后找端口），数据存在本机 `data\app.db`；exe 升级时如版本与上次运行不一致会自动结束旧实例（`run.json` 里 `base` 为 exe 自带版本），避免旧实例配新资源报「组件资源没取到」
 - **两套数据源（v2.13.0）**：服务器在线时客户端把 `/api` 请求原样转发给主站，直接用云端数据（开单、客户、货品、附件、电子章都和网页版一样，不需要同步）；服务器连不上时自动切到本机数据，只保留基本功能——开单（报价 / 合同 / 送货单，含转单据、提交仓库）、客户、货品（离线期间上传的附件只存本机，不参与同步）
 - 本机看门狗 5 秒探测一次服务器主站（`/api/offline/ping`）：连不上切回本机数据；恢复在线且本机有待上传改动时，自动把改动一次性上传回主站（`POST /api/offline/sync`，只上传不拉取，单据撞号由服务器换号并写回、父子关系跟着改），上传成功且没有剩余才切回云端数据；主站的改动不会拉回本机（离线期间主站新增的数据，本机看不到，切回云端后自然可见）
 - 页面底部状态条：在线时绿点 +「在线 · 使用云端数据」；离线时红点 +「离线模式 · 使用本机数据」、待上传条数、上次上传时间，按钮为「上传本机改动」（有待上传）或「重试连接」；切模式时自动刷新页面并提示。另有「改地址」（写入本机 `data\client.json` 的 `server_url`，立即重新探测）和「退出」（结束本机客户端进程）；Windows 上双击不弹控制台窗口，启动日志写到 `%LOCALAPPDATA%\CRM离线客户端\client.log`。服务器比客户端新时状态条显示「有新版本」徽标，系统设置离线卡片也会提示
 - 离线账号：离线模式下本机校验密码仍可用；主站登录成功过的 token 会存入本机 `data\trusted-tokens.json`，切到本机数据后在这台客户端上依然有效，不用重新登录
 - 每次生成带一把专属同步密钥，系统设置「离线客户端」卡片能看到已生成的客户端并吊销；主站接口 `GET /api/offline/client`、`GET /api/offline/clients`、`DELETE /api/offline/clients/:id`、`POST /api/offline/sync`（只负责接收上传，三张表 customers / products / documents），离线端还有 `GET /api/offline/status`、`GET /api/offline/probe`、`POST /api/offline/sync`、`POST /api/offline/config`（改 `server_url`）、`POST /api/offline/exit`
 - 主站数据库仍保留 customers / products / documents 等表的 `uid` 列（老数据已回填）与 `offline_clients` 表；离线模式（`CRM_OFFLINE=1`）下用 `sync_dirty` 表和触发器记录这三张表的脏行（离线新建 id 起点 900000000，上传后改写成主站 id）；v2.12 曾扩展到 11 张表的同步及附件文件通道已回退不再使用
-- 改了 `src/` 之后要重新 `npm run build:client`（生成 `web/assets/client/main.cjs`，入库）；`docs/` 部署文档未同步这一节
+- 改了 `src/` 或 `tools/client/` 之后要重新 `npm run build:client`（生成 `web/assets/client/main.cjs` 启动器 + `web/assets/client/app.cjs` 服务端，入库）；`docs/` 部署文档未同步这一节
 
 **旧数据迁移**
 - 系统设置里直接导入三个旧工具导出的 JSON 备份，客户 / 货品 / 单据去重导入

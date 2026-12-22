@@ -6267,7 +6267,7 @@ function Shell($$anchor, $$props) {
     }
     if (next2.version && next2.server_version && verNewer(next2.server_version, next2.version) && !offNewTipShown) {
       offNewTipShown = true;
-      $$props.ctx.toast(`客户端有新版本：服务器已是 v${next2.server_version}，当前客户端 v${next2.version}，回网页重新点「生成客户端」即可升级`);
+      $$props.ctx.toast(next2.hot_capable ? `客户端有新版本：服务器已是 v${next2.server_version}，当前客户端 v${next2.version}，关闭后重新双击客户端图标会自动更新` : `客户端有新版本：服务器已是 v${next2.server_version}，当前客户端 v${next2.version}，回网页重新点「生成客户端」即可升级`);
     }
     if (!prevMode) {
       offLastMode = nextMode;
@@ -6361,7 +6361,10 @@ function Shell($$anchor, $$props) {
     }
   }
   async function explainNewVersion() {
-    await $$props.ctx.confirmBox(`服务器已经是 v${get(off)?.server_version}，当前客户端还是 v${get(off)?.version}。请回到网页版（系统设置 / 仓库打单 / 工作台右上角）重新点「生成客户端（.exe）」下载新版，覆盖旧 exe 即可；本机数据不会丢，改过的服务器地址也会保留。`, "知道了");
+    await $$props.ctx.confirmBox(
+      get(off)?.hot_capable ? `服务器已经是 v${get(off)?.server_version}，当前客户端还是 v${get(off)?.version}。这个客户端支持热更新：点「退出」或关闭客户端后重新双击客户端图标，会自动从服务器拉取新版代码并生效，不用重新下载 exe；本机数据不会丢，改过的服务器地址也会保留。` : `服务器已经是 v${get(off)?.server_version}，当前客户端还是 v${get(off)?.version}。请回到网页版（系统设置 / 仓库打单 / 工作台右上角）重新点「生成客户端（.exe）」下载新版，覆盖旧 exe 即可；本机数据不会丢，改过的服务器地址也会保留。`,
+      "知道了"
+    );
   }
   user_effect(() => {
     const who = $$props.ctx.state.user && !get(isGuest) ? $$props.ctx.state.user.id : 0;

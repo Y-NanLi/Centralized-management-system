@@ -6,7 +6,8 @@ import { S as Select } from "./select.js";
 import { B as Badge } from "./badge.js";
 import { E as Empty } from "./empty.js";
 import { D as Dialog } from "./dialog.js";
-const CHANGELOG_HTML = `v2.13.0 离线客户端改回简单可靠的两套数据源：**服务器在线就用云端数据，连不上就用本机数据**，不再做双向同步。① 在线：客户端把接口原样转发给主站，开的单、客户、货品、附件、电子章等全部直接读写云端，和网页版看到的完全一样，不再需要「实时同步」。② 离线（服务器连不上）：自动切到本机数据，只保留基本功能——开单（报价 / 合同 / 送货单，含转单据和提交仓库）、客户档案、货品库，数据来自生成客户端时的快照加离线期间的改动；离线改动先存本机。③ 服务器恢复在线后，自动把离线期间的改动**一次性上传**回主站（只上传不拉取；单据号撞号由服务器自动换号并回写，单据父子关系跟着改），上传完切回云端数据；状态条会提示「服务器已恢复在线，离线改动已上传 N 条，已切回云端数据」。④ 去掉 v2.12 的 11 表双向同步与附件同步：离线期间上传的附件只留在本机、不会传回主站；成本表、应收 / 回款、电子章、用户资料不参与离线同步。⑤ 状态条改版：在线时绿点显示「在线 · 使用云端数据」；离线时红点显示「离线模式 · 使用本机数据」、待上传条数与上次上传时间，按钮为「上传本机改动」（有待上传时）或「重试连接」，「改地址」「退出」保留，改地址后会立即重新探测。⑥ 修复旧版本客户端实例仍在运行、而磁盘上的页面资源已被新版 exe 覆盖，导致页面报「组件资源没取到」的问题：检测到版本不一致会自动结束旧实例并重新解压前端资源。<br>
+const CHANGELOG_HTML = `v2.14.0 离线客户端瘦身 + 自动热更新：① 体积更小：以前几百个前端文件原样塞在 exe 里（约 11 MB 不压缩），现在只内嵌一份压缩好的资源包（约 4.3 MB），exe 底包从约 94 MB 降到约 87 MB（管理员版整包约 107 MB，其中约 83 MB 是自带的 Node 运行时，属于固定底座）；② 支持自动热更新：把客户端拆成「启动器（留在 exe 里）+ 服务端/页面资源包（app.cjs + web + 语料）」，服务器升级后（主站版本号比 exe 自带的新），客户端下次启动会自动从服务器检查 /api/offline/hot/manifest，有新版本就下载约 4.3 MB 的资源包、校验 sha256 后解压到本机 app 目录并从磁盘加载新的服务端与页面，不用重新下载、重新分发 exe，本机数据和改过的服务器地址都保留；离线时热更新检查失败会自动跳过，继续用上次热更新的版本或 exe 内嵌版本；③ 状态条「有新版本」徽标与系统设置提示区分：支持热更新的客户端提示「关闭后重新双击客户端图标会自动更新」，老 exe 仍提示重新生成客户端；④ 主站新增 GET /api/offline/hot/manifest、GET /api/offline/hot/pack（用客户端密钥 x-client-key 鉴权，密钥被吊销即不能更新）；⑤ 修复热更新包重复构建时 tar 时间戳导致 sha256 与 manifest 对不上的问题（同进程内只构建一次资源包）。<br>
+v2.13.0 离线客户端改回简单可靠的两套数据源：**服务器在线就用云端数据，连不上就用本机数据**，不再做双向同步。① 在线：客户端把接口原样转发给主站，开的单、客户、货品、附件、电子章等全部直接读写云端，和网页版看到的完全一样，不再需要「实时同步」。② 离线（服务器连不上）：自动切到本机数据，只保留基本功能——开单（报价 / 合同 / 送货单，含转单据和提交仓库）、客户档案、货品库，数据来自生成客户端时的快照加离线期间的改动；离线改动先存本机。③ 服务器恢复在线后，自动把离线期间的改动**一次性上传**回主站（只上传不拉取；单据号撞号由服务器自动换号并回写，单据父子关系跟着改），上传完切回云端数据；状态条会提示「服务器已恢复在线，离线改动已上传 N 条，已切回云端数据」。④ 去掉 v2.12 的 11 表双向同步与附件同步：离线期间上传的附件只留在本机、不会传回主站；成本表、应收 / 回款、电子章、用户资料不参与离线同步。⑤ 状态条改版：在线时绿点显示「在线 · 使用云端数据」；离线时红点显示「离线模式 · 使用本机数据」、待上传条数与上次上传时间，按钮为「上传本机改动」（有待上传时）或「重试连接」，「改地址」「退出」保留，改地址后会立即重新探测。⑥ 修复旧版本客户端实例仍在运行、而磁盘上的页面资源已被新版 exe 覆盖，导致页面报「组件资源没取到」的问题：检测到版本不一致会自动结束旧实例并重新解压前端资源。<br>
 v2.12.0 离线客户端同步范围扩大到整套业务数据，并提示冲突覆盖：① 双向同步原来只带单据 / 客户 / 货品，现在补上附件（文件库元数据 + 文件内容一起传，单据附件和客户档案附件双向同步、移除也同步）、成本表、应收与回款（核销明细跟着回款一起走）、电子章（章图文件一起传）；主站新增或修改的用户列表也会同步到客户端（只带账号资料，不带密码，客户端里这些账号不能登录）。② 同一条记录两边都改了仍以更新时间较新的为准，被服务器较新版本覆盖的本机改动会明确提示：状态条提示「N 条本地改动被服务器较新版本覆盖」，手动同步还会弹出明细（客户「…」、单据「…」等），告诉你被覆盖的是哪几条，按服务器版本重新填写即可。③ 离线期间删掉的成本表、附件挂接、客户档案附件等也按软删除同步到另一端，不再两边对不上。<br>
 v2.11.4 离线客户端细节优化：① 轮询更省：服务器在线每 8 秒实时同步，连不上时退避到 30 秒探一次（不再每 8 秒干等超时），窗口重新获得焦点时立刻探一次；② 离线时点「双向同步」先做 1.2 秒快速探测，连不上立即提示「服务器连不上，当前是离线模式；改动已保存在本机，服务器恢复在线后会自动同步」；③ 实时同步拉回新数据后，若当前在列表 / 看板页且没有弹窗、没在输入框里打字，会自动刷新当前页面，不用再手动刷新；④ 客户端版本提醒：服务器比当前客户端新时，状态条显示「有新版本」徽标（点开有升级说明），系统设置「离线客户端」卡片里也会提示重新生成客户端升级；⑤ 顺带修复：提示条淡出后不再挡住页面底部按钮的点击；公开接口补上服务器版本号，供客户端判断是否需要升级。<br>
 v2.11.3 离线客户端在线实时同步：① 服务器在线时每 8 秒自动双向同步一次——本机改动实时传上去，服务器上的新数据也实时拉回来；② 服务器连不上时状态条变红并显示「离线模式 · 服务器连不上，恢复后自动同步」，照常离线使用；③ 服务器恢复在线后立刻自动补一次双向同步，并提示「服务器已恢复在线，已自动同步：上传 X 条，拉取 Y 条」。<br>
@@ -269,7 +270,7 @@ var root_41 = from_html(`<span class="text-destructive">已吊销</span>`);
 var root_42 = from_html(`<span class="text-success">有效</span>`);
 var root_43 = from_html(`<tr class="border-t border-border/70"><td class="px-2.5 py-1.5 text-foreground/80"> </td><td class="px-2.5 py-1.5 text-foreground/80"> </td><td class="px-2.5 py-1.5 text-foreground/80"> </td><td class="px-2.5 py-1.5"><!></td><td class="px-2.5 py-1.5 text-right"><!></td></tr>`);
 var root_44 = from_html(`<div class="mt-3 overflow-hidden rounded-lg border border-border"><table class="w-full text-left text-[11.5px]"><thead class="bg-muted/50 text-muted-foreground"><tr><th class="px-2.5 py-1.5 font-medium">生成时间</th><th class="px-2.5 py-1.5 font-medium">账号</th><th class="px-2.5 py-1.5 font-medium">最后同步</th><th class="px-2.5 py-1.5 font-medium">状态</th><th class="px-2.5 py-1.5"></th></tr></thead><tbody></tbody></table></div>`);
-var root_45 = from_html(`<div class="space-y-1.5 text-[12px] leading-relaxed text-muted-foreground"><div>· 约 110 MB，自带运行环境与前端页面，Windows 64 位双击即用，不用装任何东西；数据存本机 <code>%LOCALAPPDATA%\\CRM离线客户端</code>。</div> <div>· 管理员下载的客户端带全部数据；仓库账号下载的只带仓库打单用到的送货单（待接收 / 处理中 / 已完成）及对应客户、货品；业务员在自己工作台右上角下载，只带本人名下的单据、客户、货品、成本表、应收回款与电子章（别人的数据不会进到客户端里）。</div> <div>· 离线时使用本机数据，只保留基本功能：开单（报价 / 合同 / 送货单）、客户、货品；附件、电子章、收款等不参与同步，离线期间的改动在恢复在线后一次性上传回主站（只上传不拉取），单据号撞号时服务器自动换号并回写客户端。</div> <div>· 每次生成的 exe 内嵌一把专属同步密钥，不再需要这个客户端时可在这里吊销。</div></div> <div class="mt-3 flex flex-wrap items-center gap-2"><!></div> <!>`, 1);
+var root_45 = from_html(`<div class="space-y-1.5 text-[12px] leading-relaxed text-muted-foreground"><div>· 约 105 MB（管理员版带全部数据；其中约 83 MB 是自带的 Node 运行环境，固定底座），Windows 64 位双击即用，不用装任何东西；数据存本机 <code>%LOCALAPPDATA%\\CRM离线客户端</code>。</div> <div>· 支持自动热更新：服务器升级后，客户端下次启动会自动从服务器拉取新版前端与服务端代码并生效，不用重新下载、重新分发 exe（只有底层运行环境升级时才需要重新生成 exe）；文件数秒下完，旧版 exe 也能继续用。</div> <div>· 管理员下载的客户端带全部数据；仓库账号下载的只带仓库打单用到的送货单（待接收 / 处理中 / 已完成）及对应客户、货品；业务员在自己工作台右上角下载，只带本人名下的单据、客户、货品、成本表、应收回款与电子章（别人的数据不会进到客户端里）。</div> <div>· 离线时使用本机数据，只保留基本功能：开单（报价 / 合同 / 送货单）、客户、货品；附件、电子章、收款等不参与同步，离线期间的改动在恢复在线后一次性上传回主站（只上传不拉取），单据号撞号时服务器自动换号并回写客户端。</div> <div>· 每次生成的 exe 内嵌一把专属同步密钥，不再需要这个客户端时可在这里吊销。</div></div> <div class="mt-3 flex flex-wrap items-center gap-2"><!></div> <!>`, 1);
 var root_46 = from_html(`<div class="text-[12px] leading-relaxed text-muted-foreground"> <br/> 建议每天备份 data 目录；部署到 NAS 用 Docker 挂载 /app/data 即可。</div>`);
 var root_47 = from_html(`<button type="button" class="rounded-xl border border-border bg-card p-2 text-center transition-colors hover:border-primary/60 hover:bg-primary/5"><img class="mx-auto size-[72px] object-contain" alt=""/> <div class="mt-1.5 truncate text-[11.5px] text-foreground/80"> </div></button>`);
 var root_48 = from_html(`<p class="rounded-lg bg-muted/70 px-3 py-2 text-[12px] text-muted-foreground"> </p> <div class="mt-2.5 grid max-h-[420px] grid-cols-[repeat(auto-fill,minmax(118px,1fr))] gap-2.5 overflow-auto thin-scroll"></div>`, 1);
@@ -286,6 +287,7 @@ function Settings($$anchor, $$props) {
   let isOfflineExe = state(false);
   let offClientVer = state("");
   let offServerVer = state("");
+  let offHotCapable = state(false);
   function offVerOlder(a, b) {
     const pa = String(a || "").split(".").map((x) => parseInt(x, 10) || 0);
     const pb = String(b || "").split(".").map((x) => parseInt(x, 10) || 0);
@@ -893,6 +895,7 @@ data 目录（数据库、附件、备份）不会动；旧代码会备份到 da
       set(isOfflineExe, !!(o && o.offline));
       set(offClientVer, o && o.version || "", true);
       set(offServerVer, o && o.server_version || "", true);
+      set(offHotCapable, !!(o && o.hot_capable));
     } catch {
     }
     try {
@@ -2406,29 +2409,46 @@ data 目录（数据库、附件、备份）不会动；旧代码会备份到 da
       var div_61 = sibling(first_child(fragment_38), 2);
       var node_84 = child(div_61);
       {
-        var consequent_39 = ($$anchor3) => {
+        var consequent_40 = ($$anchor3) => {
           var fragment_39 = root_38();
           var span_7 = first_child(fragment_39);
           var text_74 = only_child(span_7);
           var node_85 = sibling(span_7, 2);
           {
-            var consequent_38 = ($$anchor4) => {
-              var span_8 = root_37();
-              var text_75 = only_child(span_8);
-              template_effect(() => set_text(text_75, `服务器已是 v${get(offServerVer) ?? ""}，当前客户端 v${get(offClientVer) ?? ""} 偏旧：回网页版重新点「生成客户端（.exe）」下载新版即可升级，本机数据会保留。`));
-              append($$anchor4, span_8);
+            var consequent_39 = ($$anchor4) => {
+              var fragment_40 = comment();
+              var node_86 = first_child(fragment_40);
+              {
+                var consequent_38 = ($$anchor5) => {
+                  var span_8 = root_37();
+                  var text_75 = only_child(span_8);
+                  template_effect(() => set_text(text_75, `服务器已是 v${get(offServerVer) ?? ""}，当前客户端 v${get(offClientVer) ?? ""} 偏旧：关闭客户端后重新双击客户端图标会自动热更新到新版（不用重新下载 exe），本机数据会保留。`));
+                  append($$anchor5, span_8);
+                };
+                var alternate_8 = ($$anchor5) => {
+                  var span_9 = root_37();
+                  var text_76 = only_child(span_9);
+                  template_effect(() => set_text(text_76, `服务器已是 v${get(offServerVer) ?? ""}，当前客户端 v${get(offClientVer) ?? ""} 偏旧：回网页版重新点「生成客户端（.exe）」下载新版即可升级，本机数据会保留。`));
+                  append($$anchor5, span_9);
+                };
+                if_block(node_86, ($$render) => {
+                  if (get(offHotCapable)) $$render(consequent_38);
+                  else $$render(alternate_8, -1);
+                });
+              }
+              append($$anchor4, fragment_40);
             };
             if_block(node_85, ($$render) => {
-              if (get(offNeedUpgrade)) $$render(consequent_38);
+              if (get(offNeedUpgrade)) $$render(consequent_39);
             });
           }
           template_effect(() => set_text(text_74, `当前已经在离线客户端里${get(offClientVer) ? `（v${get(offClientVer)}）` : ""}；服务器在线时自动用云端数据，断线时自动切到本机数据，恢复后自动上传离线改动。`));
           append($$anchor3, fragment_39);
         };
-        var alternate_8 = ($$anchor3) => {
-          var fragment_40 = root_40();
-          var node_86 = first_child(fragment_40);
-          Button(node_86, {
+        var alternate_9 = ($$anchor3) => {
+          var fragment_41 = root_40();
+          var node_87 = first_child(fragment_41);
+          Button(node_87, {
             size: "sm",
             get disabled() {
               return get(offBusy);
@@ -2436,90 +2456,90 @@ data 目录（数据库、附件、备份）不会动；旧代码会备份到 da
             onclick: genOfflineClient,
             children: ($$anchor4, $$slotProps2) => {
               next();
-              var text_76 = text();
-              template_effect(() => set_text(text_76, get(offBusy) ? "正在准备…" : "生成客户端（.exe）"));
-              append($$anchor4, text_76);
+              var text_77 = text();
+              template_effect(() => set_text(text_77, get(offBusy) ? "正在准备…" : "生成客户端（.exe）"));
+              append($$anchor4, text_77);
             },
             $$slots: { default: true }
           });
-          var node_87 = sibling(node_86, 2);
+          var node_88 = sibling(node_87, 2);
           {
-            var consequent_40 = ($$anchor4) => {
-              var span_9 = root_39();
-              var text_77 = only_child(span_9, true);
-              template_effect(() => set_text(text_77, get(offText)));
-              append($$anchor4, span_9);
+            var consequent_41 = ($$anchor4) => {
+              var span_10 = root_39();
+              var text_78 = only_child(span_10, true);
+              template_effect(() => set_text(text_78, get(offText)));
+              append($$anchor4, span_10);
             };
-            if_block(node_87, ($$render) => {
-              if (get(offText)) $$render(consequent_40);
+            if_block(node_88, ($$render) => {
+              if (get(offText)) $$render(consequent_41);
             });
           }
-          append($$anchor3, fragment_40);
+          append($$anchor3, fragment_41);
         };
         if_block(node_84, ($$render) => {
-          if (get(isOfflineExe)) $$render(consequent_39);
-          else $$render(alternate_8, -1);
+          if (get(isOfflineExe)) $$render(consequent_40);
+          else $$render(alternate_9, -1);
         });
       }
       reset(div_61);
-      var node_88 = sibling(div_61, 2);
+      var node_89 = sibling(div_61, 2);
       {
-        var consequent_43 = ($$anchor3) => {
+        var consequent_44 = ($$anchor3) => {
           var div_62 = root_44();
           var table = child(div_62);
           var tbody = sibling(child(table));
           each(tbody, 21, () => get(offClients), (c) => c.id, ($$anchor4, c) => {
             var tr = root_43();
             var td = child(tr);
-            var text_78 = only_child(td, true);
+            var text_79 = only_child(td, true);
             var td_1 = sibling(td);
-            var text_79 = only_child(td_1);
+            var text_80 = only_child(td_1);
             var td_2 = sibling(td_1);
-            var text_80 = only_child(td_2, true);
+            var text_81 = only_child(td_2, true);
             var td_3 = sibling(td_2);
-            var node_89 = child(td_3);
+            var node_90 = child(td_3);
             {
-              var consequent_41 = ($$anchor5) => {
-                var span_10 = root_41();
-                append($$anchor5, span_10);
-              };
-              var alternate_9 = ($$anchor5) => {
-                var span_11 = root_42();
+              var consequent_42 = ($$anchor5) => {
+                var span_11 = root_41();
                 append($$anchor5, span_11);
               };
-              if_block(node_89, ($$render) => {
-                if (get(c).revoked_at) $$render(consequent_41);
-                else $$render(alternate_9, -1);
+              var alternate_10 = ($$anchor5) => {
+                var span_12 = root_42();
+                append($$anchor5, span_12);
+              };
+              if_block(node_90, ($$render) => {
+                if (get(c).revoked_at) $$render(consequent_42);
+                else $$render(alternate_10, -1);
               });
             }
             reset(td_3);
             var td_4 = sibling(td_3);
-            var node_90 = child(td_4);
+            var node_91 = child(td_4);
             {
-              var consequent_42 = ($$anchor5) => {
+              var consequent_43 = ($$anchor5) => {
                 Button($$anchor5, {
                   variant: "ghost",
                   size: "xs",
                   onclick: () => revokeOffClient(get(c)),
                   children: ($$anchor6, $$slotProps2) => {
                     next();
-                    var text_81 = text("吊销");
-                    append($$anchor6, text_81);
+                    var text_82 = text("吊销");
+                    append($$anchor6, text_82);
                   },
                   $$slots: { default: true }
                 });
               };
-              if_block(node_90, ($$render) => {
-                if (!get(c).revoked_at) $$render(consequent_42);
+              if_block(node_91, ($$render) => {
+                if (!get(c).revoked_at) $$render(consequent_43);
               });
             }
             reset(td_4);
             reset(tr);
             template_effect(
               ($0, $1) => {
-                set_text(text_78, $0);
-                set_text(text_79, `${(get(c).user_name || get(c).username || "—") ?? ""}（${(get(c).username || "") ?? ""}）`);
-                set_text(text_80, $1);
+                set_text(text_79, $0);
+                set_text(text_80, `${(get(c).user_name || get(c).username || "—") ?? ""}（${(get(c).username || "") ?? ""}）`);
+                set_text(text_81, $1);
               },
               [
                 () => whenText(get(c).created_at),
@@ -2533,31 +2553,31 @@ data 目录（数据库、附件、备份）不会动；旧代码会备份到 da
           reset(div_62);
           append($$anchor3, div_62);
         };
-        if_block(node_88, ($$render) => {
-          if (get(offClients).length && !get(isOfflineExe)) $$render(consequent_43);
+        if_block(node_89, ($$render) => {
+          if (get(offClients).length && !get(isOfflineExe)) $$render(consequent_44);
         });
       }
       append($$anchor2, fragment_38);
     },
     $$slots: { default: true }
   });
-  var node_91 = sibling(node_83, 2);
-  Card(node_91, {
+  var node_92 = sibling(node_83, 2);
+  Card(node_92, {
     class: "mt-3.5",
     title: "关于",
     children: ($$anchor2, $$slotProps) => {
       var div_63 = root_46();
-      var text_82 = child(div_63);
+      var text_83 = child(div_63);
       next(2);
       reset(div_63);
-      template_effect(() => set_text(text_82, `CRM系统 v${get(version) ?? ""} · Node.js 22 + SQLite · 数据目录 data/（app.db 与 files/）`));
+      template_effect(() => set_text(text_83, `CRM系统 v${get(version) ?? ""} · Node.js 22 + SQLite · 数据目录 data/（app.db 与 files/）`));
       append($$anchor2, div_63);
     },
     $$slots: { default: true }
   });
-  var node_92 = sibling(node_91, 2);
+  var node_93 = sibling(node_92, 2);
   {
-    var consequent_44 = ($$anchor2) => {
+    var consequent_45 = ($$anchor2) => {
       {
         const footer = ($$anchor3) => {
           Button($$anchor3, {
@@ -2565,8 +2585,8 @@ data 目录（数据库、附件、备份）不会动；旧代码会备份到 da
             onclick: () => set(pickFor, null),
             children: ($$anchor4, $$slotProps) => {
               next();
-              var text_83 = text("取消");
-              append($$anchor4, text_83);
+              var text_84 = text("取消");
+              append($$anchor4, text_84);
             },
             $$slots: { default: true }
           });
@@ -2577,20 +2597,20 @@ data 目录（数据库、附件、备份）不会动；旧代码会备份到 da
           onclose: () => set(pickFor, null),
           footer,
           children: ($$anchor3, $$slotProps) => {
-            var fragment_45 = root_48();
-            var p_6 = first_child(fragment_45);
-            var text_84 = only_child(p_6);
+            var fragment_46 = root_48();
+            var p_6 = first_child(fragment_46);
+            var text_85 = only_child(p_6);
             var div_64 = sibling(p_6, 2);
             each(div_64, 21, () => get(stampList), (s) => s.id, ($$anchor4, s) => {
               var button = root_47();
               var img_3 = child(button);
               var div_65 = sibling(img_3, 2);
-              var text_85 = only_child(div_65, true);
+              var text_86 = only_child(div_65, true);
               reset(button);
               template_effect(
                 ($0) => {
                   set_attribute(img_3, "src", $0);
-                  set_text(text_85, get(s).name || "电子章");
+                  set_text(text_86, get(s).name || "电子章");
                 },
                 [() => ctx().fileUrl(get(s).file_id)]
               );
@@ -2598,66 +2618,66 @@ data 目录（数据库、附件、备份）不会动；旧代码会备份到 da
               append($$anchor4, button);
             });
             reset(div_64);
-            template_effect(() => set_text(text_84, `点一枚章，设为「${(get(pickFor).short_name || get(pickFor).name) ?? ""}」的内置电子章；报表/合同生成器会自动用它。`));
-            append($$anchor3, fragment_45);
+            template_effect(() => set_text(text_85, `点一枚章，设为「${(get(pickFor).short_name || get(pickFor).name) ?? ""}」的内置电子章；报表/合同生成器会自动用它。`));
+            append($$anchor3, fragment_46);
           },
           $$slots: { footer: true, default: true }
         });
       }
     };
-    if_block(node_92, ($$render) => {
-      if (get(pickFor)) $$render(consequent_44);
+    if_block(node_93, ($$render) => {
+      if (get(pickFor)) $$render(consequent_45);
     });
   }
-  var node_93 = sibling(node_92, 2);
+  var node_94 = sibling(node_93, 2);
   {
-    var consequent_45 = ($$anchor2) => {
+    var consequent_46 = ($$anchor2) => {
       {
         const footer = ($$anchor3) => {
-          var fragment_47 = root_40();
-          var node_94 = first_child(fragment_47);
-          Button(node_94, {
+          var fragment_48 = root_40();
+          var node_95 = first_child(fragment_48);
+          Button(node_95, {
             variant: "outline",
             onclick: () => set(addOpen, false),
             children: ($$anchor4, $$slotProps) => {
               next();
-              var text_86 = text("取消");
-              append($$anchor4, text_86);
-            },
-            $$slots: { default: true }
-          });
-          var node_95 = sibling(node_94, 2);
-          Button(node_95, {
-            onclick: createCompany,
-            children: ($$anchor4, $$slotProps) => {
-              next();
-              var text_87 = text("创建");
+              var text_87 = text("取消");
               append($$anchor4, text_87);
             },
             $$slots: { default: true }
           });
-          append($$anchor3, fragment_47);
+          var node_96 = sibling(node_95, 2);
+          Button(node_96, {
+            onclick: createCompany,
+            children: ($$anchor4, $$slotProps) => {
+              next();
+              var text_88 = text("创建");
+              append($$anchor4, text_88);
+            },
+            $$slots: { default: true }
+          });
+          append($$anchor3, fragment_48);
         };
         Dialog($$anchor2, {
           title: "新增公司抬头",
           onclose: () => set(addOpen, false),
           footer,
           children: ($$anchor3, $$slotProps) => {
-            var fragment_48 = root_49();
-            var div_66 = first_child(fragment_48);
+            var fragment_49 = root_49();
+            var div_66 = first_child(fragment_49);
             var div_67 = child(div_66);
-            var node_96 = child(div_67);
-            Label(node_96, {
+            var node_97 = child(div_67);
+            Label(node_97, {
               for: "nc-code",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var text_88 = text("公司代码（2–6 位大写字母）");
-                append($$anchor4, text_88);
+                var text_89 = text("公司代码（2–6 位大写字母）");
+                append($$anchor4, text_89);
               },
               $$slots: { default: true }
             });
-            var node_97 = sibling(node_96, 2);
-            Input(node_97, {
+            var node_98 = sibling(node_97, 2);
+            Input(node_98, {
               id: "nc-code",
               placeholder: "如 AC",
               get value() {
@@ -2669,18 +2689,18 @@ data 目录（数据库、附件、备份）不会动；旧代码会备份到 da
             });
             reset(div_67);
             var div_68 = sibling(div_67, 2);
-            var node_98 = child(div_68);
-            Label(node_98, {
+            var node_99 = child(div_68);
+            Label(node_99, {
               for: "nc-short",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var text_89 = text("简称");
-                append($$anchor4, text_89);
+                var text_90 = text("简称");
+                append($$anchor4, text_90);
               },
               $$slots: { default: true }
             });
-            var node_99 = sibling(node_98, 2);
-            Input(node_99, {
+            var node_100 = sibling(node_99, 2);
+            Input(node_100, {
               id: "nc-short",
               placeholder: "如 安驰",
               get value() {
@@ -2692,18 +2712,18 @@ data 目录（数据库、附件、备份）不会动；旧代码会备份到 da
             });
             reset(div_68);
             var div_69 = sibling(div_68, 2);
-            var node_100 = child(div_69);
-            Label(node_100, {
+            var node_101 = child(div_69);
+            Label(node_101, {
               for: "nc-name",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var text_90 = text("公司全称");
-                append($$anchor4, text_90);
+                var text_91 = text("公司全称");
+                append($$anchor4, text_91);
               },
               $$slots: { default: true }
             });
-            var node_101 = sibling(node_100, 2);
-            Input(node_101, {
+            var node_102 = sibling(node_101, 2);
+            Input(node_102, {
               id: "nc-name",
               placeholder: "如 苏州安驰电子科技有限公司",
               get value() {
@@ -2715,18 +2735,18 @@ data 目录（数据库、附件、备份）不会动；旧代码会备份到 da
             });
             reset(div_69);
             var div_70 = sibling(div_69, 2);
-            var node_102 = child(div_70);
-            Label(node_102, {
+            var node_103 = child(div_70);
+            Label(node_103, {
               for: "nc-rep",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var text_91 = text("代表人");
-                append($$anchor4, text_91);
+                var text_92 = text("代表人");
+                append($$anchor4, text_92);
               },
               $$slots: { default: true }
             });
-            var node_103 = sibling(node_102, 2);
-            Input(node_103, {
+            var node_104 = sibling(node_103, 2);
+            Input(node_104, {
               id: "nc-rep",
               get value() {
                 return get(nc).rep;
@@ -2737,18 +2757,18 @@ data 目录（数据库、附件、备份）不会动；旧代码会备份到 da
             });
             reset(div_70);
             var div_71 = sibling(div_70, 2);
-            var node_104 = child(div_71);
-            Label(node_104, {
+            var node_105 = child(div_71);
+            Label(node_105, {
               for: "nc-phone",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var text_92 = text("电话");
-                append($$anchor4, text_92);
+                var text_93 = text("电话");
+                append($$anchor4, text_93);
               },
               $$slots: { default: true }
             });
-            var node_105 = sibling(node_104, 2);
-            Input(node_105, {
+            var node_106 = sibling(node_105, 2);
+            Input(node_106, {
               id: "nc-phone",
               get value() {
                 return get(nc).phone;
@@ -2759,18 +2779,18 @@ data 目录（数据库、附件、备份）不会动；旧代码会备份到 da
             });
             reset(div_71);
             var div_72 = sibling(div_71, 2);
-            var node_106 = child(div_72);
-            Label(node_106, {
+            var node_107 = child(div_72);
+            Label(node_107, {
               for: "nc-fax",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var text_93 = text("传真");
-                append($$anchor4, text_93);
+                var text_94 = text("传真");
+                append($$anchor4, text_94);
               },
               $$slots: { default: true }
             });
-            var node_107 = sibling(node_106, 2);
-            Input(node_107, {
+            var node_108 = sibling(node_107, 2);
+            Input(node_108, {
               id: "nc-fax",
               get value() {
                 return get(nc).fax;
@@ -2781,18 +2801,18 @@ data 目录（数据库、附件、备份）不会动；旧代码会备份到 da
             });
             reset(div_72);
             var div_73 = sibling(div_72, 2);
-            var node_108 = child(div_73);
-            Label(node_108, {
+            var node_109 = child(div_73);
+            Label(node_109, {
               for: "nc-addr",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var text_94 = text("地址");
-                append($$anchor4, text_94);
+                var text_95 = text("地址");
+                append($$anchor4, text_95);
               },
               $$slots: { default: true }
             });
-            var node_109 = sibling(node_108, 2);
-            Input(node_109, {
+            var node_110 = sibling(node_109, 2);
+            Input(node_110, {
               id: "nc-addr",
               get value() {
                 return get(nc).addr;
@@ -2804,19 +2824,19 @@ data 目录（数据库、附件、备份）不会动；旧代码会备份到 da
             reset(div_73);
             reset(div_66);
             next(2);
-            append($$anchor3, fragment_48);
+            append($$anchor3, fragment_49);
           },
           $$slots: { footer: true, default: true }
         });
       }
     };
-    if_block(node_93, ($$render) => {
-      if (get(addOpen)) $$render(consequent_45);
+    if_block(node_94, ($$render) => {
+      if (get(addOpen)) $$render(consequent_46);
     });
   }
-  var node_110 = sibling(node_93, 2);
+  var node_111 = sibling(node_94, 2);
   {
-    var consequent_46 = ($$anchor2) => {
+    var consequent_47 = ($$anchor2) => {
       {
         const footer = ($$anchor3) => {
           Button($$anchor3, {
@@ -2824,8 +2844,8 @@ data 目录（数据库、附件、备份）不会动；旧代码会备份到 da
             onclick: () => set(bkListOpen, false),
             children: ($$anchor4, $$slotProps) => {
               next();
-              var text_95 = text("关闭");
-              append($$anchor4, text_95);
+              var text_96 = text("关闭");
+              append($$anchor4, text_96);
             },
             $$slots: { default: true }
           });
@@ -2836,8 +2856,8 @@ data 目录（数据库、附件、备份）不会动；旧代码会备份到 da
           onclose: () => set(bkListOpen, false),
           footer,
           children: ($$anchor3, $$slotProps) => {
-            var fragment_51 = root_52();
-            var div_74 = sibling(first_child(fragment_51), 2);
+            var fragment_52 = root_52();
+            var div_74 = sibling(first_child(fragment_52), 2);
             each(
               div_74,
               21,
@@ -2847,39 +2867,39 @@ data 目录（数据库、附件、备份）不会动；旧代码会备份到 da
                 var div_75 = root_50();
                 var div_76 = child(div_75);
                 var div_77 = child(div_76);
-                var text_96 = only_child(div_77, true);
+                var text_97 = only_child(div_77, true);
                 var div_78 = sibling(div_77, 2);
-                var text_97 = only_child(div_78);
+                var text_98 = only_child(div_78);
                 reset(div_76);
-                var node_111 = sibling(div_76, 2);
-                Button(node_111, {
+                var node_112 = sibling(div_76, 2);
+                Button(node_112, {
                   variant: "outline",
                   size: "xs",
                   onclick: () => bkDownload(get(it).name),
                   children: ($$anchor5, $$slotProps2) => {
                     next();
-                    var text_98 = text("下载");
-                    append($$anchor5, text_98);
+                    var text_99 = text("下载");
+                    append($$anchor5, text_99);
                   },
                   $$slots: { default: true }
                 });
-                var node_112 = sibling(node_111, 2);
-                Button(node_112, {
+                var node_113 = sibling(node_112, 2);
+                Button(node_113, {
                   variant: "outline",
                   size: "xs",
                   onclick: () => restoreFrom(get(it).name),
                   children: ($$anchor5, $$slotProps2) => {
                     next();
-                    var text_99 = text("恢复");
-                    append($$anchor5, text_99);
+                    var text_100 = text("恢复");
+                    append($$anchor5, text_100);
                   },
                   $$slots: { default: true }
                 });
                 reset(div_75);
                 template_effect(
                   ($0, $1) => {
-                    set_text(text_96, $0);
-                    set_text(text_97, `${get(it).name ?? ""} · ${$1 ?? ""}`);
+                    set_text(text_97, $0);
+                    set_text(text_98, `${get(it).name ?? ""} · ${$1 ?? ""}`);
                   },
                   [() => ctx().dt(get(it).at), () => bytes(get(it).size)]
                 );
@@ -2891,14 +2911,14 @@ data 目录（数据库、附件、备份）不会动；旧代码会备份到 da
               }
             );
             reset(div_74);
-            append($$anchor3, fragment_51);
+            append($$anchor3, fragment_52);
           },
           $$slots: { footer: true, default: true }
         });
       }
     };
-    if_block(node_110, ($$render) => {
-      if (get(bkListOpen)) $$render(consequent_46);
+    if_block(node_111, ($$render) => {
+      if (get(bkListOpen)) $$render(consequent_47);
     });
   }
   reset(div);

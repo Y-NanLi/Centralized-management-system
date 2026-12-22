@@ -1,17 +1,22 @@
-/* 离线客户端 exe 的入口（tools/client/build.mjs 用 esbuild 打成 web/assets/client/main.cjs，
-   再由主站在网页「生成客户端」时注入到 node.exe 的 SEA 载荷里）。
+/* 离线客户端 exe 的启动器（tools/client/build.mjs 用 esbuild 打成 web/assets/client/main.cjs，作为 node.exe 的 SEA 主脚本）。
+   真正的服务端代码是另一份产物 web/assets/client/app.cjs，和前端页面一起打进 SEA 里唯一的内嵌资源包 app.pack（tar.gz）。
    启动流程：
-     0. Windows 上双击 exe 会先弹一个黑色控制台窗口：先把自己以「无窗口」方式重新拉起来并立刻退出，
-        已经有客户端在跑时直接把浏览器指向它（单实例）；
-     1. 读自身末尾的配置区（server_url / client_key / 用户信息）和快照区；
-     2. 把 SEA 里内嵌的 web/ 前端资源（和每日语料）解到 %LOCALAPPDATA%\CRM离线客户端\app；
-     3. 首次启动时把数据快照（app.db + 附件）解到 ...\data；
-     4. 设环境变量后启动本地服务（127.0.0.1 高位端口），自动开浏览器。
-   注意：src 里的模块必须在设完 CRM_ROOT / DATA_DIR / CRM_OFFLINE 之后再 import，所以用动态 import。 */
+     0. Windows 双击时先把自己以「无窗口」方式重新拉起并退出；已有同底包版本的实例在跑时直接把浏览器指向它（单实例）；
+        如果运行中的是旧底包版本，结束旧实例后继续启动新版；
+     1. 读自身末尾的配置区（server_url / client_key / 版本等）；
+     2. 决定本机 app 目录用哪份资源：
+        a) 能连上服务器且服务器版本比 exe 新 → 下载服务器的新资源包（校验 sha256），解到 app 目录（热更新，不用重新下载 exe）；
+        b) 之前热更新过且 exe 没换 → 直接用磁盘上的（离线也能用）；
+        c) 否则把 SEA 内嵌的 app.pack 解到 app 目录（版本不一致时先清空）；
+     3. 首次启动时把数据快照（app.db + 附件）解到 data 目录；
+     4. 从 app 目录加载 app.cjs 启动本地服务（127.0.0.1 高位端口），自动开浏览器。
+   注意：src 里的模块必须在设完 CRM_ROOT / DATA_DIR / CRM_OFFLINE 之后再加载（app.mjs 里做），所以从磁盘 require app.cjs。 */
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import crypto from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import * as sea from 'node:sea';
 import { unpackEntries } from '../../src/offline/pack.js';
 import { readPayload, readTrailer } from '../../src/offline/trailer.js';
@@ -53,6 +58,27 @@ function safeRel(name) {
     .join(path.sep);
 }
 
+function verGt(a, b) {
+  const pa = String(a || '').split('.').map((x) => parseInt(x, 10) || 0);
+  const pb = String(b || '').split('.').map((x) => parseInt(x, 10) || 0);
+  for (let i = 0; i < 3; i++) {
+    const x = pa[i] || 0, y = pb[i] || 0;
+    if (x !== y) return x > y;
+  }
+  return false;
+}
+
+/* SEA 内嵌的二进制资源（app.pack）读成 Buffer */
+function seaAssetBuffer(key) {
+  try {
+    const v = sea.getAsset(key, 'binary');
+    if (v instanceof ArrayBuffer) return Buffer.from(v);
+    if (ArrayBuffer.isView(v)) return Buffer.from(v.buffer, v.byteOffset, v.byteLength);
+    if (typeof v === 'string') return Buffer.from(v, 'utf8');
+  } catch { /* 换一种读法 */ }
+  return Buffer.from(sea.getAsset(key));
+}
+
 /* 探测某个端口上跑的是不是本客户端 */
 async function probeOffline(port) {
   try {
@@ -65,7 +91,7 @@ async function probeOffline(port) {
 
 /* Windows 双击 exe：隐藏控制台窗口重新拉起自己。
    返回 'detached'（已交给无窗口子进程，本进程应退出）/ 'running'（已有实例在跑，浏览器已打开，本进程应退出）/ false（正常继续启动）。 */
-async function detachHidden(home, wantVersion = '') {
+async function detachHidden(home, wantBase = '') {
   if (process.platform !== 'win32') return false;
   if (process.env.CRM_NO_HIDE === '1') return false;
   if (process.env.CRM_CLIENT_HIDDEN === '1') return false;
@@ -82,7 +108,7 @@ async function detachHidden(home, wantVersion = '') {
     }
     return false;
   };
-  /* 旧版本实例还在跑（磁盘上的前端资源已经被新版 exe 换掉，旧进程继续用会出现「组件资源没取到」）→ 结束它再启动新版 */
+  /* 旧底包版本的实例还在跑（磁盘上的前端资源已经被新版 exe 或热更新换掉，旧进程继续用会出现「组件资源没取到」）→ 结束它再启动 */
   const stopOld = async (run) => {
     try { process.kill(run.pid); } catch { /* 已退出 */ }
     if (!(await waitGone(run.pid))) { try { if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(run.pid), '/T', '/F']); } catch { /* 忽略 */ } }
@@ -93,8 +119,10 @@ async function detachHidden(home, wantVersion = '') {
     const run = readRun();
     if (!run || !run.port) return null;
     if (!(await probeOffline(run.port))) return null;
-    if (wantVersion && run.version && run.version !== wantVersion) {
-      console.log(`发现旧版本客户端在运行（v${run.version} → v${wantVersion}），正在切换到新版本…`);
+    /* run.base 是 exe 自带版本；热更新后 version 可能更高，但同一个 exe 重启不算换版本 */
+    const runBase = String(run.base || run.version || '');
+    if (wantBase && runBase && runBase !== wantBase) {
+      console.log(`发现旧版本客户端在运行（v${runBase} → v${wantBase}），正在切换到新版本…`);
       await stopOld(run);
       return null;
     }
@@ -142,6 +170,105 @@ async function detachHidden(home, wantVersion = '') {
   return false;
 }
 
+/* 把资源包（tar.gz）解到指定目录，返回解出的文件数 */
+function unpackPackTo(gzBuf, destDir) {
+  let n = 0;
+  for (const e of unpackEntries(gzBuf)) {
+    const rel = safeRel(e.name);
+    if (!rel) continue;
+    const dest = path.join(destDir, rel);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, e.data);
+    n++;
+  }
+  return n;
+}
+
+/* 整个替换 app 目录：先解到 app.new，再删旧的、改名过去 */
+function replaceAppDir(appDir, gzBuf) {
+  const staging = appDir + '.new';
+  fs.rmSync(staging, { recursive: true, force: true });
+  fs.mkdirSync(staging, { recursive: true });
+  const n = unpackPackTo(gzBuf, staging);
+  fs.rmSync(appDir, { recursive: true, force: true });
+  fs.renameSync(staging, appDir);
+  return n;
+}
+
+function readHot(appDir) {
+  try {
+    const j = JSON.parse(fs.readFileSync(path.join(appDir, 'hot.json'), 'utf8').replace(/^\uFEFF/, '')) || null;
+    return j && j.from && j.to ? j : null;
+  } catch { return null; }
+}
+
+/* 决定本机 app 目录用哪份资源：服务器新版（热更新）> 磁盘上已热更新的 > exe 内嵌资源包 */
+async function resolveAppContent(cfg, appDir) {
+  const baseVer = String(cfg.version || '');
+  const hot = readHot(appDir);
+  const diskHotOk = !!(hot && hot.from === baseVer && hot.to
+    && fs.existsSync(path.join(appDir, 'app.cjs'))
+    && fs.existsSync(path.join(appDir, 'web', 'index.html'))
+    && fs.existsSync(path.join(appDir, 'VERSION')));
+  const srv = String(cfg.server_url || '').replace(/\/+$/, '');
+  if (srv && cfg.client_key) {
+    try {
+      const hdr = { 'x-client-key': String(cfg.client_key) };
+      const mr = await fetch(srv + '/api/offline/hot/manifest', { headers: hdr, signal: AbortSignal.timeout(2500) });
+      if (mr.ok) {
+        const mj = await mr.json().catch(() => null);
+        const m = mj && mj.ok ? mj.data : null;
+        if (m && m.version && m.sha256 && verGt(m.version, baseVer)) {
+          if (diskHotOk && hot.to === m.version) return { version: String(hot.to), via: 'hot-cache' };
+          console.log(`发现服务器新版本 v${m.version}（当前 exe v${baseVer}），正在热更新…`);
+          const pr = await fetch(srv + '/api/offline/hot/pack', { headers: hdr, signal: AbortSignal.timeout(180000) });
+          if (pr.ok) {
+            const buf = Buffer.from(await pr.arrayBuffer());
+            const sha = crypto.createHash('sha256').update(buf).digest('hex');
+            if (sha === String(m.sha256).toLowerCase()) {
+              const n = replaceAppDir(appDir, buf);
+              fs.writeFileSync(path.join(appDir, 'hot.json'), JSON.stringify({ from: baseVer, to: String(m.version), sha256: sha, at: new Date().toISOString() }));
+              console.log(`热更新完成：v${baseVer} → v${m.version}（${n} 个文件）`);
+              return { version: String(m.version), via: 'hot' };
+            }
+            console.log('热更新包校验不一致，继续用当前版本');
+          } else {
+            console.log('热更新包下载失败 HTTP ' + pr.status + '，继续用当前版本');
+          }
+        }
+      }
+    } catch (e) {
+      console.log('检查热更新失败（不影响使用）：' + (e && e.message));
+    }
+  }
+  if (diskHotOk) return { version: String(hot.to), via: 'hot-cache' };
+
+  /* 用 exe 内嵌资源包：已解压版本和 exe 自带版本一致且文件齐全就复用，否则清掉重解 */
+  const verFile = path.join(appDir, 'VERSION');
+  let diskVer = '';
+  try { diskVer = fs.readFileSync(verFile, 'utf8').trim(); } catch { diskVer = ''; }
+  const complete = diskVer === baseVer
+    && fs.existsSync(path.join(appDir, 'app.cjs'))
+    && fs.existsSync(path.join(appDir, 'web', 'index.html'))
+    && fs.existsSync(path.join(appDir, 'src', 'data', 'quotes.json'));
+  if (!complete) {
+    const keys = typeof sea.getAssetKeys === 'function' ? sea.getAssetKeys() : [];
+    if (!keys.includes('app.pack')) {
+      console.error('exe 内没有内嵌资源（app.pack），文件可能损坏。请重新生成客户端。');
+      process.exit(1);
+    }
+    try {
+      const gz = seaAssetBuffer('app.pack');
+      const n = replaceAppDir(appDir, gz);
+      console.log(`已解压内嵌前端与服务端资源：v${baseVer}（${n} 个文件）`);
+    } catch (e) {
+      console.error('解压客户端资源失败：' + (e && e.message) + '（如果客户端正在运行，请先关掉旧窗口再开）');
+      process.exit(1);
+    }
+  }
+  return { version: baseVer, via: 'embedded' };
+}
+
 async function main() {
   const exePath = process.execPath;
   const home = process.env.CRM_CLIENT_HOME
@@ -157,8 +284,9 @@ async function main() {
     process.exit(1);
   }
   const cfg = tr.config;
+  const baseVer = String(cfg.version || '');
 
-  const det = await detachHidden(home, cfg.version || '');
+  const det = await detachHidden(home, baseVer);
   if (det) process.exit(0);
   const hidden = process.env.CRM_CLIENT_HIDDEN === '1';
   const lockFile = path.join(home, 'start.lock');
@@ -175,38 +303,24 @@ async function main() {
   process.on('exit', cleanupRun);
   if (hidden) redirectLogTo(path.join(home, 'client.log'));
 
-  /* 1. 内置前端资源（以及每日语料 src/data/quotes.json）：
-        exe 版本和已解压的前端版本不一致时（比如刚覆盖了新版 exe），先把旧前端整个清掉再解，避免旧页面加载已不存在的 chunk */
-  const keys = typeof sea.getAssetKeys === 'function' ? sea.getAssetKeys() : [];
-  if (!keys.length) {
-    console.error('exe 内没有内嵌资源，文件可能损坏。请重新生成客户端。');
+  /* 1. 先合并本机已有的配置（页面里改过 server_url 的优先保留；换成新生成的 exe 则用新 exe 里的地址），
+        热更新用合并后的服务器地址去检查 */
+  const cfgFile = path.join(dataDir, 'client.json');
+  let old = {};
+  try { old = JSON.parse(fs.readFileSync(cfgFile, 'utf8').replace(/^\uFEFF/, '')) || {}; } catch { old = {}; }
+  const exeIsNewer = !old.generated_at || String(cfg.generated_at || '') > String(old.generated_at);
+  const serverUrl = (exeIsNewer ? (cfg.server_url || old.server_url) : (old.server_url || cfg.server_url)) || '';
+
+  /* 2. 前端资源 + 服务端 app.cjs：优先热更新到服务器版本，否则用 exe 内嵌资源包 */
+  const content = await resolveAppContent({ ...cfg, server_url: serverUrl }, appDir);
+  const effectiveVer = content.version || baseVer;
+  const appCjs = path.join(appDir, 'app.cjs');
+  if (!fs.existsSync(appCjs)) {
+    console.error('客户端服务端文件缺失（app.cjs），请重新生成客户端。');
     process.exit(1);
   }
-  const verFile = path.join(appDir, 'VERSION');
-  let oldVer = '';
-  try { oldVer = fs.readFileSync(verFile, 'utf8').trim(); } catch { oldVer = ''; }
-  if (oldVer !== String(cfg.version || '')) {
-    try { fs.rmSync(path.join(appDir, 'web'), { recursive: true, force: true }); } catch { /* 忽略 */ }
-    try { fs.rmSync(verFile, { force: true }); } catch { /* 忽略 */ }
-  }
-  const wantAsset = (key) => key === 'VERSION' || key.startsWith('web/') || key === 'src/data/quotes.json';
-  for (const key of keys) {
-    if (!wantAsset(key)) continue;
-    const rel = safeRel(key);
-    if (!rel) continue;
-    const src = Buffer.from(sea.getAsset(key));
-    const dest = path.join(appDir, rel);
-    try {
-      if (fs.existsSync(dest) && fs.statSync(dest).size === src.length) continue;
-      fs.mkdirSync(path.dirname(dest), { recursive: true });
-      fs.writeFileSync(dest, src);
-    } catch (e) {
-      console.error('写入 ' + dest + ' 失败：' + e.message + '（如果客户端正在运行，请先关掉旧窗口再开）');
-      process.exit(1);
-    }
-  }
 
-  /* 2. 首次启动：解压数据快照 */
+  /* 3. 首次启动：解压数据快照 */
   if (!fs.existsSync(path.join(dataDir, 'app.db'))) {
     const payload = readPayload(exePath);
     if (!payload) {
@@ -223,58 +337,30 @@ async function main() {
     }
   }
 
-  /* 3. 合并本机已有的同步游标，写回 client.json（本机改过的 server_url 优先保留） */
-  const cfgFile = path.join(dataDir, 'client.json');
-  let old = {};
-  try { old = JSON.parse(fs.readFileSync(cfgFile, 'utf8').replace(/^\uFEFF/, '')) || {}; } catch { old = {}; }
-  /* 页面里改过 server_url 的，重启同一个 exe 要保留本机配置；换成新生成的 exe（generated_at 更新）则用新 exe 里的地址 */
-  const exeIsNewer = !old.generated_at || String(cfg.generated_at || '') > String(old.generated_at);
+  /* 4. 写回 client.json（保留本机同步游标与设置） */
   const clientCfg = {
-    server_url: (exeIsNewer ? (cfg.server_url || old.server_url) : (old.server_url || cfg.server_url)) || '',
+    server_url: serverUrl,
     client_key: cfg.client_key || old.client_key || '',
     user_id: cfg.user_id || old.user_id || null,
     user_name: cfg.user_name || old.user_name || '',
     username: cfg.username || old.username || '',
     role: cfg.role || old.role || '',
-    version: cfg.version || '',
+    version: baseVer,
     generated_at: cfg.generated_at || '',
-    since: old.since || cfg.since || cfg.generated_at || '',
+    since: old.since || cfg.generated_at || '',
     last_sync: old.last_sync || null,
     last_result: old.last_result || null,
   };
   fs.writeFileSync(cfgFile, JSON.stringify(clientCfg, null, 2));
 
-  /* 4. 环境变量 & 启动本地服务 */
-  process.env.CRM_ROOT = appDir;
-  process.env.DATA_DIR = dataDir;
-  process.env.CRM_OFFLINE = '1';
-  process.env.HOST = '127.0.0.1';
-
-  const { startServer } = await import('../../src/boot.js');
-  const basePort = Number(process.env.CRM_CLIENT_PORT || 0) || 19000;
-  let started = null;
-  let lastErr = null;
-  for (let i = 0; i < 30 && !started; i++) {
-    try {
-      started = await startServer({ port: basePort + i, host: '127.0.0.1', offline: true, quiet: true });
-    } catch (e) {
-      lastErr = e;
-      if (!e || e.code !== 'EADDRINUSE') break;
-    }
-  }
-  if (!started) {
-    console.error('本地服务启动失败：' + (lastErr && lastErr.message));
-    process.exit(1);
-  }
-
-  const url = `http://127.0.0.1:${started.port}/`;
-  try {
-    fs.writeFileSync(runFile, JSON.stringify({ pid: process.pid, port: started.port, version: cfg.version || '', started_at: new Date().toISOString() }));
-  } catch { /* 单实例探测失败不影响使用 */ }
-  try { fs.rmSync(lockFile, { force: true }); } catch { /* 没有 */ }
+  /* 4. 从 app 目录加载服务端（热更新后可立即生效），启动本地服务 */
+  const req = createRequire(path.join(appDir, '_loader.cjs'));
+  const app = req(appCjs);
+  const started = await app.startApp({ home, dataDir, appDir, runFile, lockFile, version: effectiveVer, baseVersion: baseVer });
+  const url = started.url;
 
   console.log('');
-  console.log(`  CRM 离线客户端 v${cfg.version || ''} 已启动（${new Date().toLocaleString()}）`);
+  console.log(`  CRM 离线客户端 v${effectiveVer} 已启动（${new Date().toLocaleString()}）${content.via === 'embedded' ? '' : `（热更新，exe 自带 v${baseVer}）`}`);
   console.log(`  本机地址：${url}`);
   console.log(`  登录账号：${cfg.username || ''}（${cfg.user_name || ''}）`);
   console.log(`  数据目录：${dataDir}`);

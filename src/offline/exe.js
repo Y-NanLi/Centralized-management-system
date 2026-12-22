@@ -174,22 +174,68 @@ function walkFiles(dir, out = []) {
   return out;
 }
 
-function bundleSignature(mainPath, webFiles) {
-  const h = crypto.createHash('sha256');
-  h.update(fs.readFileSync(mainPath));
-  for (const f of webFiles) {
-    h.update(path.relative(ROOT, f).replace(/\\/g, '/'));
-    h.update(String(fs.statSync(f).size));
-  }
-  return h.digest('hex').slice(0, 12);
-}
-
 function cleanupOldBases(dir, keep) {
   try {
     for (const n of fs.readdirSync(dir)) {
       if (/^base-.*\.exe$/i.test(n) && path.join(dir, n) !== keep) fs.rmSync(path.join(dir, n), { force: true });
     }
   } catch { /* 清理失败不影响生成 */ }
+}
+
+/* ---------- 内嵌资源包 app.pack（给 exe 内嵌，同时作为热更新包发给客户端） ----------
+   内容：web/**（不含 web/assets/client）+ app.cjs + VERSION + src/data/quotes.json，打成一份 tar.gz。
+   以前几百个前端文件原样塞进 SEA 资源（约 11 MB 不压缩），现在只内嵌这一份压缩包（约 4~5 MB），exe 底包更小。 */
+function collectAppEntries() {
+  const webDir = path.join(ROOT, 'web');
+  const webFiles = walkFiles(webDir).filter((f) => !path.relative(ROOT, f).replace(/\\/g, '/').startsWith('web/assets/client/'));
+  const appPath = path.join(ROOT, 'web', 'assets', 'client', 'app.cjs');
+  if (!fs.existsSync(appPath)) throw new Error('缺少 web/assets/client/app.cjs，请先在项目里执行 npm run build:client');
+  const entries = [];
+  for (const f of webFiles) entries.push({ name: 'web/' + path.relative(webDir, f).replace(/\\/g, '/'), data: fs.readFileSync(f) });
+  entries.push({ name: 'app.cjs', data: fs.readFileSync(appPath) });
+  entries.push({ name: 'VERSION', data: Buffer.from(APP_VERSION + '\n') });
+  const quotesPath = path.join(ROOT, 'src', 'data', 'quotes.json');
+  if (fs.existsSync(quotesPath)) entries.push({ name: 'src/data/quotes.json', data: fs.readFileSync(quotesPath) });
+  return entries;
+}
+
+function cleanupOldPacks(dir, keep) {
+  try {
+    for (const n of fs.readdirSync(dir)) {
+      if (/^hot-.*\.pack$/i.test(n) && path.join(dir, n) !== keep) fs.rmSync(path.join(dir, n), { force: true });
+    }
+  } catch { /* 忽略 */ }
+}
+
+let packCache = null;
+/** 当前版本的内嵌/热更新资源包（按版本+内容哈希缓存在 data/client/hot-*.pack）。
+    同一进程内只构建一次并记住结果：资源包 tar 头里带当前时间戳，重复构建哈希会变，
+    manifest 给的 sha256 和随后 /hot/pack 下载的内容就对不上了。 */
+export function ensureAppPack(log = () => {}) {
+  if (!packCache) {
+    packCache = doBuildAppPack(log);
+    packCache.catch(() => { packCache = null; });
+  }
+  return packCache;
+}
+
+async function doBuildAppPack(log) {
+  const dir = clientDir();
+  fs.mkdirSync(dir, { recursive: true });
+  const buf = packEntries(collectAppEntries());
+  const sha256 = sha256Hex(buf);
+  const out = path.join(dir, `hot-${APP_VERSION}-${sha256.slice(0, 12)}.pack`);
+  if (!fs.existsSync(out) || fs.statSync(out).size !== buf.length) {
+    const tmp = out + '.part';
+    fs.writeFileSync(tmp, buf);
+    fs.renameSync(tmp, out);
+    log(`资源包已生成（${(buf.length / 1048576).toFixed(1)} MB）`);
+  }
+  cleanupOldPacks(dir, out);
+  return { file: out, sha256, size: buf.length, version: APP_VERSION };
+}
+function sha256Hex(buf) {
+  return crypto.createHash('sha256').update(buf).digest('hex');
 }
 
 async function windowsNodeSource(log) {
@@ -235,11 +281,10 @@ async function doBuildBaseExe(log) {
   if (!fs.existsSync(mainPath)) throw new Error('缺少 web/assets/client/main.cjs，请先在项目里执行 npm run build:client');
   const dir = clientDir();
   fs.mkdirSync(dir, { recursive: true });
-  const webFiles = walkFiles(path.join(ROOT, 'web')).filter((f) => !path.relative(ROOT, f).replace(/\\/g, '/').startsWith('web/assets/client/'));
-  /* 离线客户端里 db.js 还会读 src/data/quotes.json（每日毒鸡汤语料），以前没打进底包，启动时报 ENOENT */
-  const quotesPath = path.join(ROOT, 'src', 'data', 'quotes.json');
-  const extraAssets = fs.existsSync(quotesPath) ? [quotesPath] : [];
-  const sig = bundleSignature(mainPath, [...webFiles, ...extraAssets]);
+  /* SEA 里只内嵌一份压缩好的资源包（前端页面 + app.cjs + 语料 + VERSION），不再逐个塞入未压缩的前端文件 */
+  const pack = await ensureAppPack(log);
+  const mainHash = crypto.createHash('sha256').update(fs.readFileSync(mainPath)).digest('hex').slice(0, 8);
+  const sig = `${pack.sha256.slice(0, 8)}-${mainHash}`;
   const out = path.join(dir, `base-${APP_VERSION}-${process.versions.node}-${sig}.exe`);
   if (fs.existsSync(out) && fs.statSync(out).size > 40e6) {
     cleanupOldBases(dir, out);
@@ -249,11 +294,7 @@ async function doBuildBaseExe(log) {
   const t0 = Date.now();
   const work = fs.mkdtempSync(path.join(dir, 'build-'));
   try {
-    const assets = {};
-    for (const f of webFiles) assets['web/' + path.relative(path.join(ROOT, 'web'), f).replace(/\\/g, '/')] = f;
-    for (const f of extraAssets) assets[path.relative(ROOT, f).replace(/\\/g, '/')] = f;
-    const vf = path.join(ROOT, 'VERSION');
-    if (fs.existsSync(vf)) assets['VERSION'] = vf;
+    const assets = { 'app.pack': pack.file };
 
     const blob = path.join(work, 'sea-prep.blob');
     const cfgPath = path.join(work, 'sea-config.json');

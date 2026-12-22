@@ -9,7 +9,18 @@ import { APP_VERSION, DATA_DIR, OFFLINE_MODE } from '../config.js';
 import { HttpError, notFound, nowISO } from '../util.js';
 import { applyServerSync } from '../offline/sync.js';
 import { modeInfo, pendingCounts, pushedTotal, refreshMode } from '../offline/mode.js';
-import { createClientExe, publicBaseUrl, touchClientSync, userByClientKey } from '../offline/exe.js';
+import { createClientExe, ensureAppPack, publicBaseUrl, touchClientSync, userByClientKey } from '../offline/exe.js';
+
+/* 热更新元信息：本机 app 目录里 hot.json 记录的「从 exe 自带版本 from 热更新到 to」 */
+function hotMeta(cfg) {
+  try {
+    const p = path.join(process.env.CRM_ROOT || '', 'hot.json');
+    if (!process.env.CRM_ROOT) return null;
+    const j = JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, '')) || null;
+    if (j && j.to && j.from === String((cfg && cfg.version) || '')) return j;
+  } catch { /* 没热更新过 */ }
+  return null;
+}
 
 const clientCfgPath = () => path.join(DATA_DIR, 'client.json');
 function readClientConfig() {
@@ -21,11 +32,16 @@ function writeClientConfig(cfg) {
 /* 离线客户端状态条数据：mode=cloud 在线用云端数据 / mode=local 离线用本机数据 */
 function localStatus(cfg, info) {
   const p = pendingCounts();
+  const hm = hotMeta(cfg);
   return {
     offline: true,
     mode: info.mode,
     reachable: info.reachable,
-    version: (cfg && cfg.version) || APP_VERSION,
+    /* 实际在跑的版本：热更新过就是热更新到的版本，否则是 exe 自带版本 */
+    version: (hm && hm.to) || (cfg && cfg.version) || APP_VERSION,
+    exe_version: (cfg && cfg.version) || APP_VERSION,
+    hot: !!(hm && hm.to),
+    hot_capable: process.env.CRM_HOT === '1',
     server_version: info.server_version || '',
     server_url: (cfg && cfg.server_url) || '',
     user_id: (cfg && cfg.user_id) || null,
@@ -167,6 +183,34 @@ export function register(router) {
       return undefined;
     }
   }, { roles: ['admin', 'warehouse', 'sales'] });
+
+  /* 客户端启动时检查热更新：服务器版本比 exe 新就下发新的资源包（app.cjs + 前端页面），不用重新下载 exe */
+  const hotClient = (ctx) => {
+    const key = String(ctx.req.headers['x-client-key'] || '');
+    const user = key ? userByClientKey(key) : null;
+    if (!user) throw new HttpError(401, '客户端密钥无效或已被吊销', 'unauthorized');
+    return user;
+  };
+  router.get('/api/offline/hot/manifest', async (ctx) => {
+    hotClient(ctx);
+    const p = await ensureAppPack((m) => console.log(`[offline] ${m}`));
+    return { version: p.version, sha256: p.sha256, size: p.size };
+  }, { auth: false });
+  router.get('/api/offline/hot/pack', async (ctx) => {
+    hotClient(ctx);
+    const p = await ensureAppPack();
+    const stat = fs.statSync(p.file);
+    ctx.res.writeHead(200, {
+      'Content-Type': 'application/octet-stream',
+      'Content-Length': stat.size,
+      'Cache-Control': 'no-store',
+    });
+    const stream = fs.createReadStream(p.file);
+    stream.on('error', () => { try { ctx.res.destroy(); } catch { /* 已结束 */ } });
+    ctx.res.on('close', () => { try { stream.destroy(); } catch { /* 已结束 */ } });
+    stream.pipe(ctx.res);
+    return undefined;
+  }, { auth: false });
 
   router.get('/api/offline/clients', () => ({
     items: all(`SELECT c.id, c.name, c.created_at, c.last_sync_at, c.revoked_at,

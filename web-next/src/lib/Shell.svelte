@@ -296,7 +296,9 @@
     }
     if (next.version && next.server_version && verNewer(next.server_version, next.version) && !offNewTipShown) {
       offNewTipShown = true;
-      ctx.toast(`客户端有新版本：服务器已是 v${next.server_version}，当前客户端 v${next.version}，回网页重新点「生成客户端」即可升级`);
+      ctx.toast(next.hot_capable
+        ? `客户端有新版本：服务器已是 v${next.server_version}，当前客户端 v${next.version}，关闭后重新双击客户端图标会自动更新`
+        : `客户端有新版本：服务器已是 v${next.server_version}，当前客户端 v${next.version}，回网页重新点「生成客户端」即可升级`);
     }
     if (!prevMode) {
       offLastMode = nextMode;
@@ -388,7 +390,9 @@
 
   async function explainNewVersion() {
     await ctx.confirmBox(
-      `服务器已经是 v${off?.server_version}，当前客户端还是 v${off?.version}。请回到网页版（系统设置 / 仓库打单 / 工作台右上角）重新点「生成客户端（.exe）」下载新版，覆盖旧 exe 即可；本机数据不会丢，改过的服务器地址也会保留。`,
+      off?.hot_capable
+        ? `服务器已经是 v${off?.server_version}，当前客户端还是 v${off?.version}。这个客户端支持热更新：点「退出」或关闭客户端后重新双击客户端图标，会自动从服务器拉取新版代码并生效，不用重新下载 exe；本机数据不会丢，改过的服务器地址也会保留。`
+        : `服务器已经是 v${off?.server_version}，当前客户端还是 v${off?.version}。请回到网页版（系统设置 / 仓库打单 / 工作台右上角）重新点「生成客户端（.exe）」下载新版，覆盖旧 exe 即可；本机数据不会丢，改过的服务器地址也会保留。`,
       '知道了',
     );
   }
