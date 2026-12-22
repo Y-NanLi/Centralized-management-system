@@ -233,6 +233,9 @@
   let offUrl = $state('');
   let offSaving = $state(false);
   let offQuit = $state(false);
+  let offWasOffline = false; /* 上一轮探测时服务器是否连不上：用来识别「刚刚恢复在线」 */
+
+  const OFF_TICK_MS = 8000;
 
   async function loadOffline() {
     if (!ctx.state.user || isGuest) { off = null; return null; }
@@ -246,9 +249,11 @@
   }
 
   /* 同步本来就是双向的：本机改动上传 + 服务器上（恢复后补录或别人改的）数据拉回。
-     auto=true 用于定时静默同步：不弹成功提示、不自动刷新页面。 */
-  async function syncOffline(auto = false) {
-    if (offSyncing) return;
+     mode: manual = 手动点按钮（成功/失败都提示，有新数据自动刷新页面）
+           auto = 在线时定时实时同步（有变化才提示）
+           reconnect = 服务器刚恢复在线（提示「服务器已恢复在线，已自动同步」） */
+  async function syncOffline(mode: 'manual' | 'auto' | 'reconnect' = 'manual') {
+    if (offSyncing) return null;
     offSyncing = true;
     try {
       const r = await fetch('/api/offline/sync', {
@@ -262,26 +267,40 @@
       const pushed = d.pushed ? (d.pushed.customers || 0) + (d.pushed.products || 0) + (d.pushed.documents || 0) : 0;
       const pulled = d.pulled || 0;
       const badN = d.failed ? d.failed.length : 0;
-      if (!auto || pushed || pulled || badN) {
-        ctx.toast(`同步完成：上传 ${pushed} 条，拉取 ${pulled} 条${badN ? '，' + badN + ' 条失败' : ''}`);
-      }
-      await loadOffline();
+      /* 只弹一条提示：toast 是单例，弹两次会把「恢复在线」那条立刻盖掉 */
+      let tip = '';
+      if (mode === 'reconnect') tip = `服务器已恢复在线，已自动同步：上传 ${pushed} 条，拉取 ${pulled} 条`;
+      else if (mode === 'manual') tip = `同步完成：上传 ${pushed} 条，拉取 ${pulled} 条`;
+      else if (pushed || pulled) tip = `已自动同步：上传 ${pushed} 条，拉取 ${pulled} 条`;
+      if (tip && badN) tip += `，${badN} 条失败`;
       if (pushed || pulled) {
-        if (auto) ctx.toast('已自动同步到新数据，刷新页面即可看到');
-        else setTimeout(() => location.reload(), 900);
+        if (mode === 'manual') setTimeout(() => location.reload(), 900);
+        else if (tip) tip += '（刷新页面查看新数据）';
       }
-    } catch (e: any) {
-      if (!auto) ctx.toast(String(e.message || e), true);
+      if (tip) ctx.toast(tip);
       await loadOffline();
+      return d;
+    } catch (e: any) {
+      if (mode === 'manual') ctx.toast(String(e.message || e), true);
+      await loadOffline();
+      return null;
     } finally {
       offSyncing = false;
     }
   }
 
-  /* 60 秒轮询：刷新状态；服务器在线且本机有待同步改动时静默跑一次双向同步 */
+  /* 每 8 秒探测一次服务器：在线就实时双向同步（推本机改动 + 拉服务器新数据）；
+     连不上状态条显示「离线模式」；一旦恢复在线，立刻自动补同步 */
   async function onOffTick() {
+    const prevOffline = offWasOffline;
     const st = await loadOffline();
-    if (st && st.reachable !== false && st.pending_total > 0 && !offSyncing && !offEditing) syncOffline(true);
+    if (!st) return;
+    if (st.reachable === false) { offWasOffline = true; return; }
+    offWasOffline = false;
+    if (offSyncing || offEditing) return;
+    const last = st.last_sync ? Date.parse(st.last_sync) : 0;
+    const due = Date.now() - last >= OFF_TICK_MS - 1500;
+    if (prevOffline || st.pending_total > 0 || due) syncOffline(prevOffline ? 'reconnect' : 'auto');
   }
 
   function startEditServer() {
@@ -329,8 +348,8 @@
   $effect(() => {
     const who = ctx.state.user && !isGuest ? ctx.state.user.id : 0;
     if (!who) return;
-    loadOffline();
-    const t = setInterval(onOffTick, 60000);
+    loadOffline().then((s) => { if (s && s.reachable === false) offWasOffline = true; });
+    const t = setInterval(onOffTick, OFF_TICK_MS);
     return () => clearInterval(t);
   });
 </script>
@@ -602,15 +621,24 @@
           <button type="button" class="off-btn off-btn-ghost" onclick={() => (offEditing = false)}>取消</button>
         </div>
       {:else}
-        <div class="off-bar" class:off-down={off.reachable === false} role="status" aria-label="离线客户端同步">
-          <span class="off-dot" title={off.reachable === false ? '服务器离线' : '服务器在线'}></span>
-          <span class="off-tag">离线客户端</span>
-          <span class="off-info">
-            {#if off.pending_total > 0}<b>待同步 {off.pending_total} 条</b>{:else}待同步 0 条{/if}
-            <span class="off-sep">·</span>上次同步：{off.last_sync ? ctx.dt(off.last_sync) : '从未'}
-            {#if off.reachable === false}<span class="off-sep">·</span><span class="off-warn">服务器离线</span>{/if}
-          </span>
-          <button type="button" class="off-btn" disabled={offSyncing} onclick={() => syncOffline(false)}>
+        <div class="off-bar" class:off-down={off.reachable === false} role="status" aria-label={off.reachable === false ? '离线模式' : '离线客户端在线，实时同步'}>
+          <span class="off-dot" title={off.reachable === false ? '服务器连不上' : '服务器在线，实时同步中'}></span>
+          {#if off.reachable === false}
+            <span class="off-tag">离线模式</span>
+            <span class="off-info">
+              {#if off.pending_total > 0}<b>待同步 {off.pending_total} 条</b>{:else}待同步 0 条{/if}
+              <span class="off-sep">·</span>上次同步：{off.last_sync ? ctx.dt(off.last_sync) : '从未'}
+              <span class="off-sep">·</span><span class="off-warn">服务器连不上，恢复后自动同步</span>
+            </span>
+          {:else}
+            <span class="off-tag">离线客户端</span>
+            <span class="off-state">在线 · 实时同步</span>
+            <span class="off-info">
+              {#if off.pending_total > 0}<b>待同步 {off.pending_total} 条</b>{:else}待同步 0 条{/if}
+              <span class="off-sep">·</span>上次同步：{off.last_sync ? ctx.dt(off.last_sync) : '从未'}
+            </span>
+          {/if}
+          <button type="button" class="off-btn" disabled={offSyncing} onclick={() => syncOffline('manual')}>
             {offSyncing ? '同步中…' : '双向同步'}
           </button>
           <button type="button" class="off-btn off-btn-ghost" onclick={startEditServer} title="修改同步服务器地址">改地址</button>
@@ -826,6 +854,18 @@
   }
   .off-tag {
     flex: none;
+    font-weight: 600;
+  }
+  .off-bar.off-down .off-tag {
+    color: #b91c1c;
+  }
+  .off-state {
+    flex: none;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: rgba(22, 163, 74, 0.12);
+    color: #15803d;
+    font-size: 11.5px;
     font-weight: 600;
   }
   .off-info {

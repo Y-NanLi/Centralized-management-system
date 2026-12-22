@@ -3553,6 +3553,18 @@
     flex: none;
     font-weight: 600;
   }
+  .off-bar.off-down.svelte-3xbw6c .off-tag:where(.svelte-3xbw6c) {
+    color: #b91c1c;
+  }
+  .off-state.svelte-3xbw6c {
+    flex: none;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: rgba(22, 163, 74, 0.12);
+    color: #15803d;
+    font-size: 11.5px;
+    font-weight: 600;
+  }
   .off-info.svelte-3xbw6c {
     overflow: hidden;
     text-overflow: ellipsis;
