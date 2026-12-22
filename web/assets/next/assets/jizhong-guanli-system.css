@@ -79,6 +79,7 @@
 @layer theme {
   :root, :host {
     --font-sans: -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", sans-serif;
+    --color-amber-700: oklch(55.5% .163 48.998);
     --color-black: #000;
     --color-white: #fff;
     --spacing: .25rem;
@@ -2131,6 +2132,10 @@
     color: var(--accent-foreground);
   }
 
+  .text-amber-700 {
+    color: var(--color-amber-700);
+  }
+
   .text-destructive {
     color: var(--destructive);
   }
@@ -3564,6 +3569,21 @@
     color: #15803d;
     font-size: 11.5px;
     font-weight: 600;
+  }
+  .off-new.svelte-3xbw6c {
+    flex: none;
+    padding: 2px 9px;
+    border: 0;
+    border-radius: 999px;
+    background: #fef3c7;
+    color: #b45309;
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .off-new.svelte-3xbw6c:hover {
+    background: #fde68a;
   }
   .off-info.svelte-3xbw6c {
     overflow: hidden;

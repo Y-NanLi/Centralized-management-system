@@ -7,7 +7,7 @@ import { audit, currentUser } from '../auth.js';
 import { all, get, run } from '../db.js';
 import { APP_VERSION, DATA_DIR, OFFLINE_MODE } from '../config.js';
 import { HttpError, notFound, nowISO } from '../util.js';
-import { applyServerSync, offlineStatus, runClientSync } from '../offline/sync.js';
+import { applyServerSync, offlineStatus, probeServer, runClientSync } from '../offline/sync.js';
 import { createClientExe, publicBaseUrl, touchClientSync, userByClientKey } from '../offline/exe.js';
 
 const clientCfgPath = () => path.join(DATA_DIR, 'client.json');
@@ -23,6 +23,8 @@ export function register(router) {
     /* ---------- 离线客户端本机 ---------- */
     router.get('/api/offline/ping', () => ({ offline: true, version: APP_VERSION, time: nowISO() }), { auth: false });
     router.get('/api/offline/status', async () => offlineStatus(readClientConfig()), { roles: ['admin', 'warehouse', 'sales'] });
+    /* 快速探测（1.2 秒超时）：状态条/手动同步前先问一下服务器在不在，连不上就不用干等同步请求超时 */
+    router.get('/api/offline/probe', async () => probeServer(readClientConfig(), 1200), { roles: ['admin', 'warehouse', 'sales'] });
 
     router.post('/api/offline/sync', async () => {
       const cfg = readClientConfig();

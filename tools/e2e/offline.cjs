@@ -111,6 +111,9 @@ function launch(exe, home, port) {
 
     const st0 = await req(LOCAL, '/api/offline/status', {}, tokL);
     ok(st0.data && st0.data.offline === true, '本机 /api/offline/status 返回 offline:true', JSON.stringify(st0.j).slice(0, 160));
+    ok(st0.data && st0.data.version && st0.data.server_version, 'status 带客户端版本与服务器版本（用于升级提醒）', JSON.stringify(st0.data && { v: st0.data.version, s: st0.data.server_version }));
+    const pr0 = await req(LOCAL, '/api/offline/probe', {}, tokL);
+    ok(pr0.j && pr0.j.ok && pr0.data.reachable === true && !!pr0.data.server_version, '快速探测 /api/offline/probe 在线时返回 reachable:true + 服务器版本', JSON.stringify(pr0.data));
 
     /* ---------- 3. 离线：建客户 → 报价 → 转送货单 → 提交仓库 ---------- */
     const custName = 'ZZ离线E2E客户' + stamp;
@@ -221,6 +224,8 @@ function launch(exe, home, port) {
     ok(badCfg.status === 400, '非法服务器地址被拒绝（400）', String(badCfg.status));
     const offCfg = await req(LOCAL, '/api/offline/config', { method: 'POST', body: { server_url: 'http://127.0.0.1:1/' } }, tokL);
     ok(offCfg.j && offCfg.j.ok && offCfg.data.server_url === 'http://127.0.0.1:1' && offCfg.data.reachable === false, '改到不可达地址：去尾斜杠保存，reachable=false（状态条红点）', JSON.stringify(offCfg.data && { u: offCfg.data.server_url, r: offCfg.data.reachable }));
+    const pr1 = await req(LOCAL, '/api/offline/probe', {}, tokL);
+    ok(pr1.j && pr1.j.ok && pr1.data.reachable === false, '服务器不可达时 /api/offline/probe 快速返回 reachable:false', JSON.stringify(pr1.data));
     const backCfg = await req(LOCAL, '/api/offline/config', { method: 'POST', body: { server_url: MAIN + '/' } }, tokL);
     ok(backCfg.j && backCfg.j.ok && backCfg.data.server_url === MAIN && backCfg.data.reachable === true, '改回主站地址后 reachable=true（状态条绿点）', JSON.stringify(backCfg.data && { u: backCfg.data.server_url, r: backCfg.data.reachable }));
     const cj = JSON.parse(fs.readFileSync(path.join(home, 'data', 'client.json'), 'utf8'));

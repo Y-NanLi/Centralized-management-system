@@ -466,21 +466,37 @@ export async function runClientSync(cfg) {
 }
 
 /* ---------------- 本地离线状态（给离线客户端的网页显示状态条用） ---------------- */
+/* 快速探测同步服务器是否在线，顺手取服务器版本号（用来提示客户端该重新生成升级了） */
+export async function probeServer(cfg, timeoutMs = 1200) {
+  if (!cfg || !cfg.server_url) return { reachable: false, server_version: '' };
+  try {
+    /* 公开接口（无需登录），老服务器没有 version 字段也不影响在线判断 */
+    const r = await fetch(String(cfg.server_url).replace(/\/+$/, '') + '/api/public/bootstrap', { signal: AbortSignal.timeout(timeoutMs) });
+    if (r.status >= 500) return { reachable: false, server_version: '' };
+    let server_version = '';
+    try {
+      const j = await r.json();
+      /* 兼容两种返回形态：{ok,data:{version}} 信封 / 裸 {version} */
+      const ver = j && ((j.data && j.data.version) || j.version);
+      if (typeof ver === 'string') server_version = ver;
+    } catch { /* 老服务器没有版本字段也不影响在线判断 */ }
+    return { reachable: true, server_version };
+  } catch {
+    return { reachable: false, server_version: '' };
+  }
+}
+
 export async function offlineStatus(cfg) {
   const pending = {
     customers: get('SELECT COUNT(*) AS c FROM sync_dirty WHERE tbl=?', 'customers')?.c || 0,
     products: get('SELECT COUNT(*) AS c FROM sync_dirty WHERE tbl=?', 'products')?.c || 0,
     documents: get('SELECT COUNT(*) AS c FROM sync_dirty WHERE tbl=?', 'documents')?.c || 0,
   };
-  let reachable = false;
-  if (cfg && cfg.server_url) {
-    try {
-      const r = await fetch(String(cfg.server_url).replace(/\/+$/, '') + '/api/meta', { signal: AbortSignal.timeout(3500) });
-      reachable = r.status < 500;
-    } catch { reachable = false; }
-  }
+  const probe = await probeServer(cfg, 3500);
   return {
     offline: true,
+    version: (cfg && cfg.version) || '',
+    server_version: probe.server_version,
     server_url: (cfg && cfg.server_url) || '',
     user_id: (cfg && cfg.user_id) || null,
     user_name: (cfg && cfg.user_name) || '',
@@ -491,7 +507,7 @@ export async function offlineStatus(cfg) {
     since: (cfg && cfg.since) || '',
     pending,
     pending_total: pending.customers + pending.products + pending.documents,
-    reachable,
+    reachable: probe.reachable,
     data_dir: DATA_DIR,
   };
 }

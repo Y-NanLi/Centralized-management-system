@@ -2148,6 +2148,7 @@ var init_scope = __esm({
 // src/routes/base.js
 function register3(router2) {
   router2.get("/api/public/bootstrap", () => ({
+    version: APP_VERSION,
     companies: all("SELECT id,code,name,short_name,addr,rep,phone,fax FROM companies ORDER BY id"),
     types: Object.entries(TYPE_LABEL).map(([key, label]) => ({ key, label })),
     brand: brandInfo()
@@ -29241,23 +29242,34 @@ async function runClientSync(cfg) {
     pending_total: pending.customers + pending.products + pending.documents
   };
 }
+async function probeServer(cfg, timeoutMs = 1200) {
+  if (!cfg || !cfg.server_url) return { reachable: false, server_version: "" };
+  try {
+    const r = await fetch(String(cfg.server_url).replace(/\/+$/, "") + "/api/public/bootstrap", { signal: AbortSignal.timeout(timeoutMs) });
+    if (r.status >= 500) return { reachable: false, server_version: "" };
+    let server_version = "";
+    try {
+      const j = await r.json();
+      const ver = j && (j.data && j.data.version || j.version);
+      if (typeof ver === "string") server_version = ver;
+    } catch {
+    }
+    return { reachable: true, server_version };
+  } catch {
+    return { reachable: false, server_version: "" };
+  }
+}
 async function offlineStatus(cfg) {
   const pending = {
     customers: get("SELECT COUNT(*) AS c FROM sync_dirty WHERE tbl=?", "customers")?.c || 0,
     products: get("SELECT COUNT(*) AS c FROM sync_dirty WHERE tbl=?", "products")?.c || 0,
     documents: get("SELECT COUNT(*) AS c FROM sync_dirty WHERE tbl=?", "documents")?.c || 0
   };
-  let reachable = false;
-  if (cfg && cfg.server_url) {
-    try {
-      const r = await fetch(String(cfg.server_url).replace(/\/+$/, "") + "/api/meta", { signal: AbortSignal.timeout(3500) });
-      reachable = r.status < 500;
-    } catch {
-      reachable = false;
-    }
-  }
+  const probe = await probeServer(cfg, 3500);
   return {
     offline: true,
+    version: cfg && cfg.version || "",
+    server_version: probe.server_version,
     server_url: cfg && cfg.server_url || "",
     user_id: cfg && cfg.user_id || null,
     user_name: cfg && cfg.user_name || "",
@@ -29268,7 +29280,7 @@ async function offlineStatus(cfg) {
     since: cfg && cfg.since || "",
     pending,
     pending_total: pending.customers + pending.products + pending.documents,
-    reachable,
+    reachable: probe.reachable,
     data_dir: DATA_DIR
   };
 }
@@ -29615,6 +29627,7 @@ function register21(router2) {
   if (OFFLINE_MODE) {
     router2.get("/api/offline/ping", () => ({ offline: true, version: APP_VERSION, time: nowISO() }), { auth: false });
     router2.get("/api/offline/status", async () => offlineStatus(readClientConfig()), { roles: ["admin", "warehouse", "sales"] });
+    router2.get("/api/offline/probe", async () => probeServer(readClientConfig(), 1200), { roles: ["admin", "warehouse", "sales"] });
     router2.post("/api/offline/sync", async () => {
       const cfg = readClientConfig();
       try {

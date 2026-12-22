@@ -6004,9 +6004,10 @@ var root_20 = /* @__PURE__ */ from_html(`<div class="off-bar off-editing svelte-
 var root_21 = /* @__PURE__ */ from_html(`<b class="svelte-3xbw6c"> </b>`);
 var root_22 = /* @__PURE__ */ from_html(`<span class="off-tag svelte-3xbw6c">离线模式</span> <span class="off-info svelte-3xbw6c"><!> <span class="off-sep svelte-3xbw6c">·</span> <span class="off-sep svelte-3xbw6c">·</span><span class="off-warn svelte-3xbw6c">服务器连不上，恢复后自动同步</span></span>`, 1);
 var root_23 = /* @__PURE__ */ from_html(`<span class="off-tag svelte-3xbw6c">离线客户端</span> <span class="off-state svelte-3xbw6c">在线 · 实时同步</span> <span class="off-info svelte-3xbw6c"><!> <span class="off-sep svelte-3xbw6c">·</span> </span>`, 1);
-var root_24 = /* @__PURE__ */ from_html(`<div role="status"><span class="off-dot svelte-3xbw6c"></span> <!> <button type="button" class="off-btn svelte-3xbw6c"> </button> <button type="button" class="off-btn off-btn-ghost svelte-3xbw6c" title="修改同步服务器地址">改地址</button> <button type="button" class="off-btn off-btn-ghost off-btn-quit svelte-3xbw6c" title="退出离线客户端">退出</button></div>`);
-var root_25 = /* @__PURE__ */ from_html(`<div class="off-bye svelte-3xbw6c" role="alertdialog" aria-label="离线客户端已退出"><div class="off-bye-card svelte-3xbw6c"><b class="svelte-3xbw6c">离线客户端已退出</b> <p class="svelte-3xbw6c">可以关闭本页面了。数据仍保存在本机，未同步的改动会在下次打开后点「双向同步」传回服务器。</p></div></div>`);
-var root_26 = /* @__PURE__ */ from_html(`<div><aside class="sidebar"><button class="nav-toggle" type="button" aria-label="菜单"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><g class="ic-menu"><path d="M2 4.5h14M2 9h14M2 13.5h14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></g><g class="ic-x"><path d="M4.2 4.2l9.6 9.6M13.8 4.2l-9.6 9.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></g></svg></button> <div class="brand"><!> <div class="brand-text"><b> </b> <span> </span> <!></div></div> <div class="tb-search svelte-3xbw6c"><form class="tb-input svelte-3xbw6c"><svg class="tb-glass svelte-3xbw6c" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 21 21"></path></svg> <input placeholder="搜单号 / 客户 / 货品 / 文件" aria-label="全局搜索" autocomplete="off" spellcheck="false" class="svelte-3xbw6c"/> <!></form> <!></div> <nav class="nav"></nav> <div class="userbox"><button type="button" title="个人中心" aria-label="个人中心"><!></button> <a class="who" href="#/me" title="个人中心" style="color:inherit;text-decoration:none"><b> </b> <span> </span></a> <!></div></aside> <div class="main"><div class="topbar"><div class="crumb"> </div> <div class="spacer"></div> <div class="tiny"> </div></div> <div class="content svelte-3xbw6c" id="view"></div> <!></div></div> <!>`, 1);
+var root_24 = /* @__PURE__ */ from_html(`<button type="button" class="off-new svelte-3xbw6c">有新版本</button>`);
+var root_25 = /* @__PURE__ */ from_html(`<div role="status"><span class="off-dot svelte-3xbw6c"></span> <!> <!> <button type="button" class="off-btn svelte-3xbw6c"> </button> <button type="button" class="off-btn off-btn-ghost svelte-3xbw6c" title="修改同步服务器地址">改地址</button> <button type="button" class="off-btn off-btn-ghost off-btn-quit svelte-3xbw6c" title="退出离线客户端">退出</button></div>`);
+var root_26 = /* @__PURE__ */ from_html(`<div class="off-bye svelte-3xbw6c" role="alertdialog" aria-label="离线客户端已退出"><div class="off-bye-card svelte-3xbw6c"><b class="svelte-3xbw6c">离线客户端已退出</b> <p class="svelte-3xbw6c">可以关闭本页面了。数据仍保存在本机，未同步的改动会在下次打开后点「双向同步」传回服务器。</p></div></div>`);
+var root_27 = /* @__PURE__ */ from_html(`<div><aside class="sidebar"><button class="nav-toggle" type="button" aria-label="菜单"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><g class="ic-menu"><path d="M2 4.5h14M2 9h14M2 13.5h14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></g><g class="ic-x"><path d="M4.2 4.2l9.6 9.6M13.8 4.2l-9.6 9.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></g></svg></button> <div class="brand"><!> <div class="brand-text"><b> </b> <span> </span> <!></div></div> <div class="tb-search svelte-3xbw6c"><form class="tb-input svelte-3xbw6c"><svg class="tb-glass svelte-3xbw6c" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 21 21"></path></svg> <input placeholder="搜单号 / 客户 / 货品 / 文件" aria-label="全局搜索" autocomplete="off" spellcheck="false" class="svelte-3xbw6c"/> <!></form> <!></div> <nav class="nav"></nav> <div class="userbox"><button type="button" title="个人中心" aria-label="个人中心"><!></button> <a class="who" href="#/me" title="个人中心" style="color:inherit;text-decoration:none"><b> </b> <span> </span></a> <!></div></aside> <div class="main"><div class="topbar"><div class="crumb"> </div> <div class="spacer"></div> <div class="tiny"> </div></div> <div class="content svelte-3xbw6c" id="view"></div> <!></div></div> <!>`, 1);
 function Shell($$anchor, $$props) {
   push($$props, true);
   let nav = prop($$props, "nav", 19, () => []);
@@ -6183,7 +6184,38 @@ function Shell($$anchor, $$props) {
   let offSaving = /* @__PURE__ */ state(false);
   let offQuit = /* @__PURE__ */ state(false);
   let offWasOffline = false;
+  let offNewTipShown = false;
   const OFF_TICK_MS = 8e3;
+  const OFF_OFFLINE_TICK_MS = 3e4;
+  const OFF_REFRESH_PATHS = [
+    "/dashboard",
+    "/customers",
+    "/customer",
+    "/docs",
+    "/products",
+    "/warehouse",
+    "/files",
+    "/recycle",
+    "/logs",
+    "/stamps"
+  ];
+  function verNewer(a, b) {
+    const pa = String(a || "").split(".").map((x) => parseInt(x, 10) || 0);
+    const pb = String(b || "").split(".").map((x) => parseInt(x, 10) || 0);
+    for (let i = 0; i < 3; i++) {
+      const x = pa[i] || 0, y = pb[i] || 0;
+      if (x !== y) return x > y;
+    }
+    return false;
+  }
+  const offOutdated = /* @__PURE__ */ user_derived(() => !!(get(off) && get(off).version && get(off).server_version && verNewer(get(off).server_version, get(off).version)));
+  function canAutoRefresh() {
+    if (document.querySelector('.overlay, .off-bye, [role="dialog"]')) return false;
+    const ae = document.activeElement;
+    if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.tagName === "SELECT" || ae.isContentEditable)) return false;
+    const p = location.hash.replace(/^#/, "").split("?")[0] || "/dashboard";
+    return OFF_REFRESH_PATHS.includes(p);
+  }
   async function loadOffline() {
     if (!$$props.ctx.state.user || get(isGuest)) {
       set(off, null);
@@ -6202,10 +6234,57 @@ function Shell($$anchor, $$props) {
     } catch {
       set(off, null);
     }
+    if (get(off) && get(off).version && get(off).server_version && verNewer(get(off).server_version, get(off).version) && !offNewTipShown) {
+      offNewTipShown = true;
+      $$props.ctx.toast(`客户端有新版本：服务器已是 v${get(off).server_version}，当前客户端 v${get(off).version}，回网页重新点「生成客户端」即可升级`);
+    }
     return get(off);
+  }
+  async function probeQuick() {
+    try {
+      const r2 = await fetch("/api/offline/probe", {
+        headers: { Authorization: "Bearer " + ($$props.ctx.state.token || "") }
+      });
+      const j = await r2.json().catch(() => null);
+      return !!(r2.ok && j && j.ok && j.data && j.data.reachable);
+    } catch {
+      return false;
+    }
+  }
+  function softRefreshPage() {
+    const y = window.scrollY;
+    try {
+      $$props.ctx.rerender();
+    } catch {
+      location.reload();
+      return;
+    }
+    setTimeout(
+      () => {
+        try {
+          window.scrollTo(0, y);
+        } catch {
+        }
+      },
+      300
+    );
   }
   async function syncOffline(mode = "manual") {
     if (get(offSyncing)) return null;
+    if (mode === "manual") {
+      set(offSyncing, true);
+      let up = false;
+      try {
+        up = await probeQuick();
+      } finally {
+        set(offSyncing, false);
+      }
+      if (!up) {
+        $$props.ctx.toast("服务器连不上，当前是离线模式；改动已保存在本机，服务器恢复在线后会自动同步");
+        await loadOffline();
+        return null;
+      }
+    }
     set(offSyncing, true);
     try {
       const r2 = await fetch("/api/offline/sync", {
@@ -6227,12 +6306,15 @@ function Shell($$anchor, $$props) {
       else if (mode === "manual") tip = `同步完成：上传 ${pushed} 条，拉取 ${pulled} 条`;
       else if (pushed || pulled) tip = `已自动同步：上传 ${pushed} 条，拉取 ${pulled} 条`;
       if (tip && badN) tip += `，${badN} 条失败`;
+      let refreshNow = false;
       if (pushed || pulled) {
         if (mode === "manual") setTimeout(() => location.reload(), 900);
+        else if (canAutoRefresh()) refreshNow = true;
         else if (tip) tip += "（刷新页面查看新数据）";
       }
       if (tip) $$props.ctx.toast(tip);
       await loadOffline();
+      if (refreshNow) setTimeout(softRefreshPage, 400);
       return d;
     } catch (e) {
       if (mode === "manual") $$props.ctx.toast(String(e.message || e), true);
@@ -6301,16 +6383,46 @@ function Shell($$anchor, $$props) {
       $$props.ctx.toast(String(e.message || e), true);
     }
   }
+  async function explainNewVersion() {
+    await $$props.ctx.confirmBox(`服务器已经是 v${get(off)?.server_version}，当前客户端还是 v${get(off)?.version}。请回到网页版（系统设置 / 仓库打单 / 工作台右上角）重新点「生成客户端（.exe）」下载新版，覆盖旧 exe 即可；本机数据不会丢，改过的服务器地址也会保留。`, "知道了");
+  }
   user_effect(() => {
     const who = $$props.ctx.state.user && !get(isGuest) ? $$props.ctx.state.user.id : 0;
     if (!who) return;
+    let stopped = false;
+    let busy = false;
+    let timer2 = null;
+    const loop = async () => {
+      if (stopped || busy) return;
+      busy = true;
+      try {
+        await onOffTick();
+      } finally {
+        busy = false;
+      }
+      if (stopped) return;
+      clearTimeout(timer2);
+      timer2 = setTimeout(loop, offWasOffline ? OFF_OFFLINE_TICK_MS : OFF_TICK_MS);
+    };
+    const wake = () => {
+      if (stopped || busy || document.visibilityState === "hidden") return;
+      clearTimeout(timer2);
+      loop();
+    };
     loadOffline().then((s) => {
       if (s && s.reachable === false) offWasOffline = true;
     });
-    const t = setInterval(onOffTick, OFF_TICK_MS);
-    return () => clearInterval(t);
+    timer2 = setTimeout(loop, OFF_TICK_MS);
+    window.addEventListener("focus", wake);
+    document.addEventListener("visibilitychange", wake);
+    return () => {
+      stopped = true;
+      clearTimeout(timer2);
+      window.removeEventListener("focus", wake);
+      document.removeEventListener("visibilitychange", wake);
+    };
   });
-  var fragment = root_26();
+  var fragment = root_27();
   var div = first_child(fragment);
   let classes;
   var aside = child(div);
@@ -6336,17 +6448,17 @@ function Shell($$anchor, $$props) {
     });
   }
   var div_4 = sibling(node_1, 2);
-  var b = child(div_4);
-  var text_1 = only_child(b, true);
-  var span = sibling(b, 2);
+  var b_1 = child(div_4);
+  var text_1 = only_child(b_1, true);
+  var span = sibling(b_1, 2);
   var text_2 = only_child(span, true);
   var node_2 = sibling(span, 2);
   {
     var consequent_1 = ($$anchor2) => {
-      var i = root_2$2();
-      var text_3 = only_child(i, true);
+      var i_1 = root_2$2();
+      var text_3 = only_child(i_1, true);
       template_effect(() => set_text(text_3, get(ver)));
-      append($$anchor2, i);
+      append($$anchor2, i_1);
     };
     if_block(node_2, ($$render) => {
       if (get(ver)) $$render(consequent_1);
@@ -6405,9 +6517,9 @@ function Shell($$anchor, $$props) {
               each(node_7, 17, () => get(hits).docs, (d) => d.id, ($$anchor5, d) => {
                 var button_2 = root_7$1();
                 let classes_1;
-                var b_1 = child(button_2);
-                var text_6 = only_child(b_1, true);
-                var span_2 = sibling(b_1, 2);
+                var b_2 = child(button_2);
+                var text_6 = only_child(b_2, true);
+                var span_2 = sibling(b_2, 2);
                 var text_7 = only_child(span_2, true);
                 reset(button_2);
                 template_effect(
@@ -6444,9 +6556,9 @@ function Shell($$anchor, $$props) {
               each(node_9, 17, () => get(hits).customers, (c) => c.id, ($$anchor5, c) => {
                 var button_3 = root_7$1();
                 let classes_2;
-                var b_2 = child(button_3);
-                var text_9 = only_child(b_2, true);
-                var span_4 = sibling(b_2, 2);
+                var b_3 = child(button_3);
+                var text_9 = only_child(b_3, true);
+                var span_4 = sibling(b_3, 2);
                 var text_10 = only_child(span_4, true);
                 reset(button_3);
                 template_effect(
@@ -6480,9 +6592,9 @@ function Shell($$anchor, $$props) {
               each(node_11, 17, () => get(hits).products, (p) => p.id, ($$anchor5, p) => {
                 var button_4 = root_7$1();
                 let classes_3;
-                var b_3 = child(button_4);
-                var text_12 = only_child(b_3, true);
-                var span_6 = sibling(b_3, 2);
+                var b_4 = child(button_4);
+                var text_12 = only_child(b_4, true);
+                var span_6 = sibling(b_4, 2);
                 var text_13 = only_child(span_6);
                 reset(button_4);
                 template_effect(
@@ -6519,9 +6631,9 @@ function Shell($$anchor, $$props) {
               each(node_13, 17, () => get(hits).files, (f) => f.id, ($$anchor5, f) => {
                 var button_5 = root_7$1();
                 let classes_4;
-                var b_4 = child(button_5);
-                var text_15 = only_child(b_4, true);
-                var span_8 = sibling(b_4, 2);
+                var b_5 = child(button_5);
+                var text_15 = only_child(b_5, true);
+                var span_8 = sibling(b_5, 2);
                 var text_16 = only_child(span_8);
                 reset(button_5);
                 template_effect(
@@ -6579,21 +6691,21 @@ function Shell($$anchor, $$props) {
     var node_14 = first_child(fragment_6);
     {
       var consequent_11 = ($$anchor3) => {
-        var a = root_14();
+        var a_1 = root_14();
         let classes_5;
-        var span_9 = child(a);
+        var span_9 = child(a_1);
         html(span_9, () => get(n).icon, true);
         reset(span_9);
         var text_18 = sibling(span_9, 1, true);
-        reset(a);
+        reset(a_1);
         template_effect(() => {
-          classes_5 = set_class(a, 1, "nav-item", null, classes_5, { active: shellStore.active === get(n).key });
-          set_attribute(a, "data-nav", get(n).key);
-          set_attribute(a, "href", get(n).href);
+          classes_5 = set_class(a_1, 1, "nav-item", null, classes_5, { active: shellStore.active === get(n).key });
+          set_attribute(a_1, "data-nav", get(n).key);
+          set_attribute(a_1, "href", get(n).href);
           set_text(text_18, get(n).label);
         });
-        delegated("click", a, () => set(mobileOpen, false));
-        append($$anchor3, a);
+        delegated("click", a_1, () => set(mobileOpen, false));
+        append($$anchor3, a_1);
       };
       var alternate_2 = ($$anchor3) => {
         var div_16 = root_16();
@@ -6608,18 +6720,18 @@ function Shell($$anchor, $$props) {
         reset(button_7);
         var div_17 = sibling(button_7, 2);
         each(div_17, 21, () => get(n).kids, (c) => c.key, ($$anchor4, c) => {
-          var a_1 = root_15();
+          var a_2 = root_15();
           let classes_8;
-          var text_20 = sibling(child(a_1), 1, true);
-          reset(a_1);
+          var text_20 = sibling(child(a_2), 1, true);
+          reset(a_2);
           template_effect(() => {
-            classes_8 = set_class(a_1, 1, "nav-item sub", null, classes_8, { active: shellStore.active === get(c).key });
-            set_attribute(a_1, "data-nav", get(c).key);
-            set_attribute(a_1, "href", get(c).href);
+            classes_8 = set_class(a_2, 1, "nav-item sub", null, classes_8, { active: shellStore.active === get(c).key });
+            set_attribute(a_2, "data-nav", get(c).key);
+            set_attribute(a_2, "href", get(c).href);
             set_text(text_20, get(c).label);
           });
-          delegated("click", a_1, () => set(mobileOpen, false));
-          append($$anchor4, a_1);
+          delegated("click", a_2, () => set(mobileOpen, false));
+          append($$anchor4, a_2);
         });
         reset(div_17);
         reset(div_16);
@@ -6675,17 +6787,17 @@ function Shell($$anchor, $$props) {
     });
   }
   reset(button_8);
-  var a_2 = sibling(button_8, 2);
-  var b_5 = child(a_2);
-  var text_22 = only_child(b_5, true);
-  var span_11 = sibling(b_5, 2);
+  var a_3 = sibling(button_8, 2);
+  var b_6 = child(a_3);
+  var text_22 = only_child(b_6, true);
+  var span_11 = sibling(b_6, 2);
   var text_23 = only_child(span_11);
-  reset(a_2);
-  var node_16 = sibling(a_2, 2);
+  reset(a_3);
+  var node_16 = sibling(a_3, 2);
   {
     var consequent_13 = ($$anchor2) => {
-      var a_3 = root_18();
-      append($$anchor2, a_3);
+      var a_4 = root_18();
+      append($$anchor2, a_4);
     };
     var alternate_4 = ($$anchor2) => {
       var button_9 = root_19();
@@ -6708,7 +6820,7 @@ function Shell($$anchor, $$props) {
   reset(div_20);
   var node_17 = sibling(div_20, 4);
   {
-    var consequent_18 = ($$anchor2) => {
+    var consequent_19 = ($$anchor2) => {
       var fragment_8 = comment();
       var node_18 = first_child(fragment_8);
       {
@@ -6734,7 +6846,7 @@ function Shell($$anchor, $$props) {
           append($$anchor3, div_23);
         };
         var alternate_8 = ($$anchor3) => {
-          var div_24 = root_24();
+          var div_24 = root_25();
           let classes_10;
           var span_12 = child(div_24);
           var node_19 = sibling(span_12, 2);
@@ -6745,10 +6857,10 @@ function Shell($$anchor, $$props) {
               var node_20 = child(span_13);
               {
                 var consequent_15 = ($$anchor5) => {
-                  var b_6 = root_21();
-                  var text_27 = only_child(b_6);
+                  var b_7 = root_21();
+                  var text_27 = only_child(b_7);
                   template_effect(() => set_text(text_27, `待同步 ${get(off).pending_total ?? ""} 条`));
-                  append($$anchor5, b_6);
+                  append($$anchor5, b_7);
                 };
                 var alternate_5 = ($$anchor5) => {
                   var text_28 = text("待同步 0 条");
@@ -6773,10 +6885,10 @@ function Shell($$anchor, $$props) {
               var node_21 = child(span_14);
               {
                 var consequent_17 = ($$anchor5) => {
-                  var b_7 = root_21();
-                  var text_30 = only_child(b_7);
+                  var b_8 = root_21();
+                  var text_30 = only_child(b_8);
                   template_effect(() => set_text(text_30, `待同步 ${get(off).pending_total ?? ""} 条`));
-                  append($$anchor5, b_7);
+                  append($$anchor5, b_8);
                 };
                 var alternate_6 = ($$anchor5) => {
                   var text_31 = text("待同步 0 条");
@@ -6799,21 +6911,33 @@ function Shell($$anchor, $$props) {
               else $$render(alternate_7, -1);
             });
           }
-          var button_12 = sibling(node_19, 2);
-          var text_33 = only_child(button_12, true);
-          var button_13 = sibling(button_12, 2);
+          var node_22 = sibling(node_19, 2);
+          {
+            var consequent_18 = ($$anchor4) => {
+              var button_12 = root_24();
+              template_effect(() => set_attribute(button_12, "title", `服务器已是 v${get(off).server_version ?? ""}，当前客户端 v${get(off).version ?? ""}，建议重新生成客户端升级`));
+              delegated("click", button_12, explainNewVersion);
+              append($$anchor4, button_12);
+            };
+            if_block(node_22, ($$render) => {
+              if (get(offOutdated)) $$render(consequent_18);
+            });
+          }
+          var button_13 = sibling(node_22, 2);
+          var text_33 = only_child(button_13, true);
           var button_14 = sibling(button_13, 2);
+          var button_15 = sibling(button_14, 2);
           reset(div_24);
           template_effect(() => {
             classes_10 = set_class(div_24, 1, "off-bar svelte-3xbw6c", null, classes_10, { "off-down": get(off).reachable === false });
             set_attribute(div_24, "aria-label", get(off).reachable === false ? "离线模式" : "离线客户端在线，实时同步");
             set_attribute(span_12, "title", get(off).reachable === false ? "服务器连不上" : "服务器在线，实时同步中");
-            button_12.disabled = get(offSyncing);
+            button_13.disabled = get(offSyncing);
             set_text(text_33, get(offSyncing) ? "同步中…" : "双向同步");
           });
-          delegated("click", button_12, () => syncOffline("manual"));
-          delegated("click", button_13, startEditServer);
-          delegated("click", button_14, quitOffline);
+          delegated("click", button_13, () => syncOffline("manual"));
+          delegated("click", button_14, startEditServer);
+          delegated("click", button_15, quitOffline);
           append($$anchor3, div_24);
         };
         if_block(node_18, ($$render) => {
@@ -6824,19 +6948,19 @@ function Shell($$anchor, $$props) {
       append($$anchor2, fragment_8);
     };
     if_block(node_17, ($$render) => {
-      if (get(off) && !get(offQuit)) $$render(consequent_18);
+      if (get(off) && !get(offQuit)) $$render(consequent_19);
     });
   }
   reset(div_19);
   reset(div);
-  var node_22 = sibling(div, 2);
+  var node_23 = sibling(div, 2);
   {
-    var consequent_19 = ($$anchor2) => {
-      var div_25 = root_25();
+    var consequent_20 = ($$anchor2) => {
+      var div_25 = root_26();
       append($$anchor2, div_25);
     };
-    if_block(node_22, ($$render) => {
-      if (get(offQuit)) $$render(consequent_19);
+    if_block(node_23, ($$render) => {
+      if (get(offQuit)) $$render(consequent_20);
     });
   }
   template_effect(

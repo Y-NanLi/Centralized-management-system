@@ -19,6 +19,18 @@
   const version = $derived((ctx.state.meta && ctx.state.meta.version) || '1.48.1');
   /* 页面跑在单文件离线客户端里（本机 exe）时：隐藏「版本更新」，也隐藏「生成客户端」按钮 */
   let isOfflineExe = $state(false);
+  let offClientVer = $state('');
+  let offServerVer = $state('');
+  function offVerOlder(a: string, b: string): boolean {
+    const pa = String(a || '').split('.').map((x) => parseInt(x, 10) || 0);
+    const pb = String(b || '').split('.').map((x) => parseInt(x, 10) || 0);
+    for (let i = 0; i < 3; i++) {
+      const x = pa[i] || 0, y = pb[i] || 0;
+      if (x !== y) return x < y;
+    }
+    return false;
+  }
+  const offNeedUpgrade = $derived(!!(offClientVer && offServerVer && offVerOlder(offClientVer, offServerVer)));
 
   /* ---------------- 系统信息 ---------------- */
   let sysName = $state('');
@@ -597,6 +609,8 @@
     try {
       const o = await ctx.api('/offline/status');
       isOfflineExe = !!(o && o.offline);
+      offClientVer = (o && o.version) || '';
+      offServerVer = (o && o.server_version) || '';
     } catch { /* 主站没有这个接口（404），就是在线版 */ }
     try {
       const s = await ctx.api('/system/settings');
@@ -1029,7 +1043,10 @@
     </div>
     <div class="mt-3 flex flex-wrap items-center gap-2">
       {#if isOfflineExe}
-        <span class="text-[12px] text-muted-foreground">当前已经在离线客户端里；服务器恢复后，用页面底部的「双向同步」把改动传回主站并拉回主站新数据。</span>
+        <span class="text-[12px] text-muted-foreground">当前已经在离线客户端里{offClientVer ? `（v${offClientVer}）` : ''}；服务器恢复后，用页面底部的「双向同步」把改动传回主站并拉回主站新数据。</span>
+        {#if offNeedUpgrade}
+          <span class="text-[12px] font-medium text-amber-700">服务器已是 v{offServerVer}，当前客户端 v{offClientVer} 偏旧：回网页版重新点「生成客户端（.exe）」下载新版即可升级，本机数据会保留。</span>
+        {/if}
       {:else}
         <Button size="sm" disabled={offBusy} onclick={genOfflineClient}>{offBusy ? '正在准备…' : '生成客户端（.exe）'}</Button>
         {#if offText}<span class="text-[11.5px] text-muted-foreground">{offText}</span>{/if}

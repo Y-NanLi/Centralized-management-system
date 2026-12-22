@@ -442,7 +442,8 @@ table.tb td.right{font-variant-numeric:tabular-nums}
 .modal .m-body{padding:8px 22px 6px}
 .modal .m-foot{display:flex;gap:10px;justify-content:flex-end;padding:14px 22px 20px}
 .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:#1b2431;color:#fff;
-  padding:9px 18px;border-radius:99px;font-size:13px;opacity:0;transition:.25s;z-index:80;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+  padding:9px 18px;border-radius:99px;font-size:13px;opacity:0;transition:.25s;z-index:80;box-shadow:0 8px 24px rgba(0,0,0,.2);
+  pointer-events:none} /* 提示条只做展示：淡出后仍留在 DOM 里，不加这句会挡住底部状态条按钮的点击 */
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .toast.err{background:#a02a1e}
 

@@ -10,6 +10,7 @@ import { brandInfo } from '../settings.js';
 export function register(router) {
   /* ---------- 游客公开信息（不含电子章与文件） ---------- */
   router.get('/api/public/bootstrap', () => ({
+    version: APP_VERSION,
     companies: all('SELECT id,code,name,short_name,addr,rep,phone,fax FROM companies ORDER BY id'),
     types: Object.entries(TYPE_LABEL).map(([key, label]) => ({ key, label })),
     brand: brandInfo(),

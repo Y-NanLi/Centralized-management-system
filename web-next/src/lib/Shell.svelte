@@ -234,8 +234,33 @@
   let offSaving = $state(false);
   let offQuit = $state(false);
   let offWasOffline = false; /* 上一轮探测时服务器是否连不上：用来识别「刚刚恢复在线」 */
+  let offNewTipShown = false; /* 客户端有新版本的提示每次打开只弹一次 */
 
-  const OFF_TICK_MS = 8000;
+  const OFF_TICK_MS = 8000; /* 在线：8 秒一轮实时同步 */
+  const OFF_OFFLINE_TICK_MS = 30000; /* 离线：退避到 30 秒探一次，别每 8 秒干等超时 */
+  /* 能自动刷新当前页面的路由（列表/看板类；单据编辑、成本编辑、打印、设置这类有未保存内容的不动） */
+  const OFF_REFRESH_PATHS = ['/dashboard', '/customers', '/customer', '/docs', '/products', '/warehouse', '/files', '/recycle', '/logs', '/stamps'];
+
+  function verNewer(a: string, b: string): boolean {
+    const pa = String(a || '').split('.').map((x) => parseInt(x, 10) || 0);
+    const pb = String(b || '').split('.').map((x) => parseInt(x, 10) || 0);
+    for (let i = 0; i < 3; i++) {
+      const x = pa[i] || 0, y = pb[i] || 0;
+      if (x !== y) return x > y;
+    }
+    return false;
+  }
+
+  const offOutdated = $derived(!!(off && off.version && off.server_version && verNewer(off.server_version, off.version)));
+
+  /* 拉回新数据后能不能直接刷新当前页面：弹窗开着、正在输入框里打字、或在单据编辑页就不刷 */
+  function canAutoRefresh(): boolean {
+    if (document.querySelector('.overlay, .off-bye, [role="dialog"]')) return false;
+    const ae = document.activeElement as HTMLElement | null;
+    if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || ae.isContentEditable)) return false;
+    const p = location.hash.replace(/^#/, '').split('?')[0] || '/dashboard';
+    return OFF_REFRESH_PATHS.includes(p);
+  }
 
   async function loadOffline() {
     if (!ctx.state.user || isGuest) { off = null; return null; }
@@ -245,15 +270,44 @@
       const j = await r.json();
       off = j && j.ok && j.data && j.data.offline ? j.data : null;
     } catch { off = null; }
+    if (off && off.version && off.server_version && verNewer(off.server_version, off.version) && !offNewTipShown) {
+      offNewTipShown = true;
+      ctx.toast(`客户端有新版本：服务器已是 v${off.server_version}，当前客户端 v${off.version}，回网页重新点「生成客户端」即可升级`);
+    }
     return off;
+  }
+
+  /* 手动同步前先快速探一下（1.2 秒超时）：连不上立刻给提示，不再干等同步请求超时 */
+  async function probeQuick(): Promise<boolean> {
+    try {
+      const r = await fetch('/api/offline/probe', { headers: { Authorization: 'Bearer ' + (ctx.state.token || '') } });
+      const j = await r.json().catch(() => null);
+      return !!(r.ok && j && j.ok && j.data && j.data.reachable);
+    } catch { return false; }
+  }
+
+  function softRefreshPage() {
+    const y = window.scrollY;
+    try { ctx.rerender(); } catch { location.reload(); return; }
+    setTimeout(() => { try { window.scrollTo(0, y); } catch { /* 忽略 */ } }, 300);
   }
 
   /* 同步本来就是双向的：本机改动上传 + 服务器上（恢复后补录或别人改的）数据拉回。
      mode: manual = 手动点按钮（成功/失败都提示，有新数据自动刷新页面）
-           auto = 在线时定时实时同步（有变化才提示）
+           auto = 在线时定时实时同步（有变化才提示，能自动刷新就刷新当前页面）
            reconnect = 服务器刚恢复在线（提示「服务器已恢复在线，已自动同步」） */
   async function syncOffline(mode: 'manual' | 'auto' | 'reconnect' = 'manual') {
     if (offSyncing) return null;
+    if (mode === 'manual') {
+      offSyncing = true;
+      let up = false;
+      try { up = await probeQuick(); } finally { offSyncing = false; }
+      if (!up) {
+        ctx.toast('服务器连不上，当前是离线模式；改动已保存在本机，服务器恢复在线后会自动同步');
+        await loadOffline();
+        return null;
+      }
+    }
     offSyncing = true;
     try {
       const r = await fetch('/api/offline/sync', {
@@ -273,12 +327,15 @@
       else if (mode === 'manual') tip = `同步完成：上传 ${pushed} 条，拉取 ${pulled} 条`;
       else if (pushed || pulled) tip = `已自动同步：上传 ${pushed} 条，拉取 ${pulled} 条`;
       if (tip && badN) tip += `，${badN} 条失败`;
+      let refreshNow = false;
       if (pushed || pulled) {
         if (mode === 'manual') setTimeout(() => location.reload(), 900);
+        else if (canAutoRefresh()) refreshNow = true;
         else if (tip) tip += '（刷新页面查看新数据）';
       }
       if (tip) ctx.toast(tip);
       await loadOffline();
+      if (refreshNow) setTimeout(softRefreshPage, 400);
       return d;
     } catch (e: any) {
       if (mode === 'manual') ctx.toast(String(e.message || e), true);
@@ -345,12 +402,44 @@
     }
   }
 
+  async function explainNewVersion() {
+    await ctx.confirmBox(
+      `服务器已经是 v${off?.server_version}，当前客户端还是 v${off?.version}。请回到网页版（系统设置 / 仓库打单 / 工作台右上角）重新点「生成客户端（.exe）」下载新版，覆盖旧 exe 即可；本机数据不会丢，改过的服务器地址也会保留。`,
+      '知道了',
+    );
+  }
+
+  /* 在线时 8 秒一轮实时双向同步；离线时退避到 30 秒探一次（省得每 8 秒干等一次超时）；
+     窗口重新获得焦点 / 切回页面时立刻探一次，服务器恢复能更快被感知 */
   $effect(() => {
     const who = ctx.state.user && !isGuest ? ctx.state.user.id : 0;
     if (!who) return;
+    let stopped = false;
+    let busy = false;
+    let timer: any = null;
+    const loop = async () => {
+      if (stopped || busy) return;
+      busy = true;
+      try { await onOffTick(); } finally { busy = false; }
+      if (stopped) return;
+      clearTimeout(timer);
+      timer = setTimeout(loop, offWasOffline ? OFF_OFFLINE_TICK_MS : OFF_TICK_MS);
+    };
+    const wake = () => {
+      if (stopped || busy || document.visibilityState === 'hidden') return;
+      clearTimeout(timer);
+      loop();
+    };
     loadOffline().then((s) => { if (s && s.reachable === false) offWasOffline = true; });
-    const t = setInterval(onOffTick, OFF_TICK_MS);
-    return () => clearInterval(t);
+    timer = setTimeout(loop, OFF_TICK_MS);
+    window.addEventListener('focus', wake);
+    document.addEventListener('visibilitychange', wake);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      window.removeEventListener('focus', wake);
+      document.removeEventListener('visibilitychange', wake);
+    };
   });
 </script>
 
@@ -638,6 +727,9 @@
               <span class="off-sep">·</span>上次同步：{off.last_sync ? ctx.dt(off.last_sync) : '从未'}
             </span>
           {/if}
+          {#if offOutdated}
+            <button type="button" class="off-new" onclick={explainNewVersion} title="服务器已是 v{off.server_version}，当前客户端 v{off.version}，建议重新生成客户端升级">有新版本</button>
+          {/if}
           <button type="button" class="off-btn" disabled={offSyncing} onclick={() => syncOffline('manual')}>
             {offSyncing ? '同步中…' : '双向同步'}
           </button>
@@ -867,6 +959,21 @@
     color: #15803d;
     font-size: 11.5px;
     font-weight: 600;
+  }
+  .off-new {
+    flex: none;
+    padding: 2px 9px;
+    border: 0;
+    border-radius: 999px;
+    background: #fef3c7;
+    color: #b45309;
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .off-new:hover {
+    background: #fde68a;
   }
   .off-info {
     overflow: hidden;
