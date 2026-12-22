@@ -6,7 +6,8 @@ import { S as Select } from "./select.js";
 import { B as Badge } from "./badge.js";
 import { E as Empty } from "./empty.js";
 import { D as Dialog } from "./dialog.js";
-const CHANGELOG_HTML = `v2.15.0 免密改密码登录后老账号怎么登录：① 原来在免密模式下注册、从没设过密码的账号，切到「需要密码登录」后，在登录页输入用户名（密码留空即可）会直接进入「设置新密码」界面：填两遍新密码（至少 4 位），设好自动登录；之后就用新密码正常登录，不用管理员逐个去重置。② 设置密码用一次性票据（10 分钟有效、只能设置一次），已设过密码的账号不会走这条路，防止借这个口绕过原密码改别人的密码。③ 已经登录着的老账号（浏览器里 token 还在有效期内），可以在个人中心「登录密码」里把原密码留空，直接设新密码；后端放宽为「库里没设过密码的账号可以免原密码首次设置」。④ 设置页登录方式文案同步更新：没设密码的成员首次登录会提示设新密码，也可以提前到用户管理重置；登录页补充了说明。⑤ 离线客户端同步更新（内含服务端与页面资源包）。<br>
+const CHANGELOG_HTML = `v2.16.0 密码模式安全与体验补强：① 用户管理给未设密码的成员加了「未设密码」徽标，右上角新增「为 N 个未设密码成员生成初始密码」，一键为所有启用中、还没设过密码的成员生成 8 位随机初始密码（明文只显示一次，可一键复制后分别发给本人；停用账号不会生成）；② 切换登录方式的提醒升级为弹窗：从免密切到需要密码登录时，若还有成员没设密码，会弹窗说明「他们第一次登录会被要求先设置新密码」，并可直接去用户管理提前生成初始密码；③ 切到密码登录时，之前已登录的旧会话（token）全部失效，需要重新输入密码登录，密码模式下再次保存设置不会影响新登录的会话；④ 登录失败限速：同一 IP + 用户名 10 分钟内连续输错 5 次密码锁定 60 秒并记入系统日志（登录成功会清零失败次数，不影响其他账号）；⑤ 个人中心修改密码新增「确认新密码」输入框，两次不一致会直接拦下。<br>
+v2.15.0 免密改密码登录后老账号怎么登录：① 原来在免密模式下注册、从没设过密码的账号，切到「需要密码登录」后，在登录页输入用户名（密码留空即可）会直接进入「设置新密码」界面：填两遍新密码（至少 4 位），设好自动登录；之后就用新密码正常登录，不用管理员逐个去重置。② 设置密码用一次性票据（10 分钟有效、只能设置一次），已设过密码的账号不会走这条路，防止借这个口绕过原密码改别人的密码。③ 已经登录着的老账号（浏览器里 token 还在有效期内），可以在个人中心「登录密码」里把原密码留空，直接设新密码；后端放宽为「库里没设过密码的账号可以免原密码首次设置」。④ 设置页登录方式文案同步更新：没设密码的成员首次登录会提示设新密码，也可以提前到用户管理重置；登录页补充了说明。⑤ 离线客户端同步更新（内含服务端与页面资源包）。<br>
 v2.14.0 离线客户端瘦身 + 自动热更新：① 体积更小：以前几百个前端文件原样塞在 exe 里（约 11 MB 不压缩），现在只内嵌一份压缩好的资源包（约 4.3 MB），exe 底包从约 94 MB 降到约 87 MB（管理员版整包约 107 MB，其中约 83 MB 是自带的 Node 运行时，属于固定底座）；② 支持自动热更新：把客户端拆成「启动器（留在 exe 里）+ 服务端/页面资源包（app.cjs + web + 语料）」，服务器升级后（主站版本号比 exe 自带的新），客户端下次启动会自动从服务器检查 /api/offline/hot/manifest，有新版本就下载约 4.3 MB 的资源包、校验 sha256 后解压到本机 app 目录并从磁盘加载新的服务端与页面，不用重新下载、重新分发 exe，本机数据和改过的服务器地址都保留；离线时热更新检查失败会自动跳过，继续用上次热更新的版本或 exe 内嵌版本；③ 状态条「有新版本」徽标与系统设置提示区分：支持热更新的客户端提示「关闭后重新双击客户端图标会自动更新」，老 exe 仍提示重新生成客户端；④ 主站新增 GET /api/offline/hot/manifest、GET /api/offline/hot/pack（用客户端密钥 x-client-key 鉴权，密钥被吊销即不能更新）；⑤ 修复热更新包重复构建时 tar 时间戳导致 sha256 与 manifest 对不上的问题（同进程内只构建一次资源包）。<br>
 v2.13.0 离线客户端改回简单可靠的两套数据源：**服务器在线就用云端数据，连不上就用本机数据**，不再做双向同步。① 在线：客户端把接口原样转发给主站，开的单、客户、货品、附件、电子章等全部直接读写云端，和网页版看到的完全一样，不再需要「实时同步」。② 离线（服务器连不上）：自动切到本机数据，只保留基本功能——开单（报价 / 合同 / 送货单，含转单据和提交仓库）、客户档案、货品库，数据来自生成客户端时的快照加离线期间的改动；离线改动先存本机。③ 服务器恢复在线后，自动把离线期间的改动**一次性上传**回主站（只上传不拉取；单据号撞号由服务器自动换号并回写，单据父子关系跟着改），上传完切回云端数据；状态条会提示「服务器已恢复在线，离线改动已上传 N 条，已切回云端数据」。④ 去掉 v2.12 的 11 表双向同步与附件同步：离线期间上传的附件只留在本机、不会传回主站；成本表、应收 / 回款、电子章、用户资料不参与离线同步。⑤ 状态条改版：在线时绿点显示「在线 · 使用云端数据」；离线时红点显示「离线模式 · 使用本机数据」、待上传条数与上次上传时间，按钮为「上传本机改动」（有待上传时）或「重试连接」，「改地址」「退出」保留，改地址后会立即重新探测。⑥ 修复旧版本客户端实例仍在运行、而磁盘上的页面资源已被新版 exe 覆盖，导致页面报「组件资源没取到」的问题：检测到版本不一致会自动结束旧实例并重新解压前端资源。<br>
 v2.12.0 离线客户端同步范围扩大到整套业务数据，并提示冲突覆盖：① 双向同步原来只带单据 / 客户 / 货品，现在补上附件（文件库元数据 + 文件内容一起传，单据附件和客户档案附件双向同步、移除也同步）、成本表、应收与回款（核销明细跟着回款一起走）、电子章（章图文件一起传）；主站新增或修改的用户列表也会同步到客户端（只带账号资料，不带密码，客户端里这些账号不能登录）。② 同一条记录两边都改了仍以更新时间较新的为准，被服务器较新版本覆盖的本机改动会明确提示：状态条提示「N 条本地改动被服务器较新版本覆盖」，手动同步还会弹出明细（客户「…」、单据「…」等），告诉你被覆盖的是哪几条，按服务器版本重新填写即可。③ 离线期间删掉的成本表、附件挂接、客户档案附件等也按软删除同步到另一端，不再两边对不上。<br>
@@ -279,7 +280,8 @@ var root_49 = from_html(`<div class="grid grid-cols-1 gap-3 sm:grid-cols-2"><div
 var root_50 = from_html(`<div class="flex items-center gap-2.5 py-2.5"><div class="min-w-0 flex-1"><div class="text-[12.5px] font-medium text-foreground"> </div> <div class="mt-0.5 truncate text-[11.5px] text-muted-foreground"> </div></div> <!> <!></div>`);
 var root_51 = from_html(`<p class="py-3 text-[12px] text-muted-foreground">还没有备份</p>`);
 var root_52 = from_html(`<p class="rounded-lg bg-muted/70 px-3 py-2 text-[11.5px] text-muted-foreground">数据库保留 14 天每天一份 + 12 周 + 12 月；附件镜像是全量一份，恢复时自动补回缺失文件。</p> <div class="mt-2 divide-y divide-border/70"></div>`, 1);
-var root_53 = from_html(`<div class="ui-v2"><!> <!> <!> <!> <!> <!> <!> <!> <!> <!> <!> <!></div>`);
+var root_53 = from_html(`<div class="space-y-3 text-[13px] leading-relaxed text-foreground/85"><p>切换到「需要密码登录」后，这 <b class="text-foreground"> </b> 个成员第一次登录时，输入用户名会被要求先设置一个新密码，设好即可进入；之后就用该密码登录。</p> <ul class="list-disc space-y-1 pl-5 text-[12px] text-muted-foreground"><li>想提前处理：到「用户管理」点「为 N 个未设密码成员生成初始密码」，把初始密码分发给本人。</li> <li>切换前已经在浏览器里登录的旧会话也会失效，需要重新输入密码登录。</li></ul></div>`);
+var root_54 = from_html(`<div class="ui-v2"><!> <!> <!> <!> <!> <!> <!> <!> <!> <!> <!> <!> <!></div>`);
 function Settings($$anchor, $$props) {
   push($$props, true);
   let ctx = prop($$props, "ctx", 7);
@@ -307,6 +309,7 @@ function Settings($$anchor, $$props) {
   let authPwd = state("");
   let hasPassword = state(false);
   let noPwdUsers = state(0);
+  let pwdWarnOpen = state(false);
   let pwdMissing = state(false);
   let authError = state("");
   let savingSys = state(false);
@@ -813,7 +816,7 @@ data 目录（数据库、附件、备份）不会动；旧代码会备份到 da
     if (!get(hasPassword)) {
       ctx().toast("需要密码登录：请先在右侧给管理员设置登录密码（至少 4 位）");
     } else if (get(noPwdUsers) > 0) {
-      ctx().toast(`管理员已有登录密码；另有 ${get(noPwdUsers)} 个成员还没设密码，切换后他们首次登录时会被要求先设新密码（也可以到「用户管理」提前重置）`);
+      set(pwdWarnOpen, true);
     } else {
       ctx().toast("管理员已有登录密码：要换新密码就在右侧密码框填写，留空则保持原密码");
     }
@@ -972,7 +975,7 @@ data 目录（数据库、附件、备份）不会动；旧代码会备份到 da
       }
     }
   });
-  var div = root_53();
+  var div = root_54();
   var node = child(div);
   Page_head(node, { title: "系统设置", desc: "系统信息、版本更新、公司主体、旧数据导入与备份" });
   var node_1 = sibling(node, 2);
@@ -2920,6 +2923,65 @@ data 目录（数据库、附件、备份）不会动；旧代码会备份到 da
     };
     if_block(node_111, ($$render) => {
       if (get(bkListOpen)) $$render(consequent_47);
+    });
+  }
+  var node_114 = sibling(node_111, 2);
+  {
+    var consequent_48 = ($$anchor2) => {
+      {
+        const footer = ($$anchor3) => {
+          var fragment_54 = root_40();
+          var node_115 = first_child(fragment_54);
+          Button(node_115, {
+            variant: "outline",
+            onclick: () => set(pwdWarnOpen, false),
+            children: ($$anchor4, $$slotProps) => {
+              next();
+              var text_101 = text("知道了");
+              append($$anchor4, text_101);
+            },
+            $$slots: { default: true }
+          });
+          var node_116 = sibling(node_115, 2);
+          Button(node_116, {
+            onclick: () => {
+              set(pwdWarnOpen, false);
+              location.hash = "#/users";
+            },
+            children: ($$anchor4, $$slotProps) => {
+              next();
+              var text_102 = text("去用户管理");
+              append($$anchor4, text_102);
+            },
+            $$slots: { default: true }
+          });
+          append($$anchor3, fragment_54);
+        };
+        let $0 = user_derived(() => `还有 ${get(noPwdUsers)} 个成员没设密码`);
+        Dialog($$anchor2, {
+          get title() {
+            return get($0);
+          },
+          onclose: () => set(pwdWarnOpen, false),
+          footer,
+          children: ($$anchor3, $$slotProps) => {
+            var div_79 = root_53();
+            var p_8 = child(div_79);
+            var b_4 = sibling(child(p_8));
+            var text_103 = only_child(b_4, true);
+            next();
+            reset(p_8);
+            next(2);
+            reset(div_79);
+            template_effect(() => set_text(text_103, get(noPwdUsers)));
+            append($$anchor3, div_79);
+          },
+          $$slots: { footer: true, default: true }
+        });
+      }
+    };
+    if_block(node_114, ($$render) => {
+      if (get(pwdWarnOpen)) $$render(consequent_48);
     });
   }
   reset(div);

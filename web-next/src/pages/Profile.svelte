@@ -35,6 +35,7 @@
   let landing = $state('');
   let pwdOld = $state('');
   let pwdNew = $state('');
+  let pwdNew2 = $state('');
 
   /* 自定义主题：主色 / 背景色 / 字体族，改完先本地预览，点保存才写进账号 */
   let thBrand = $state('');
@@ -256,10 +257,19 @@
       ctx.toast('新密码至少 4 位', true);
       return;
     }
+    if (pwdNew.length > 64) {
+      ctx.toast('新密码不要超过 64 位', true);
+      return;
+    }
+    if (pwdNew !== pwdNew2) {
+      ctx.toast('两次输入的新密码不一致', true);
+      return;
+    }
     try {
       await ctx.api('/auth/password', { method: 'PUT', body: { old_password: pwdOld, password: pwdNew } });
       pwdOld = '';
       pwdNew = '';
+      pwdNew2 = '';
       ctx.toast('密码已更新，下次登录用新密码');
     } catch (err: any) {
       ctx.toast(err.message, true);
@@ -488,14 +498,18 @@
 
         {#if needPwd}
           <Card title="登录密码" desc="改完下次登录就用新密码；还没设过密码的账号原密码留空即可">
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div class={fieldCls}>
                 <Label for="pw-old">原密码（没设过可留空）</Label>
-                <Input id="pw-old" type="password" autocomplete="current-password" bind:value={pwdOld} />
+                <Input id="pw-old" type="password" maxlength="64" autocomplete="current-password" bind:value={pwdOld} />
               </div>
               <div class={fieldCls}>
                 <Label for="pw-new">新密码</Label>
-                <Input id="pw-new" type="password" autocomplete="new-password" placeholder="至少 4 位" bind:value={pwdNew} />
+                <Input id="pw-new" type="password" maxlength="64" autocomplete="new-password" placeholder="至少 4 位" bind:value={pwdNew} />
+              </div>
+              <div class={fieldCls}>
+                <Label for="pw-new2">确认新密码</Label>
+                <Input id="pw-new2" type="password" maxlength="64" autocomplete="new-password" placeholder="再输一遍新密码" bind:value={pwdNew2} />
               </div>
             </div>
             <Button size="sm" class="mt-3" onclick={savePwd}>保存密码</Button>

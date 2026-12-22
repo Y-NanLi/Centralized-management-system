@@ -149,7 +149,7 @@ async function api(path: string, opts: ApiOpts = {}): Promise<any> {
   }
   const j = await res.json();
   if (!j.ok) {
-    if (res.status === 401 && !['/auth/me', '/auth/login', '/auth/login/confirm', '/auth/register', '/auth/guest'].includes(path) && state.onUnauthorized) state.onUnauthorized();
+    if (res.status === 401 && !['/auth/me', '/auth/login', '/auth/login/confirm', '/auth/login/set-password', '/auth/register', '/auth/guest'].includes(path) && state.onUnauthorized) state.onUnauthorized();
     throw new Error(j.error || '请求失败');
   }
   return j.data;

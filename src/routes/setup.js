@@ -7,7 +7,7 @@ import { hashPassword } from '../password.js';
 import { normalizeUsername } from '../username.js';
 import { bad, forbidden, str, num, nowISO } from '../util.js';
 import {
-  isInstalled, saveSetting, settingOf, brandInfo, logoFile, saveLogo, clearLogo, LOGO_MAX, markOf,
+  isInstalled, saveSetting, settingOf, authMode, brandInfo, logoFile, saveLogo, clearLogo, LOGO_MAX, markOf,
 } from '../settings.js';
 
 /* 数据库配置文件：向导里选外置 MySQL 时把连接参数落盘，下一步数据层切换时直接读它 */
@@ -254,7 +254,10 @@ export function register(router) {
       }
     }
     const times = mode === 'open' ? Math.min(5, Math.max(1, Math.round(num(ctx.body.admin_confirm)) || 2)) : 1;
+    const wasMode = authMode();
     saveSetting('auth_mode', mode);
+    /* 从免密切到密码登录：记下切换时刻，之前签发的旧登录态全部作废，必须重新输密码 */
+    if (mode === 'password' && wasMode !== 'password') saveSetting('auth_switched_at', nowISO());
     saveSetting('admin_confirm', String(times));
     return brandInfo();
   }, { roles: ['admin'] });

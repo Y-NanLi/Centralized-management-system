@@ -152,10 +152,25 @@ export function consumeAdminConfirm(ticket) {
 }
 
 export function signToken(user) {
-  const payload = { uid: user.id, role: user.role, exp: Date.now() + TOKEN_TTL };
+  const now = Date.now();
+  const payload = { uid: user.id, role: user.role, iat: now, exp: now + TOKEN_TTL };
   const body = b64u(JSON.stringify(payload));
   const sig = crypto.createHmac('sha256', SECRET).update(body).digest('base64url');
   return `${body}.${sig}`;
+}
+
+/* 切到「需要密码登录」时会记下切换时刻（app_settings.auth_switched_at）：
+   在那之前签发的旧登录态一律作废，必须重新输入密码，避免共用电脑上的旧会话继续有效 */
+function staleAfterAuthSwitch(p) {
+  if (!p || !p.uid) return false;
+  try {
+    const row = get("SELECT value FROM app_settings WHERE key='auth_switched_at'");
+    const sw = row && row.value ? Date.parse(String(row.value)) : 0;
+    if (!sw) return false;
+    return !p.iat || Number(p.iat) < sw;
+  } catch {
+    return false;
+  }
 }
 
 export function verifyToken(token) {
@@ -187,7 +202,7 @@ function tokenFrom(req, url) {
 
 export function currentUser(req, res, url) {
   const p = verifyToken(tokenFrom(req, url));
-  if (p) {
+  if (p && !staleAfterAuthSwitch(p)) {
     const u = get('SELECT id,username,name,role,phone,active,skin,avatar,def_company,def_addr,def_agent,ui_font,ui_density,ui_landing,ui_brand,ui_bg,ui_face FROM users WHERE id=?', p.uid);
     if (u && u.active && u.role !== 'guest') return u;
   }

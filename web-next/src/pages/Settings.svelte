@@ -42,6 +42,7 @@
   let authPwd = $state('');
   let hasPassword = $state(false);
   let noPwdUsers = $state(0);
+  let pwdWarnOpen = $state(false);
   let pwdMissing = $state(false);
   let authError = $state('');
   let savingSys = $state(false);
@@ -531,7 +532,7 @@
     if (!hasPassword) {
       ctx.toast('需要密码登录：请先在右侧给管理员设置登录密码（至少 4 位）');
     } else if (noPwdUsers > 0) {
-      ctx.toast(`管理员已有登录密码；另有 ${noPwdUsers} 个成员还没设密码，切换后他们首次登录时会被要求先设新密码（也可以到「用户管理」提前重置）`);
+      pwdWarnOpen = true;
     } else {
       ctx.toast('管理员已有登录密码：要换新密码就在右侧密码框填写，留空则保持原密码');
     }
@@ -1180,6 +1181,29 @@
       </div>
       {#snippet footer()}
         <Button variant="outline" onclick={() => (bkListOpen = false)}>关闭</Button>
+      {/snippet}
+    </Dialog>
+  {/if}
+
+  {#if pwdWarnOpen}
+    <Dialog title={`还有 ${noPwdUsers} 个成员没设密码`} onclose={() => (pwdWarnOpen = false)}>
+      <div class="space-y-3 text-[13px] leading-relaxed text-foreground/85">
+        <p>
+          切换到「需要密码登录」后，这 <b class="text-foreground">{noPwdUsers}</b> 个成员第一次登录时，输入用户名会被要求先设置一个新密码，设好即可进入；之后就用该密码登录。
+        </p>
+        <ul class="list-disc space-y-1 pl-5 text-[12px] text-muted-foreground">
+          <li>想提前处理：到「用户管理」点「为 N 个未设密码成员生成初始密码」，把初始密码分发给本人。</li>
+          <li>切换前已经在浏览器里登录的旧会话也会失效，需要重新输入密码登录。</li>
+        </ul>
+      </div>
+      {#snippet footer()}
+        <Button variant="outline" onclick={() => (pwdWarnOpen = false)}>知道了</Button>
+        <Button
+          onclick={() => {
+            pwdWarnOpen = false;
+            location.hash = '#/users';
+          }}>去用户管理</Button
+        >
       {/snippet}
     </Dialog>
   {/if}

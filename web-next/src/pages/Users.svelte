@@ -34,6 +34,38 @@
   let transferTo = $state<any>(null);
   let tfUser = $state('');
 
+  /* 还没设过登录密码的启用账号（免密模式带过来的老账号）；可一键批量生成初始密码 */
+  const noPwdUsers = $derived(list.filter((u: any) => u.active && !Number(u.has_password)));
+  let genList = $state<any[] | null>(null);
+  let generating = $state(false);
+
+  async function genMissing() {
+    if (generating || !noPwdUsers.length) return;
+    if (!(await ctx.confirmBox(`给 ${noPwdUsers.length} 个还没设过登录密码的成员批量生成初始密码？生成后请把新密码分别发给本人，对方登录后可在个人中心修改。`, '生成初始密码'))) return;
+    generating = true;
+    try {
+      const r: any = await ctx.api('/users/reset-missing-passwords', { method: 'POST' });
+      const users = Array.isArray(r?.users) ? r.users : [];
+      genList = users;
+      if (!users.length) ctx.toast('没有需要生成密码的成员');
+      await load();
+    } catch (e: any) {
+      ctx.toast(String(e?.message || e || '生成失败'), true);
+    } finally {
+      generating = false;
+    }
+  }
+  async function copyGen() {
+    if (!genList) return;
+    const text = genList.map((x: any) => `${x.name}（${x.username}） 初始密码：${x.password}`).join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      ctx.toast('已复制，可直接粘贴发给各成员');
+    } catch {
+      ctx.toast('复制失败，请手动选中复制', true);
+    }
+  }
+
   /* 空游客（一点数据都没有）默认折叠：几十个测试身份会把整页占满，真正有数据的反而被埋掉 */
   let showEmpty = $state(false);
   let cleaning = $state(false);
@@ -177,7 +209,12 @@
 </script>
 
 <div class="ui-v2">
-  <PageHead title="用户管理" desc="用户名支持中文，登录免密码；每个人只看自己的工作台，管理员可查看任意成员">
+  <PageHead title="用户管理" desc="每个人只看自己的工作台，管理员可查看任意成员；免密与密码登录可在系统设置里切换">
+    {#if noPwdUsers.length}
+      <Button variant="outline" disabled={generating} onclick={genMissing}>
+        {generating ? '生成中…' : `为 ${noPwdUsers.length} 个未设密码成员生成初始密码`}
+      </Button>
+    {/if}
     <Button onclick={openNew}>+ 新增用户</Button>
   </PageHead>
 
@@ -207,6 +244,7 @@
                     <div class="font-medium text-foreground">
                       {u.name}
                       {#if Number(u.id) === Number(me?.id)}<span class="ml-1.5 text-[11px] text-muted-foreground">（我）</span>{/if}
+                      {#if u.active && !Number(u.has_password)}<Badge variant="warning" class="ml-1.5">未设密码</Badge>{/if}
                     </div>
                     <div class="mt-0.5 text-[11.5px] text-muted-foreground">{u.username}</div>
                   </td>
@@ -362,6 +400,9 @@
               class={invalid === 'password' ? 'border-destructive' : ''}
             />
             {#if invalid === 'password'}<p class="text-[11.5px] text-destructive">密码至少 4 位</p>{/if}
+            {#if editing.id && !Number(editing.has_password)}
+              <p class="text-[11.5px] text-muted-foreground">这个账号还没设过密码：密码登录时首次登录会自动提示设置，也可以在这里直接填一个重置。</p>
+            {/if}
           </div>
         {/if}
         {#if editing.id}
@@ -420,6 +461,29 @@
         {#if activeUsers().length}
           <Button onclick={doTransfer}>确认转移</Button>
         {/if}
+      {/snippet}
+    </Dialog>
+  {/if}
+
+  {#if genList && genList.length}
+    <Dialog title="初始密码已生成" wide onclose={() => (genList = null)}>
+      <p class="rounded-lg bg-muted/70 px-3 py-2 text-[11.5px] leading-relaxed text-muted-foreground">
+        已为 {genList.length} 个未设密码的成员生成初始密码，明文只显示这一次，请复制后分发给本人；对方登录后可在「个人中心」修改密码。
+      </p>
+      <div class="mt-2 divide-y divide-border/70">
+        {#each genList as it (it.id)}
+          <div class="flex items-center gap-2.5 py-2.5">
+            <div class="min-w-0 flex-1">
+              <div class="text-[12.5px] font-medium text-foreground">{it.name}</div>
+              <div class="mt-0.5 text-[11.5px] text-muted-foreground">{it.username} · {ctx.roleLabel(it.role)}</div>
+            </div>
+            <span class="rounded bg-muted px-2 py-1 font-mono text-[12.5px] text-foreground select-all">{it.password}</span>
+          </div>
+        {/each}
+      </div>
+      {#snippet footer()}
+        <Button variant="outline" onclick={copyGen}>复制全部</Button>
+        <Button onclick={() => (genList = null)}>完成</Button>
       {/snippet}
     </Dialog>
   {/if}

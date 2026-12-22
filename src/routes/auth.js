@@ -7,7 +7,7 @@ import {
   signToken, audit, getOrCreateGuest, guestCookieId, guestUser,
   mergeGuestData, clearGuestCookie, issueAdminConfirm, readAdminConfirm, consumeAdminConfirm,
 } from '../auth.js';
-import { bad, unauthorized, notFound, str, monthBounds } from '../util.js';
+import { bad, unauthorized, notFound, str, monthBounds, HttpError } from '../util.js';
 import { normalizeUsername, tidyUsernameInput } from '../username.js';
 import { hashPassword, verifyPassword } from '../password.js';
 import { isInstalled, authMode, adminConfirmTimes } from '../settings.js';
@@ -146,6 +146,51 @@ function consumeSetPwdTicket(ticket) {
   if (usedSetPwdTickets.size > 500) usedSetPwdTickets.clear();
 }
 
+/* ---------- 登录失败限速：同一 IP + 用户名 10 分钟内连续输错 5 次，锁 60 秒，防止 4 位短密码被暴力尝试 ---------- */
+const LOGIN_FAIL_WINDOW = 10 * 60 * 1000;
+const LOGIN_FAIL_MAX = 5;
+const LOGIN_LOCK_MS = 60 * 1000;
+const loginFails = new Map(); // key -> { n, first, until }
+
+function loginKey(ctx, username) {
+  const ip = String((ctx.req.socket && ctx.req.socket.remoteAddress) || '');
+  return `${ip}|${String(username || '').trim().toLowerCase()}`;
+}
+function loginBlocked(key) {
+  const f = loginFails.get(key);
+  if (!f) return 0;
+  const now = Date.now();
+  if (f.until && f.until > now) return Math.ceil((f.until - now) / 1000);
+  if ((f.until && f.until <= now) || now - f.first > LOGIN_FAIL_WINDOW) {
+    loginFails.delete(key);
+    return 0;
+  }
+  return 0;
+}
+function noteLoginFail(key) {
+  const now = Date.now();
+  let f = loginFails.get(key);
+  if (!f || now - f.first > LOGIN_FAIL_WINDOW) f = { n: 0, first: now, until: 0 };
+  f.n += 1;
+  if (f.n >= LOGIN_FAIL_MAX) {
+    f.until = now + LOGIN_LOCK_MS;
+    f.n = 0;
+    f.first = now;
+  }
+  loginFails.set(key, f);
+  /* 只存近期失败记录，防止内存无限涨 */
+  if (loginFails.size > 2000) {
+    for (const [k, v] of loginFails) {
+      if (!v || (v.until && v.until < now) || now - v.first > LOGIN_FAIL_WINDOW) loginFails.delete(k);
+    }
+    if (loginFails.size > 2000) loginFails.clear();
+  }
+  return f;
+}
+function clearLoginFail(key) {
+  loginFails.delete(key);
+}
+
 function finishLogin(ctx, u, note) {
   audit(u.id, 'login', 'user', note ? `${u.username}（${note}）` : u.username, ctx.req.socket.remoteAddress);
   const merged = consumeGuest(ctx, u);
@@ -162,10 +207,21 @@ export function register(router) {
     if (empty) throw bad('请输入用户名');
     if (!u) throw unauthorized('该用户不存在');
     if (!u.active) throw unauthorized('账号已停用，请联系管理员');
+    const failKey = loginKey(ctx, ctx.body.username);
+    const wait = loginBlocked(failKey);
+    if (wait) throw new HttpError(429, `密码连续输错次数太多，请 ${wait} 秒后再试`, 'too_many_requests');
     if (authMode() === 'password') {
       /* 免密模式带过来的老账号从没设过密码：不发 token，先让他设一个新密码再自动登录 */
       if (!u.password) return { needSetPassword: true, ticket: issueSetPwdTicket(u), username: u.username };
-      if (!verifyPassword(String(ctx.body.password || ''), u.password)) throw unauthorized('用户名或密码不对');
+      if (!verifyPassword(String(ctx.body.password || ''), u.password)) {
+        const f = noteLoginFail(failKey);
+        if (f.until && f.until > Date.now()) {
+          audit(u.id, 'login.lock', 'user', `${u.username} 连续输错密码`, ctx.req.socket.remoteAddress);
+          throw new HttpError(429, `密码连续输错 ${LOGIN_FAIL_MAX} 次，请 1 分钟后再试`, 'too_many_requests');
+        }
+        throw unauthorized('用户名或密码不对');
+      }
+      clearLoginFail(failKey);
       return finishLogin(ctx, u);
     }
     const times = adminConfirmTimes();
@@ -193,6 +249,7 @@ export function register(router) {
     if (password.length < 4) throw bad('密码至少 4 位');
     if (password.length > 64) throw bad('密码不要超过 64 位');
     consumeSetPwdTicket(ticket);
+    clearLoginFail(loginKey(ctx, u.username));
     run('UPDATE users SET password=?, updated_at=? WHERE id=?', hashPassword(password), new Date().toISOString(), u.id);
     audit(u.id, 'update', 'user', '首次设置登录密码', ctx.req.socket.remoteAddress);
     return finishLogin(ctx, u);

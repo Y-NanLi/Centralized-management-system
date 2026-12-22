@@ -913,10 +913,22 @@ function consumeAdminConfirm(ticket) {
   }
 }
 function signToken(user) {
-  const payload = { uid: user.id, role: user.role, exp: Date.now() + TOKEN_TTL };
+  const now = Date.now();
+  const payload = { uid: user.id, role: user.role, iat: now, exp: now + TOKEN_TTL };
   const body = b64u(JSON.stringify(payload));
   const sig = import_node_crypto4.default.createHmac("sha256", SECRET).update(body).digest("base64url");
   return `${body}.${sig}`;
+}
+function staleAfterAuthSwitch(p) {
+  if (!p || !p.uid) return false;
+  try {
+    const row = get("SELECT value FROM app_settings WHERE key='auth_switched_at'");
+    const sw = row && row.value ? Date.parse(String(row.value)) : 0;
+    if (!sw) return false;
+    return !p.iat || Number(p.iat) < sw;
+  } catch {
+    return false;
+  }
 }
 function verifyToken(token) {
   let p = null;
@@ -946,7 +958,7 @@ function tokenFrom(req, url) {
 }
 function currentUser(req, res, url) {
   const p = verifyToken(tokenFrom(req, url));
-  if (p) {
+  if (p && !staleAfterAuthSwitch(p)) {
     const u = get("SELECT id,username,name,role,phone,active,skin,avatar,def_company,def_addr,def_agent,ui_font,ui_density,ui_landing,ui_brand,ui_bg,ui_face FROM users WHERE id=?", p.uid);
     if (u && u.active && u.role !== "guest") return u;
   }
@@ -1353,6 +1365,43 @@ function consumeSetPwdTicket(ticket) {
   usedSetPwdTickets.add(String(ticket || ""));
   if (usedSetPwdTickets.size > 500) usedSetPwdTickets.clear();
 }
+function loginKey(ctx, username) {
+  const ip = String(ctx.req.socket && ctx.req.socket.remoteAddress || "");
+  return `${ip}|${String(username || "").trim().toLowerCase()}`;
+}
+function loginBlocked(key) {
+  const f = loginFails.get(key);
+  if (!f) return 0;
+  const now = Date.now();
+  if (f.until && f.until > now) return Math.ceil((f.until - now) / 1e3);
+  if (f.until && f.until <= now || now - f.first > LOGIN_FAIL_WINDOW) {
+    loginFails.delete(key);
+    return 0;
+  }
+  return 0;
+}
+function noteLoginFail(key) {
+  const now = Date.now();
+  let f = loginFails.get(key);
+  if (!f || now - f.first > LOGIN_FAIL_WINDOW) f = { n: 0, first: now, until: 0 };
+  f.n += 1;
+  if (f.n >= LOGIN_FAIL_MAX) {
+    f.until = now + LOGIN_LOCK_MS;
+    f.n = 0;
+    f.first = now;
+  }
+  loginFails.set(key, f);
+  if (loginFails.size > 2e3) {
+    for (const [k, v] of loginFails) {
+      if (!v || v.until && v.until < now || now - v.first > LOGIN_FAIL_WINDOW) loginFails.delete(k);
+    }
+    if (loginFails.size > 2e3) loginFails.clear();
+  }
+  return f;
+}
+function clearLoginFail(key) {
+  loginFails.delete(key);
+}
 function finishLogin(ctx, u, note) {
   audit(u.id, "login", "user", note ? `${u.username}\uFF08${note}\uFF09` : u.username, ctx.req.socket.remoteAddress);
   const merged = consumeGuest(ctx, u);
@@ -1365,9 +1414,20 @@ function register(router2) {
     if (empty) throw bad("\u8BF7\u8F93\u5165\u7528\u6237\u540D");
     if (!u) throw unauthorized("\u8BE5\u7528\u6237\u4E0D\u5B58\u5728");
     if (!u.active) throw unauthorized("\u8D26\u53F7\u5DF2\u505C\u7528\uFF0C\u8BF7\u8054\u7CFB\u7BA1\u7406\u5458");
+    const failKey = loginKey(ctx, ctx.body.username);
+    const wait = loginBlocked(failKey);
+    if (wait) throw new HttpError(429, `\u5BC6\u7801\u8FDE\u7EED\u8F93\u9519\u6B21\u6570\u592A\u591A\uFF0C\u8BF7 ${wait} \u79D2\u540E\u518D\u8BD5`, "too_many_requests");
     if (authMode() === "password") {
       if (!u.password) return { needSetPassword: true, ticket: issueSetPwdTicket(u), username: u.username };
-      if (!verifyPassword(String(ctx.body.password || ""), u.password)) throw unauthorized("\u7528\u6237\u540D\u6216\u5BC6\u7801\u4E0D\u5BF9");
+      if (!verifyPassword(String(ctx.body.password || ""), u.password)) {
+        const f = noteLoginFail(failKey);
+        if (f.until && f.until > Date.now()) {
+          audit(u.id, "login.lock", "user", `${u.username} \u8FDE\u7EED\u8F93\u9519\u5BC6\u7801`, ctx.req.socket.remoteAddress);
+          throw new HttpError(429, `\u5BC6\u7801\u8FDE\u7EED\u8F93\u9519 ${LOGIN_FAIL_MAX} \u6B21\uFF0C\u8BF7 1 \u5206\u949F\u540E\u518D\u8BD5`, "too_many_requests");
+        }
+        throw unauthorized("\u7528\u6237\u540D\u6216\u5BC6\u7801\u4E0D\u5BF9");
+      }
+      clearLoginFail(failKey);
       return finishLogin(ctx, u);
     }
     const times = adminConfirmTimes();
@@ -1392,6 +1452,7 @@ function register(router2) {
     if (password.length < 4) throw bad("\u5BC6\u7801\u81F3\u5C11 4 \u4F4D");
     if (password.length > 64) throw bad("\u5BC6\u7801\u4E0D\u8981\u8D85\u8FC7 64 \u4F4D");
     consumeSetPwdTicket(ticket);
+    clearLoginFail(loginKey(ctx, u.username));
     run("UPDATE users SET password=?, updated_at=? WHERE id=?", hashPassword(password), (/* @__PURE__ */ new Date()).toISOString(), u.id);
     audit(u.id, "update", "user", "\u9996\u6B21\u8BBE\u7F6E\u767B\u5F55\u5BC6\u7801", ctx.req.socket.remoteAddress);
     return finishLogin(ctx, u);
@@ -1591,7 +1652,7 @@ function register(router2) {
     return { ok: true };
   });
 }
-var import_node_fs5, import_node_path5, import_node_crypto5, publicUser, UI_FACES, isHexColor, hexOrEmpty, UI_FONTS, UI_DENSITIES, UI_LANDINGS, pickOne, AVATAR_MAX, AVATAR_EXT, AVATAR_MIME, SKINS, skinOf, SETPWD_TTL, usedSetPwdTickets;
+var import_node_fs5, import_node_path5, import_node_crypto5, publicUser, UI_FACES, isHexColor, hexOrEmpty, UI_FONTS, UI_DENSITIES, UI_LANDINGS, pickOne, AVATAR_MAX, AVATAR_EXT, AVATAR_MIME, SKINS, skinOf, SETPWD_TTL, usedSetPwdTickets, LOGIN_FAIL_WINDOW, LOGIN_FAIL_MAX, LOGIN_LOCK_MS, loginFails;
 var init_auth2 = __esm({
   "src/routes/auth.js"() {
     init_db();
@@ -1643,6 +1704,10 @@ var init_auth2 = __esm({
     skinOf = (v) => SKINS.includes(String(v || "")) ? String(v) : "blue";
     SETPWD_TTL = 10 * 60 * 1e3;
     usedSetPwdTickets = /* @__PURE__ */ new Set();
+    LOGIN_FAIL_WINDOW = 10 * 60 * 1e3;
+    LOGIN_FAIL_MAX = 5;
+    LOGIN_LOCK_MS = 60 * 1e3;
+    loginFails = /* @__PURE__ */ new Map();
   }
 });
 
@@ -1659,8 +1724,29 @@ function passwordOf(body, required) {
 }
 function register2(router2) {
   router2.get("/api/users", () => all(
-    "SELECT id,username,name,role,phone,active,created_at,updated_at FROM users WHERE role<>'guest' ORDER BY id"
+    `SELECT id,username,name,role,phone,active,created_at,updated_at,
+       CASE WHEN password IS NOT NULL AND password <> '' THEN 1 ELSE 0 END AS has_password
+     FROM users WHERE role<>'guest' ORDER BY id`
   ), { roles: ["admin"] });
+  function randomPassword(len = 8) {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+    const buf = import_node_crypto6.default.randomBytes(len);
+    let out = "";
+    for (let i = 0; i < len; i++) out += chars[buf[i] % chars.length];
+    return out;
+  }
+  router2.post("/api/users/reset-missing-passwords", (ctx) => {
+    const rows = all("SELECT id,username,name,role FROM users WHERE role<>'guest' AND active=1 AND (password IS NULL OR password='') ORDER BY id");
+    const users = [];
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    for (const u of rows) {
+      const pwd = randomPassword(8);
+      run("UPDATE users SET password=?, updated_at=? WHERE id=?", hashPassword(pwd), now, u.id);
+      users.push({ id: u.id, username: u.username, name: u.name, role: u.role, password: pwd });
+    }
+    if (users.length) audit(ctx.user.id, "user.reset_missing", "user", `${users.length} \u4E2A\u672A\u8BBE\u5BC6\u7801\u8D26\u53F7`, ctx.req.socket.remoteAddress);
+    return { count: users.length, users };
+  }, { roles: ["admin"] });
   router2.get("/api/owners", () => all(`
     SELECT u.id,u.username,u.name,u.role,u.active,
       (SELECT COUNT(*) FROM documents d WHERE d.owner_id=u.id AND d.deleted_at IS NULL) AS doc_count,
@@ -1790,9 +1876,10 @@ function register2(router2) {
     return { ok: true };
   }, { roles: ["admin"] });
 }
-var ROLES;
+var import_node_crypto6, ROLES;
 var init_users = __esm({
   "src/routes/users.js"() {
+    import_node_crypto6 = __toESM(require("node:crypto"), 1);
     init_db();
     init_auth();
     init_util();
@@ -27053,7 +27140,7 @@ function writeState(st) {
   import_node_fs11.default.writeFileSync(STATE_FILE, JSON.stringify(st, null, 2));
 }
 function dataFingerprint() {
-  const h = import_node_crypto6.default.createHash("sha256");
+  const h = import_node_crypto7.default.createHash("sha256");
   for (const t of DATA_TABLES) {
     let rows = [];
     try {
@@ -27413,12 +27500,12 @@ function startBackupScheduler() {
   timer = setInterval(autoCheck, 10 * 60 * 1e3);
   timer.unref?.();
 }
-var import_node_fs11, import_node_path7, import_node_crypto6, import_node_zlib2, DB_DIR, MIRROR_DIR, STATE_FILE, RETENTION, pad23, NAME_RE, dayKey, monthKey2, DATA_TABLES, timer;
+var import_node_fs11, import_node_path7, import_node_crypto7, import_node_zlib2, DB_DIR, MIRROR_DIR, STATE_FILE, RETENTION, pad23, NAME_RE, dayKey, monthKey2, DATA_TABLES, timer;
 var init_backup = __esm({
   "src/backup.js"() {
     import_node_fs11 = __toESM(require("node:fs"), 1);
     import_node_path7 = __toESM(require("node:path"), 1);
-    import_node_crypto6 = __toESM(require("node:crypto"), 1);
+    import_node_crypto7 = __toESM(require("node:crypto"), 1);
     import_node_zlib2 = __toESM(require("node:zlib"), 1);
     init_config();
     init_db();
@@ -28306,7 +28393,9 @@ function register19(router2) {
       }
     }
     const times = mode2 === "open" ? Math.min(5, Math.max(1, Math.round(num(ctx.body.admin_confirm)) || 2)) : 1;
+    const wasMode = authMode();
     saveSetting("auth_mode", mode2);
+    if (mode2 === "password" && wasMode !== "password") saveSetting("auth_switched_at", nowISO());
     saveSetting("admin_confirm", String(times));
     return brandInfo();
   }, { roles: ["admin"] });
@@ -28620,7 +28709,7 @@ async function applyUpdate() {
     if (!/^[0-9a-f]{64}$/.test(expect)) throw bad("\u8BFB\u4E0D\u5230\u66F4\u65B0\u5305\u7684 sha256\uFF0C\u5DF2\u4E2D\u6B62\uFF08\u672C\u673A\u672A\u6539\u52A8\uFF09");
     const buf = await assetBytes(assetName, 3e5);
     applyLog(`download done ${Math.round(buf.length / 1024)}KB in ${Math.round((Date.now() - t0) / 1e3)}s`);
-    const got = import_node_crypto7.default.createHash("sha256").update(buf).digest("hex");
+    const got = import_node_crypto8.default.createHash("sha256").update(buf).digest("hex");
     if (got !== expect) throw bad("\u66F4\u65B0\u5305\u6821\u9A8C\u5931\u8D25\uFF08sha256 \u4E0D\u4E00\u81F4\uFF09\uFF0C\u5DF2\u4E2D\u6B62\uFF08\u672C\u673A\u672A\u6539\u52A8\uFF09");
     import_node_fs14.default.mkdirSync(tmpDir, { recursive: true });
     const zipFile = import_node_path10.default.join(tmpDir, "update.zip");
@@ -28769,13 +28858,13 @@ function register20(router2) {
   router2.post("/api/system/update/apply", async () => applyUpdate(), { roles: ["admin"] });
   router2.get("/api/system/update/last", () => lastUpdateResult(), { roles: ["admin"] });
 }
-var import_node_fs14, import_node_os, import_node_path10, import_node_crypto7, import_node_child_process, REPO, GITEE_REPO, PROXIES, CACHE_MS, FETCH_MS, RESULT_FILE, applying;
+var import_node_fs14, import_node_os, import_node_path10, import_node_crypto8, import_node_child_process, REPO, GITEE_REPO, PROXIES, CACHE_MS, FETCH_MS, RESULT_FILE, applying;
 var init_update = __esm({
   "src/update.js"() {
     import_node_fs14 = __toESM(require("node:fs"), 1);
     import_node_os = __toESM(require("node:os"), 1);
     import_node_path10 = __toESM(require("node:path"), 1);
-    import_node_crypto7 = __toESM(require("node:crypto"), 1);
+    import_node_crypto8 = __toESM(require("node:crypto"), 1);
     import_node_child_process = require("node:child_process");
     init_config();
     init_settings();
@@ -29474,7 +29563,7 @@ var init_trailer = __esm({
 
 // src/offline/exe.js
 function createClientKey(user, name = "") {
-  const key = "crmk_" + import_node_crypto8.default.randomBytes(24).toString("hex");
+  const key = "crmk_" + import_node_crypto9.default.randomBytes(24).toString("hex");
   run(
     "INSERT INTO offline_clients (user_id, key_hash, name, created_at) VALUES (?,?,?,?)",
     user.id,
@@ -29561,7 +29650,7 @@ function trimSalesSnapshot(sdb, user) {
 function snapshotDb(user) {
   const dir = clientDir();
   import_node_fs17.default.mkdirSync(dir, { recursive: true });
-  const tmp = import_node_path12.default.join(dir, `snap-${process.pid}-${Date.now()}-${import_node_crypto8.default.randomBytes(3).toString("hex")}.db`);
+  const tmp = import_node_path12.default.join(dir, `snap-${process.pid}-${Date.now()}-${import_node_crypto9.default.randomBytes(3).toString("hex")}.db`);
   db.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`);
   if (user.role === "warehouse") {
     const sdb = new import_node_sqlite2.DatabaseSync(tmp);
@@ -29680,7 +29769,7 @@ async function doBuildAppPack(log) {
   return { file: out, sha256: sha2562, size: buf.length, version: APP_VERSION };
 }
 function sha256Hex(buf) {
-  return import_node_crypto8.default.createHash("sha256").update(buf).digest("hex");
+  return import_node_crypto9.default.createHash("sha256").update(buf).digest("hex");
 }
 async function windowsNodeSource(log) {
   const ver = process.versions.node;
@@ -29735,7 +29824,7 @@ async function doBuildBaseExe(log) {
   const dir = clientDir();
   import_node_fs17.default.mkdirSync(dir, { recursive: true });
   const pack = await ensureAppPack(log);
-  const mainHash = import_node_crypto8.default.createHash("sha256").update(import_node_fs17.default.readFileSync(mainPath)).digest("hex").slice(0, 8);
+  const mainHash = import_node_crypto9.default.createHash("sha256").update(import_node_fs17.default.readFileSync(mainPath)).digest("hex").slice(0, 8);
   const sig = `${pack.sha256.slice(0, 8)}-${mainHash}`;
   const out = import_node_path12.default.join(dir, `base-${APP_VERSION}-${process.versions.node}-${sig}.exe`);
   if (import_node_fs17.default.existsSync(out) && import_node_fs17.default.statSync(out).size > 4e7) {
@@ -29789,17 +29878,17 @@ async function createClientExe({ user, serverUrl, log = () => {
     since: nowISO()
   };
   const dir = clientDir();
-  const out = import_node_path12.default.join(dir, `dl-${Date.now()}-${import_node_crypto8.default.randomBytes(4).toString("hex")}.exe`);
+  const out = import_node_path12.default.join(dir, `dl-${Date.now()}-${import_node_crypto9.default.randomBytes(4).toString("hex")}.exe`);
   appendTrailer(out, base, payload, config);
   log(`\u5BA2\u6237\u7AEF exe \u751F\u6210\u5B8C\u6210\uFF08${(import_node_fs17.default.statSync(out).size / 1048576).toFixed(1)} MB\uFF09`);
   return { file: out, size: import_node_fs17.default.statSync(out).size, key };
 }
-var import_node_fs17, import_node_path12, import_node_crypto8, import_node_child_process2, import_node_sqlite2, SEA_FUSE, clientDir, packCache, buildingBase;
+var import_node_fs17, import_node_path12, import_node_crypto9, import_node_child_process2, import_node_sqlite2, SEA_FUSE, clientDir, packCache, buildingBase;
 var init_exe = __esm({
   "src/offline/exe.js"() {
     import_node_fs17 = __toESM(require("node:fs"), 1);
     import_node_path12 = __toESM(require("node:path"), 1);
-    import_node_crypto8 = __toESM(require("node:crypto"), 1);
+    import_node_crypto9 = __toESM(require("node:crypto"), 1);
     import_node_child_process2 = require("node:child_process");
     import_node_sqlite2 = require("node:sqlite");
     init_config();

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { all, get, run } from '../db.js';
 import { audit, mergeGuestData } from '../auth.js';
 import { bad, notFound, forbidden, str } from '../util.js';
@@ -20,9 +21,34 @@ function passwordOf(body, required) {
 }
 
 export function register(router) {
+  /* has_password 只告诉前端「有没有设过密码」，不把哈希带出去 */
   router.get('/api/users', () => all(
-    "SELECT id,username,name,role,phone,active,created_at,updated_at FROM users WHERE role<>'guest' ORDER BY id"
+    `SELECT id,username,name,role,phone,active,created_at,updated_at,
+       CASE WHEN password IS NOT NULL AND password <> '' THEN 1 ELSE 0 END AS has_password
+     FROM users WHERE role<>'guest' ORDER BY id`
   ), { roles: ['admin'] });
+
+  /* 给还没设过密码的成员批量生成初始密码（只返回一次明文，管理员复制分发；本人可登录后自行修改） */
+  function randomPassword(len = 8) {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+    const buf = crypto.randomBytes(len);
+    let out = '';
+    for (let i = 0; i < len; i++) out += chars[buf[i] % chars.length];
+    return out;
+  }
+
+  router.post('/api/users/reset-missing-passwords', (ctx) => {
+    const rows = all("SELECT id,username,name,role FROM users WHERE role<>'guest' AND active=1 AND (password IS NULL OR password='') ORDER BY id");
+    const users = [];
+    const now = new Date().toISOString();
+    for (const u of rows) {
+      const pwd = randomPassword(8);
+      run('UPDATE users SET password=?, updated_at=? WHERE id=?', hashPassword(pwd), now, u.id);
+      users.push({ id: u.id, username: u.username, name: u.name, role: u.role, password: pwd });
+    }
+    if (users.length) audit(ctx.user.id, 'user.reset_missing', 'user', `${users.length} 个未设密码账号`, ctx.req.socket.remoteAddress);
+    return { count: users.length, users };
+  }, { roles: ['admin'] });
 
   /* 管理员查看“所有人工作台”的成员选择器：含已有数据的游客 */
   router.get('/api/owners', () => all(`
