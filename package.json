@@ -1,6 +1,6 @@
 {
   "name": "jizhong-guanli-system",
-  "version": "2.10.1",
+  "version": "2.11.0",
   "private": true,
   "type": "module",
   "description": "报价单 / 销售合同 / 送货单 + 合同盖章一体化管理系统（Node.js + SQLite，仅 pdf-lib 一个依赖）",
@@ -15,12 +15,14 @@
     "build:web": "node tools/build-web.mjs && node tools/build-next.mjs",
     "build:ts": "node tools/build-web.mjs",
     "build:next": "node tools/build-next.mjs",
+    "build:client": "node tools/client/build.mjs",
     "typecheck": "tsc -p tsconfig.web.json --noEmit && svelte-check --workspace web-next --tsconfig ./tsconfig.json",
     "check:next": "svelte-check --workspace web-next --tsconfig ./tsconfig.json",
     "e2e": "node tools/e2e/run.mjs"
   },
   "dependencies": {
-    "pdf-lib": "^1.17.1"
+    "pdf-lib": "^1.17.1",
+    "postject": "1.0.0-alpha.6"
   },
   "devDependencies": {
     "@lucide/svelte": "^1.89.0",

@@ -223,9 +223,58 @@
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
   });
+
+  /* ---------------- 离线客户端状态条 ----------------
+     只在单文件 exe 离线客户端里显示：本机服务 /api/offline/status 返回 offline:true 才出现；
+     主站没有这个接口（404），什么都不显示，线上界面不受影响。 */
+  let off = $state<any>(null);
+  let offSyncing = $state(false);
+
+  async function loadOffline() {
+    if (!ctx.state.user || isGuest) { off = null; return; }
+    try {
+      const r = await fetch('/api/offline/status', { headers: { Authorization: 'Bearer ' + (ctx.state.token || '') } });
+      if (!r.ok) { off = null; return; }
+      const j = await r.json();
+      off = j && j.ok && j.data && j.data.offline ? j.data : null;
+    } catch { off = null; }
+  }
+
+  async function syncOffline() {
+    if (offSyncing) return;
+    offSyncing = true;
+    try {
+      const r = await fetch('/api/offline/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (ctx.state.token || '') },
+        body: '{}',
+      });
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j || !j.ok) throw new Error((j && j.error) || ('HTTP ' + r.status));
+      const d = j.data || {};
+      const pushed = d.pushed ? (d.pushed.customers || 0) + (d.pushed.products || 0) + (d.pushed.documents || 0) : 0;
+      const badN = d.failed ? d.failed.length : 0;
+      ctx.toast(`同步完成：上传 ${pushed} 条，拉取 ${d.pulled || 0} 条${badN ? '，' + badN + ' 条失败' : ''}`);
+      await loadOffline();
+      if (pushed || (d.pulled || 0)) setTimeout(() => location.reload(), 900);
+    } catch (e: any) {
+      ctx.toast(String(e.message || e), true);
+      await loadOffline();
+    } finally {
+      offSyncing = false;
+    }
+  }
+
+  $effect(() => {
+    const who = ctx.state.user && !isGuest ? ctx.state.user.id : 0;
+    if (!who) return;
+    loadOffline();
+    const t = setInterval(loadOffline, 60000);
+    return () => clearInterval(t);
+  });
 </script>
 
-<div class="shell" class:nav-open={mobileOpen}>
+<div class="shell" class:nav-open={mobileOpen} class:has-off={!!off}>
   <aside class="sidebar">
     <button
       class="nav-toggle"
@@ -471,6 +520,20 @@
       <div class="tiny">{topInfo}</div>
     </div>
     <div class="content" id="view"></div>
+    {#if off}
+      <div class="off-bar" class:off-down={off.reachable === false} role="status" aria-label="离线客户端同步">
+        <span class="off-dot"></span>
+        <span class="off-tag">离线客户端</span>
+        <span class="off-info">
+          {#if off.pending_total > 0}<b>待同步 {off.pending_total} 条</b>{:else}待同步 0 条{/if}
+          <span class="off-sep">·</span>上次同步：{off.last_sync ? ctx.dt(off.last_sync) : '从未'}
+          {#if off.reachable === false}<span class="off-sep">·</span><span class="off-warn">服务器连不上</span>{/if}
+        </span>
+        <button type="button" class="off-btn" disabled={offSyncing} onclick={syncOffline}>
+          {offSyncing ? '正在同步…' : '同步到服务器'}
+        </button>
+      </div>
+    {/if}
   </div>
 </div>
 
@@ -627,4 +690,92 @@
     background: rgba(47, 111, 208, 0.06);
   }
   /* 手机 / 平板：侧栏是抽屉，展开后同样能用搜索，不额外收起 */
+
+  /* ---------- 离线客户端底部状态条（只有 exe 离线客户端里才会出现） ---------- */
+  .shell.has-off .content {
+    padding-bottom: 58px;
+  }
+  .off-bar {
+    position: fixed;
+    left: 50%;
+    bottom: 14px;
+    transform: translateX(-50%);
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: calc(100vw - 20px);
+    padding: 7px 10px 7px 12px;
+    border: 1px solid rgba(47, 111, 208, 0.28);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.94);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+    font-size: 12px;
+    color: #1f2937;
+    white-space: nowrap;
+  }
+  .off-bar.off-down {
+    border-color: rgba(217, 119, 6, 0.5);
+  }
+  .off-dot {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #16a34a;
+  }
+  .off-bar.off-down .off-dot {
+    background: #d97706;
+  }
+  .off-tag {
+    flex: none;
+    font-weight: 600;
+  }
+  .off-info {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #4b5563;
+  }
+  .off-info b {
+    color: #1f2937;
+  }
+  .off-sep {
+    margin: 0 3px;
+    color: #9ca3af;
+  }
+  .off-warn {
+    color: #b45309;
+    font-weight: 600;
+  }
+  .off-btn {
+    flex: none;
+    height: 26px;
+    padding: 0 11px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--primary, #2f6fd0);
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .off-btn:hover {
+    filter: brightness(1.06);
+  }
+  .off-btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+  @media (max-width: 640px) {
+    .off-bar {
+      gap: 6px;
+      padding: 6px 8px 6px 10px;
+      font-size: 11.5px;
+    }
+    .off-info {
+      max-width: 44vw;
+    }
+  }
 </style>

@@ -3,8 +3,16 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
-export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+let here = process.cwd();
+try {
+  here = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+} catch {
+  /* 打成单文件离线客户端后没有 import.meta.url，ROOT 由 CRM_ROOT 指定（见 tools/client/entry.mjs） */
+}
+export const ROOT = process.env.CRM_ROOT ? path.resolve(process.env.CRM_ROOT) : here;
 export const DATA_DIR = process.env.DATA_DIR || path.join(ROOT, 'data');
+/* 离线客户端（单文件 exe）模式：跑在本机、只监听 127.0.0.1，数据改了记到 sync_dirty 等着同步回服务器 */
+export const OFFLINE_MODE = process.env.CRM_OFFLINE === '1';
 export const FILES_DIR = path.join(DATA_DIR, 'files');
 /* 头像单独存：不进文件库，换头像时直接替换，不会在「文件库」里越堆越多 */
 export const AVATAR_DIR = path.join(DATA_DIR, 'avatars');

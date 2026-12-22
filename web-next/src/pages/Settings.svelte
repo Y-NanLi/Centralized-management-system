@@ -17,6 +17,8 @@
 
   const isAdmin = $derived(ctx.state.user?.role === 'admin');
   const version = $derived((ctx.state.meta && ctx.state.meta.version) || '1.48.1');
+  /* 页面跑在单文件离线客户端里（本机 exe）时：隐藏「版本更新」，也隐藏「生成客户端」按钮 */
+  let isOfflineExe = $state(false);
 
   /* ---------------- 系统信息 ---------------- */
   let sysName = $state('');
@@ -433,6 +435,78 @@
     }
   }
 
+  /* ---------------- 离线客户端（单文件 exe） ---------------- */
+  let offBusy = $state(false);
+  let offText = $state('');
+  let offClients = $state<any[]>([]);
+
+  async function loadOffClients() {
+    if (!isAdmin) return;
+    try {
+      const r = await ctx.api('/offline/clients');
+      offClients = r.items || [];
+    } catch { offClients = []; }
+  }
+
+  /* 浏览器里直接 fetch 成 blob 再触发下载：能显示进度，也不受弹窗拦截影响 */
+  async function genOfflineClient() {
+    if (offBusy) return;
+    offBusy = true;
+    offText = '正在生成客户端：首次需要准备约 85MB 的运行时，通常 10–60 秒，之后几秒即可…';
+    try {
+      const res = await fetch('/api/offline/client', { headers: { Authorization: 'Bearer ' + (ctx.state.token || '') } });
+      if (!res.ok) {
+        let msg = '生成失败（HTTP ' + res.status + '）';
+        try { const j = await res.json(); if (j && j.error) msg = j.error; } catch { /* 非 JSON 响应 */ }
+        throw new Error(msg);
+      }
+      const total = Number(res.headers.get('content-length') || 0);
+      let blob: Blob;
+      if (res.body && total > 4 * 1024 * 1024) {
+        const reader = res.body.getReader();
+        const chunks: BlobPart[] = [];
+        let got = 0;
+        offText = `正在下载客户端：0 / ${(total / 1048576).toFixed(0)} MB`;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          got += value.length;
+          offText = `正在下载客户端：${(got / 1048576).toFixed(0)} / ${(total / 1048576).toFixed(0)} MB`;
+        }
+        blob = new Blob(chunks, { type: 'application/vnd.microsoft.portable-executable' });
+      } else {
+        blob = await res.blob();
+      }
+      const name = `CRM离线客户端-v${version}.exe`;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      ctx.toast(`客户端已生成：${name}（${(blob.size / 1048576).toFixed(1)} MB），双击运行即可`);
+      await loadOffClients();
+    } catch (e: any) {
+      ctx.toast(e.message || '生成失败', true);
+    } finally {
+      offBusy = false;
+      offText = '';
+    }
+  }
+
+  async function revokeOffClient(c: any) {
+    if (!(await ctx.confirmBox(`吊销后「${c.name || c.username}」这个客户端不能再把数据同步回服务器（已经下载的 exe 仍可离线使用，但同步会失败）。`, '吊销离线客户端'))) return;
+    try {
+      await ctx.api(`/offline/clients/${c.id}`, { method: 'DELETE' });
+      ctx.toast('已吊销');
+      await loadOffClients();
+    } catch (e: any) {
+      ctx.toast(e.message, true);
+    }
+  }
+
   /* ---------------- 初始化 ---------------- */
   /* 选「需要密码登录」时给个明确提示：管理员没密码就让他当场设；已有密码就说明留空保持、填写即重设 */
   function onAuthModePicked() {
@@ -521,6 +595,10 @@
 
   onMount(async () => {
     try {
+      const o = await ctx.api('/offline/status');
+      isOfflineExe = !!(o && o.offline);
+    } catch { /* 主站没有这个接口（404），就是在线版 */ }
+    try {
       const s = await ctx.api('/system/settings');
       sysName = s.sys_name || '';
       sysSub = s.sys_sub || '';
@@ -540,8 +618,9 @@
 
     if (isAdmin) {
       loadBk();
-      /* 更新设置 + 上次直接更新结果 */
-      try {
+      if (!isOfflineExe) loadOffClients();
+      /* 更新设置 + 上次直接更新结果（离线客户端不走在线更新） */
+      if (!isOfflineExe) try {
         const s = await ctx.api('/system/update/settings');
         updChannel = s.channel || 'auto';
         if (UPD_PROXIES.includes(s.proxy)) {
@@ -655,7 +734,7 @@
     </div>
   </Card>
 
-  {#if isAdmin}
+  {#if isAdmin && !isOfflineExe}
     <Card padded={false} class="mt-3.5">
       <div class="border-b border-border px-4 py-3.5">
         <div class="flex flex-wrap items-center gap-2">
@@ -939,6 +1018,51 @@
       {/if}
       <Button variant="outline" size="sm" onclick={exportJson}>导出数据 JSON</Button>
     </div>
+  </Card>
+
+  <Card class="mt-3.5" title="离线客户端" desc="生成一个单文件 exe，双击就能在没网的电脑上继续用这套系统：单据、客户、货品数据都在本机，离线期间的改动先存本地。服务器恢复后，在客户端页面底部点「同步到服务器」，离线改动按记录 uid 合并回主站，主站的新数据也一起拉回来。">
+    <div class="space-y-1.5 text-[12px] leading-relaxed text-muted-foreground">
+      <div>· 约 110 MB，自带运行环境与前端页面，Windows 64 位双击即用，不用装任何东西；数据存本机 <code>%LOCALAPPDATA%\CRM离线客户端</code>。</div>
+      <div>· 管理员下载的客户端带全部数据；仓库账号下载的只带仓库打单用到的送货单（待接收 / 处理中 / 已完成）及对应客户、货品。</div>
+      <div>· 双向同步覆盖：单据（报价单 / 合同 / 送货单）、客户、货品；附件、电子章、收款等只随快照只读，不参与同步；两边同时改了同一条，按修改时间新的为准，单据号撞号时服务器自动换号并回写客户端。</div>
+      <div>· 每次生成的 exe 内嵌一把专属同步密钥，不再需要这个客户端时可在这里吊销。</div>
+    </div>
+    <div class="mt-3 flex flex-wrap items-center gap-2">
+      {#if isOfflineExe}
+        <span class="text-[12px] text-muted-foreground">当前已经在离线客户端里；服务器恢复后，用页面底部的「同步到服务器」把改动传回主站。</span>
+      {:else}
+        <Button size="sm" disabled={offBusy} onclick={genOfflineClient}>{offBusy ? '正在准备…' : '生成客户端（.exe）'}</Button>
+        {#if offText}<span class="text-[11.5px] text-muted-foreground">{offText}</span>{/if}
+      {/if}
+    </div>
+    {#if offClients.length && !isOfflineExe}
+      <div class="mt-3 overflow-hidden rounded-lg border border-border">
+        <table class="w-full text-left text-[11.5px]">
+          <thead class="bg-muted/50 text-muted-foreground">
+            <tr>
+              <th class="px-2.5 py-1.5 font-medium">生成时间</th>
+              <th class="px-2.5 py-1.5 font-medium">账号</th>
+              <th class="px-2.5 py-1.5 font-medium">最后同步</th>
+              <th class="px-2.5 py-1.5 font-medium">状态</th>
+              <th class="px-2.5 py-1.5"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each offClients as c (c.id)}
+              <tr class="border-t border-border/70">
+                <td class="px-2.5 py-1.5 text-foreground/80">{whenText(c.created_at)}</td>
+                <td class="px-2.5 py-1.5 text-foreground/80">{c.user_name || c.username || '—'}（{c.username || ''}）</td>
+                <td class="px-2.5 py-1.5 text-foreground/80">{c.last_sync_at ? whenText(c.last_sync_at) : '从未'}</td>
+                <td class="px-2.5 py-1.5">{#if c.revoked_at}<span class="text-destructive">已吊销</span>{:else}<span class="text-success">有效</span>{/if}</td>
+                <td class="px-2.5 py-1.5 text-right">
+                  {#if !c.revoked_at}<Button variant="ghost" size="xs" onclick={() => revokeOffClient(c)}>吊销</Button>{/if}
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {/if}
   </Card>
 
   <Card class="mt-3.5" title="关于">

@@ -1,6 +1,6 @@
 import { Router, dispatch, setRouter } from './router.js';
 import { HttpError, json } from './util.js';
-import { MAX_UPLOAD } from './config.js';
+import { MAX_UPLOAD, OFFLINE_MODE } from './config.js';
 import { register as authRoutes } from './routes/auth.js';
 import { register as userRoutes } from './routes/users.js';
 import { register as baseRoutes } from './routes/base.js';
@@ -21,10 +21,11 @@ import { register as financeRoutes } from './routes/finance.js';
 import { register as searchRoutes } from './routes/search.js';
 import { register as setupRoutes } from './routes/setup.js';
 import { register as updateRoutes } from './update.js';
+import { register as offlineRoutes } from './routes/offline.js';
 
 const router = new Router();
 setupRoutes(router);
-updateRoutes(router);
+if (!OFFLINE_MODE) updateRoutes(router); /* 离线客户端不联网检查更新 */
 authRoutes(router);
 userRoutes(router);
 baseRoutes(router);
@@ -43,6 +44,7 @@ quoteRoutes(router);
 backupRoutes(router);
 financeRoutes(router);
 searchRoutes(router);
+offlineRoutes(router);
 setRouter(router);
 
 function readBody(req) {

@@ -124,7 +124,7 @@ function derived_inert() {
     console.warn(`https://svelte.dev/e/derived_inert`);
   }
 }
-function hydration_mismatch(location) {
+function hydration_mismatch(location2) {
   {
     console.warn(`https://svelte.dev/e/hydration_mismatch`);
   }
@@ -4987,7 +4987,7 @@ function link(state2, prev, next2) {
     next2.prev = prev;
   }
 }
-function html(node, get_value, is_controlled = false, svg = false, mathml = false, skip_warning = false, location) {
+function html(node, get_value, is_controlled = false, svg = false, mathml = false, skip_warning = false, location2) {
   var anchor = node;
   var value = "";
   if (is_controlled) {
@@ -6000,7 +6000,10 @@ var root_16 = /* @__PURE__ */ from_html(`<div><button type="button"><span class=
 var root_17 = /* @__PURE__ */ from_html(`<img/>`);
 var root_18 = /* @__PURE__ */ from_html(`<a class="out" href="#/login">登录</a>`);
 var root_19 = /* @__PURE__ */ from_html(`<button class="out" type="button" style="background:none;border:0;padding:0;font:inherit;color:inherit">退出</button>`);
-var root_20 = /* @__PURE__ */ from_html(`<div><aside class="sidebar"><button class="nav-toggle" type="button" aria-label="菜单"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><g class="ic-menu"><path d="M2 4.5h14M2 9h14M2 13.5h14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></g><g class="ic-x"><path d="M4.2 4.2l9.6 9.6M13.8 4.2l-9.6 9.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></g></svg></button> <div class="brand"><!> <div class="brand-text"><b> </b> <span> </span> <!></div></div> <div class="tb-search svelte-3xbw6c"><form class="tb-input svelte-3xbw6c"><svg class="tb-glass svelte-3xbw6c" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 21 21"></path></svg> <input placeholder="搜单号 / 客户 / 货品 / 文件" aria-label="全局搜索" autocomplete="off" spellcheck="false" class="svelte-3xbw6c"/> <!></form> <!></div> <nav class="nav"></nav> <div class="userbox"><button type="button" title="个人中心" aria-label="个人中心"><!></button> <a class="who" href="#/me" title="个人中心" style="color:inherit;text-decoration:none"><b> </b> <span> </span></a> <!></div></aside> <div class="main"><div class="topbar"><div class="crumb"> </div> <div class="spacer"></div> <div class="tiny"> </div></div> <div class="content" id="view"></div></div></div>`);
+var root_20 = /* @__PURE__ */ from_html(`<b class="svelte-3xbw6c"> </b>`);
+var root_21 = /* @__PURE__ */ from_html(`<span class="off-sep svelte-3xbw6c">·</span><span class="off-warn svelte-3xbw6c">服务器连不上</span>`, 1);
+var root_22 = /* @__PURE__ */ from_html(`<div role="status" aria-label="离线客户端同步"><span class="off-dot svelte-3xbw6c"></span> <span class="off-tag svelte-3xbw6c">离线客户端</span> <span class="off-info svelte-3xbw6c"><!> <span class="off-sep svelte-3xbw6c">·</span> <!></span> <button type="button" class="off-btn svelte-3xbw6c"> </button></div>`);
+var root_23 = /* @__PURE__ */ from_html(`<div><aside class="sidebar"><button class="nav-toggle" type="button" aria-label="菜单"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><g class="ic-menu"><path d="M2 4.5h14M2 9h14M2 13.5h14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></g><g class="ic-x"><path d="M4.2 4.2l9.6 9.6M13.8 4.2l-9.6 9.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></g></svg></button> <div class="brand"><!> <div class="brand-text"><b> </b> <span> </span> <!></div></div> <div class="tb-search svelte-3xbw6c"><form class="tb-input svelte-3xbw6c"><svg class="tb-glass svelte-3xbw6c" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 21 21"></path></svg> <input placeholder="搜单号 / 客户 / 货品 / 文件" aria-label="全局搜索" autocomplete="off" spellcheck="false" class="svelte-3xbw6c"/> <!></form> <!></div> <nav class="nav"></nav> <div class="userbox"><button type="button" title="个人中心" aria-label="个人中心"><!></button> <a class="who" href="#/me" title="个人中心" style="color:inherit;text-decoration:none"><b> </b> <span> </span></a> <!></div></aside> <div class="main"><div class="topbar"><div class="crumb"> </div> <div class="spacer"></div> <div class="tiny"> </div></div> <div class="content svelte-3xbw6c" id="view"></div> <!></div></div>`);
 function Shell($$anchor, $$props) {
   push($$props, true);
   let nav = prop($$props, "nav", 19, () => []);
@@ -6170,7 +6173,62 @@ function Shell($$anchor, $$props) {
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
   });
-  var div = root_20();
+  let off = /* @__PURE__ */ state(null);
+  let offSyncing = /* @__PURE__ */ state(false);
+  async function loadOffline() {
+    if (!$$props.ctx.state.user || get(isGuest)) {
+      set(off, null);
+      return;
+    }
+    try {
+      const r2 = await fetch("/api/offline/status", {
+        headers: { Authorization: "Bearer " + ($$props.ctx.state.token || "") }
+      });
+      if (!r2.ok) {
+        set(off, null);
+        return;
+      }
+      const j = await r2.json();
+      set(off, j && j.ok && j.data && j.data.offline ? j.data : null, true);
+    } catch {
+      set(off, null);
+    }
+  }
+  async function syncOffline() {
+    if (get(offSyncing)) return;
+    set(offSyncing, true);
+    try {
+      const r2 = await fetch("/api/offline/sync", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + ($$props.ctx.state.token || "")
+        },
+        body: "{}"
+      });
+      const j = await r2.json().catch(() => null);
+      if (!r2.ok || !j || !j.ok) throw new Error(j && j.error || "HTTP " + r2.status);
+      const d = j.data || {};
+      const pushed = d.pushed ? (d.pushed.customers || 0) + (d.pushed.products || 0) + (d.pushed.documents || 0) : 0;
+      const badN = d.failed ? d.failed.length : 0;
+      $$props.ctx.toast(`同步完成：上传 ${pushed} 条，拉取 ${d.pulled || 0} 条${badN ? "，" + badN + " 条失败" : ""}`);
+      await loadOffline();
+      if (pushed || (d.pulled || 0)) setTimeout(() => location.reload(), 900);
+    } catch (e) {
+      $$props.ctx.toast(String(e.message || e), true);
+      await loadOffline();
+    } finally {
+      set(offSyncing, false);
+    }
+  }
+  user_effect(() => {
+    const who = $$props.ctx.state.user && !get(isGuest) ? $$props.ctx.state.user.id : 0;
+    if (!who) return;
+    loadOffline();
+    const t = setInterval(loadOffline, 6e4);
+    return () => clearInterval(t);
+  });
+  var div = root_23();
   let classes;
   var aside = child(div);
   var button = child(aside);
@@ -6565,12 +6623,68 @@ function Shell($$anchor, $$props) {
   var div_22 = sibling(div_21, 4);
   var text_25 = only_child(div_22, true);
   reset(div_20);
-  next(2);
+  var node_17 = sibling(div_20, 4);
+  {
+    var consequent_16 = ($$anchor2) => {
+      var div_23 = root_22();
+      let classes_10;
+      var span_12 = sibling(child(div_23), 4);
+      var node_18 = child(span_12);
+      {
+        var consequent_14 = ($$anchor3) => {
+          var b_6 = root_20();
+          var text_26 = only_child(b_6);
+          template_effect(() => set_text(text_26, `待同步 ${get(off).pending_total ?? ""} 条`));
+          append($$anchor3, b_6);
+        };
+        var alternate_5 = ($$anchor3) => {
+          var text_27 = text("待同步 0 条");
+          append($$anchor3, text_27);
+        };
+        if_block(node_18, ($$render) => {
+          if (get(off).pending_total > 0) $$render(consequent_14);
+          else $$render(alternate_5, -1);
+        });
+      }
+      var text_28 = sibling(node_18, 3);
+      var node_19 = sibling(text_28);
+      {
+        var consequent_15 = ($$anchor3) => {
+          var fragment_7 = root_21();
+          next();
+          append($$anchor3, fragment_7);
+        };
+        if_block(node_19, ($$render) => {
+          if (get(off).reachable === false) $$render(consequent_15);
+        });
+      }
+      reset(span_12);
+      var button_10 = sibling(span_12, 2);
+      var text_29 = only_child(button_10, true);
+      reset(div_23);
+      template_effect(
+        ($0) => {
+          classes_10 = set_class(div_23, 1, "off-bar svelte-3xbw6c", null, classes_10, { "off-down": get(off).reachable === false });
+          set_text(text_28, `上次同步：${$0 ?? ""} `);
+          button_10.disabled = get(offSyncing);
+          set_text(text_29, get(offSyncing) ? "正在同步…" : "同步到服务器");
+        },
+        [
+          () => get(off).last_sync ? $$props.ctx.dt(get(off).last_sync) : "从未"
+        ]
+      );
+      delegated("click", button_10, syncOffline);
+      append($$anchor2, div_23);
+    };
+    if_block(node_17, ($$render) => {
+      if (get(off)) $$render(consequent_16);
+    });
+  }
   reset(div_19);
   reset(div);
   template_effect(
     ($0) => {
-      classes = set_class(div, 1, "shell", null, classes, { "nav-open": get(mobileOpen) });
+      classes = set_class(div, 1, "shell svelte-3xbw6c", null, classes, { "nav-open": get(mobileOpen), "has-off": !!get(off) });
       set_attribute(button, "aria-expanded", get(mobileOpen));
       set_text(text_1, get(sysName));
       set_text(text_2, get(isWh) ? "仓库打单" : get(sysSub));

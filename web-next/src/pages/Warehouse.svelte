@@ -167,6 +167,36 @@
   function whVariant(s: string): 'success' | 'info' | 'warning' {
     return s === 'done' ? 'success' : s === 'received' ? 'info' : 'warning';
   }
+
+  /* 生成离线客户端（单文件 exe）：仓库账号和管理员都能下载，服务器出故障时接着用 */
+  let offBusy = $state(false);
+  async function genClient() {
+    if (offBusy) return;
+    offBusy = true;
+    ctx.toast('正在生成离线客户端，首次约需 10–60 秒…');
+    try {
+      const res = await fetch('/api/offline/client', { headers: { Authorization: 'Bearer ' + (ctx.state.token || '') } });
+      if (!res.ok) {
+        let msg = '生成失败（HTTP ' + res.status + '）';
+        try { const j = await res.json(); if (j && j.error) msg = j.error; } catch { /* 非 JSON 响应 */ }
+        throw new Error(msg);
+      }
+      const blob = await res.blob();
+      const ver = (ctx.state.meta && ctx.state.meta.version) || '';
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `CRM离线客户端-v${ver}.exe`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      ctx.toast(`客户端已生成（${(blob.size / 1048576).toFixed(1)} MB），双击运行即可`);
+    } catch (e: any) {
+      ctx.toast(e.message || '生成失败', true);
+    } finally {
+      offBusy = false;
+    }
+  }
 </script>
 
 <div class="ui-v2">
@@ -178,6 +208,9 @@
   >
     {#if isWh}
       <Button onclick={() => ctx.nav('#/doc/new?type=delivery')}>＋ 新建送货单</Button>
+    {/if}
+    {#if isWh || me?.role === 'admin'}
+      <Button variant="outline" disabled={offBusy} onclick={genClient}>{offBusy ? '正在生成…' : '生成客户端（.exe）'}</Button>
     {/if}
   </PageHead>
 

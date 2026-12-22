@@ -22,6 +22,8 @@ const SUITE = [
   ['bulk', '多选与批量操作'],
   /* 放最后：detail 会造一个游客身份，这一组顺手把空游客清干净，回归不留垃圾 */
   ['guests', '游客折叠与清理'],
+  /* 离线客户端：生成单文件 exe → 本机独立运行 → 离线改数据 → 同步回主站（需要 E2E_OFF_USER 或免密 admin） */
+  ['offline', '离线客户端 exe 与同步'],
 ];
 
 const filter = process.argv[2] || '';

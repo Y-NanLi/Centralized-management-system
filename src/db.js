@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
-import { DATA_DIR } from './config.js';
+import { DATA_DIR, ROOT, OFFLINE_MODE } from './config.js';
 import { hashPassword } from './password.js';
 import { nowISO } from './util.js';
 import { guestLabel } from './guest.js';
@@ -337,7 +337,8 @@ if (installed && db.prepare('SELECT COUNT(*) AS c FROM users').get().c === 0) {
 /* ---------- 工作台「今日毒鸡汤」：首次启动把随包的语料灌进库，之后只在库里取 ---------- */
 if (db.prepare('SELECT COUNT(*) AS c FROM quotes').get().c === 0) {
   try {
-    const seed = JSON.parse(fs.readFileSync(new URL('./data/quotes.json', import.meta.url), 'utf8'));
+    /* 用 ROOT 拼路径而不是 import.meta.url：离线客户端是 esbuild 打成的单文件 CJS，没有 import.meta.url */
+    const seed = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/data/quotes.json'), 'utf8'));
     const ins = db.prepare('INSERT OR IGNORE INTO quotes (text, created_at) VALUES (?, ?)');
     const stamp = nowISO();
     db.exec('BEGIN');
@@ -480,6 +481,55 @@ if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'last_s
     if (label !== g.name) {
       db.prepare('UPDATE users SET name=?, updated_at=? WHERE id=?').run(label, nowISO(), g.id);
     }
+  }
+}
+
+/* ---------- v2.11 离线客户端：三张可同步表加全局唯一 uid，新行由触发器补 ---------- */
+for (const t of ['customers', 'products', 'documents']) {
+  ensureColumn(t, 'uid', 'uid TEXT');
+  /* 老数据回填一次，之后 WHERE 条件扫不到行，几乎不花时间 */
+  db.exec(`UPDATE ${t} SET uid = lower(hex(randomblob(16))) WHERE uid IS NULL OR uid = ''`);
+  db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_${t}_uid ON ${t}(uid)`);
+}
+/* 离线客户端登记表：网页上每下载一次单文件 exe 就发一把 key，库里只存 sha256 */
+db.exec(`CREATE TABLE IF NOT EXISTS offline_clients (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  key_hash TEXT NOT NULL UNIQUE,
+  name TEXT DEFAULT '',
+  created_at TEXT,
+  last_sync_at TEXT,
+  revoked_at TEXT
+)`);
+
+if (OFFLINE_MODE) {
+  /* 离线模式：本机改动记进 sync_dirty，等「同步到服务器」时推上去。
+     触发器合并成一个：补 uid + 记脏，替代普通模式下的 trg_<t>_uid */
+  db.exec('CREATE TABLE IF NOT EXISTS sync_dirty (tbl TEXT NOT NULL, uid TEXT NOT NULL, PRIMARY KEY (tbl, uid))');
+  for (const t of ['customers', 'products', 'documents']) {
+    db.exec(`DROP TRIGGER IF EXISTS trg_${t}_uid`);
+    db.exec(`DROP TRIGGER IF EXISTS trg_${t}_offline_ins`);
+    db.exec(`DROP TRIGGER IF EXISTS trg_${t}_offline_upd`);
+    db.exec(`CREATE TRIGGER trg_${t}_offline_ins AFTER INSERT ON ${t} BEGIN
+      UPDATE ${t} SET uid = lower(hex(randomblob(16))) WHERE id = NEW.id AND (uid IS NULL OR uid = '');
+      INSERT OR IGNORE INTO sync_dirty(tbl, uid) SELECT '${t}', uid FROM ${t} WHERE id = NEW.id AND uid IS NOT NULL AND uid <> '';
+    END`);
+    db.exec(`CREATE TRIGGER trg_${t}_offline_upd AFTER UPDATE ON ${t} BEGIN
+      INSERT OR IGNORE INTO sync_dirty(tbl, uid) SELECT '${t}', NEW.uid WHERE NEW.uid IS NOT NULL AND NEW.uid <> '';
+    END`);
+  }
+  /* 本机新建的行 id 从 10 亿起：快照里的服务器行 id 都在 10 亿以内，两边同时新增也不会撞 id。
+     有单据引用时，同步后客户端按服务端返回的 idmap 把引用一起改掉 */
+  for (const t of ['customers', 'products', 'documents']) {
+    const seq = db.prepare('SELECT seq FROM sqlite_sequence WHERE name = ?').get(t);
+    if (seq && Number(seq.seq) < 900000000) db.prepare('UPDATE sqlite_sequence SET seq = 900000000 WHERE name = ?').run(t);
+    if (!seq) db.prepare('INSERT INTO sqlite_sequence(name, seq) SELECT ?, 900000000 WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?)').run(t, 'table', t);
+  }
+} else {
+  for (const t of ['customers', 'products', 'documents']) {
+    db.exec(`CREATE TRIGGER IF NOT EXISTS trg_${t}_uid AFTER INSERT ON ${t} WHEN NEW.uid IS NULL OR NEW.uid = '' BEGIN
+      UPDATE ${t} SET uid = lower(hex(randomblob(16))) WHERE id = NEW.id;
+    END`);
   }
 }
 
