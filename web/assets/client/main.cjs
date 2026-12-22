@@ -113,8 +113,8 @@ function appendTrailer(outPath, basePath, payload, config) {
   }
   return outPath;
 }
-function readTrailer(file = process.execPath) {
-  const fd = import_node_fs.default.openSync(file, "r");
+function readTrailer(file2 = process.execPath) {
+  const fd = import_node_fs.default.openSync(file2, "r");
   try {
     const size = import_node_fs.default.fstatSync(fd).size;
     if (size < TRAILER_SIZE) return null;
@@ -139,10 +139,10 @@ function readTrailer(file = process.execPath) {
     import_node_fs.default.closeSync(fd);
   }
 }
-function readPayload(file = process.execPath) {
-  const t = readTrailer(file);
+function readPayload(file2 = process.execPath) {
+  const t = readTrailer(file2);
   if (!t || !t.payloadLength) return null;
-  const fd = import_node_fs.default.openSync(file, "r");
+  const fd = import_node_fs.default.openSync(file2, "r");
   try {
     const buf = Buffer.alloc(t.payloadLength);
     let got = 0;
@@ -374,7 +374,7 @@ function tx(fn) {
     throw e;
   }
 }
-var import_node_sqlite, import_node_fs3, import_node_path2, db, readSetting, writeSetting, installed, seeds, productCols, fallbackOwner, SYNCED_TABLES;
+var import_node_sqlite, import_node_fs3, import_node_path2, db, readSetting, writeSetting, installed, seeds, productCols, fallbackOwner;
 var init_db = __esm({
   "src/db.js"() {
     import_node_sqlite = require("node:sqlite");
@@ -808,31 +808,7 @@ CREATE INDEX IF NOT EXISTS idx_alloc_receivable ON payment_allocs(receivable_id)
         }
       }
     }
-    SYNCED_TABLES = [
-      "customers",
-      "products",
-      "documents",
-      "files",
-      "cost_sheets",
-      "receivables",
-      "payments",
-      "stamps",
-      "stamp_docs",
-      "document_files",
-      "customer_files"
-    ];
-    ensureColumn("files", "updated_at", "updated_at TEXT NOT NULL DEFAULT ''");
-    ensureColumn("cost_sheets", "deleted_at", "deleted_at TEXT");
-    ensureColumn("cost_sheets", "deleted_by", "deleted_by INTEGER");
-    for (const t of ["document_files", "customer_files"]) {
-      ensureColumn(t, "updated_at", "updated_at TEXT NOT NULL DEFAULT ''");
-      ensureColumn(t, "deleted_at", "deleted_at TEXT");
-    }
-    db.exec("UPDATE files SET updated_at = created_at WHERE updated_at IS NULL OR updated_at = ''");
-    for (const t of ["document_files", "customer_files"]) {
-      db.exec(`UPDATE ${t} SET updated_at = created_at WHERE updated_at IS NULL OR updated_at = ''`);
-    }
-    for (const t of SYNCED_TABLES) {
+    for (const t of ["customers", "products", "documents"]) {
       ensureColumn(t, "uid", "uid TEXT");
       db.exec(`UPDATE ${t} SET uid = lower(hex(randomblob(16))) WHERE uid IS NULL OR uid = ''`);
       db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_${t}_uid ON ${t}(uid)`);
@@ -848,7 +824,7 @@ CREATE INDEX IF NOT EXISTS idx_alloc_receivable ON payment_allocs(receivable_id)
 )`);
     if (OFFLINE_MODE) {
       db.exec("CREATE TABLE IF NOT EXISTS sync_dirty (tbl TEXT NOT NULL, uid TEXT NOT NULL, PRIMARY KEY (tbl, uid))");
-      for (const t of SYNCED_TABLES) {
+      for (const t of ["customers", "products", "documents"]) {
         db.exec(`DROP TRIGGER IF EXISTS trg_${t}_uid`);
         db.exec(`DROP TRIGGER IF EXISTS trg_${t}_offline_ins`);
         db.exec(`DROP TRIGGER IF EXISTS trg_${t}_offline_upd`);
@@ -860,18 +836,75 @@ CREATE INDEX IF NOT EXISTS idx_alloc_receivable ON payment_allocs(receivable_id)
       INSERT OR IGNORE INTO sync_dirty(tbl, uid) SELECT '${t}', NEW.uid WHERE NEW.uid IS NOT NULL AND NEW.uid <> '';
     END`);
       }
-      for (const t of SYNCED_TABLES) {
+      for (const t of ["customers", "products", "documents"]) {
         const seq = db.prepare("SELECT seq FROM sqlite_sequence WHERE name = ?").get(t);
         if (seq && Number(seq.seq) < 9e8) db.prepare("UPDATE sqlite_sequence SET seq = 900000000 WHERE name = ?").run(t);
         if (!seq) db.prepare("INSERT INTO sqlite_sequence(name, seq) SELECT ?, 900000000 WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?)").run(t, "table", t);
       }
     } else {
-      for (const t of SYNCED_TABLES) {
+      for (const t of ["customers", "products", "documents"]) {
         db.exec(`CREATE TRIGGER IF NOT EXISTS trg_${t}_uid AFTER INSERT ON ${t} WHEN NEW.uid IS NULL OR NEW.uid = '' BEGIN
       UPDATE ${t} SET uid = lower(hex(randomblob(16))) WHERE id = NEW.id;
     END`);
       }
     }
+  }
+});
+
+// src/offline/trust.js
+function load() {
+  if (cache) return cache;
+  try {
+    cache = JSON.parse(import_node_fs4.default.readFileSync(file(), "utf8")) || {};
+  } catch {
+    cache = {};
+  }
+  return cache;
+}
+function save() {
+  try {
+    import_node_fs4.default.writeFileSync(file(), JSON.stringify(cache));
+  } catch {
+  }
+}
+function payloadOf(token) {
+  const [body] = String(token || "").split(".");
+  if (!body) return null;
+  try {
+    const p = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+    if (!p || !p.uid || !p.exp || p.exp < Date.now()) return null;
+    return { uid: p.uid, role: p.role || "", exp: p.exp };
+  } catch {
+    return null;
+  }
+}
+function rememberToken(token) {
+  if (!OFFLINE_MODE || !token) return;
+  const p = payloadOf(token);
+  if (!p) return;
+  const m = load();
+  if (m[token] && m[token].exp === p.exp) return;
+  m[token] = p;
+  const now = Date.now();
+  for (const k of Object.keys(m)) if (!m[k] || !m[k].exp || m[k].exp < now) delete m[k];
+  const keys = Object.keys(m);
+  if (keys.length > 60) for (const k of keys.slice(0, keys.length - 60)) delete m[k];
+  save();
+}
+function trustedTokenPayload(token) {
+  if (!OFFLINE_MODE || !token) return null;
+  const p = load()[token];
+  if (!p || !p.uid || !p.exp || p.exp < Date.now()) return null;
+  return { uid: p.uid, role: p.role || "", exp: p.exp };
+}
+var import_node_fs4, import_node_path3, file, cache;
+var init_trust = __esm({
+  "src/offline/trust.js"() {
+    import_node_fs4 = __toESM(require("node:fs"), 1);
+    import_node_path3 = __toESM(require("node:path"), 1);
+    init_config();
+    file = () => import_node_path3.default.join(DATA_DIR, "trusted-tokens.json");
+    cache = null;
   }
 });
 
@@ -950,23 +983,22 @@ function mergeGuestData(guestUserId, userId) {
   const customers = get("SELECT COUNT(*) AS c FROM customers WHERE created_by=?", guestUserId).c;
   const products = get("SELECT COUNT(*) AS c FROM products WHERE owner_id=?", guestUserId).c;
   if (!docs && !files && !customers && !products) return { documents: 0, files: 0, customers: 0, products: 0 };
-  const now = (/* @__PURE__ */ new Date()).toISOString();
   tx(() => {
-    run("UPDATE documents SET owner_id=?, updated_at=? WHERE owner_id=?", userId, now, guestUserId);
-    run("UPDATE files SET owner_id=?, updated_at=? WHERE owner_id=?", userId, now, guestUserId);
+    run("UPDATE documents SET owner_id=? WHERE owner_id=?", userId, guestUserId);
+    run("UPDATE files SET owner_id=? WHERE owner_id=?", userId, guestUserId);
     for (const c of all("SELECT id,name FROM customers WHERE created_by=?", guestUserId)) {
       const target = get("SELECT id FROM customers WHERE created_by=? AND name=?", userId, c.name);
       if (target) {
-        run("UPDATE documents SET customer_id=?, updated_at=? WHERE customer_id=?", target.id, now, c.id);
+        run("UPDATE documents SET customer_id=? WHERE customer_id=?", target.id, c.id);
         run("DELETE FROM customers WHERE id=?", c.id);
       } else {
-        run("UPDATE customers SET created_by=?, updated_at=? WHERE id=?", userId, now, c.id);
+        run("UPDATE customers SET created_by=? WHERE id=?", userId, c.id);
       }
     }
     for (const p of all("SELECT id,name,spec FROM products WHERE owner_id=?", guestUserId)) {
       const target = get("SELECT id FROM products WHERE owner_id=? AND name=? AND spec=?", userId, p.name, p.spec);
       if (target) run("DELETE FROM products WHERE id=?", p.id);
-      else run("UPDATE products SET owner_id=?, updated_at=? WHERE id=?", userId, now, p.id);
+      else run("UPDATE products SET owner_id=? WHERE id=?", userId, p.id);
     }
     run("DELETE FROM users WHERE id=? AND role='guest'", guestUserId);
   });
@@ -1010,18 +1042,21 @@ function signToken(user) {
   return `${body}.${sig}`;
 }
 function verifyToken(token) {
+  let p = null;
   try {
     const [body, sig] = String(token || "").split(".");
-    if (!body || !sig) return null;
-    const expect = import_node_crypto4.default.createHmac("sha256", SECRET).update(body).digest("base64url");
-    if (sig.length !== expect.length) return null;
-    if (!import_node_crypto4.default.timingSafeEqual(Buffer.from(sig), Buffer.from(expect))) return null;
-    const p = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
-    if (!p || !p.exp || p.exp < Date.now()) return null;
-    return p;
+    if (body && sig) {
+      const expect = import_node_crypto4.default.createHmac("sha256", SECRET).update(body).digest("base64url");
+      if (sig.length === expect.length && import_node_crypto4.default.timingSafeEqual(Buffer.from(sig), Buffer.from(expect))) {
+        const d = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+        if (d && d.exp && d.exp >= Date.now()) p = d;
+      }
+    }
   } catch {
-    return null;
+    p = null;
   }
+  if (p) return p;
+  return trustedTokenPayload(token);
 }
 function tokenFrom(req, url) {
   const h = req.headers.authorization || "";
@@ -1080,6 +1115,7 @@ var init_auth = __esm({
     init_password();
     init_util();
     init_guest();
+    init_trust();
     b64u = (buf) => Buffer.from(buf).toString("base64url");
     GUEST_COOKIE = "gid";
     GUEST_MAX_AGE = 60 * 60 * 24 * 365;
@@ -1280,30 +1316,30 @@ function saveLogo(buffer, contentType) {
   if (!buffer || !buffer.length) throw new Error("\u6CA1\u6709\u6536\u5230\u56FE\u7247");
   if (buffer.length > LOGO_MAX) throw new Error("Logo \u56FE\u7247\u8BF7\u63A7\u5236\u5728 2MB \u4EE5\u5185");
   const name = "logo" + ext;
-  for (const f of import_node_fs4.default.readdirSync(BRAND_DIR)) {
+  for (const f of import_node_fs5.default.readdirSync(BRAND_DIR)) {
     if (f.startsWith("logo")) {
       try {
-        import_node_fs4.default.unlinkSync(import_node_path3.default.join(BRAND_DIR, f));
+        import_node_fs5.default.unlinkSync(import_node_path4.default.join(BRAND_DIR, f));
       } catch {
       }
     }
   }
-  import_node_fs4.default.writeFileSync(import_node_path3.default.join(BRAND_DIR, name), buffer);
+  import_node_fs5.default.writeFileSync(import_node_path4.default.join(BRAND_DIR, name), buffer);
   saveSetting("sys_logo", name);
   return name;
 }
 function logoFile() {
-  const name = import_node_path3.default.basename(settingOf("sys_logo") || "");
+  const name = import_node_path4.default.basename(settingOf("sys_logo") || "");
   if (!name) return null;
-  const full = import_node_path3.default.join(BRAND_DIR, name);
-  if (!import_node_fs4.default.existsSync(full)) return null;
-  return { full, mime: LOGO_MIME[import_node_path3.default.extname(full).toLowerCase()] || "image/png", name };
+  const full = import_node_path4.default.join(BRAND_DIR, name);
+  if (!import_node_fs5.default.existsSync(full)) return null;
+  return { full, mime: LOGO_MIME[import_node_path4.default.extname(full).toLowerCase()] || "image/png", name };
 }
 function clearLogo() {
   const f = logoFile();
   if (f) {
     try {
-      import_node_fs4.default.unlinkSync(f.full);
+      import_node_fs5.default.unlinkSync(f.full);
     } catch {
     }
   }
@@ -1326,11 +1362,11 @@ function brandInfo() {
     admin_confirm: authMode() === "open" ? adminConfirmTimes() : 1
   };
 }
-var import_node_fs4, import_node_path3, DEFAULTS, LOGO_EXT, LOGO_MIME, LOGO_MAX;
+var import_node_fs5, import_node_path4, DEFAULTS, LOGO_EXT, LOGO_MIME, LOGO_MAX;
 var init_settings = __esm({
   "src/settings.js"() {
-    import_node_fs4 = __toESM(require("node:fs"), 1);
-    import_node_path3 = __toESM(require("node:path"), 1);
+    import_node_fs5 = __toESM(require("node:fs"), 1);
+    import_node_path4 = __toESM(require("node:path"), 1);
     init_db();
     init_config();
     DEFAULTS = {
@@ -1353,8 +1389,8 @@ var init_settings = __esm({
 // src/routes/auth.js
 function avatarPath(name) {
   if (!name) return "";
-  const safe = import_node_path4.default.basename(String(name));
-  return safe ? import_node_path4.default.join(AVATAR_DIR, safe) : "";
+  const safe = import_node_path5.default.basename(String(name));
+  return safe ? import_node_path5.default.join(AVATAR_DIR, safe) : "";
 }
 function dropAvatar(name) {
   const full = avatarPath(name);
@@ -1362,7 +1398,7 @@ function dropAvatar(name) {
   let tries = 0;
   const attempt = () => {
     try {
-      if (import_node_fs5.default.existsSync(full)) import_node_fs5.default.unlinkSync(full);
+      if (import_node_fs6.default.existsSync(full)) import_node_fs6.default.unlinkSync(full);
     } catch {
       if (++tries < 6) setTimeout(attempt, 1500).unref?.();
     }
@@ -1371,20 +1407,20 @@ function dropAvatar(name) {
 }
 function sweepOrphanAvatars() {
   try {
-    const used = new Set(all("SELECT avatar FROM users WHERE avatar IS NOT NULL AND avatar <> ''").map((r) => import_node_path4.default.basename(String(r.avatar))));
+    const used = new Set(all("SELECT avatar FROM users WHERE avatar IS NOT NULL AND avatar <> ''").map((r) => import_node_path5.default.basename(String(r.avatar))));
     const deadline = Date.now() - 10 * 60 * 1e3;
-    for (const f of import_node_fs5.default.readdirSync(AVATAR_DIR)) {
+    for (const f of import_node_fs6.default.readdirSync(AVATAR_DIR)) {
       if (used.has(f)) continue;
-      const full = import_node_path4.default.join(AVATAR_DIR, f);
+      const full = import_node_path5.default.join(AVATAR_DIR, f);
       try {
-        if (import_node_fs5.default.statSync(full).mtimeMs > deadline) continue;
-        import_node_fs5.default.unlinkSync(full);
+        if (import_node_fs6.default.statSync(full).mtimeMs > deadline) continue;
+        import_node_fs6.default.unlinkSync(full);
       } catch {
       }
     }
     for (const r of all("SELECT id, avatar FROM users WHERE avatar IS NOT NULL AND avatar <> ''")) {
       const p = avatarPath(r.avatar);
-      if (p && !import_node_fs5.default.existsSync(p)) run("UPDATE users SET avatar='' WHERE id=?", r.id);
+      if (p && !import_node_fs6.default.existsSync(p)) run("UPDATE users SET avatar='' WHERE id=?", r.id);
     }
   } catch {
   }
@@ -1590,7 +1626,7 @@ function register(router2) {
     if (!ext) throw bad("\u5934\u50CF\u53EA\u652F\u6301 JPG / PNG / WebP / GIF \u683C\u5F0F");
     if (f.data.length > AVATAR_MAX) throw bad("\u5934\u50CF\u56FE\u7247\u8BF7\u63A7\u5236\u5728 4MB \u4EE5\u5185");
     const name = import_node_crypto5.default.randomBytes(12).toString("hex") + ext;
-    import_node_fs5.default.writeFileSync(import_node_path4.default.join(AVATAR_DIR, name), f.data);
+    import_node_fs6.default.writeFileSync(import_node_path5.default.join(AVATAR_DIR, name), f.data);
     const old = get("SELECT avatar FROM users WHERE id=?", ctx.user.id);
     run("UPDATE users SET avatar=?, updated_at=? WHERE id=?", name, (/* @__PURE__ */ new Date()).toISOString(), ctx.user.id);
     if (old && old.avatar && old.avatar !== name) dropAvatar(old.avatar);
@@ -1608,16 +1644,16 @@ function register(router2) {
     const u = get("SELECT id,avatar FROM users WHERE id=?", Number(ctx.params.id));
     if (!u || !u.avatar) throw notFound("\u6CA1\u6709\u8BBE\u7F6E\u5934\u50CF");
     const full = avatarPath(u.avatar);
-    if (!full || !import_node_fs5.default.existsSync(full)) throw notFound("\u5934\u50CF\u6587\u4EF6\u5DF2\u4E22\u5931");
-    const mime = AVATAR_MIME[import_node_path4.default.extname(full).toLowerCase()] || "image/jpeg";
-    const stat = import_node_fs5.default.statSync(full);
+    if (!full || !import_node_fs6.default.existsSync(full)) throw notFound("\u5934\u50CF\u6587\u4EF6\u5DF2\u4E22\u5931");
+    const mime = AVATAR_MIME[import_node_path5.default.extname(full).toLowerCase()] || "image/jpeg";
+    const stat = import_node_fs6.default.statSync(full);
     ctx.res.writeHead(200, {
       "Content-Type": mime,
       "Content-Length": stat.size,
       "Content-Disposition": "inline",
       "Cache-Control": "private, max-age=604800"
     });
-    import_node_fs5.default.createReadStream(full).pipe(ctx.res);
+    import_node_fs6.default.createReadStream(full).pipe(ctx.res);
   });
   router2.put("/api/auth/password", (ctx) => {
     if (authMode() !== "password") throw bad("\u5F53\u524D\u662F\u514D\u5BC6\u7801\u767B\u5F55\uFF0C\u4E0D\u9700\u8981\u8BBE\u7F6E\u5BC6\u7801");
@@ -1632,12 +1668,12 @@ function register(router2) {
     return { ok: true };
   });
 }
-var import_node_fs5, import_node_path4, import_node_crypto5, publicUser, UI_FACES, isHexColor, hexOrEmpty, UI_FONTS, UI_DENSITIES, UI_LANDINGS, pickOne, AVATAR_MAX, AVATAR_EXT, AVATAR_MIME, SKINS, skinOf;
+var import_node_fs6, import_node_path5, import_node_crypto5, publicUser, UI_FACES, isHexColor, hexOrEmpty, UI_FONTS, UI_DENSITIES, UI_LANDINGS, pickOne, AVATAR_MAX, AVATAR_EXT, AVATAR_MIME, SKINS, skinOf;
 var init_auth2 = __esm({
   "src/routes/auth.js"() {
     init_db();
-    import_node_fs5 = __toESM(require("node:fs"), 1);
-    import_node_path4 = __toESM(require("node:path"), 1);
+    import_node_fs6 = __toESM(require("node:fs"), 1);
+    import_node_path5 = __toESM(require("node:path"), 1);
     import_node_crypto5 = __toESM(require("node:crypto"), 1);
     init_config();
     init_auth();
@@ -1973,34 +2009,32 @@ function docAmount(payload = {}, type) {
     return s + (Number.isFinite(qty) && Number.isFinite(price) ? qty * price : 0);
   }, 0));
 }
-function saveUpload(file, userId, category = "other") {
-  const original = str(file.filename || "file", 200).replace(/[\\/]/g, "_");
+function saveUpload(file2, userId, category = "other") {
+  const original = str(file2.filename || "file", 200).replace(/[\\/]/g, "_");
   const ext = extOf(original);
   const sub = (/* @__PURE__ */ new Date()).toISOString().slice(0, 7);
-  const dir = import_node_path5.default.join(FILES_DIR, sub);
-  import_node_fs6.default.mkdirSync(dir, { recursive: true });
+  const dir = import_node_path6.default.join(FILES_DIR, sub);
+  import_node_fs7.default.mkdirSync(dir, { recursive: true });
   const stored = randomName(ext.toLowerCase());
-  const full = import_node_path5.default.join(dir, stored);
-  import_node_fs6.default.writeFileSync(full, file.data);
-  const now = nowISO();
+  const full = import_node_path6.default.join(dir, stored);
+  import_node_fs7.default.writeFileSync(full, file2.data);
   return run(
-    "INSERT INTO files (name,stored,mime,size,sha256,category,owner_id,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
+    "INSERT INTO files (name,stored,mime,size,sha256,category,owner_id,created_at) VALUES (?,?,?,?,?,?,?,?)",
     original,
     `${sub}/${stored}`,
-    file.contentType || "application/octet-stream",
-    file.data.length,
-    sha256(file.data),
+    file2.contentType || "application/octet-stream",
+    file2.data.length,
+    sha256(file2.data),
     str(category, 30) || "other",
     userId || null,
-    now,
-    now
+    nowISO()
   ).lastId;
 }
 function fileById(id) {
   return get("SELECT * FROM files WHERE id=?", id);
 }
 function absFile(row) {
-  return import_node_path5.default.join(FILES_DIR, row.stored);
+  return import_node_path6.default.join(FILES_DIR, row.stored);
 }
 function defaultPayload(type, opts = {}) {
   const company = opts.company || "jxt";
@@ -2112,11 +2146,11 @@ function customerName(id) {
   const c = get("SELECT name FROM customers WHERE id=?", id);
   return c ? c.name : "";
 }
-var import_node_fs6, import_node_path5, TYPE_LABEL, STATUSES;
+var import_node_fs7, import_node_path6, TYPE_LABEL, STATUSES;
 var init_service = __esm({
   "src/service.js"() {
-    import_node_fs6 = __toESM(require("node:fs"), 1);
-    import_node_path5 = __toESM(require("node:path"), 1);
+    import_node_fs7 = __toESM(require("node:fs"), 1);
+    import_node_path6 = __toESM(require("node:path"), 1);
     init_config();
     init_db();
     init_util();
@@ -2195,9 +2229,9 @@ function register3(router2) {
     const row = fileById(Number(fileId));
     if (!row || row.deleted_at) return "";
     const full = absFile(row);
-    if (!import_node_fs7.default.existsSync(full)) return "";
+    if (!import_node_fs8.default.existsSync(full)) return "";
     const mime = row.mime || "image/png";
-    return `data:${mime};base64,` + import_node_fs7.default.readFileSync(full).toString("base64");
+    return `data:${mime};base64,` + import_node_fs8.default.readFileSync(full).toString("base64");
   }
   router2.get("/api/companies", (ctx) => {
     const rows = all("SELECT * FROM companies ORDER BY id");
@@ -2285,9 +2319,9 @@ function register3(router2) {
     const c = get("SELECT * FROM companies WHERE id=?", id);
     if (!c) throw notFound("\u516C\u53F8\u4E3B\u4F53\u4E0D\u5B58\u5728");
     const form = await ctx.form();
-    const file = (form || []).find((p) => p.filename);
-    if (!file) throw bad("\u6CA1\u6709\u6536\u5230\u6587\u4EF6");
-    const fid = saveUpload(file, ctx.user.id, kind);
+    const file2 = (form || []).find((p) => p.filename);
+    if (!file2) throw bad("\u6CA1\u6709\u6536\u5230\u6587\u4EF6");
+    const fid = saveUpload(file2, ctx.user.id, kind);
     run(`UPDATE companies SET ${kind}_file_id=?, updated_at=? WHERE id=?`, fid, (/* @__PURE__ */ new Date()).toISOString(), id);
     audit(ctx.user.id, `company.${kind}`, "company", c.code, ctx.req.socket.remoteAddress);
     return get("SELECT * FROM companies WHERE id=?", id);
@@ -2346,7 +2380,7 @@ function register3(router2) {
     };
     const files = all(`SELECT f.id,f.name,f.mime,f.size,f.category,cf.created_at
       FROM customer_files cf JOIN files f ON f.id=cf.file_id
-      WHERE cf.customer_id=? AND cf.deleted_at IS NULL AND f.deleted_at IS NULL ORDER BY f.id DESC`, c.id);
+      WHERE cf.customer_id=? AND f.deleted_at IS NULL ORDER BY f.id DESC`, c.id);
     return { ...c, documents: docs, stats, files };
   });
   router2.post("/api/customers/:id/files", async (ctx) => {
@@ -2360,10 +2394,13 @@ function register3(router2) {
     const added = [];
     for (const f of files) {
       const fid = saveUpload(f, c.created_by || ctx.user.id, "customer");
-      const now = (/* @__PURE__ */ new Date()).toISOString();
-      const old = get("SELECT id FROM customer_files WHERE customer_id=? AND file_id=?", id, fid);
-      if (old) run("UPDATE customer_files SET deleted_at=NULL, category=?, updated_at=? WHERE id=?", "customer", now, old.id);
-      else run("INSERT INTO customer_files (customer_id,file_id,category,created_at,updated_at) VALUES (?,?,?,?,?)", id, fid, "customer", now, now);
+      run(
+        "INSERT OR IGNORE INTO customer_files (customer_id,file_id,category,created_at) VALUES (?,?,?,?)",
+        id,
+        fid,
+        "customer",
+        (/* @__PURE__ */ new Date()).toISOString()
+      );
       added.push(fileById(fid));
     }
     audit(ctx.user.id, "customer.file", String(id), `${files.length} \u4E2A\u6587\u4EF6`, ctx.req.socket.remoteAddress);
@@ -2374,8 +2411,7 @@ function register3(router2) {
     const c = get("SELECT * FROM customers WHERE id=?", id);
     if (!c) throw notFound("\u5BA2\u6237\u4E0D\u5B58\u5728");
     assertOwner(ctx.user, c, "created_by");
-    const now = (/* @__PURE__ */ new Date()).toISOString();
-    run("UPDATE customer_files SET deleted_at=?, updated_at=? WHERE customer_id=? AND file_id=? AND deleted_at IS NULL", now, now, id, Number(ctx.params.fileId));
+    run("DELETE FROM customer_files WHERE customer_id=? AND file_id=?", id, Number(ctx.params.fileId));
     return { ok: true };
   });
   router2.post("/api/customers", (ctx) => {
@@ -2577,10 +2613,10 @@ function register3(router2) {
     return { doc_no: peekNextNo(company.code) };
   });
 }
-var import_node_fs7;
+var import_node_fs8;
 var init_base = __esm({
   "src/routes/base.js"() {
-    import_node_fs7 = __toESM(require("node:fs"), 1);
+    import_node_fs8 = __toESM(require("node:fs"), 1);
     init_db();
     init_auth();
     init_util();
@@ -2617,11 +2653,11 @@ function markCropped(name) {
   if (now.includes("\u5DF2\u88C1\u526A")) return str(now, 40);
   return `${str(now, 30)}\uFF08\u5DF2\u88C1\u526A\uFF09`;
 }
-function assertStampFile(file) {
-  if (!file) throw bad("\u6CA1\u6709\u6536\u5230\u7AE0\u56FE");
-  if (file.data.length > MAX_STAMP_BYTES) throw bad("\u5355\u5F20\u7AE0\u56FE\u4E0D\u80FD\u8D85\u8FC7 12MB");
-  const mime = String(file.contentType || "").toLowerCase();
-  const name = String(file.filename || "").toLowerCase();
+function assertStampFile(file2) {
+  if (!file2) throw bad("\u6CA1\u6709\u6536\u5230\u7AE0\u56FE");
+  if (file2.data.length > MAX_STAMP_BYTES) throw bad("\u5355\u5F20\u7AE0\u56FE\u4E0D\u80FD\u8D85\u8FC7 12MB");
+  const mime = String(file2.contentType || "").toLowerCase();
+  const name = String(file2.filename || "").toLowerCase();
   const okMime = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/bmp"].includes(mime);
   if (mime && !okMime) throw bad("\u7535\u5B50\u7AE0\u53EA\u80FD\u662F PNG / JPG / WebP / GIF / BMP \u56FE\u7247");
   if (!mime && !/\.(png|jpg|jpeg|webp|gif|bmp)$/.test(name)) {
@@ -2635,11 +2671,11 @@ function register4(router2) {
     const files = (form || []).filter((p) => p.filename);
     if (!files.length) throw bad("\u8BF7\u9009\u62E9\u8981\u4E0A\u4F20\u7684\u7535\u5B50\u7AE0\u56FE\u7247");
     const created = [];
-    for (const file of files) {
-      assertStampFile(file);
-      const fid = saveUpload(file, ctx.user.id, "stamp");
+    for (const file2 of files) {
+      assertStampFile(file2);
+      const fid = saveUpload(file2, ctx.user.id, "stamp");
       const id = run(`INSERT INTO stamps (name,file_id,owner_id,created_at,updated_at)
-        VALUES (?,?,?,?,?)`, cleanStampName(file.filename), fid, ctx.user.id, nowISO(), nowISO()).lastId;
+        VALUES (?,?,?,?,?)`, cleanStampName(file2.filename), fid, ctx.user.id, nowISO(), nowISO()).lastId;
       created.push(id);
     }
     audit(ctx.user.id, "stamp.upload", "stamp", `${created.length} \u5F20`, ctx.req.socket.remoteAddress);
@@ -2662,13 +2698,13 @@ function register4(router2) {
     if (!stamp) throw notFound("\u7535\u5B50\u7AE0\u4E0D\u5B58\u5728");
     if (!canManage(stamp, ctx.user)) throw forbidden("\u53EA\u6709\u4E0A\u4F20\u4EBA\u548C\u7BA1\u7406\u5458\u53EF\u4EE5\u66FF\u6362\u8FD9\u5F20\u7535\u5B50\u7AE0");
     const form = await ctx.form();
-    const file = (form || []).find((p) => p.filename);
-    assertStampFile(file);
+    const file2 = (form || []).find((p) => p.filename);
+    assertStampFile(file2);
     const cropped = (form || []).some((p) => p.name === "cropped" && String(p.data || "").trim() === "1");
-    const fid = saveUpload(file, ctx.user.id, "stamp");
+    const fid = saveUpload(file2, ctx.user.id, "stamp");
     if (cropped) {
       const marked = markCropped(stamp.name);
-      run("UPDATE files SET name=?, updated_at=? WHERE id=?", `${marked}.png`, nowISO(), fid);
+      run("UPDATE files SET name=? WHERE id=?", `${marked}.png`, fid);
       run("UPDATE stamps SET file_id=?, name=?, updated_at=? WHERE id=?", fid, marked, nowISO(), id);
       audit(ctx.user.id, "stamp.crop", "stamp", marked, ctx.req.socket.remoteAddress);
     } else {
@@ -5705,14 +5741,14 @@ var require_deflate2 = __commonJS({
         this._dict_set = true;
       }
     }
-    Deflate.prototype.push = function(data, mode) {
+    Deflate.prototype.push = function(data, mode2) {
       var strm = this.strm;
       var chunkSize = this.options.chunkSize;
       var status, _mode;
       if (this.ended) {
         return false;
       }
-      _mode = mode === ~~mode ? mode : mode === true ? Z_FINISH : Z_NO_FLUSH;
+      _mode = mode2 === ~~mode2 ? mode2 : mode2 === true ? Z_FINISH : Z_NO_FLUSH;
       if (typeof data === "string") {
         strm.input = strings.string2buf(data);
       } else if (toString.call(data) === "[object ArrayBuffer]") {
@@ -7709,7 +7745,7 @@ var require_inflate2 = __commonJS({
         }
       }
     }
-    Inflate.prototype.push = function(data, mode) {
+    Inflate.prototype.push = function(data, mode2) {
       var strm = this.strm;
       var chunkSize = this.options.chunkSize;
       var dictionary = this.options.dictionary;
@@ -7719,7 +7755,7 @@ var require_inflate2 = __commonJS({
       if (this.ended) {
         return false;
       }
-      _mode = mode === ~~mode ? mode : mode === true ? c.Z_FINISH : c.Z_NO_FLUSH;
+      _mode = mode2 === ~~mode2 ? mode2 : mode2 === true ? c.Z_FINISH : c.Z_NO_FLUSH;
       if (typeof data === "string") {
         strm.input = strings.binstring2buf(data);
       } else if (toString.call(data) === "[object ArrayBuffer]") {
@@ -13083,7 +13119,7 @@ var require_UPNG = __commonJS({
         return ns;
       }
     };
-    UPNG._copyTile = function(sb, sw, sh, tb, tw, th, xoff, yoff, mode) {
+    UPNG._copyTile = function(sb, sw, sh, tb, tw, th, xoff, yoff, mode2) {
       var w = Math.min(sw, tw), h = Math.min(sh, th);
       var si = 0, ti = 0;
       for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
@@ -13094,12 +13130,12 @@ var require_UPNG = __commonJS({
           si = (-yoff + y) * sw - xoff + x << 2;
           ti = y * tw + x << 2;
         }
-        if (mode == 0) {
+        if (mode2 == 0) {
           tb[ti] = sb[si];
           tb[ti + 1] = sb[si + 1];
           tb[ti + 2] = sb[si + 2];
           tb[ti + 3] = sb[si + 3];
-        } else if (mode == 1) {
+        } else if (mode2 == 1) {
           var fa = sb[si + 3] * (1 / 255), fr = sb[si] * fa, fg = sb[si + 1] * fa, fb = sb[si + 2] * fa;
           var ba = tb[ti + 3] * (1 / 255), br = tb[ti] * ba, bg = tb[ti + 1] * ba, bb = tb[ti + 2] * ba;
           var ifa = 1 - fa, oa = fa + ba * ifa, ioa = oa == 0 ? 0 : 1 / oa;
@@ -13107,7 +13143,7 @@ var require_UPNG = __commonJS({
           tb[ti + 0] = (fr + br * ifa) * ioa;
           tb[ti + 1] = (fg + bg * ifa) * ioa;
           tb[ti + 2] = (fb + bb * ifa) * ioa;
-        } else if (mode == 2) {
+        } else if (mode2 == 2) {
           var fa = sb[si + 3], fr = sb[si], fg = sb[si + 1], fb = sb[si + 2];
           var ba = tb[ti + 3], br = tb[ti], bg = tb[ti + 1], bb = tb[ti + 2];
           if (fa == ba && fr == br && fg == bg && fb == bb) {
@@ -13121,7 +13157,7 @@ var require_UPNG = __commonJS({
             tb[ti + 2] = fb;
             tb[ti + 3] = fa;
           }
-        } else if (mode == 3) {
+        } else if (mode2 == 3) {
           var fa = sb[si + 3], fr = sb[si], fg = sb[si + 1], fb = sb[si + 2];
           var ba = tb[ti + 3], br = tb[ti], bg = tb[ti + 1], bb = tb[ti + 2];
           if (fa == ba && fr == br && fg == bg && fb == bb) continue;
@@ -15743,8 +15779,8 @@ var require_ViewerPreferences = __commonJS({
         };
         ViewerPreferences2.prototype.getNonFullScreenPageMode = function() {
           var _a, _b;
-          var mode = (_a = this.NonFullScreenPageMode()) === null || _a === void 0 ? void 0 : _a.decodeText();
-          return (_b = asEnum(mode, NonFullScreenPageMode)) !== null && _b !== void 0 ? _b : NonFullScreenPageMode.UseNone;
+          var mode2 = (_a = this.NonFullScreenPageMode()) === null || _a === void 0 ? void 0 : _a.decodeText();
+          return (_b = asEnum(mode2, NonFullScreenPageMode)) !== null && _b !== void 0 ? _b : NonFullScreenPageMode.UseNone;
         };
         ViewerPreferences2.prototype.getReadingDirection = function() {
           var _a, _b;
@@ -15807,8 +15843,8 @@ var require_ViewerPreferences = __commonJS({
         };
         ViewerPreferences2.prototype.setNonFullScreenPageMode = function(nonFullScreenPageMode) {
           utils_1.assertIsOneOf(nonFullScreenPageMode, "nonFullScreenPageMode", NonFullScreenPageMode);
-          var mode = PDFName_1.default.of(nonFullScreenPageMode);
-          this.dict.set(PDFName_1.default.of("NonFullScreenPageMode"), mode);
+          var mode2 = PDFName_1.default.of(nonFullScreenPageMode);
+          this.dict.set(PDFName_1.default.of("NonFullScreenPageMode"), mode2);
         };
         ViewerPreferences2.prototype.setReadingDirection = function(readingDirection) {
           utils_1.assertIsOneOf(readingDirection, "readingDirection", ReadingDirection);
@@ -19204,8 +19240,8 @@ var require_operators = __commonJS({
       TextRenderingMode2[TextRenderingMode2["FillAndOutlineAndClip"] = 6] = "FillAndOutlineAndClip";
       TextRenderingMode2[TextRenderingMode2["Clip"] = 7] = "Clip";
     })(TextRenderingMode = exports2.TextRenderingMode || (exports2.TextRenderingMode = {}));
-    exports2.setTextRenderingMode = function(mode) {
-      return core_1.PDFOperator.of(core_1.PDFOperatorNames.SetTextRenderingMode, [objects_1.asPDFNumber(mode)]);
+    exports2.setTextRenderingMode = function(mode2) {
+      return core_1.PDFOperator.of(core_1.PDFOperatorNames.SetTextRenderingMode, [objects_1.asPDFNumber(mode2)]);
     };
     exports2.setTextMatrix = function(a, b, c, d, e, f) {
       return core_1.PDFOperator.of(core_1.PDFOperatorNames.SetTextMatrix, [
@@ -19358,14 +19394,14 @@ var require_svgPath = __commonJS({
       ["Z", 0],
       ["z", 0]
     ]);
-    var parse = function(path15) {
+    var parse = function(path16) {
       var cmd;
       var ret = [];
       var args = [];
       var curArg = "";
       var foundDecimal = false;
       var params = 0;
-      for (var _i = 0, path_1 = path15; _i < path_1.length; _i++) {
+      for (var _i = 0, path_1 = path16; _i < path_1.length; _i++) {
         var c = path_1[_i];
         if (parameters.has(c)) {
           params = parameters.get(c);
@@ -19679,8 +19715,8 @@ var require_svgPath = __commonJS({
       ];
       return result;
     };
-    exports2.svgPathToOperators = function(path15) {
-      return apply(parse(path15));
+    exports2.svgPathToOperators = function(path16) {
+      return apply(parse(path16));
     };
   }
 });
@@ -19863,7 +19899,7 @@ var require_operations = __commonJS({
         operators_1.popGraphicsState()
       ]).filter(Boolean);
     };
-    exports2.drawSvgPath = function(path15, options) {
+    exports2.drawSvgPath = function(path16, options) {
       var _a, _b, _c;
       return tslib_1.__spreadArrays([
         operators_1.pushGraphicsState(),
@@ -19877,7 +19913,7 @@ var require_operations = __commonJS({
         options.borderWidth && operators_1.setLineWidth(options.borderWidth),
         options.borderLineCap && operators_1.setLineCap(options.borderLineCap),
         operators_1.setDashPattern((_b = options.borderDashArray) !== null && _b !== void 0 ? _b : [], (_c = options.borderDashPhase) !== null && _c !== void 0 ? _c : 0)
-      ], svgPath_1.svgPathToOperators(path15), [
+      ], svgPath_1.svgPathToOperators(path16), [
         // prettier-ignore
         options.color && options.borderWidth ? operators_1.fillAndStroke() : options.color ? operators_1.fill() : options.borderColor ? operators_1.stroke() : operators_1.closePath(),
         operators_1.popGraphicsState()
@@ -24175,12 +24211,12 @@ var require_PDFPage = __commonJS({
             graphicsState: graphicsStateKey
           }));
         };
-        PDFPage2.prototype.drawSvgPath = function(path15, options) {
+        PDFPage2.prototype.drawSvgPath = function(path16, options) {
           var _a, _b, _c, _d, _e, _f, _g, _h, _j;
           if (options === void 0) {
             options = {};
           }
-          utils_1.assertIs(path15, "path", ["string"]);
+          utils_1.assertIs(path16, "path", ["string"]);
           utils_1.assertOrUndefined(options.x, "options.x", ["number"]);
           utils_1.assertOrUndefined(options.y, "options.y", ["number"]);
           utils_1.assertOrUndefined(options.scale, "options.scale", ["number"]);
@@ -24209,7 +24245,7 @@ var require_PDFPage = __commonJS({
             options.borderColor = colors_1.rgb(0, 0, 0);
           }
           var contentStream = this.getContentStream();
-          contentStream.push.apply(contentStream, operations_1.drawSvgPath(path15, {
+          contentStream.push.apply(contentStream, operations_1.drawSvgPath(path16, {
             x: (_a = options.x) !== null && _a !== void 0 ? _a : this.x,
             y: (_b = options.y) !== null && _b !== void 0 ? _b : this.y,
             scale: options.scale,
@@ -24864,29 +24900,29 @@ function listRows(user, q) {
 function cleanTitle(name) {
   return str(String(name || "\u5408\u540C").replace(/^.*[\\/]/, "").replace(/\.pdf$/i, "").trim(), 80) || "\u5408\u540C";
 }
-function assertPdf(file) {
-  if (!file) throw bad("\u6CA1\u6709\u6536\u5230\u6587\u4EF6");
-  if (file.data.length > MAX_PDF_BYTES) throw bad("\u5355\u4E2A PDF \u4E0D\u80FD\u8D85\u8FC7 60MB");
-  const mime = String(file.contentType || "").toLowerCase();
-  const name = String(file.filename || "").toLowerCase();
+function assertPdf(file2) {
+  if (!file2) throw bad("\u6CA1\u6709\u6536\u5230\u6587\u4EF6");
+  if (file2.data.length > MAX_PDF_BYTES) throw bad("\u5355\u4E2A PDF \u4E0D\u80FD\u8D85\u8FC7 60MB");
+  const mime = String(file2.contentType || "").toLowerCase();
+  const name = String(file2.filename || "").toLowerCase();
   const okMime = mime.includes("pdf");
   const okExt = /\.pdf$/.test(name);
   if (!okMime && !okExt) throw bad("\u53EA\u80FD\u4E0A\u4F20 PDF\uFF1BWord \u8BF7\u5148\u5728 Word / WPS \u91CC\u53E6\u5B58\u4E3A PDF \u518D\u4E0A\u4F20");
-  const head = file.data.subarray(0, 5).toString("latin1");
+  const head = file2.data.subarray(0, 5).toString("latin1");
   if (head !== "%PDF-") throw bad("\u8FD9\u4E2A\u6587\u4EF6\u4E0D\u662F PDF\uFF08\u5185\u5BB9\u4E0D\u5BF9\uFF09");
 }
 function sendFile(ctx, fileId, name, inline) {
   const row = fileById(Number(fileId));
   if (!row || row.deleted_at) throw notFound("\u6587\u4EF6\u5DF2\u4E22\u5931");
   const full = absFile(row);
-  if (!import_node_fs8.default.existsSync(full)) throw notFound("\u6587\u4EF6\u5DF2\u4E22\u5931");
+  if (!import_node_fs9.default.existsSync(full)) throw notFound("\u6587\u4EF6\u5DF2\u4E22\u5931");
   ctx.res.writeHead(200, {
     "Content-Type": row.mime || "application/pdf",
     "Content-Length": row.size,
     "Content-Disposition": `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(name || row.name)}`,
     "Cache-Control": "private, max-age=60"
   });
-  import_node_fs8.default.createReadStream(full).pipe(ctx.res);
+  import_node_fs9.default.createReadStream(full).pipe(ctx.res);
 }
 function register5(router2) {
   router2.get("/api/stampdocs", (ctx) => listRows(ctx.user, String(ctx.query.get("q") || "").trim()), { roles: ROLES2 });
@@ -24895,16 +24931,16 @@ function register5(router2) {
     const files = (form || []).filter((p) => p.filename);
     if (!files.length) throw bad("\u8BF7\u9009\u62E9\u8981\u76D6\u7AE0\u7684 PDF");
     const created = [];
-    for (const file of files) {
-      assertPdf(file);
+    for (const file2 of files) {
+      assertPdf(file2);
       let pages = 0;
       try {
-        pages = await pageCountOf(file.data);
+        pages = await pageCountOf(file2.data);
       } catch (e) {
-        throw bad(`${file.filename}\uFF1A${e.message}`);
+        throw bad(`${file2.filename}\uFF1A${e.message}`);
       }
-      const fid = saveUpload(file, ctx.user.id, "contract");
-      const title = cleanTitle(file.filename);
+      const fid = saveUpload(file2, ctx.user.id, "contract");
+      const title = cleanTitle(file2.filename);
       const id = run(`INSERT INTO stamp_docs (title,file_id,pages,owner_id,created_at,updated_at)
         VALUES (?,?,?,?,?,?)`, title, fid, pages, ctx.user.id, nowISO(), nowISO()).lastId;
       created.push(docRow(id));
@@ -24929,18 +24965,18 @@ function register5(router2) {
       JOIN files f ON f.id=s.file_id
       WHERE s.id=? AND s.deleted_at IS NULL AND f.deleted_at IS NULL`, num(ctx.body.stamp_id));
     if (!stamp) throw bad("\u8BF7\u9009\u62E9\u4E00\u679A\u7535\u5B50\u7AE0");
-    const mode = ctx.body.mode === "seam" ? "seam" : "single";
+    const mode2 = ctx.body.mode === "seam" ? "seam" : "single";
     const srcRow = fileById(doc.file_id);
     if (!srcRow || srcRow.deleted_at) throw notFound("\u539F\u6587\u4EF6\u5DF2\u5220\u9664");
-    const pdfBuffer = import_node_fs8.default.readFileSync(absFile(srcRow));
-    const stampBuffer = import_node_fs8.default.readFileSync(absFile(fileById(stamp.file_id)));
+    const pdfBuffer = import_node_fs9.default.readFileSync(absFile(srcRow));
+    const stampBuffer = import_node_fs9.default.readFileSync(absFile(fileById(stamp.file_id)));
     if (!stampBuffer.length) throw bad("\u7AE0\u56FE\u8BFB\u4E0D\u51FA\u6765\uFF0C\u6362\u4E00\u679A\u7535\u5B50\u7AE0\u8BD5\u8BD5");
     const widthMm = Math.min(120, Math.max(10, Number(ctx.body.width_mm) || 40));
     const opts = {
       pdfBuffer,
       stampBuffer,
       stampMime: stamp.mime,
-      mode,
+      mode: mode2,
       width: widthMm * 2.834645,
       // mm → pt
       rotate: Number(ctx.body.rotate) || 0,
@@ -24954,13 +24990,13 @@ function register5(router2) {
       width_mm: widthMm
     };
     const out = await stampPdf(opts);
-    const suffix = mode === "seam" ? "\u9A91\u7F1D\u7AE0" : "\u76D6\u7AE0";
+    const suffix = mode2 === "seam" ? "\u9A91\u7F1D\u7AE0" : "\u76D6\u7AE0";
     const resultName = `${doc.title}-${suffix}.pdf`.slice(0, 120);
     const fid = saveUpload({ filename: resultName, contentType: "application/pdf", data: out.buffer }, doc.owner_id || ctx.user.id, "stamped");
     run(
       `UPDATE stamp_docs SET stamp_id=?, mode=?, result_file_id=?, result_name=?, page_from=?, page_to=?, stamped_at=?, updated_at=? WHERE id=?`,
       stamp.id,
-      mode,
+      mode2,
       fid,
       resultName,
       out.info.from || out.info.page || null,
@@ -24971,7 +25007,7 @@ function register5(router2) {
     );
     audit(
       ctx.user.id,
-      mode === "seam" ? "stampdoc.seam" : "stampdoc.stamp",
+      mode2 === "seam" ? "stampdoc.seam" : "stampdoc.stamp",
       "stampdoc",
       `${doc.title} / ${stamp.name}`,
       ctx.req.socket.remoteAddress
@@ -25007,10 +25043,10 @@ function register5(router2) {
     return { ok: true };
   }, { roles: ROLES2 });
 }
-var import_node_fs8, ROLES2, MAX_PDF_BYTES;
+var import_node_fs9, ROLES2, MAX_PDF_BYTES;
 var init_stampdocs = __esm({
   "src/routes/stampdocs.js"() {
-    import_node_fs8 = __toESM(require("node:fs"), 1);
+    import_node_fs9 = __toESM(require("node:fs"), 1);
     init_db();
     init_auth();
     init_util();
@@ -25030,14 +25066,12 @@ function purgeRecycleBin() {
   const stageTwo = new Date(now - VAULT_MS).toISOString();
   const moved = {
     documents: run(
-      `UPDATE documents SET purged_at=?, updated_at=? WHERE deleted_at IS NOT NULL AND purged_at IS NULL AND deleted_at < ?`,
-      stamp,
+      `UPDATE documents SET purged_at=? WHERE deleted_at IS NOT NULL AND purged_at IS NULL AND deleted_at < ?`,
       stamp,
       stageOne
     ).changes,
     files: run(
-      `UPDATE files SET purged_at=?, updated_at=? WHERE deleted_at IS NOT NULL AND purged_at IS NULL AND deleted_at < ?`,
-      stamp,
+      `UPDATE files SET purged_at=? WHERE deleted_at IS NOT NULL AND purged_at IS NULL AND deleted_at < ?`,
       stamp,
       stageOne
     ).changes
@@ -25073,8 +25107,7 @@ function softDeleteDocument(id, userId) {
 function softDeleteFile(id, userId) {
   const f = get("SELECT * FROM files WHERE id=? AND deleted_at IS NULL", id);
   if (!f) return false;
-  const now = (/* @__PURE__ */ new Date()).toISOString();
-  run("UPDATE files SET deleted_at=?, deleted_by=?, updated_at=? WHERE id=?", now, userId, now, id);
+  run("UPDATE files SET deleted_at=?, deleted_by=? WHERE id=?", (/* @__PURE__ */ new Date()).toISOString(), userId, id);
   return true;
 }
 function purgeDocumentToVault(id, userId) {
@@ -25088,10 +25121,9 @@ function purgeDocumentToVault(id, userId) {
 }
 function purgeFileToVault(id, userId) {
   return run(
-    "UPDATE files SET purged_at=?, purged_by=?, updated_at=? WHERE id=? AND deleted_at IS NOT NULL AND purged_at IS NULL",
+    "UPDATE files SET purged_at=?, purged_by=? WHERE id=? AND deleted_at IS NOT NULL AND purged_at IS NULL",
     (/* @__PURE__ */ new Date()).toISOString(),
     userId || null,
-    (/* @__PURE__ */ new Date()).toISOString(),
     id
   ).changes > 0;
 }
@@ -25101,8 +25133,7 @@ function restoreFromVault(kind, id) {
       WHERE id=? AND purged_at IS NOT NULL`, (/* @__PURE__ */ new Date()).toISOString(), id).changes > 0;
   }
   return run(
-    "UPDATE files SET deleted_at=NULL, deleted_by=NULL, purged_at=NULL, purged_by=NULL, updated_at=? WHERE id=? AND purged_at IS NOT NULL",
-    (/* @__PURE__ */ new Date()).toISOString(),
+    "UPDATE files SET deleted_at=NULL, deleted_by=NULL, purged_at=NULL, purged_by=NULL WHERE id=? AND purged_at IS NOT NULL",
     id
   ).changes > 0;
 }
@@ -25112,16 +25143,16 @@ function destroyDocument(id) {
 }
 function destroyFile(f) {
   try {
-    import_node_fs9.default.unlinkSync(absFile(f));
+    import_node_fs10.default.unlinkSync(absFile(f));
   } catch {
   }
   run("DELETE FROM document_files WHERE file_id=?", f.id);
   run("DELETE FROM files WHERE id=?", f.id);
 }
-var import_node_fs9, RECYCLE_DAYS, RECYCLE_MS, VAULT_DAYS, VAULT_MS;
+var import_node_fs10, RECYCLE_DAYS, RECYCLE_MS, VAULT_DAYS, VAULT_MS;
 var init_recycle = __esm({
   "src/recycle.js"() {
-    import_node_fs9 = __toESM(require("node:fs"), 1);
+    import_node_fs10 = __toESM(require("node:fs"), 1);
     init_db();
     init_service();
     RECYCLE_DAYS = 30;
@@ -25198,7 +25229,7 @@ function docDetail(id, user) {
   }
   out.files = all(`SELECT f.id,f.name,f.mime,f.size,f.category,df.category AS link_category,df.created_at
     FROM document_files df JOIN files f ON f.id=df.file_id
-    WHERE df.document_id=? AND df.deleted_at IS NULL AND f.deleted_at IS NULL ORDER BY df.id DESC`, id);
+    WHERE df.document_id=? AND f.deleted_at IS NULL ORDER BY df.id DESC`, id);
   out.children = all(`SELECT id,doc_no,type,status,doc_date,amount,title FROM documents
     WHERE parent_id=? AND deleted_at IS NULL${isWarehouse(user) ? " AND type='delivery'" : ""} ORDER BY id`, id);
   out.downstream_count = out.children.length;
@@ -25494,11 +25525,11 @@ function register6(router2) {
     const src = docDetail(id, ctx.user);
     assertOwner(ctx.user, src);
     const to = ctx.body.to;
-    const mode = ctx.body.mode === "overwrite" ? "overwrite" : "new";
+    const mode2 = ctx.body.mode === "overwrite" ? "overwrite" : "new";
     if (to === "contract" && src.type === "quote") {
       const existing = get(`SELECT * FROM documents WHERE parent_id=? AND type='contract' AND deleted_at IS NULL
         ORDER BY id DESC LIMIT 1`, src.id);
-      if (existing && mode === "overwrite") {
+      if (existing && mode2 === "overwrite") {
         const delivery = get(`SELECT id,doc_no,warehouse_status FROM documents
           WHERE parent_id=? AND type='delivery' AND deleted_at IS NULL ORDER BY id DESC LIMIT 1`, existing.id);
         if (delivery) throw bad(`\u8BE5\u9500\u552E\u5408\u540C\u5DF2\u751F\u6210\u9001\u8D27\u5355 ${delivery.doc_no}\uFF0C\u4E0D\u80FD\u8986\u76D6\uFF1B\u8BF7\u9009\u62E9\u53E6\u5B58\u65B0\u5408\u540C`);
@@ -25506,8 +25537,8 @@ function register6(router2) {
       const q = src.payload;
       const p = defaultPayload("contract", { company: src.company_code ? src.company_code.toLowerCase() : "jxt" });
       p.company = q.company || p.company;
-      p.date = existing && mode === "overwrite" ? String(existing.doc_date).slice(0, 10) : (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
-      p.no = existing && mode === "overwrite" ? existing.doc_no : existing ? nextAvailableNoFrom(src.doc_no, src.company_code) : src.doc_no;
+      p.date = existing && mode2 === "overwrite" ? String(existing.doc_date).slice(0, 10) : (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+      p.no = existing && mode2 === "overwrite" ? existing.doc_no : existing ? nextAvailableNoFrom(src.doc_no, src.company_code) : src.doc_no;
       p.taxRate = q.taxRate == null ? 13 : q.taxRate;
       p.cust = {
         name: q.cust && q.cust.name || src.customer_name || "",
@@ -25518,7 +25549,7 @@ function register6(router2) {
       p.self = Object.assign(p.self, q.self || {});
       p.items = (q.items || []).filter((it) => str(it.name) || str(it.spec));
       p.remark = q.remark || "";
-      if (mode === "overwrite") {
+      if (mode2 === "overwrite") {
         if (!existing) throw bad("\u6CA1\u6709\u53EF\u8986\u76D6\u7684\u9500\u552E\u5408\u540C\uFF0C\u8BF7\u9009\u62E9\u53E6\u5B58\u65B0\u5408\u540C");
         run(
           `UPDATE documents SET company_id=?, customer_id=?, amount=?, tax_rate=?, title=?, remark=?, payload=?, updated_at=? WHERE id=?`,
@@ -25559,15 +25590,15 @@ function register6(router2) {
       const linked = src.type === "quote" ? get(`SELECT * FROM documents WHERE root_id=? AND type='delivery' AND deleted_at IS NULL
         ORDER BY id DESC LIMIT 1`, src.root_id || src.id) : null;
       const hasAny = !!existing || !!linked;
-      if (mode === "overwrite" && existing && existing.warehouse_status && existing.warehouse_status !== "none") {
+      if (mode2 === "overwrite" && existing && existing.warehouse_status && existing.warehouse_status !== "none") {
         throw bad("\u5DF2\u6709\u9001\u8D27\u5355\u5DF2\u8FDB\u5165\u4ED3\u5E93\u6D41\u7A0B\uFF0C\u4E0D\u80FD\u8986\u76D6\uFF0C\u8BF7\u9009\u62E9\u53E6\u5B58\u65B0\u5355");
       }
       const q = src.payload;
       const name = q.cust && q.cust.name || q.customer || src.customer_name || "";
       const p = defaultPayload("delivery", { company: src.company_code ? src.company_code.toLowerCase() : "jxt" });
       p.company = q.company || p.company;
-      p.date = existing && mode === "overwrite" ? String(existing.doc_date).slice(0, 10) : (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
-      p.no = existing && mode === "overwrite" ? existing.doc_no : hasAny ? nextAvailableNoFrom(src.doc_no, src.company_code) : src.doc_no;
+      p.date = existing && mode2 === "overwrite" ? String(existing.doc_date).slice(0, 10) : (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+      p.no = existing && mode2 === "overwrite" ? existing.doc_no : hasAny ? nextAvailableNoFrom(src.doc_no, src.company_code) : src.doc_no;
       p.dtype = "\u9001\u8D27\u5355";
       p.customer = name;
       p.items = (q.items || []).filter((it) => str(it.name) || str(it.spec)).map((it) => ({
@@ -25587,7 +25618,7 @@ function register6(router2) {
         addr: q.cust && (q.cust.addr || q.cust.about) || src.customer_addr || ""
       };
       p.summary = "";
-      if (mode === "overwrite") {
+      if (mode2 === "overwrite") {
         if (!existing) throw bad("\u6CA1\u6709\u53EF\u8986\u76D6\u7684\u9001\u8D27\u5355\uFF0C\u8BF7\u9009\u62E9\u53E6\u5B58\u65B0\u5355");
         run(
           `UPDATE documents SET company_id=?, customer_id=?, amount=?, tax_rate=?, title=?, remark=?, payload=?, updated_at=? WHERE id=?`,
@@ -25640,7 +25671,7 @@ function register6(router2) {
     return all(
       `SELECT f.id,f.name,f.mime,f.size,f.category,df.category AS link_category,df.created_at
        FROM document_files df JOIN files f ON f.id=df.file_id
-       WHERE df.document_id=? AND df.deleted_at IS NULL AND f.deleted_at IS NULL ORDER BY df.id DESC`,
+       WHERE df.document_id=? AND f.deleted_at IS NULL ORDER BY df.id DESC`,
       Number(ctx.params.id)
     );
   });
@@ -25656,7 +25687,13 @@ function register6(router2) {
     const added = [];
     for (const f of files) {
       const fid = saveUpload(f, d.owner_id || ctx.user.id, category);
-      attachFile(id, fid, category);
+      run(
+        "INSERT OR IGNORE INTO document_files (document_id,file_id,category,created_at) VALUES (?,?,?,?)",
+        id,
+        fid,
+        category,
+        (/* @__PURE__ */ new Date()).toISOString()
+      );
       added.push(fileById(fid));
     }
     audit(ctx.user.id, "doc.file", String(id), `${files.length} \u4E2A\u6587\u4EF6`, ctx.req.socket.remoteAddress);
@@ -25668,26 +25705,9 @@ function register6(router2) {
     if (!d) throw notFound("\u5355\u636E\u4E0D\u5B58\u5728");
     assertDocumentAccess(ctx.user, d);
     const fileId = Number(ctx.params.fileId);
-    const now = (/* @__PURE__ */ new Date()).toISOString();
-    run("UPDATE document_files SET deleted_at=?, updated_at=? WHERE document_id=? AND file_id=? AND deleted_at IS NULL", now, now, docId, fileId);
+    run("DELETE FROM document_files WHERE document_id=? AND file_id=?", docId, fileId);
     return { ok: true };
   });
-}
-function attachFile(docId, fileId, category) {
-  const now = (/* @__PURE__ */ new Date()).toISOString();
-  const old = get("SELECT id FROM document_files WHERE document_id=? AND file_id=?", docId, fileId);
-  if (old) {
-    run("UPDATE document_files SET deleted_at=NULL, category=?, updated_at=? WHERE id=?", category, now, old.id);
-  } else {
-    run(
-      "INSERT INTO document_files (document_id,file_id,category,created_at,updated_at) VALUES (?,?,?,?,?)",
-      docId,
-      fileId,
-      category,
-      now,
-      now
-    );
-  }
 }
 var LOCK_EXEMPT, NUMERIC_KEYS, WAREHOUSE_LABEL;
 var init_documents = __esm({
@@ -25714,7 +25734,7 @@ function sendFile2(ctx, attachment) {
   }
   if (!isAdmin(ctx.user) && !isCompanyAsset(row.id)) assertOwner(ctx.user, row);
   const full = absFile(row);
-  if (!import_node_fs10.default.existsSync(full)) throw notFound("\u6587\u4EF6\u5DF2\u4E22\u5931");
+  if (!import_node_fs11.default.existsSync(full)) throw notFound("\u6587\u4EF6\u5DF2\u4E22\u5931");
   const name = encodeURIComponent(row.name);
   ctx.res.writeHead(200, {
     "Content-Type": row.mime || "application/octet-stream",
@@ -25722,7 +25742,7 @@ function sendFile2(ctx, attachment) {
     "Content-Disposition": `${attachment ? "attachment" : "inline"}; filename*=UTF-8''${name}`,
     "Cache-Control": "private, max-age=86400"
   });
-  import_node_fs10.default.createReadStream(full).pipe(ctx.res);
+  import_node_fs11.default.createReadStream(full).pipe(ctx.res);
 }
 function removeOne(user, id) {
   const row = get("SELECT * FROM files WHERE id=?", id);
@@ -25733,10 +25753,10 @@ function removeOne(user, id) {
     throw bad("\u8BE5\u7535\u5B50\u7AE0\u5728\u5171\u4EAB\u7AE0\u5E93\u4E2D\u4F7F\u7528\uFF0C\u8BF7\u5230\u7535\u5B50\u7AE0\u9875\u4FEE\u6539\u6216\u5220\u9664");
   }
   const usedDoc = get(`SELECT d.doc_no, d.deleted_at FROM document_files df JOIN documents d ON d.id=df.document_id
-      WHERE df.file_id=? AND df.deleted_at IS NULL ORDER BY (d.deleted_at IS NULL) DESC, d.id DESC LIMIT 1`, id);
+      WHERE df.file_id=? ORDER BY (d.deleted_at IS NULL) DESC, d.id DESC LIMIT 1`, id);
   if (usedDoc) throw bad(`\u8BE5\u6587\u4EF6\u662F\u5355\u636E ${usedDoc.doc_no} \u7684\u9644\u4EF6${usedDoc.deleted_at ? "\uFF08\u8FD9\u5F20\u5355\u5728\u56DE\u6536\u7AD9\u91CC\uFF09" : ""}\uFF0C\u4E0D\u80FD\u5220\u9664\uFF1B\u5148\u5230\u90A3\u5F20\u5355\u91CC\u79FB\u9664\u9644\u4EF6`);
   const usedCustomer = get(`SELECT c.name FROM customer_files cf JOIN customers c ON c.id=cf.customer_id
-      WHERE cf.file_id=? AND cf.deleted_at IS NULL LIMIT 1`, id);
+      WHERE cf.file_id=? LIMIT 1`, id);
   if (usedCustomer) throw bad(`\u8BE5\u6587\u4EF6\u662F\u5BA2\u6237\u300C${usedCustomer.name}\u300D\u7684\u6863\u6848\u9644\u4EF6\uFF0C\u4E0D\u80FD\u5220\u9664\uFF1B\u5148\u5230\u5BA2\u6237\u8BE6\u60C5\u91CC\u79FB\u9664`);
   const usedCompany = get(`SELECT name, CASE WHEN logo_file_id=? THEN 'logo' ELSE 'stamp' END AS kind
       FROM companies WHERE logo_file_id=? OR stamp_file_id=? LIMIT 1`, id, id, id);
@@ -25793,7 +25813,7 @@ function register7(router2) {
     }
     const select = `SELECT files.id,files.name,files.mime,files.size,files.category,files.created_at,files.owner_id,
         u.name AS owner_name, u.username AS owner_username,
-        (SELECT COUNT(*) FROM document_files df WHERE df.file_id=files.id AND df.deleted_at IS NULL) AS doc_count
+        (SELECT COUNT(*) FROM document_files df WHERE df.file_id=files.id) AS doc_count
       FROM files LEFT JOIN users u ON u.id=files.owner_id
       ${where.length ? "WHERE " + where.join(" AND ") : ""}`;
     if (ctx.query.get("page") === null) {
@@ -25821,7 +25841,7 @@ function register7(router2) {
     const oldExt = extOf(row.name);
     if (oldExt && !/\.[a-z0-9]{1,8}$/i.test(name)) name = str(name + oldExt, 200);
     if (name !== row.name) {
-      run("UPDATE files SET name=?, updated_at=? WHERE id=?", name, (/* @__PURE__ */ new Date()).toISOString(), id);
+      run("UPDATE files SET name=? WHERE id=?", name, id);
       audit(ctx.user.id, "file.rename", row.name, `\u6539\u4E3A\u300C${name}\u300D`, ctx.req.socket.remoteAddress);
     }
     return { ok: true, id, name };
@@ -25851,10 +25871,10 @@ function register7(router2) {
     return { total: ids.length, done: done.length, failed };
   });
 }
-var import_node_fs10;
+var import_node_fs11;
 var init_files = __esm({
   "src/routes/files.js"() {
-    import_node_fs10 = __toESM(require("node:fs"), 1);
+    import_node_fs11 = __toESM(require("node:fs"), 1);
     init_db();
     init_util();
     init_service();
@@ -26279,7 +26299,7 @@ function doRestoreFile(user, id) {
   if (!f) throw notFound("\u56DE\u6536\u7AD9\u91CC\u6CA1\u6709\u8FD9\u4E2A\u6587\u4EF6");
   assertOwner(user, f);
   if (f.purged_at) throw notFound("\u56DE\u6536\u7AD9\u91CC\u6CA1\u6709\u8FD9\u4E2A\u6587\u4EF6");
-  run("UPDATE files SET deleted_at=NULL, deleted_by=NULL, updated_at=? WHERE id=?", (/* @__PURE__ */ new Date()).toISOString(), id);
+  run("UPDATE files SET deleted_at=NULL, deleted_by=NULL WHERE id=?", id);
   return f;
 }
 function doPurgeDoc(user, id) {
@@ -26392,7 +26412,7 @@ function register11(router2) {
     delete d.payload;
     const files = all(`SELECT f.id,f.name,f.mime,f.size,f.category,df.created_at
       FROM document_files df JOIN files f ON f.id=df.file_id
-      WHERE df.document_id=? AND df.deleted_at IS NULL AND f.deleted_at IS NULL ORDER BY df.id DESC`, id);
+      WHERE df.document_id=? AND f.deleted_at IS NULL ORDER BY df.id DESC`, id);
     const parent = d.parent_id ? get(`SELECT id,doc_no,type,status FROM documents
       WHERE id=? AND deleted_at IS NULL`, d.parent_id) : null;
     return {
@@ -26592,14 +26612,14 @@ function one(id) {
     FROM cost_sheets c
     LEFT JOIN users u ON u.id=c.owner_id
     LEFT JOIN documents d ON d.id=c.quote_id AND d.deleted_at IS NULL
-    WHERE c.id=? AND c.deleted_at IS NULL`, id);
+    WHERE c.id=?`, id);
 }
 function register12(router2) {
   router2.get("/api/costs", (ctx) => {
     const owner = requestedOwner(ctx.user, ctx.query);
     const oc = ownerCondition("c", owner);
     const kw = String(ctx.query.get("q") || "").trim();
-    const where = ["c.deleted_at IS NULL" + oc.sql];
+    const where = ["1=1" + oc.sql];
     const params = [...oc.params];
     if (kw) {
       where.push("(c.name LIKE ? OR c.customer_name LIKE ?)");
@@ -26632,7 +26652,7 @@ function register12(router2) {
     const id = num(body.id);
     const productName = str(body.product_name, 120);
     if (id) {
-      const row = assertOwner(ctx.user, get("SELECT * FROM cost_sheets WHERE id=? AND deleted_at IS NULL", id));
+      const row = assertOwner(ctx.user, get("SELECT * FROM cost_sheets WHERE id=?", id));
       run(
         `UPDATE cost_sheets SET name=?, product_name=?, customer_id=?, customer_name=?, tax_rate=?, items=?, plans=?,
           field_text=?, total_net=?, total_gross=?, updated_at=? WHERE id=?`,
@@ -26677,9 +26697,8 @@ function register12(router2) {
     return { ...shape(one(newId)), parts_synced: synced };
   }, { roles: COST_ROLES });
   router2.del("/api/costs/:id", (ctx) => {
-    const row = assertOwner(ctx.user, get("SELECT * FROM cost_sheets WHERE id=? AND deleted_at IS NULL", Number(ctx.params.id)));
-    const now = nowISO();
-    run("UPDATE cost_sheets SET deleted_at=?, deleted_by=?, updated_at=? WHERE id=?", now, ctx.user.id, now, row.id);
+    const row = assertOwner(ctx.user, get("SELECT * FROM cost_sheets WHERE id=?", Number(ctx.params.id)));
+    run("DELETE FROM cost_sheets WHERE id=?", row.id);
     audit(ctx.user.id, "cost.delete", String(row.id), row.name, ctx.req.socket.remoteAddress);
     return { ok: true };
   }, { roles: COST_ROLES });
@@ -27100,13 +27119,13 @@ function stampOf(d = /* @__PURE__ */ new Date()) {
 }
 function readState() {
   try {
-    return JSON.parse(import_node_fs11.default.readFileSync(STATE_FILE, "utf8"));
+    return JSON.parse(import_node_fs12.default.readFileSync(STATE_FILE, "utf8"));
   } catch {
     return null;
   }
 }
 function writeState(st) {
-  import_node_fs11.default.writeFileSync(STATE_FILE, JSON.stringify(st, null, 2));
+  import_node_fs12.default.writeFileSync(STATE_FILE, JSON.stringify(st, null, 2));
 }
 function dataFingerprint() {
   const h = import_node_crypto6.default.createHash("sha256");
@@ -27130,16 +27149,16 @@ function dataFingerprint() {
   }
   return h.digest("hex");
 }
-function snapshotTo(file) {
-  const sqlPath = file.replace(/'/g, "''");
-  import_node_fs11.default.rmSync(file, { force: true });
+function snapshotTo(file2) {
+  const sqlPath = file2.replace(/'/g, "''");
+  import_node_fs12.default.rmSync(file2, { force: true });
   db.exec(`VACUUM INTO '${sqlPath}'`);
 }
 function listRaw() {
   const out = [];
   let names = [];
   try {
-    names = import_node_fs11.default.readdirSync(DB_DIR);
+    names = import_node_fs12.default.readdirSync(DB_DIR);
   } catch {
     return out;
   }
@@ -27147,7 +27166,7 @@ function listRaw() {
     const m = NAME_RE.exec(n);
     if (!m) continue;
     try {
-      const size = import_node_fs11.default.statSync(import_node_path6.default.join(DB_DIR, n)).size;
+      const size = import_node_fs12.default.statSync(import_node_path7.default.join(DB_DIR, n)).size;
       out.push({
         name: n,
         at: new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]),
@@ -27169,14 +27188,14 @@ function listPre() {
   const out = [];
   let names = [];
   try {
-    names = import_node_fs11.default.readdirSync(DB_DIR);
+    names = import_node_fs12.default.readdirSync(DB_DIR);
   } catch {
     return out;
   }
   for (const n of names) {
     if (!/^pre-restore-\d{8}-\d{6}\.db\.gz$/.test(n)) continue;
     try {
-      out.push({ name: n, size: import_node_fs11.default.statSync(import_node_path6.default.join(DB_DIR, n)).size, at: import_node_fs11.default.statSync(import_node_path6.default.join(DB_DIR, n)).mtime });
+      out.push({ name: n, size: import_node_fs12.default.statSync(import_node_path7.default.join(DB_DIR, n)).size, at: import_node_fs12.default.statSync(import_node_path7.default.join(DB_DIR, n)).mtime });
     } catch {
     }
   }
@@ -27187,7 +27206,7 @@ function prunePre(keep = 5) {
   let removed = 0;
   for (const f of list.slice(keep)) {
     try {
-      import_node_fs11.default.rmSync(import_node_path6.default.join(DB_DIR, f.name), { force: true });
+      import_node_fs12.default.rmSync(import_node_path7.default.join(DB_DIR, f.name), { force: true });
       removed++;
     } catch {
     }
@@ -27197,33 +27216,33 @@ function prunePre(keep = 5) {
 function backupFilePath(name) {
   const safe = String(name || "");
   if (!NAME_RE.test(safe)) return null;
-  const full = import_node_path6.default.join(DB_DIR, safe);
-  return import_node_fs11.default.existsSync(full) ? full : null;
+  const full = import_node_path7.default.join(DB_DIR, safe);
+  return import_node_fs12.default.existsSync(full) ? full : null;
 }
 function walk(dir, base, out = []) {
   let ents = [];
   try {
-    ents = import_node_fs11.default.readdirSync(dir, { withFileTypes: true });
+    ents = import_node_fs12.default.readdirSync(dir, { withFileTypes: true });
   } catch {
     return out;
   }
   for (const e of ents) {
-    const full = import_node_path6.default.join(dir, e.name);
+    const full = import_node_path7.default.join(dir, e.name);
     if (e.isDirectory()) walk(full, base, out);
-    else if (e.isFile()) out.push(import_node_path6.default.relative(base, full));
+    else if (e.isFile()) out.push(import_node_path7.default.relative(base, full));
   }
   return out;
 }
 function mirrorFiles() {
   let copied = 0, skipped = 0, failed = 0, bytes = 0;
   for (const rel of walk(FILES_DIR, FILES_DIR)) {
-    const src = import_node_path6.default.join(FILES_DIR, rel);
-    const dst = import_node_path6.default.join(MIRROR_DIR, rel);
+    const src = import_node_path7.default.join(FILES_DIR, rel);
+    const dst = import_node_path7.default.join(MIRROR_DIR, rel);
     try {
-      const s = import_node_fs11.default.statSync(src);
+      const s = import_node_fs12.default.statSync(src);
       let need = true;
       try {
-        need = import_node_fs11.default.statSync(dst).size !== s.size;
+        need = import_node_fs12.default.statSync(dst).size !== s.size;
       } catch {
         need = true;
       }
@@ -27231,8 +27250,8 @@ function mirrorFiles() {
         skipped++;
         continue;
       }
-      import_node_fs11.default.mkdirSync(import_node_path6.default.dirname(dst), { recursive: true });
-      import_node_fs11.default.copyFileSync(src, dst);
+      import_node_fs12.default.mkdirSync(import_node_path7.default.dirname(dst), { recursive: true });
+      import_node_fs12.default.copyFileSync(src, dst);
       copied++;
       bytes += s.size;
     } catch {
@@ -27274,7 +27293,7 @@ function pruneBackups(now = /* @__PURE__ */ new Date()) {
   for (const f of files) {
     if (keep.has(f.name)) continue;
     try {
-      import_node_fs11.default.rmSync(import_node_path6.default.join(DB_DIR, f.name), { force: true });
+      import_node_fs12.default.rmSync(import_node_path7.default.join(DB_DIR, f.name), { force: true });
       removed++;
     } catch {
     }
@@ -27305,14 +27324,14 @@ function runBackup(trigger = "manual") {
     };
   }
   try {
-    const tmp = import_node_path6.default.join(DB_DIR, `.vacuum-${process.pid}-${t0}.db`);
+    const tmp = import_node_path7.default.join(DB_DIR, `.vacuum-${process.pid}-${t0}.db`);
     snapshotTo(tmp);
-    rawBytes = import_node_fs11.default.statSync(tmp).size;
-    const gz = import_node_zlib3.default.gzipSync(import_node_fs11.default.readFileSync(tmp), { level: 9 });
-    import_node_fs11.default.rmSync(tmp, { force: true });
+    rawBytes = import_node_fs12.default.statSync(tmp).size;
+    const gz = import_node_zlib3.default.gzipSync(import_node_fs12.default.readFileSync(tmp), { level: 9 });
+    import_node_fs12.default.rmSync(tmp, { force: true });
     gzBytes = gz.length;
     name = `app-${stampOf(now)}.db.gz`;
-    import_node_fs11.default.writeFileSync(import_node_path6.default.join(DB_DIR, name), gz);
+    import_node_fs12.default.writeFileSync(import_node_path7.default.join(DB_DIR, name), gz);
   } catch (e) {
     const st2 = {
       ...prev,
@@ -27352,7 +27371,7 @@ function dirStat(dir) {
   let count = 0, bytes = 0;
   for (const rel of walk(dir, dir)) {
     try {
-      const s = import_node_fs11.default.statSync(import_node_path6.default.join(dir, rel));
+      const s = import_node_fs12.default.statSync(import_node_path7.default.join(dir, rel));
       count++;
       bytes += s.size;
     } catch {
@@ -27389,12 +27408,12 @@ function backupStatus() {
 function restoreFiles() {
   let restored = 0, skipped = 0, failed = 0;
   for (const rel of walk(MIRROR_DIR, MIRROR_DIR)) {
-    const src = import_node_path6.default.join(MIRROR_DIR, rel);
-    const dst = import_node_path6.default.join(FILES_DIR, rel);
+    const src = import_node_path7.default.join(MIRROR_DIR, rel);
+    const dst = import_node_path7.default.join(FILES_DIR, rel);
     try {
       let same = false;
       try {
-        same = import_node_fs11.default.statSync(dst).size === import_node_fs11.default.statSync(src).size;
+        same = import_node_fs12.default.statSync(dst).size === import_node_fs12.default.statSync(src).size;
       } catch {
         same = false;
       }
@@ -27402,8 +27421,8 @@ function restoreFiles() {
         skipped++;
         continue;
       }
-      import_node_fs11.default.mkdirSync(import_node_path6.default.dirname(dst), { recursive: true });
-      import_node_fs11.default.copyFileSync(src, dst);
+      import_node_fs12.default.mkdirSync(import_node_path7.default.dirname(dst), { recursive: true });
+      import_node_fs12.default.copyFileSync(src, dst);
       restored++;
     } catch {
       failed++;
@@ -27414,27 +27433,27 @@ function restoreFiles() {
 function restoreBackup(name) {
   const safe = String(name || "");
   if (!NAME_RE.test(safe)) throw new Error("\u5907\u4EFD\u6587\u4EF6\u540D\u4E0D\u5408\u6CD5");
-  const src = import_node_path6.default.join(DB_DIR, safe);
-  if (!import_node_fs11.default.existsSync(src)) throw new Error("\u5907\u4EFD\u6587\u4EF6\u4E0D\u5B58\u5728");
-  const dbPath = import_node_path6.default.join(DATA_DIR, "app.db");
+  const src = import_node_path7.default.join(DB_DIR, safe);
+  if (!import_node_fs12.default.existsSync(src)) throw new Error("\u5907\u4EFD\u6587\u4EF6\u4E0D\u5B58\u5728");
+  const dbPath = import_node_path7.default.join(DATA_DIR, "app.db");
   const preName = `pre-restore-${stampOf()}.db.gz`;
-  const tmpPre = import_node_path6.default.join(DB_DIR, `.pre-${process.pid}-${Date.now()}.db`);
+  const tmpPre = import_node_path7.default.join(DB_DIR, `.pre-${process.pid}-${Date.now()}.db`);
   snapshotTo(tmpPre);
-  import_node_fs11.default.writeFileSync(import_node_path6.default.join(DB_DIR, preName), import_node_zlib3.default.gzipSync(import_node_fs11.default.readFileSync(tmpPre), { level: 9 }));
-  import_node_fs11.default.rmSync(tmpPre, { force: true });
+  import_node_fs12.default.writeFileSync(import_node_path7.default.join(DB_DIR, preName), import_node_zlib3.default.gzipSync(import_node_fs12.default.readFileSync(tmpPre), { level: 9 }));
+  import_node_fs12.default.rmSync(tmpPre, { force: true });
   const tmp = dbPath + ".restoring";
-  import_node_fs11.default.writeFileSync(tmp, import_node_zlib3.default.gunzipSync(import_node_fs11.default.readFileSync(src)));
+  import_node_fs12.default.writeFileSync(tmp, import_node_zlib3.default.gunzipSync(import_node_fs12.default.readFileSync(src)));
   try {
     db.close();
   } catch {
   }
   for (const suf of ["", "-wal", "-shm"]) {
     try {
-      import_node_fs11.default.rmSync(dbPath + suf, { force: true });
+      import_node_fs12.default.rmSync(dbPath + suf, { force: true });
     } catch {
     }
   }
-  import_node_fs11.default.renameSync(tmp, dbPath);
+  import_node_fs12.default.renameSync(tmp, dbPath);
   reopenDb();
   const files = restoreFiles();
   const old = readState() || {};
@@ -27469,22 +27488,22 @@ function startBackupScheduler() {
   timer = setInterval(autoCheck, 10 * 60 * 1e3);
   timer.unref?.();
 }
-var import_node_fs11, import_node_path6, import_node_crypto6, import_node_zlib3, DB_DIR, MIRROR_DIR, STATE_FILE, RETENTION, pad23, NAME_RE, dayKey, monthKey2, DATA_TABLES, timer;
+var import_node_fs12, import_node_path7, import_node_crypto6, import_node_zlib3, DB_DIR, MIRROR_DIR, STATE_FILE, RETENTION, pad23, NAME_RE, dayKey, monthKey2, DATA_TABLES, timer;
 var init_backup = __esm({
   "src/backup.js"() {
-    import_node_fs11 = __toESM(require("node:fs"), 1);
-    import_node_path6 = __toESM(require("node:path"), 1);
+    import_node_fs12 = __toESM(require("node:fs"), 1);
+    import_node_path7 = __toESM(require("node:path"), 1);
     import_node_crypto6 = __toESM(require("node:crypto"), 1);
     import_node_zlib3 = __toESM(require("node:zlib"), 1);
     init_config();
     init_db();
     init_util();
-    DB_DIR = import_node_path6.default.join(BACKUP_DIR, "db");
-    MIRROR_DIR = import_node_path6.default.join(BACKUP_DIR, "files");
-    STATE_FILE = import_node_path6.default.join(BACKUP_DIR, "state.json");
+    DB_DIR = import_node_path7.default.join(BACKUP_DIR, "db");
+    MIRROR_DIR = import_node_path7.default.join(BACKUP_DIR, "files");
+    STATE_FILE = import_node_path7.default.join(BACKUP_DIR, "state.json");
     RETENTION = { days: 14, weeks: 12, months: 12 };
-    import_node_fs11.default.mkdirSync(DB_DIR, { recursive: true });
-    import_node_fs11.default.mkdirSync(MIRROR_DIR, { recursive: true });
+    import_node_fs12.default.mkdirSync(DB_DIR, { recursive: true });
+    import_node_fs12.default.mkdirSync(MIRROR_DIR, { recursive: true });
     pad23 = (n) => String(n).padStart(2, "0");
     NAME_RE = /^app-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})\.db\.gz$/;
     dayKey = (d) => `${d.getFullYear()}${pad23(d.getMonth() + 1)}${pad23(d.getDate())}`;
@@ -27521,14 +27540,14 @@ function register16(router2) {
     const name = String(ctx.query.get("name") || "");
     const full = name ? backupFilePath(name) : null;
     if (!full) throw notFound("\u5907\u4EFD\u6587\u4EF6\u4E0D\u5B58\u5728");
-    const stat = import_node_fs12.default.statSync(full);
+    const stat = import_node_fs13.default.statSync(full);
     ctx.res.writeHead(200, {
       "Content-Type": "application/gzip",
       "Content-Length": stat.size,
-      "Content-Disposition": `attachment; filename="${import_node_path7.default.basename(full)}"`,
+      "Content-Disposition": `attachment; filename="${import_node_path8.default.basename(full)}"`,
       "Cache-Control": "no-store"
     });
-    import_node_fs12.default.createReadStream(full).pipe(ctx.res);
+    import_node_fs13.default.createReadStream(full).pipe(ctx.res);
   }, { roles: ["admin"] });
   router2.post("/api/backup/restore", (ctx) => {
     const name = String(ctx.body.name || "");
@@ -27538,11 +27557,11 @@ function register16(router2) {
     return r;
   }, { roles: ["admin"] });
 }
-var import_node_fs12, import_node_path7;
+var import_node_fs13, import_node_path8;
 var init_backup2 = __esm({
   "src/routes/backup.js"() {
-    import_node_fs12 = __toESM(require("node:fs"), 1);
-    import_node_path7 = __toESM(require("node:path"), 1);
+    import_node_fs13 = __toESM(require("node:fs"), 1);
+    import_node_path8 = __toESM(require("node:path"), 1);
     init_auth();
     init_util();
     init_backup();
@@ -27789,8 +27808,7 @@ function register17(router2) {
     const row = assertOwner(ctx.user, get("SELECT * FROM receivables WHERE id=? AND deleted_at IS NULL", Number(ctx.params.id)));
     const used = get("SELECT COUNT(*) AS c FROM payment_allocs WHERE receivable_id=?", row.id).c;
     if (used) throw bad("\u8FD9\u5F20\u5E94\u6536\u5DF2\u7ECF\u6709\u56DE\u6B3E\u6838\u9500\uFF0C\u5148\u628A\u5BF9\u5E94\u7684\u56DE\u6B3E\u8BB0\u5F55\u5220\u6389\u518D\u5220\u5E94\u6536");
-    const now = nowISO();
-    run("UPDATE receivables SET deleted_at=?,deleted_by=?,updated_at=? WHERE id=?", now, ctx.user.id, now, row.id);
+    run("UPDATE receivables SET deleted_at=?,deleted_by=? WHERE id=?", nowISO(), ctx.user.id, row.id);
     audit(ctx.user.id, "ar.delete", String(row.id), row.title, ctx.req.socket.remoteAddress);
     return { ok: true };
   }, { roles: ROLES3 });
@@ -27946,10 +27964,9 @@ function register17(router2) {
   }, { roles: ROLES3 });
   router2.del("/api/payments/:id", (ctx) => {
     const old = assertOwner(ctx.user, get("SELECT * FROM payments WHERE id=? AND deleted_at IS NULL", Number(ctx.params.id)));
-    const now = nowISO();
     tx(() => {
       run("DELETE FROM payment_allocs WHERE payment_id=?", old.id);
-      run("UPDATE payments SET deleted_at=?,deleted_by=?,updated_at=? WHERE id=?", now, ctx.user.id, now, old.id);
+      run("UPDATE payments SET deleted_at=?,deleted_by=? WHERE id=?", nowISO(), ctx.user.id, old.id);
     });
     audit(ctx.user.id, "pay.delete", String(old.id), `\uFFE5${money(old.amount)}`, ctx.req.socket.remoteAddress);
     return { ok: true };
@@ -28171,7 +28188,7 @@ function register19(router2) {
   router2.get("/api/brand/logo", (ctx) => {
     const f = logoFile();
     if (!f) throw bad("\u8FD8\u6CA1\u6709\u8BBE\u7F6E\u7CFB\u7EDF Logo");
-    const buf = import_node_fs13.default.readFileSync(f.full);
+    const buf = import_node_fs14.default.readFileSync(f.full);
     ctx.res.writeHead(200, {
       "Content-Type": f.mime,
       "Content-Length": buf.length,
@@ -28190,7 +28207,7 @@ function register19(router2) {
       auth_mode: settingOf("auth_mode"),
       admin_confirm: Number(settingOf("admin_confirm")) || 2,
       db_mode: settingOf("db_mode"),
-      db_path: import_node_path8.default.join(DATA_DIR, "app.db")
+      db_path: import_node_path9.default.join(DATA_DIR, "app.db")
     }
   }), { auth: false });
   router2.post("/api/setup/test-db", async (ctx) => {
@@ -28299,7 +28316,7 @@ function register19(router2) {
     });
     if (dbConf) {
       try {
-        import_node_fs13.default.writeFileSync(DB_FILE, JSON.stringify(dbConf, null, 2), "utf8");
+        import_node_fs14.default.writeFileSync(DB_FILE, JSON.stringify(dbConf, null, 2), "utf8");
       } catch (e) {
         console.error("db.json \u5199\u5165\u5931\u8D25", e);
       }
@@ -28352,10 +28369,10 @@ function register19(router2) {
     return brandInfo();
   }, { roles: ["admin"] });
   router2.put("/api/system/auth", (ctx) => {
-    const mode = ctx.body.auth_mode === "password" ? "password" : "open";
+    const mode2 = ctx.body.auth_mode === "password" ? "password" : "open";
     const me = get("SELECT * FROM users WHERE id=?", ctx.user.id);
     const pwd = String(ctx.body.password || "");
-    if (mode === "password") {
+    if (mode2 === "password") {
       if (!me.password && pwd.length < 4) throw bad("\u6539\u6210\u5BC6\u7801\u767B\u5F55\u524D\uFF0C\u5148\u7ED9\u7BA1\u7406\u5458\u8BBE\u4E00\u4E2A\u81F3\u5C11 4 \u4F4D\u7684\u5BC6\u7801");
       if (pwd) {
         if (pwd.length < 4) throw bad("\u7BA1\u7406\u5458\u5BC6\u7801\u81F3\u5C11 4 \u4F4D");
@@ -28363,17 +28380,17 @@ function register19(router2) {
         run("UPDATE users SET password=?, updated_at=? WHERE id=?", hashPassword(pwd), nowISO(), me.id);
       }
     }
-    const times = mode === "open" ? Math.min(5, Math.max(1, Math.round(num(ctx.body.admin_confirm)) || 2)) : 1;
-    saveSetting("auth_mode", mode);
+    const times = mode2 === "open" ? Math.min(5, Math.max(1, Math.round(num(ctx.body.admin_confirm)) || 2)) : 1;
+    saveSetting("auth_mode", mode2);
     saveSetting("admin_confirm", String(times));
     return brandInfo();
   }, { roles: ["admin"] });
 }
-var import_node_fs13, import_node_path8, import_node_net, DB_FILE, DB_MODES;
+var import_node_fs14, import_node_path9, import_node_net, DB_FILE, DB_MODES;
 var init_setup = __esm({
   "src/routes/setup.js"() {
-    import_node_fs13 = __toESM(require("node:fs"), 1);
-    import_node_path8 = __toESM(require("node:path"), 1);
+    import_node_fs14 = __toESM(require("node:fs"), 1);
+    import_node_path9 = __toESM(require("node:path"), 1);
     import_node_net = __toESM(require("node:net"), 1);
     init_db();
     init_config();
@@ -28381,7 +28398,7 @@ var init_setup = __esm({
     init_username();
     init_util();
     init_settings();
-    DB_FILE = import_node_path8.default.join(DATA_DIR, "db.json");
+    DB_FILE = import_node_path9.default.join(DATA_DIR, "db.json");
     DB_MODES = ["internal", "mysql"];
   }
 });
@@ -28513,7 +28530,7 @@ function buildResult(info, source) {
 }
 function canSelfUpdate() {
   try {
-    return process.platform === "win32" && import_node_fs14.default.existsSync(import_node_path9.default.join(ROOT, "server.js")) && import_node_fs14.default.existsSync(import_node_path9.default.join(ROOT, "src")) && import_node_fs14.default.existsSync(import_node_path9.default.join(ROOT, "web"));
+    return process.platform === "win32" && import_node_fs15.default.existsSync(import_node_path10.default.join(ROOT, "server.js")) && import_node_fs15.default.existsSync(import_node_path10.default.join(ROOT, "src")) && import_node_fs15.default.existsSync(import_node_path10.default.join(ROOT, "web"));
   } catch {
     return false;
   }
@@ -28593,47 +28610,47 @@ async function fetchFirstBuffer(urls, ms) {
 }
 function readVersionFile(dir) {
   try {
-    return import_node_fs14.default.readFileSync(import_node_path9.default.join(dir, "VERSION"), "utf8").trim();
+    return import_node_fs15.default.readFileSync(import_node_path10.default.join(dir, "VERSION"), "utf8").trim();
   } catch {
     return "";
   }
 }
 function depJson(pkgPath) {
   try {
-    return JSON.stringify(JSON.parse(import_node_fs14.default.readFileSync(pkgPath, "utf8")).dependencies || {});
+    return JSON.stringify(JSON.parse(import_node_fs15.default.readFileSync(pkgPath, "utf8")).dependencies || {});
   } catch {
     return "";
   }
 }
 function writeResult(obj) {
   try {
-    import_node_fs14.default.writeFileSync(RESULT_FILE, JSON.stringify(obj));
+    import_node_fs15.default.writeFileSync(RESULT_FILE, JSON.stringify(obj));
   } catch {
   }
 }
 function lastUpdateResult() {
   try {
-    return JSON.parse(import_node_fs14.default.readFileSync(RESULT_FILE, "utf8"));
+    return JSON.parse(import_node_fs15.default.readFileSync(RESULT_FILE, "utf8"));
   } catch {
     return null;
   }
 }
 function applyLog(msg) {
   try {
-    const dir = import_node_path9.default.join(DATA_DIR, "logs");
-    import_node_fs14.default.mkdirSync(dir, { recursive: true });
-    const f = import_node_path9.default.join(dir, "update-" + (/* @__PURE__ */ new Date()).toISOString().slice(0, 10) + ".log");
-    import_node_fs14.default.appendFileSync(f, "[" + (/* @__PURE__ */ new Date()).toISOString().slice(11, 19) + "] " + msg + "\n");
+    const dir = import_node_path10.default.join(DATA_DIR, "logs");
+    import_node_fs15.default.mkdirSync(dir, { recursive: true });
+    const f = import_node_path10.default.join(dir, "update-" + (/* @__PURE__ */ new Date()).toISOString().slice(0, 10) + ".log");
+    import_node_fs15.default.appendFileSync(f, "[" + (/* @__PURE__ */ new Date()).toISOString().slice(11, 19) + "] " + msg + "\n");
   } catch {
   }
 }
 function copyTree(from, to) {
-  import_node_fs14.default.mkdirSync(to, { recursive: true });
-  for (const ent of import_node_fs14.default.readdirSync(from, { withFileTypes: true })) {
-    const a = import_node_path9.default.join(from, ent.name);
-    const b = import_node_path9.default.join(to, ent.name);
+  import_node_fs15.default.mkdirSync(to, { recursive: true });
+  for (const ent of import_node_fs15.default.readdirSync(from, { withFileTypes: true })) {
+    const a = import_node_path10.default.join(from, ent.name);
+    const b = import_node_path10.default.join(to, ent.name);
     if (ent.isDirectory()) copyTree(a, b);
-    else import_node_fs14.default.copyFileSync(a, b);
+    else import_node_fs15.default.copyFileSync(a, b);
   }
 }
 async function applyUpdate() {
@@ -28645,11 +28662,11 @@ async function applyUpdate() {
   applying = true;
   const t0 = Date.now();
   try {
-    const stageRoot = import_node_path9.default.join(ROOT, ".update-staging");
-    if (import_node_fs14.default.existsSync(stageRoot)) {
-      for (const d of import_node_fs14.default.readdirSync(stageRoot)) {
+    const stageRoot = import_node_path10.default.join(ROOT, ".update-staging");
+    if (import_node_fs15.default.existsSync(stageRoot)) {
+      for (const d of import_node_fs15.default.readdirSync(stageRoot)) {
         try {
-          import_node_fs14.default.rmSync(import_node_path9.default.join(stageRoot, d), { recursive: true, force: true });
+          import_node_fs15.default.rmSync(import_node_path10.default.join(stageRoot, d), { recursive: true, force: true });
         } catch {
         }
       }
@@ -28657,7 +28674,7 @@ async function applyUpdate() {
   } catch {
   }
   applyLog(`start pid=${process.pid} from=${APP_VERSION} target=${info.latest} port=${PORT}`);
-  const tmpDir = import_node_path9.default.join(import_node_os.default.tmpdir(), "crm-update-" + Date.now());
+  const tmpDir = import_node_path10.default.join(import_node_os.default.tmpdir(), "crm-update-" + Date.now());
   let backup = "";
   try {
     const base = `https://github.com/${REPO}/releases/download/${info.tag}/`;
@@ -28665,10 +28682,10 @@ async function applyUpdate() {
     const localSrc = String(process.env.CRM_UPDATE_SRC || "").trim();
     const assetBytes = async (name, ms) => {
       if (localSrc) {
-        const f = import_node_path9.default.join(localSrc, name);
-        if (import_node_fs14.default.existsSync(f)) {
+        const f = import_node_path10.default.join(localSrc, name);
+        if (import_node_fs15.default.existsSync(f)) {
           applyLog(`local asset ${name}`);
-          return import_node_fs14.default.readFileSync(f);
+          return import_node_fs15.default.readFileSync(f);
         }
       }
       return fetchFirstBuffer(urlsFor(base + name), ms);
@@ -28680,10 +28697,10 @@ async function applyUpdate() {
     applyLog(`download done ${Math.round(buf.length / 1024)}KB in ${Math.round((Date.now() - t0) / 1e3)}s`);
     const got = import_node_crypto7.default.createHash("sha256").update(buf).digest("hex");
     if (got !== expect) throw bad("\u66F4\u65B0\u5305\u6821\u9A8C\u5931\u8D25\uFF08sha256 \u4E0D\u4E00\u81F4\uFF09\uFF0C\u5DF2\u4E2D\u6B62\uFF08\u672C\u673A\u672A\u6539\u52A8\uFF09");
-    import_node_fs14.default.mkdirSync(tmpDir, { recursive: true });
-    const zipFile = import_node_path9.default.join(tmpDir, "update.zip");
-    const outDir = import_node_path9.default.join(tmpDir, "files");
-    import_node_fs14.default.writeFileSync(zipFile, buf);
+    import_node_fs15.default.mkdirSync(tmpDir, { recursive: true });
+    const zipFile = import_node_path10.default.join(tmpDir, "update.zip");
+    const outDir = import_node_path10.default.join(tmpDir, "files");
+    import_node_fs15.default.writeFileSync(zipFile, buf);
     const ps = (0, import_node_child_process.spawnSync)("powershell", [
       "-NoProfile",
       "-NonInteractive",
@@ -28701,46 +28718,46 @@ async function applyUpdate() {
       throw bad(`\u66F4\u65B0\u5305\u7248\u672C ${newVer} \u548C\u7EBF\u4E0A\u7248\u672C ${info.latest} \u5BF9\u4E0D\u4E0A\uFF0C\u5DF2\u4E2D\u6B62\uFF08\u672C\u673A\u672A\u6539\u52A8\uFF09`);
     }
     for (const f of ["server.js", "package.json"]) {
-      if (!import_node_fs14.default.existsSync(import_node_path9.default.join(outDir, f))) throw bad(`\u66F4\u65B0\u5305\u7F3A\u5C11 ${f}\uFF0C\u5DF2\u4E2D\u6B62\uFF08\u672C\u673A\u672A\u6539\u52A8\uFF09`);
+      if (!import_node_fs15.default.existsSync(import_node_path10.default.join(outDir, f))) throw bad(`\u66F4\u65B0\u5305\u7F3A\u5C11 ${f}\uFF0C\u5DF2\u4E2D\u6B62\uFF08\u672C\u673A\u672A\u6539\u52A8\uFF09`);
     }
     for (const d of ["src", "web"]) {
-      if (!import_node_fs14.default.existsSync(import_node_path9.default.join(outDir, d))) throw bad(`\u66F4\u65B0\u5305\u7F3A\u5C11 ${d}/\uFF0C\u5DF2\u4E2D\u6B62\uFF08\u672C\u673A\u672A\u6539\u52A8\uFF09`);
+      if (!import_node_fs15.default.existsSync(import_node_path10.default.join(outDir, d))) throw bad(`\u66F4\u65B0\u5305\u7F3A\u5C11 ${d}/\uFF0C\u5DF2\u4E2D\u6B62\uFF08\u672C\u673A\u672A\u6539\u52A8\uFF09`);
     }
-    if (depJson(import_node_path9.default.join(ROOT, "package.json")) !== depJson(import_node_path9.default.join(outDir, "package.json"))) {
+    if (depJson(import_node_path10.default.join(ROOT, "package.json")) !== depJson(import_node_path10.default.join(outDir, "package.json"))) {
       throw bad("\u8FD9\u6B21\u5347\u7EA7\u6539\u4E86\u4F9D\u8D56\uFF08node_modules \u9700\u8981\u91CD\u88C5\uFF09\uFF0C\u8BF7\u4E0B\u8F7D\u5B8C\u6574\u5B89\u88C5\u5305\u8986\u76D6\u5B89\u88C5");
     }
     const stamp = (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-");
-    backup = import_node_path9.default.join(DATA_DIR, "update-backup", `${APP_VERSION}-${stamp}`);
-    import_node_fs14.default.mkdirSync(backup, { recursive: true });
+    backup = import_node_path10.default.join(DATA_DIR, "update-backup", `${APP_VERSION}-${stamp}`);
+    import_node_fs15.default.mkdirSync(backup, { recursive: true });
     applyLog(" backup -> " + backup);
     for (const item of ["server.js", "package.json", "VERSION", "src", "web"]) {
-      const src = import_node_path9.default.join(ROOT, item);
-      if (!import_node_fs14.default.existsSync(src)) continue;
-      if (import_node_fs14.default.statSync(src).isDirectory()) copyTree(src, import_node_path9.default.join(backup, item));
-      else import_node_fs14.default.copyFileSync(src, import_node_path9.default.join(backup, item));
+      const src = import_node_path10.default.join(ROOT, item);
+      if (!import_node_fs15.default.existsSync(src)) continue;
+      if (import_node_fs15.default.statSync(src).isDirectory()) copyTree(src, import_node_path10.default.join(backup, item));
+      else import_node_fs15.default.copyFileSync(src, import_node_path10.default.join(backup, item));
       applyLog(" backed up " + item);
     }
-    const stage = import_node_path9.default.join(ROOT, ".update-staging", stamp);
-    import_node_fs14.default.mkdirSync(stage, { recursive: true });
+    const stage = import_node_path10.default.join(ROOT, ".update-staging", stamp);
+    import_node_fs15.default.mkdirSync(stage, { recursive: true });
     for (const f of ["server.js", "package.json", "VERSION"]) {
-      import_node_fs14.default.copyFileSync(import_node_path9.default.join(outDir, f), import_node_path9.default.join(stage, f));
+      import_node_fs15.default.copyFileSync(import_node_path10.default.join(outDir, f), import_node_path10.default.join(stage, f));
     }
     for (const d of ["src", "web"]) {
-      copyTree(import_node_path9.default.join(outDir, d), import_node_path9.default.join(stage, d));
+      copyTree(import_node_path10.default.join(outDir, d), import_node_path10.default.join(stage, d));
       applyLog(" staged " + d);
     }
-    const stageRestart = import_node_path9.default.join(outDir, "tools", "update-restart.ps1");
-    const stageScript = import_node_path9.default.join(stage, "tools", "update-restart.ps1");
-    if (import_node_fs14.default.existsSync(stageRestart)) {
-      import_node_fs14.default.mkdirSync(import_node_path9.default.join(stage, "tools"), { recursive: true });
-      import_node_fs14.default.copyFileSync(stageRestart, stageScript);
+    const stageRestart = import_node_path10.default.join(outDir, "tools", "update-restart.ps1");
+    const stageScript = import_node_path10.default.join(stage, "tools", "update-restart.ps1");
+    if (import_node_fs15.default.existsSync(stageRestart)) {
+      import_node_fs15.default.mkdirSync(import_node_path10.default.join(stage, "tools"), { recursive: true });
+      import_node_fs15.default.copyFileSync(stageRestart, stageScript);
     }
     applyLog(" staged -> " + stage);
     try {
-      import_node_fs14.default.rmSync(RESULT_FILE, { force: true });
+      import_node_fs15.default.rmSync(RESULT_FILE, { force: true });
     } catch {
     }
-    const runScript = import_node_fs14.default.existsSync(import_node_path9.default.join(stage, "tools", "update-restart.ps1")) ? import_node_path9.default.join(stage, "tools", "update-restart.ps1") : stageScript;
+    const runScript = import_node_fs15.default.existsSync(import_node_path10.default.join(stage, "tools", "update-restart.ps1")) ? import_node_path10.default.join(stage, "tools", "update-restart.ps1") : stageScript;
     const args = [
       "-NoProfile",
       "-NonInteractive",
@@ -28768,13 +28785,13 @@ async function applyUpdate() {
     const child = () => {
       applyLog(" spawning update-restart.ps1");
       try {
-        import_node_fs14.default.mkdirSync(import_node_path9.default.join(DATA_DIR, "logs"), { recursive: true });
-        const spawnLog = import_node_path9.default.join(DATA_DIR, "logs", `update-spawn-${Date.now()}.log`);
-        const fd = import_node_fs14.default.openSync(spawnLog, "a");
+        import_node_fs15.default.mkdirSync(import_node_path10.default.join(DATA_DIR, "logs"), { recursive: true });
+        const spawnLog = import_node_path10.default.join(DATA_DIR, "logs", `update-spawn-${Date.now()}.log`);
+        const fd = import_node_fs15.default.openSync(spawnLog, "a");
         const c = (0, import_node_child_process.spawn)("powershell", args, { windowsHide: true, stdio: ["ignore", fd, fd] });
         c.on("error", (e) => applyLog(" spawn error: " + e.message));
         c.unref();
-        import_node_fs14.default.closeSync(fd);
+        import_node_fs15.default.closeSync(fd);
         applyLog(" spawn ok pid=" + c.pid);
       } catch (e) {
         applyLog(" spawn failed: " + e.message);
@@ -28786,7 +28803,7 @@ async function applyUpdate() {
     applying = false;
     setTimeout(child, 1200);
     try {
-      import_node_fs14.default.rmSync(tmpDir, { recursive: true, force: true });
+      import_node_fs15.default.rmSync(tmpDir, { recursive: true, force: true });
     } catch {
     }
     return { ok: true, from: APP_VERSION, to: newVer, restarting: true, backup, ms: Date.now() - t0 };
@@ -28794,7 +28811,7 @@ async function applyUpdate() {
     applying = false;
     applyLog(" failed: " + e.message);
     try {
-      import_node_fs14.default.rmSync(tmpDir, { recursive: true, force: true });
+      import_node_fs15.default.rmSync(tmpDir, { recursive: true, force: true });
     } catch {
     }
     throw e;
@@ -28827,12 +28844,12 @@ function register20(router2) {
   router2.post("/api/system/update/apply", async () => applyUpdate(), { roles: ["admin"] });
   router2.get("/api/system/update/last", () => lastUpdateResult(), { roles: ["admin"] });
 }
-var import_node_fs14, import_node_os, import_node_path9, import_node_crypto7, import_node_child_process, REPO, GITEE_REPO, PROXIES, CACHE_MS, FETCH_MS, RESULT_FILE, applying;
+var import_node_fs15, import_node_os, import_node_path10, import_node_crypto7, import_node_child_process, REPO, GITEE_REPO, PROXIES, CACHE_MS, FETCH_MS, RESULT_FILE, applying;
 var init_update = __esm({
   "src/update.js"() {
-    import_node_fs14 = __toESM(require("node:fs"), 1);
+    import_node_fs15 = __toESM(require("node:fs"), 1);
     import_node_os = __toESM(require("node:os"), 1);
-    import_node_path9 = __toESM(require("node:path"), 1);
+    import_node_path10 = __toESM(require("node:path"), 1);
     import_node_crypto7 = __toESM(require("node:crypto"), 1);
     import_node_child_process = require("node:child_process");
     init_config();
@@ -28843,33 +28860,23 @@ var init_update = __esm({
     PROXIES = ["gh-proxy.com", "gh-proxy.org", "ghfast.top"];
     CACHE_MS = 10 * 60 * 1e3;
     FETCH_MS = 9e3;
-    RESULT_FILE = import_node_path9.default.join(DATA_DIR, "update-result.json");
+    RESULT_FILE = import_node_path10.default.join(DATA_DIR, "update-result.json");
     applying = false;
   }
 });
 
 // src/offline/sync.js
-function storedPathFor(uid, name, createdAt) {
-  const t = String(createdAt || "");
-  const sub = /^\d{4}-\d{2}/.test(t) ? t.slice(0, 7) : nowISO().slice(0, 7);
-  const ext = extOf(name || "") || "";
-  return `${sub}/sync-${uid.slice(0, 20)}${ext}`;
-}
 function pickCols(table, row) {
   const out = {};
   for (const c of SYNC_COLS[table]) out[c] = row[c] === void 0 ? null : row[c];
   return out;
 }
-function insertRow(table, obj, withId, extra = null) {
+function insertRow(table, obj, withId) {
   const cols = SYNC_COLS[table].slice();
   const vals = cols.map((c) => obj[c] === void 0 ? null : obj[c]);
   if (withId) {
     cols.unshift("id");
     vals.unshift(obj.id);
-  }
-  if (extra) for (const [k, v] of Object.entries(extra)) {
-    cols.push(k);
-    vals.push(v);
   }
   return run(`INSERT INTO ${table} (${cols.join(",")}) VALUES (${cols.map(() => "?").join(",")})`, ...vals).lastId;
 }
@@ -28878,287 +28885,144 @@ function updateRow(table, id, obj, skip = []) {
   const sets = cols.map((c) => `${c}=?`).join(",");
   run(`UPDATE ${table} SET ${sets} WHERE id=?`, ...cols.map((c) => obj[c] === void 0 ? null : obj[c]), id);
 }
-function labelOf2(table, r) {
-  if (!r) return "";
-  if (table === "documents") {
-    const t = r.type === "contract" ? "\u5408\u540C" : r.type === "delivery" ? "\u9001\u8D27\u5355" : "\u62A5\u4EF7\u5355";
-    return `${t} ${r.doc_no || r.title || ""}`.trim();
-  }
-  if (table === "receivables") return `\u5E94\u6536 ${r.title || "\uFFE5" + r.amount}`;
-  if (table === "payments") return `\u56DE\u6B3E ${r.pay_date || ""} \uFFE5${r.amount}`;
-  if (table === "document_files") return "\u5355\u636E\u9644\u4EF6";
-  if (table === "customer_files") return "\u5BA2\u6237\u6863\u6848";
-  return String(r.name || r.title || r.result_name || "");
-}
-function denyReason(table) {
-  if (table === "document_files") return "\u65E0\u6743\u4FEE\u6539\u4ED6\u4EBA\u5355\u636E\u7684\u9644\u4EF6";
-  if (table === "customer_files") return "\u65E0\u6743\u4FEE\u6539\u4ED6\u4EBA\u5BA2\u6237\u7684\u6863\u6848";
-  if (table === "documents") return "\u65E0\u6743\u4FEE\u6539\u4ED6\u4EBA\u7684\u5355\u636E";
-  if (table === "customers") return "\u65E0\u6743\u4FEE\u6539\u4ED6\u4EBA\u7684\u5BA2\u6237";
-  if (table === "products") return "\u65E0\u6743\u4FEE\u6539\u4ED6\u4EBA\u7684\u8D27\u54C1";
-  return "\u65E0\u6743\u4FEE\u6539\u4ED6\u4EBA\u7684\u6570\u636E";
-}
-function fileRowByUid(uid) {
-  const u = cleanUid(uid);
-  return u ? get("SELECT * FROM files WHERE uid=?", u) : null;
-}
-function writeFileBlob(row, buf) {
-  const full = absFile(row);
-  import_node_fs15.default.mkdirSync(import_node_path10.default.dirname(full), { recursive: true });
-  import_node_fs15.default.writeFileSync(full, buf);
-  const sha = sha256(buf);
-  run("UPDATE files SET size=?, sha256=? WHERE id=?", buf.length, sha, row.id);
-  return { id: row.id, uid: row.uid, size: buf.length, sha256: sha };
-}
 function applyServerSync(body, user) {
   const since = str(body?.since, 40) || "";
   const changes = body?.changes || {};
   const now = nowISO();
-  const idmap = {};
-  const merged = {};
-  const pushedUids = {};
-  for (const t of SYNC_TABLES) {
-    idmap[t] = {};
-    pushedUids[t] = [];
-    merged[t] = {};
-  }
+  const idmap = { customers: {}, products: {}, documents: {} };
+  const merged = { customers: {}, products: {} };
   const renumbered = {};
   const failed = [];
-  const overwritten = [];
+  const pushedUids = { customers: [], products: [], documents: [] };
+  const maps = {
+    customers: new Map(all("SELECT id, uid FROM customers").map((r) => [r.uid, r.id])),
+    products: new Map(all("SELECT id, uid FROM products").map((r) => [r.uid, r.id])),
+    documents: new Map(all("SELECT id, uid FROM documents").map((r) => [r.uid, r.id]))
+  };
   const stats = { applied: 0, skipped: 0 };
-  const role = user.role || "sales";
-  const maps = {};
-  for (const t of SYNC_TABLES) maps[t] = new Map(all(`SELECT id, uid FROM ${t}`).map((r) => [r.uid, r.id]));
   const validUser = (id) => {
     const n = Number(id);
     return Number.isFinite(n) && n > 0 && get("SELECT id FROM users WHERE id=?", n) ? n : null;
   };
-  const conflict = (table, ex, row) => ({
-    tbl: table,
-    uid: ex.uid,
-    label: labelOf2(table, ex),
-    server_updated_at: String(ex.updated_at || ""),
-    local_updated_at: String(row.updated_at || "")
-  });
-  const docOwned = (docId) => {
-    const d = docId ? get("SELECT owner_id FROM documents WHERE id=?", docId) : null;
-    return !!d && Number(d.owner_id) === Number(user.id);
-  };
-  const custOwned = (cid) => {
-    const c = cid ? get("SELECT created_by FROM customers WHERE id=?", cid) : null;
-    return !!c && Number(c.created_by) === Number(user.id);
-  };
-  const canWrite = (table, ex) => {
-    if (!ownOnlyFor(table, role)) return true;
-    if (table === "document_files") return docOwned(ex.document_id);
-    if (table === "customer_files") return custOwned(ex.customer_id);
-    return Number(ex[OWNER_COL[table]]) === Number(user.id);
-  };
-  const resolveRef = (refTable, col, uidKey, row, existing) => {
-    const ru = cleanUid(row[uidKey]);
-    if (ru) return maps[refTable].has(ru) ? maps[refTable].get(ru) : existing ? existing[col] ?? null : null;
-    const raw = row[col];
-    if (raw != null && raw !== "") {
-      const n = Number(raw);
-      if (Number.isFinite(n) && n > 0 && n < 9e8 && get(`SELECT id FROM ${refTable} WHERE id=?`, n)) return n;
-    }
-    return existing ? existing[col] ?? null : null;
-  };
-  const ownerFor = (table, row, existing) => {
-    const col = OWNER_COL[table];
-    if (!col) return null;
-    if (ownOnlyFor(table, role)) return user.id;
-    return validUser(row[col]) || existing && existing[col] || user.id;
-  };
-  const normalize = (table, next, row, ex) => {
-    if (!next.created_at) next.created_at = now;
-    if (!next.updated_at) next.updated_at = now;
-    for (const [col, uidKey, refTable] of REF_UIDS[table] || []) next[col] = resolveRef(refTable, col, uidKey, row, ex);
-    const ocol = OWNER_COL[table];
-    if (ocol) next[ocol] = ownerFor(table, row, ex);
-    switch (table) {
-      case "customers": {
-        next.name = str(row.name, 200) || ex && ex.name || "";
-        if (!next.name) throw new Error("\u5BA2\u6237\u540D\u79F0\u4E3A\u7A7A");
-        const clash = ex && get("SELECT id FROM customers WHERE name=? AND created_by=? AND id<>?", next.name, next.created_by, ex.id);
-        if (clash) next.name = ex.name;
-        break;
-      }
-      case "products": {
-        next.name = str(row.name, 200) || ex && ex.name || "";
-        next.spec = str(row.spec, 200) || "";
-        if (!next.name) throw new Error("\u8D27\u54C1\u540D\u79F0\u4E3A\u7A7A");
-        const clash = ex && get("SELECT id FROM products WHERE name=? AND spec=? AND id<>?", next.name, next.spec, ex.id);
-        if (clash) {
-          next.name = ex.name;
-          next.spec = ex.spec;
-        }
-        break;
-      }
-      case "files": {
-        next.name = str(row.name, 200) || ex && ex.name || "\u672A\u547D\u540D\u6587\u4EF6";
-        next.mime = str(row.mime, 120) || ex && ex.mime || "application/octet-stream";
-        next.size = Number(next.size) || 0;
-        if (!next.category) next.category = "other";
-        break;
-      }
-      case "cost_sheets": {
-        next.name = str(row.name, 120) || ex && ex.name || "\u672A\u547D\u540D\u6210\u672C\u8868";
-        if (!next.items) next.items = "[]";
-        if (!next.plans) next.plans = "[]";
-        break;
-      }
-      case "receivables": {
-        next.title = str(row.title, 120);
-        if (!next.source) next.source = next.document_id ? "contract" : "manual";
-        break;
-      }
-      case "payments": {
-        next.pay_date = str(row.pay_date, 20) || ex && ex.pay_date || now.slice(0, 10);
-        next.method = str(row.method, 20) || ex && ex.method || "other";
-        break;
-      }
-      case "stamps": {
-        next.name = str(row.name, 40) || ex && ex.name || "\u7535\u5B50\u7AE0";
-        if (!next.file_id) throw new Error("\u7F3A\u5C11\u7AE0\u56FE\u6587\u4EF6");
-        break;
-      }
-      case "stamp_docs": {
-        next.title = str(row.title, 80) || ex && ex.title || "\u5408\u540C";
-        if (!next.file_id) throw new Error("\u7F3A\u5C11\u5408\u540C\u6587\u4EF6");
-        break;
-      }
-      case "document_files": {
-        if (!next.document_id) throw new Error("\u5173\u8054\u7684\u5355\u636E\u4E0D\u5B58\u5728");
-        if (!next.file_id) throw new Error("\u5173\u8054\u7684\u6587\u4EF6\u4E0D\u5B58\u5728");
-        if (!next.category) next.category = "attachment";
-        break;
-      }
-      case "customer_files": {
-        if (!next.customer_id) throw new Error("\u5173\u8054\u7684\u5BA2\u6237\u4E0D\u5B58\u5728");
-        if (!next.file_id) throw new Error("\u5173\u8054\u7684\u6587\u4EF6\u4E0D\u5B58\u5728");
-        if (!next.category) next.category = "customer";
-        break;
-      }
-      default:
-        break;
-    }
-  };
-  const replaceAllocs = (paymentId, row) => {
-    if (!Array.isArray(row.allocs)) return;
-    run("DELETE FROM payment_allocs WHERE payment_id=?", paymentId);
-    for (const a of row.allocs.slice(0, 200)) {
-      const ru = cleanUid(a && a.receivable_uid);
-      let rid = ru && maps.receivables.has(ru) ? maps.receivables.get(ru) : 0;
-      if (!rid && a && a.receivable_id != null) {
-        const n = Number(a.receivable_id);
-        if (Number.isFinite(n) && n > 0 && n < 9e8 && get("SELECT id FROM receivables WHERE id=?", n)) rid = n;
-      }
-      const amt = Number(a && a.amount) || 0;
-      if (rid > 0 && amt > 0) run("INSERT OR REPLACE INTO payment_allocs (payment_id,receivable_id,amount) VALUES (?,?,?)", paymentId, rid, amt);
-    }
-  };
-  const findDuplicate = (table, row, uid) => {
-    if (table === "customers") {
-      const name = str(row.name, 200);
-      const createdBy = ownOnlyFor("customers", role) ? user.id : validUser(row.created_by) || user.id;
-      return name ? get("SELECT * FROM customers WHERE name=? AND created_by=?", name, createdBy) : null;
-    }
-    if (table === "products") {
-      const name = str(row.name, 200);
-      const spec = str(row.spec, 200) || "";
-      return name ? get("SELECT * FROM products WHERE name=? AND spec=?", name, spec) : null;
-    }
-    if (table === "receivables") {
-      const docId = resolveRef("documents", "document_id", "document_uid", row, null);
-      if (!docId) return null;
-      const dup = get("SELECT * FROM receivables WHERE document_id=? AND deleted_at IS NULL", docId);
-      return dup && dup.uid !== uid ? dup : null;
-    }
-    if (table === "stamps") {
-      const fid = resolveRef("files", "file_id", "file_uid", row, null);
-      if (!fid) return null;
-      const dup = get("SELECT * FROM stamps WHERE file_id=?", fid);
-      return dup && dup.uid !== uid ? dup : null;
-    }
-    if (table === "document_files" || table === "customer_files") {
-      const isDoc = table === "document_files";
-      const parentCol = isDoc ? "document_id" : "customer_id";
-      const parentTable = isDoc ? "documents" : "customers";
-      const parentUidKey = isDoc ? "document_uid" : "customer_uid";
-      const pid = resolveRef(parentTable, parentCol, parentUidKey, row, null);
-      const fid = resolveRef("files", "file_id", "file_uid", row, null);
-      if (!pid || !fid) return null;
-      const dup = get(`SELECT * FROM ${table} WHERE ${parentCol}=? AND file_id=?`, pid, fid);
-      return dup && dup.uid !== uid ? dup : null;
-    }
-    return null;
-  };
+  const ownOnly = !["admin", "warehouse"].includes(user.role);
+  const isOwn = (table, row) => !ownOnly || Number(table === "customers" ? row.created_by : row.owner_id) === Number(user.id);
   tx(() => {
-    const ORDER = ["customers", "products", "files", "cost_sheets", "receivables", "payments", "stamps", "stamp_docs", "document_files", "customer_files"];
-    for (const table of ORDER) {
-      for (const row of arr(changes[table])) {
-        const uid = cleanUid(row && row.uid);
-        if (!uid) {
-          failed.push({ tbl: table, uid: String(row && row.uid || ""), reason: "uid \u4E0D\u5408\u6CD5" });
+    for (const row of arr(changes.customers)) {
+      const uid = cleanUid(row && row.uid);
+      if (!uid) {
+        failed.push({ tbl: "customers", uid: String(row && row.uid || ""), reason: "uid \u4E0D\u5408\u6CD5" });
+        continue;
+      }
+      try {
+        const existing = get("SELECT * FROM customers WHERE uid=?", uid);
+        if (existing) {
+          if (!isOwn("customers", existing)) {
+            failed.push({ tbl: "customers", uid, reason: "\u65E0\u6743\u4FEE\u6539\u4ED6\u4EBA\u7684\u5BA2\u6237" });
+            continue;
+          }
+          idmap.customers[uid] = existing.id;
+          pushedUids.customers.push(uid);
+          if (String(row.updated_at || "") > String(existing.updated_at || "")) {
+            const next2 = { ...existing, ...pickCols("customers", row), uid, id: existing.id };
+            next2.created_by = ownOnly ? user.id : validUser(row.created_by) || existing.created_by;
+            next2.name = str(row.name, 200) || existing.name;
+            const clash = get("SELECT id FROM customers WHERE name=? AND created_by=? AND id<>?", next2.name, next2.created_by, existing.id);
+            if (clash) next2.name = existing.name;
+            updateRow("customers", existing.id, next2);
+            stats.applied++;
+          } else stats.skipped++;
           continue;
         }
-        try {
-          const ex = get(`SELECT * FROM ${table} WHERE uid=?`, uid);
-          if (ex) {
-            if (!canWrite(table, ex)) {
-              failed.push({ tbl: table, uid, reason: denyReason(table) });
-              continue;
-            }
-            idmap[table][uid] = ex.id;
-            pushedUids[table].push(uid);
-            const la = String(row.updated_at || "");
-            const sa = String(ex.updated_at || "");
-            if (la > sa) {
-              const next2 = { ...ex, ...pickCols(table, row), uid, id: ex.id };
-              normalize(table, next2, row, ex);
-              updateRow(table, ex.id, next2);
-              if (table === "payments") replaceAllocs(ex.id, row);
-              stats.applied++;
-            } else {
-              if (sa > la) overwritten.push(conflict(table, ex, row));
-              stats.skipped++;
-            }
-            continue;
-          }
-          const dup = findDuplicate(table, row, uid);
-          if (dup) {
-            idmap[table][uid] = dup.id;
-            maps[table].set(uid, dup.id);
-            merged[table][uid] = dup.uid;
-            pushedUids[table].push(uid, dup.uid);
-            const la = String(row.updated_at || "");
-            const sa = String(dup.updated_at || "");
-            if (la > sa) {
-              const next2 = { ...pickCols(table, row), uid: dup.uid, id: dup.id };
-              normalize(table, next2, row, dup);
-              updateRow(table, dup.id, next2);
-              if (table === "payments") replaceAllocs(dup.id, row);
-              stats.applied++;
-            } else {
-              if (sa > la) overwritten.push(conflict(table, dup, row));
-              stats.skipped++;
-            }
-            continue;
-          }
-          const next = pickCols(table, row);
-          next.uid = uid;
-          normalize(table, next, row, null);
-          const extra = table === "files" ? { stored: storedPathFor(uid, next.name, next.created_at) } : null;
-          const newId = insertRow(table, next, false, extra);
-          idmap[table][uid] = newId;
-          maps[table].set(uid, newId);
-          pushedUids[table].push(uid);
-          if (table === "payments") replaceAllocs(newId, row);
-          stats.applied++;
-        } catch (e) {
-          failed.push({ tbl: table, uid, reason: e.message });
+        const createdBy = ownOnly ? user.id : validUser(row.created_by) || user.id;
+        const name = str(row.name, 200);
+        if (!name) throw new Error("\u5BA2\u6237\u540D\u79F0\u4E3A\u7A7A");
+        const dup = get("SELECT * FROM customers WHERE name=? AND created_by=?", name, createdBy);
+        if (dup) {
+          idmap.customers[uid] = dup.id;
+          merged.customers[uid] = dup.uid;
+          pushedUids.customers.push(uid, dup.uid);
+          if (String(row.updated_at || "") > String(dup.updated_at || "")) {
+            const next2 = { ...pickCols("customers", row), uid: dup.uid, name: dup.name, created_by: dup.created_by };
+            updateRow("customers", dup.id, next2);
+            stats.applied++;
+          } else stats.skipped++;
+          continue;
         }
+        const next = pickCols("customers", row);
+        next.uid = uid;
+        next.name = name;
+        next.created_by = createdBy;
+        if (!next.created_at) next.created_at = now;
+        if (!next.updated_at) next.updated_at = now;
+        const newId = insertRow("customers", next, false);
+        idmap.customers[uid] = newId;
+        maps.customers.set(uid, newId);
+        pushedUids.customers.push(uid);
+        stats.applied++;
+      } catch (e) {
+        failed.push({ tbl: "customers", uid, reason: e.message });
+      }
+    }
+    for (const row of arr(changes.products)) {
+      const uid = cleanUid(row && row.uid);
+      if (!uid) {
+        failed.push({ tbl: "products", uid: String(row && row.uid || ""), reason: "uid \u4E0D\u5408\u6CD5" });
+        continue;
+      }
+      try {
+        const existing = get("SELECT * FROM products WHERE uid=?", uid);
+        if (existing) {
+          if (!isOwn("products", existing)) {
+            failed.push({ tbl: "products", uid, reason: "\u65E0\u6743\u4FEE\u6539\u4ED6\u4EBA\u7684\u8D27\u54C1" });
+            continue;
+          }
+          idmap.products[uid] = existing.id;
+          pushedUids.products.push(uid);
+          if (String(row.updated_at || "") > String(existing.updated_at || "")) {
+            const next2 = { ...existing, ...pickCols("products", row), uid, id: existing.id };
+            next2.name = str(row.name, 200) || existing.name;
+            next2.spec = str(row.spec, 200);
+            const clash = get("SELECT id FROM products WHERE name=? AND spec=? AND id<>?", next2.name, next2.spec, existing.id);
+            if (clash) {
+              next2.name = existing.name;
+              next2.spec = existing.spec;
+            }
+            next2.owner_id = ownOnly ? user.id : validUser(row.owner_id) || existing.owner_id;
+            updateRow("products", existing.id, next2);
+            stats.applied++;
+          } else stats.skipped++;
+          continue;
+        }
+        const name = str(row.name, 200);
+        const spec = str(row.spec, 200);
+        if (!name) throw new Error("\u8D27\u54C1\u540D\u79F0\u4E3A\u7A7A");
+        const dup = get("SELECT * FROM products WHERE name=? AND spec=?", name, spec);
+        if (dup) {
+          idmap.products[uid] = dup.id;
+          merged.products[uid] = dup.uid;
+          pushedUids.products.push(uid, dup.uid);
+          if (String(row.updated_at || "") > String(dup.updated_at || "")) {
+            const next2 = { ...pickCols("products", row), uid: dup.uid, name: dup.name, spec: dup.spec };
+            if (ownOnly) next2.owner_id = user.id;
+            updateRow("products", dup.id, next2);
+            stats.applied++;
+          } else stats.skipped++;
+          continue;
+        }
+        const next = pickCols("products", row);
+        next.uid = uid;
+        next.name = name;
+        next.spec = spec;
+        next.owner_id = ownOnly ? user.id : validUser(row.owner_id) || user.id;
+        if (!next.created_at) next.created_at = now;
+        if (!next.updated_at) next.updated_at = now;
+        const newId = insertRow("products", next, false);
+        idmap.products[uid] = newId;
+        maps.products.set(uid, newId);
+        pushedUids.products.push(uid);
+        stats.applied++;
+      } catch (e) {
+        failed.push({ tbl: "products", uid, reason: e.message });
       }
     }
     const pendingRefs = [];
@@ -29180,43 +29044,41 @@ function applyServerSync(body, user) {
         continue;
       }
       try {
-        const ex = get("SELECT * FROM documents WHERE uid=?", uid);
-        if (ex) {
-          if (!canWrite("documents", ex)) {
+        const existing = get("SELECT * FROM documents WHERE uid=?", uid);
+        if (existing) {
+          if (!isOwn("documents", existing)) {
             failed.push({ tbl: "documents", uid, reason: "\u65E0\u6743\u4FEE\u6539\u4ED6\u4EBA\u7684\u5355\u636E" });
             continue;
           }
-          idmap.documents[uid] = ex.id;
+          idmap.documents[uid] = existing.id;
           pushedUids.documents.push(uid);
-          const la = String(row.updated_at || "");
-          const sa = String(ex.updated_at || "");
-          if (la > sa) {
-            const next2 = { ...ex, ...pickCols("documents", row), uid, id: ex.id };
-            next2.owner_id = ownerFor("documents", row, ex);
-            next2.company_id = Number.isFinite(Number(row.company_id)) && row.company_id != null ? Number(row.company_id) : ex.company_id;
-            next2.customer_id = resolveRef("customers", "customer_id", "customer_uid", row, ex);
-            let docNo = str(row.doc_no, 60) || ex.doc_no;
-            if (docNo !== ex.doc_no) {
-              const fixed = fixDocNo(docNo, next2.company_id, ex.id);
+          if (String(row.updated_at || "") > String(existing.updated_at || "")) {
+            const next2 = { ...existing, ...pickCols("documents", row), uid, id: existing.id };
+            next2.owner_id = ownOnly ? user.id : validUser(row.owner_id) || existing.owner_id;
+            next2.company_id = Number.isFinite(Number(row.company_id)) && row.company_id != null ? Number(row.company_id) : existing.company_id;
+            const cu2 = cleanUid(row.customer_uid);
+            if (cu2 && maps.customers.has(cu2)) next2.customer_id = maps.customers.get(cu2);
+            else if (row.customer_id != null && get("SELECT id FROM customers WHERE id=?", Number(row.customer_id))) next2.customer_id = Number(row.customer_id);
+            let docNo = str(row.doc_no, 60) || existing.doc_no;
+            if (docNo !== existing.doc_no) {
+              const fixed = fixDocNo(docNo, next2.company_id, existing.id);
               if (fixed !== docNo) {
                 renumbered[uid] = { from: docNo, to: fixed };
                 next2.payload = renumberPayload(next2.payload, docNo, fixed);
               }
               next2.doc_no = fixed;
             }
-            updateRow("documents", ex.id, next2, ["parent_id", "root_id"]);
+            updateRow("documents", existing.id, next2, ["parent_id", "root_id"]);
             stats.applied++;
-          } else {
-            if (sa > la) overwritten.push(conflict("documents", ex, row));
-            stats.skipped++;
-          }
+          } else stats.skipped++;
           continue;
         }
         const next = pickCols("documents", row);
         next.uid = uid;
-        next.owner_id = ownerFor("documents", row, null);
+        next.owner_id = ownOnly ? user.id : validUser(row.owner_id) || user.id;
         next.company_id = Number.isFinite(Number(row.company_id)) && row.company_id != null ? Number(row.company_id) : null;
-        next.customer_id = resolveRef("customers", "customer_id", "customer_uid", row, null);
+        const cu = cleanUid(row.customer_uid);
+        next.customer_id = cu && maps.customers.has(cu) ? maps.customers.get(cu) : row.customer_id != null && get("SELECT id FROM customers WHERE id=?", Number(row.customer_id)) ? Number(row.customer_id) : null;
         next.parent_id = null;
         next.root_id = null;
         const wantNo = str(row.doc_no, 60) || `OFF-${uid.slice(0, 8)}`;
@@ -29236,15 +29098,18 @@ function applyServerSync(body, user) {
         idmap.documents[uid] = newId;
         maps.documents.set(uid, newId);
         pushedUids.documents.push(uid);
-        pendingRefs.push({ id: newId, row });
+        pendingRefs.push({ id: newId, row, selfUid: uid });
         stats.applied++;
       } catch (e) {
         failed.push({ tbl: "documents", uid, reason: e.message });
       }
     }
     for (const p of pendingRefs) {
-      const parentId = resolveRef("documents", "parent_id", "parent_uid", p.row, null);
-      const rootId = resolveRef("documents", "root_id", "root_uid", p.row, null) || p.id;
+      const pu = cleanUid(p.row.parent_uid);
+      const ru = cleanUid(p.row.root_uid);
+      const parentId = pu ? maps.documents.get(pu) || null : null;
+      let rootId = ru ? maps.documents.get(ru) || null : null;
+      if (!rootId) rootId = p.id;
       run("UPDATE documents SET parent_id=?, root_id=? WHERE id=?", parentId, rootId, p.id);
     }
   });
@@ -29260,14 +29125,9 @@ function applyServerSync(body, user) {
   };
   const sinceRows = (table) => {
     if (!since) return [];
-    if (ownOnlyFor(table, role)) {
-      if (table === "document_files") {
-        return all(`SELECT ${selectCols(table)} FROM document_files WHERE updated_at > ? AND document_id IN (SELECT id FROM documents WHERE owner_id=?) ORDER BY updated_at`, since, user.id);
-      }
-      if (table === "customer_files") {
-        return all(`SELECT ${selectCols(table)} FROM customer_files WHERE updated_at > ? AND customer_id IN (SELECT id FROM customers WHERE created_by=?) ORDER BY updated_at`, since, user.id);
-      }
-      return all(`SELECT ${selectCols(table)} FROM ${table} WHERE updated_at > ? AND ${OWNER_COL[table]}=? ORDER BY updated_at`, since, user.id);
+    if (ownOnly) {
+      const col = table === "customers" ? "created_by" : "owner_id";
+      return all(`SELECT ${selectCols(table)} FROM ${table} WHERE updated_at > ? AND ${col} = ? ORDER BY updated_at`, since, user.id);
     }
     return all(`SELECT ${selectCols(table)} FROM ${table} WHERE updated_at > ? ORDER BY updated_at`, since);
   };
@@ -29277,19 +29137,12 @@ function applyServerSync(body, user) {
     for (const r of b) m.set(r.uid, r);
     return [...m.values()];
   };
-  const outChanges = {};
-  for (const table of SYNC_TABLES) outChanges[table] = mergeRows(sinceRows(table), pushedRows(table, pushedUids[table]));
-  for (const p of outChanges.payments) {
-    p.allocs = all(`SELECT r.uid AS receivable_uid, pa.receivable_id, pa.amount
-      FROM payment_allocs pa LEFT JOIN receivables r ON r.id=pa.receivable_id WHERE pa.payment_id=?`, p.id).map((a) => ({ receivable_uid: a.receivable_uid || null, receivable_id: a.receivable_id, amount: a.amount }));
-  }
-  const needBlobs = [];
-  for (const uid of new Set(pushedUids.files)) {
-    const f = get("SELECT * FROM files WHERE uid=?", uid);
-    if (f && !f.deleted_at && !import_node_fs15.default.existsSync(absFile(f))) needBlobs.push(uid);
-  }
-  const users = all("SELECT id,username,name,role,phone,active,updated_at FROM users WHERE role<>'guest' ORDER BY id");
-  return { now, idmap, merged, renumbered, changes: outChanges, users, needBlobs, overwritten, applied: stats.applied, skipped: stats.skipped, failed };
+  const outChanges = {
+    customers: mergeRows(sinceRows("customers"), pushedRows("customers", pushedUids.customers)),
+    products: mergeRows(sinceRows("products"), pushedRows("products", pushedUids.products)),
+    documents: mergeRows(sinceRows("documents"), pushedRows("documents", pushedUids.documents))
+  };
+  return { now, idmap, merged, renumbered, changes: outChanges, applied: stats.applied, skipped: stats.skipped, failed };
 }
 function companyCodeOf(companyId) {
   if (companyId) {
@@ -29318,74 +29171,18 @@ function remapLocalId(table, uid, newId) {
   if (clash) return;
   const oldId = row.id;
   run(`UPDATE ${table} SET id=? WHERE id=?`, newId, oldId);
-  for (const [t, col] of REF_UPDATE[table] || []) {
-    run(`UPDATE ${t} SET ${col}=? WHERE ${col}=?`, newId, oldId);
-  }
-}
-function mergeRefs(table, keepId, dupId) {
   if (table === "customers") {
-    for (const [t, col] of [["documents", "customer_id"], ["cost_sheets", "customer_id"], ["receivables", "customer_id"], ["payments", "customer_id"]]) {
-      run(`UPDATE ${t} SET ${col}=? WHERE ${col}=?`, keepId, dupId);
-    }
-    for (const a of all("SELECT id, file_id FROM customer_files WHERE customer_id=?", dupId)) {
-      const clash = get("SELECT id FROM customer_files WHERE customer_id=? AND file_id=?", keepId, a.file_id);
-      if (clash) run("DELETE FROM customer_files WHERE id=?", a.id);
-      else run("UPDATE customer_files SET customer_id=? WHERE id=?", keepId, a.id);
-    }
-  } else if (table === "receivables") {
-    for (const a of all("SELECT id, payment_id FROM payment_allocs WHERE receivable_id=?", dupId)) {
-      const clash = get("SELECT id FROM payment_allocs WHERE payment_id=? AND receivable_id=?", a.payment_id, keepId);
-      if (clash) run("DELETE FROM payment_allocs WHERE id=?", a.id);
-      else run("UPDATE payment_allocs SET receivable_id=? WHERE id=?", keepId, a.id);
-    }
-  } else if (table === "stamps") {
-    run("UPDATE stamp_docs SET stamp_id=? WHERE stamp_id=?", keepId, dupId);
-  }
-}
-function upsertServerRow(table, r) {
-  if (!r || !r.uid) return;
-  const local = get(`SELECT id FROM ${table} WHERE uid=?`, r.uid);
-  if (local) {
-    updateRow(table, local.id, r);
-  } else {
-    if (r.id != null && get(`SELECT id FROM ${table} WHERE id=?`, r.id)) return;
-    const extra = table === "files" ? { stored: storedPathFor(r.uid, r.name, r.created_at) } : null;
-    insertRow(table, r, true, extra);
-  }
-  if (table === "payments" && Array.isArray(r.allocs)) {
-    const p = get("SELECT id FROM payments WHERE uid=?", r.uid);
-    if (!p) return;
-    run("DELETE FROM payment_allocs WHERE payment_id=?", p.id);
-    for (const a of r.allocs) {
-      const rec = a && a.receivable_uid ? get("SELECT id FROM receivables WHERE uid=?", a.receivable_uid) : null;
-      let rid = rec ? rec.id : 0;
-      if (!rid && a && a.receivable_id != null && get("SELECT id FROM receivables WHERE id=?", a.receivable_id)) rid = Number(a.receivable_id);
-      const amt = Number(a && a.amount) || 0;
-      if (rid > 0 && amt > 0) run("INSERT OR REPLACE INTO payment_allocs (payment_id,receivable_id,amount) VALUES (?,?,?)", p.id, rid, amt);
-    }
-  }
-}
-function localBlobOk(row) {
-  if (!row || !row.stored) return false;
-  const full = import_node_path10.default.join(FILES_DIR, row.stored);
-  try {
-    const st = import_node_fs15.default.statSync(full);
-    if (!st.isFile()) return false;
-    if (row.size && Number(row.size) !== st.size) return false;
-    if (row.sha256) return sha256(import_node_fs15.default.readFileSync(full)) === row.sha256;
-    return true;
-  } catch {
-    return false;
+    run("UPDATE documents SET customer_id=? WHERE customer_id=?", newId, oldId);
+  } else if (table === "documents") {
+    run("UPDATE documents SET parent_id=? WHERE parent_id=?", newId, oldId);
+    run("UPDATE documents SET root_id=? WHERE root_id=?", newId, oldId);
+  } else if (table === "products") {
   }
 }
 async function runClientSync(cfg) {
   if (!cfg || !cfg.server_url) throw new Error("\u5BA2\u6237\u7AEF\u914D\u7F6E\u7F3A\u5C11\u670D\u52A1\u5668\u5730\u5740");
-  const base = String(cfg.server_url).replace(/\/+$/, "");
-  const key = cfg.client_key || "";
   const dirty = all("SELECT tbl, uid FROM sync_dirty");
-  const preDirty = new Set(dirty.map((d) => `${d.tbl}|${d.uid}`));
-  const dirtyBy = {};
-  for (const t of SYNC_TABLES) dirtyBy[t] = /* @__PURE__ */ new Set();
+  const dirtyBy = { customers: /* @__PURE__ */ new Set(), products: /* @__PURE__ */ new Set(), documents: /* @__PURE__ */ new Set() };
   for (const d of dirty) {
     if (!dirtyBy[d.tbl]) continue;
     if (!d.uid) {
@@ -29394,12 +29191,8 @@ async function runClientSync(cfg) {
     }
     dirtyBy[d.tbl].add(d.uid);
   }
-  const push = {};
-  const pushed = {};
-  for (const t of SYNC_TABLES) {
-    push[t] = [];
-    pushed[t] = /* @__PURE__ */ new Set();
-  }
+  const push = { customers: [], products: [], documents: [] };
+  const pushed = { customers: /* @__PURE__ */ new Set(), products: /* @__PURE__ */ new Set(), documents: /* @__PURE__ */ new Set() };
   for (const table of SYNC_TABLES) {
     for (const uid of dirtyBy[table]) {
       const row = get(`SELECT * FROM ${table} WHERE uid=?`, uid);
@@ -29408,24 +29201,22 @@ async function runClientSync(cfg) {
         continue;
       }
       const obj = pickCols(table, row);
-      for (const [col, uidKey, refTable] of REF_UIDS[table] || []) {
-        const refId = row[col];
-        obj[uidKey] = refId ? (get(`SELECT uid FROM ${refTable} WHERE id=?`, refId) || {}).uid || null : null;
-      }
-      if (table === "payments") {
-        obj.allocs = all(`SELECT r.uid AS receivable_uid, pa.amount FROM payment_allocs pa
-          LEFT JOIN receivables r ON r.id=pa.receivable_id WHERE pa.payment_id=?`, row.id).map((a) => ({ receivable_uid: a.receivable_uid || null, amount: Number(a.amount) || 0 }));
+      if (table === "documents") {
+        obj.customer_uid = row.customer_id ? (get("SELECT uid FROM customers WHERE id=?", row.customer_id) || {}).uid || null : null;
+        obj.parent_uid = row.parent_id ? (get("SELECT uid FROM documents WHERE id=?", row.parent_id) || {}).uid || null : null;
+        obj.root_uid = row.root_id ? (get("SELECT uid FROM documents WHERE id=?", row.root_id) || {}).uid || null : null;
       }
       push[table].push(obj);
       pushed[table].add(uid);
     }
   }
-  const url = base + "/api/offline/sync";
+  const url = String(cfg.server_url).replace(/\/+$/, "") + "/api/offline/sync";
   const res = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "x-client-key": key },
-    body: JSON.stringify({ since: cfg.since || "", changes: push }),
-    signal: AbortSignal.timeout(9e4)
+    headers: { "Content-Type": "application/json", "x-client-key": cfg.client_key || "" },
+    /* since 传空：只要本次推送行的回执（用来核对 id / 单号），不需要服务器回其它改动 */
+    body: JSON.stringify({ since: "", changes: push }),
+    signal: AbortSignal.timeout(6e4)
   });
   let j;
   try {
@@ -29435,179 +29226,59 @@ async function runClientSync(cfg) {
   }
   if (!res.ok || !j.ok) throw new Error(j && j.error || `\u670D\u52A1\u5668\u8FD4\u56DE HTTP ${res.status}`);
   const data = j.data || {};
-  const touched = {};
-  for (const t of SYNC_TABLES) touched[t] = /* @__PURE__ */ new Set();
+  const touched = { customers: /* @__PURE__ */ new Set(), products: /* @__PURE__ */ new Set(), documents: /* @__PURE__ */ new Set() };
   for (const t of SYNC_TABLES) for (const u of pushed[t]) touched[t].add(u);
-  const failed = Array.isArray(data.failed) ? data.failed.slice() : [];
-  const failedSet = new Set(failed.map((f) => `${f.tbl}|${f.uid}`));
-  const keepDirty = /* @__PURE__ */ new Set();
-  let pulled = 0;
-  const APPLY_ORDER = ["customers", "products", "documents", "files", "cost_sheets", "receivables", "payments", "stamps", "stamp_docs", "document_files", "customer_files"];
-  const REMAP_ORDER = ["customers", "documents", "files", "products", "receivables", "payments", "stamps", "cost_sheets", "stamp_docs", "document_files", "customer_files"];
+  const failedSet = new Set((data.failed || []).map((f) => `${f.tbl}|${f.uid}`));
+  const pulled = 0;
   tx(() => {
-    for (const table of SYNC_TABLES) {
+    for (const table of ["customers", "products"]) {
       for (const [localUid, serverUid] of Object.entries(data.merged && data.merged[table] || {})) {
-        if (!localUid || !serverUid || localUid === serverUid) continue;
+        if (!localUid || !serverUid) continue;
         const keep = get(`SELECT id FROM ${table} WHERE uid=?`, serverUid);
         const dup = get(`SELECT id FROM ${table} WHERE uid=?`, localUid);
-        if (!keep || !dup || keep.id === dup.id) continue;
-        mergeRefs(table, keep.id, dup.id);
-        run(`DELETE FROM ${table} WHERE id=?`, dup.id);
-        run("DELETE FROM sync_dirty WHERE tbl=? AND uid=?", table, localUid);
+        if (keep && dup && keep.id !== dup.id) {
+          if (table === "customers") run("UPDATE documents SET customer_id=? WHERE customer_id=?", keep.id, dup.id);
+          run(`DELETE FROM ${table} WHERE id=?`, dup.id);
+        } else if (keep && dup && keep.id === dup.id) {
+        }
       }
     }
-    for (const table of REMAP_ORDER) {
-      for (const [uid, newId] of Object.entries(data.idmap && data.idmap[table] || {})) {
-        remapLocalId(table, uid, Number(newId));
-      }
-    }
+    for (const [uid, newId] of Object.entries(data.idmap && data.idmap.customers || {})) remapLocalId("customers", uid, Number(newId));
+    for (const [uid, newId] of Object.entries(data.idmap && data.idmap.documents || {})) remapLocalId("documents", uid, Number(newId));
     for (const [uid, ch] of Object.entries(data.renumbered || {})) {
       const row = get("SELECT id, doc_no, payload FROM documents WHERE uid=?", uid);
       if (!row || !ch || !ch.to) continue;
       run("UPDATE documents SET doc_no=?, payload=? WHERE id=?", ch.to, renumberPayload(row.payload, ch.from, ch.to), row.id);
       touched.documents.add(uid);
     }
-    for (const table of APPLY_ORDER) {
-      for (const r of data.changes && data.changes[table] || []) {
-        try {
-          upsertServerRow(table, r);
-          if (r && r.uid) {
-            touched[table].add(r.uid);
-            pulled++;
-          }
-        } catch (e) {
-          failed.push({ tbl: table, uid: r && r.uid, reason: "\u672C\u5730\u5199\u5165\u5931\u8D25\uFF1A" + e.message });
-        }
+    for (const table of SYNC_TABLES) {
+      for (const uid of touched[table]) {
+        if (failedSet.has(`${table}|${uid}`)) continue;
+        run("DELETE FROM sync_dirty WHERE tbl=? AND uid=?", table, uid);
       }
     }
-    for (const u of arr(data.users)) {
-      if (!u || !u.id) continue;
-      const local = get("SELECT id, username, name, role, phone, active FROM users WHERE id=?", u.id);
-      if (local) {
-        if (local.username !== u.username || local.name !== (u.name || "") || local.role !== u.role || (local.phone || "") !== (u.phone || "") || Number(local.active) !== Number(u.active)) {
-          try {
-            run(
-              "UPDATE users SET username=?, name=?, role=?, phone=?, active=?, updated_at=? WHERE id=?",
-              u.username,
-              u.name || "",
-              u.role,
-              u.phone || "",
-              Number(u.active) ? 1 : 0,
-              u.updated_at || nowISO(),
-              u.id
-            );
-          } catch {
-          }
-        }
-      } else if (!get("SELECT id FROM users WHERE username=?", u.username)) {
-        try {
-          run(
-            `INSERT INTO users (id,username,name,password,role,phone,active,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)`,
-            u.id,
-            u.username,
-            u.name || u.username,
-            "!offline-synced",
-            u.role,
-            u.phone || "",
-            Number(u.active) ? 1 : 0,
-            u.updated_at || nowISO(),
-            u.updated_at || nowISO()
-          );
-        } catch {
-        }
+    for (const table of ["customers", "products"]) {
+      for (const localUid of Object.keys(data.merged && data.merged[table] || {})) {
+        run("DELETE FROM sync_dirty WHERE tbl=? AND uid=?", table, localUid);
       }
     }
   });
-  let blobUp = 0;
-  let blobDown = 0;
-  for (const uid of arr(data.needBlobs)) {
-    const row = get("SELECT * FROM files WHERE uid=?", uid);
-    if (!row) continue;
-    if (row.deleted_at) {
-      run("DELETE FROM sync_dirty WHERE tbl=? AND uid=?", "files", uid);
-      continue;
-    }
-    const full = row.stored ? import_node_path10.default.join(FILES_DIR, row.stored) : "";
-    let buf = null;
-    try {
-      buf = full ? import_node_fs15.default.readFileSync(full) : null;
-    } catch {
-      buf = null;
-    }
-    if (!buf) {
-      failed.push({ tbl: "files", uid, reason: "\u672C\u673A\u627E\u4E0D\u5230\u6587\u4EF6\u5185\u5BB9" });
-      failedSet.add(`files|${uid}`);
-      continue;
-    }
-    try {
-      const r = await fetch(`${base}/api/offline/blob?uid=${encodeURIComponent(uid)}`, {
-        method: "POST",
-        headers: { "Content-Type": row.mime || "application/octet-stream", "x-client-key": key },
-        body: buf,
-        signal: AbortSignal.timeout(18e4)
-      });
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      blobUp++;
-    } catch (e) {
-      failed.push({ tbl: "files", uid, reason: "\u6587\u4EF6\u5185\u5BB9\u4E0A\u4F20\u5931\u8D25\uFF1A" + (e && e.message ? e.message : e) });
-      failedSet.add(`files|${uid}`);
-    }
-  }
-  for (const r of arr(data.changes && data.changes.files)) {
-    if (!r || !r.uid || r.deleted_at) continue;
-    const local = get("SELECT * FROM files WHERE uid=?", r.uid);
-    if (!local) continue;
-    if (localBlobOk(local)) continue;
-    try {
-      const res2 = await fetch(`${base}/api/offline/blob?uid=${encodeURIComponent(r.uid)}`, {
-        headers: { "x-client-key": key },
-        signal: AbortSignal.timeout(18e4)
-      });
-      if (!res2.ok) throw new Error("HTTP " + res2.status);
-      const buf = Buffer.from(await res2.arrayBuffer());
-      const full = import_node_path10.default.join(FILES_DIR, local.stored || "");
-      if (!local.stored) throw new Error("\u672C\u5730\u6CA1\u6709\u5B58\u50A8\u8DEF\u5F84");
-      import_node_fs15.default.mkdirSync(import_node_path10.default.dirname(full), { recursive: true });
-      import_node_fs15.default.writeFileSync(full, buf);
-      blobDown++;
-    } catch (e) {
-      failed.push({ tbl: "files", uid: r.uid, reason: "\u6587\u4EF6\u5185\u5BB9\u4E0B\u8F7D\u5931\u8D25\uFF1A" + (e && e.message ? e.message : e) });
-      run("INSERT OR IGNORE INTO sync_dirty(tbl,uid) VALUES (?,?)", "files", r.uid);
-      keepDirty.add(`files|${r.uid}`);
-    }
-  }
-  for (const d of all("SELECT tbl, uid FROM sync_dirty")) {
-    const k = `${d.tbl}|${d.uid}`;
-    if (keepDirty.has(k)) continue;
-    const exists = SYNC_TABLES.includes(d.tbl) && get(`SELECT id FROM ${d.tbl} WHERE uid=?`, d.uid);
-    if (!exists || !preDirty.has(k)) {
-      run("DELETE FROM sync_dirty WHERE tbl=? AND uid=?", d.tbl, d.uid);
-      continue;
-    }
-    if (failedSet.has(k)) continue;
-    run("DELETE FROM sync_dirty WHERE tbl=? AND uid=?", d.tbl, d.uid);
-  }
-  const pending = {};
-  let pendingTotal = 0;
-  for (const t of SYNC_TABLES) {
-    const c = get("SELECT COUNT(*) AS c FROM sync_dirty WHERE tbl=?", t)?.c || 0;
-    pending[t] = c;
-    pendingTotal += c;
-  }
-  const pushedCount = {};
-  for (const t of SYNC_TABLES) pushedCount[t] = push[t].length;
+  const pending = {
+    customers: get("SELECT COUNT(*) AS c FROM sync_dirty WHERE tbl=?", "customers").c,
+    products: get("SELECT COUNT(*) AS c FROM sync_dirty WHERE tbl=?", "products").c,
+    documents: get("SELECT COUNT(*) AS c FROM sync_dirty WHERE tbl=?", "documents").c
+  };
+  const failed = data.failed || [];
   return {
     now: data.now || nowISO(),
-    pushed: pushedCount,
+    pushed: { customers: push.customers.length, products: push.products.length, documents: push.documents.length },
     pulled,
     applied: data.applied || 0,
     skipped: data.skipped || 0,
     failed,
     renumbered: data.renumbered || {},
-    overwritten: arr(data.overwritten),
-    blobs: { up: blobUp, down: blobDown },
     pending,
-    pending_total: pendingTotal
+    pending_total: pending.customers + pending.products + pending.documents
   };
 }
 async function probeServer(cfg, timeoutMs = 1200) {
@@ -29627,106 +29298,188 @@ async function probeServer(cfg, timeoutMs = 1200) {
     return { reachable: false, server_version: "" };
   }
 }
-async function offlineStatus(cfg) {
-  const pending = {};
-  let pendingTotal = 0;
-  for (const t of SYNC_TABLES) {
-    const c = get("SELECT COUNT(*) AS c FROM sync_dirty WHERE tbl=?", t)?.c || 0;
-    pending[t] = c;
-    pendingTotal += c;
-  }
-  const probe = await probeServer(cfg, 3500);
-  return {
-    offline: true,
-    version: cfg && cfg.version || "",
-    server_version: probe.server_version,
-    server_url: cfg && cfg.server_url || "",
-    user_id: cfg && cfg.user_id || null,
-    user_name: cfg && cfg.user_name || "",
-    username: cfg && cfg.username || "",
-    role: cfg && cfg.role || "",
-    last_sync: cfg && cfg.last_sync || null,
-    last_result: cfg && cfg.last_result || null,
-    since: cfg && cfg.since || "",
-    pending,
-    pending_total: pendingTotal,
-    reachable: probe.reachable,
-    data_dir: DATA_DIR
-  };
-}
-var import_node_fs15, import_node_path10, SYNC_TABLES, SYNC_COLS, REF_UIDS, REF_UPDATE, OWNER_COL, PUBLIC_TABLES, ownOnlyFor, UID_RE, cleanUid, arr;
+var SYNC_TABLES, SYNC_COLS, UID_RE, cleanUid, arr;
 var init_sync = __esm({
   "src/offline/sync.js"() {
-    import_node_fs15 = __toESM(require("node:fs"), 1);
-    import_node_path10 = __toESM(require("node:path"), 1);
     init_db();
     init_config();
     init_service();
     init_util();
-    SYNC_TABLES = [
-      "customers",
-      "products",
-      "documents",
-      "files",
-      "cost_sheets",
-      "receivables",
-      "payments",
-      "stamps",
-      "stamp_docs",
-      "document_files",
-      "customer_files"
-    ];
+    SYNC_TABLES = ["customers", "products", "documents"];
     SYNC_COLS = {
       customers: ["uid", "name", "short_name", "addr", "contact", "phone", "fax", "tax_no", "bank_name", "bank_account", "note", "created_by", "created_at", "updated_at"],
       products: ["uid", "name", "spec", "unit", "price", "cost", "note", "owner_id", "created_at", "updated_at"],
-      documents: ["uid", "doc_no", "type", "status", "company_id", "customer_id", "owner_id", "doc_date", "amount", "tax_rate", "title", "remark", "payload", "parent_id", "root_id", "warehouse_status", "warehouse_at", "warehouse_by", "warehouse_received_at", "warehouse_received_by", "deleted_at", "deleted_by", "purged_at", "purged_by", "created_at", "updated_at"],
-      /* files 的 stored（磁盘随机文件名）只在各自机器上有意义，不参与同步：服务器入库时按 uid 生成，客户端入库时自己生成 */
-      files: ["uid", "name", "mime", "size", "sha256", "category", "owner_id", "deleted_at", "deleted_by", "purged_at", "purged_by", "created_at", "updated_at"],
-      cost_sheets: ["uid", "name", "product_name", "customer_id", "customer_name", "tax_rate", "items", "plans", "field_text", "total_net", "total_gross", "quote_id", "owner_id", "created_at", "updated_at", "deleted_at", "deleted_by"],
-      receivables: ["uid", "customer_id", "source", "document_id", "title", "amount", "due_date", "invoice_no", "note", "owner_id", "created_at", "updated_at", "deleted_at", "deleted_by"],
-      payments: ["uid", "customer_id", "pay_date", "amount", "method", "account", "ref_no", "note", "owner_id", "created_at", "updated_at", "deleted_at", "deleted_by"],
-      stamps: ["uid", "name", "file_id", "owner_id", "created_at", "updated_at", "deleted_at", "deleted_by"],
-      stamp_docs: ["uid", "title", "file_id", "pages", "stamp_id", "mode", "result_file_id", "result_name", "page_from", "page_to", "stamped_at", "owner_id", "created_at", "updated_at", "deleted_at", "deleted_by"],
-      document_files: ["uid", "document_id", "file_id", "category", "created_at", "updated_at", "deleted_at"],
-      customer_files: ["uid", "customer_id", "file_id", "category", "created_at", "updated_at", "deleted_at"]
+      documents: ["uid", "doc_no", "type", "status", "company_id", "customer_id", "owner_id", "doc_date", "amount", "tax_rate", "title", "remark", "payload", "parent_id", "root_id", "warehouse_status", "warehouse_at", "warehouse_by", "warehouse_received_at", "warehouse_received_by", "deleted_at", "deleted_by", "purged_at", "purged_by", "created_at", "updated_at"]
     };
-    REF_UIDS = {
-      documents: [["customer_id", "customer_uid", "customers"], ["parent_id", "parent_uid", "documents"], ["root_id", "root_uid", "documents"]],
-      cost_sheets: [["customer_id", "customer_uid", "customers"], ["quote_id", "quote_uid", "documents"]],
-      receivables: [["customer_id", "customer_uid", "customers"], ["document_id", "document_uid", "documents"]],
-      payments: [["customer_id", "customer_uid", "customers"]],
-      stamps: [["file_id", "file_uid", "files"]],
-      stamp_docs: [["file_id", "file_uid", "files"], ["stamp_id", "stamp_uid", "stamps"], ["result_file_id", "result_file_uid", "files"]],
-      document_files: [["document_id", "document_uid", "documents"], ["file_id", "file_uid", "files"]],
-      customer_files: [["customer_id", "customer_uid", "customers"], ["file_id", "file_uid", "files"]]
-    };
-    REF_UPDATE = {
-      customers: [["documents", "customer_id"], ["customer_files", "customer_id"], ["cost_sheets", "customer_id"], ["receivables", "customer_id"], ["payments", "customer_id"]],
-      documents: [["documents", "parent_id"], ["documents", "root_id"], ["document_files", "document_id"], ["receivables", "document_id"], ["cost_sheets", "quote_id"]],
-      files: [["document_files", "file_id"], ["customer_files", "file_id"], ["stamps", "file_id"], ["stamp_docs", "file_id"], ["stamp_docs", "result_file_id"]],
-      receivables: [["payment_allocs", "receivable_id"]],
-      payments: [["payment_allocs", "payment_id"]],
-      stamps: [["stamp_docs", "stamp_id"]]
-    };
-    OWNER_COL = {
-      customers: "created_by",
-      products: "owner_id",
-      documents: "owner_id",
-      files: "owner_id",
-      cost_sheets: "owner_id",
-      receivables: "owner_id",
-      payments: "owner_id",
-      stamps: "owner_id",
-      stamp_docs: "owner_id"
-    };
-    PUBLIC_TABLES = /* @__PURE__ */ new Set(["customers", "products", "documents", "files", "document_files", "customer_files"]);
-    ownOnlyFor = (table, role) => PUBLIC_TABLES.has(table) ? !["admin", "warehouse"].includes(role) : role !== "admin";
     UID_RE = /^[0-9a-f]{16,64}$/;
     cleanUid = (v) => {
       const s = str(v, 64).toLowerCase();
       return UID_RE.test(s) ? s : "";
     };
     arr = (v) => Array.isArray(v) ? v : [];
+  }
+});
+
+// src/offline/mode.js
+var mode_exports = {};
+__export(mode_exports, {
+  currentMode: () => currentMode,
+  forceRefreshMode: () => forceRefreshMode,
+  getMode: () => getMode,
+  modeInfo: () => modeInfo,
+  pendingCounts: () => pendingCounts,
+  pushedTotal: () => pushedTotal,
+  readCfg: () => readCfg,
+  refreshMode: () => refreshMode,
+  startWatchdog: () => startWatchdog,
+  writeCfg: () => writeCfg
+});
+function readCfg() {
+  try {
+    return JSON.parse(import_node_fs16.default.readFileSync(cfgPath(), "utf8").replace(/^\uFEFF/, "")) || {};
+  } catch {
+    return {};
+  }
+}
+function writeCfg(cfg) {
+  try {
+    import_node_fs16.default.writeFileSync(cfgPath(), JSON.stringify(cfg, null, 2));
+  } catch {
+  }
+}
+function currentMode() {
+  return mode;
+}
+function modeInfo() {
+  return {
+    mode,
+    reachable: lastReachable,
+    server_version: lastServerVersion,
+    server_url: lastServerUrl,
+    last_error: lastError,
+    last_upload: lastUpload,
+    probed_at: lastProbeAt
+  };
+}
+function pendingCounts() {
+  const out = {};
+  let total = 0;
+  for (const t of SYNC_TABLES) {
+    const c = get("SELECT COUNT(*) AS c FROM sync_dirty WHERE tbl=?", t)?.c || 0;
+    out[t] = c;
+    total += c;
+  }
+  out.total = total;
+  return out;
+}
+async function uploadPending(cfg) {
+  const pending = pendingCounts().total;
+  if (!pending) return { ok: true, result: null };
+  let r;
+  try {
+    r = await runClientSync(cfg);
+  } catch (e) {
+    lastError = "\u672C\u673A\u6539\u52A8\u4E0A\u4F20\u5931\u8D25\uFF1A" + (e && e.message ? e.message : String(e));
+    try {
+      cfg.last_result = { ok: false, at: nowISO(), error: lastError };
+      writeCfg(cfg);
+    } catch {
+    }
+    return { ok: false, result: null };
+  }
+  const at = nowISO();
+  lastUpload = { at, pushed: r.pushed, failed: r.failed, renumbered: r.renumbered, pending_total: r.pending_total };
+  Object.assign(cfg, {
+    last_sync: at,
+    last_result: { ok: true, at, pushed: r.pushed, pulled: 0, failed: r.failed.length, pending_total: r.pending_total }
+  });
+  writeCfg(cfg);
+  if (r.pending_total > 0) {
+    lastError = `\u6709 ${r.pending_total} \u6761\u672C\u673A\u6539\u52A8\u6CA1\u80FD\u4F20\u4E0A\u53BB\uFF0C\u5C06\u5728\u4E0B\u4E00\u8F6E\u91CD\u8BD5`;
+    return { ok: false, result: r };
+  }
+  lastError = "";
+  return { ok: true, result: r };
+}
+async function probeAndMaybeSwitch() {
+  const cfg = readCfg();
+  const probe = await probeServer(cfg, PROBE_TIMEOUT);
+  lastProbeAt = Date.now();
+  lastReachable = !!probe.reachable;
+  lastServerVersion = probe.server_version || "";
+  lastServerUrl = cfg && cfg.server_url || "";
+  if (!probe.reachable) {
+    if (mode !== "local") {
+      mode = "local";
+      console.log("[offline] \u670D\u52A1\u5668\u8FDE\u4E0D\u4E0A\uFF0C\u5207\u6362\u5230\u672C\u673A\u6570\u636E");
+    }
+    return mode;
+  }
+  if (mode !== "cloud") {
+    const up = await uploadPending(cfg);
+    if (!up.ok) return mode;
+    mode = "cloud";
+    console.log("[offline] \u670D\u52A1\u5668\u5728\u7EBF\uFF0C\u5207\u6362\u5230\u4E91\u7AEF\u6570\u636E");
+  } else {
+    lastError = "";
+  }
+  return mode;
+}
+function refreshMode(force = false) {
+  if (!force && Date.now() - lastProbeAt < MODE_CACHE_MS) return Promise.resolve(mode);
+  if (probing) return probing;
+  probing = probeAndMaybeSwitch().catch((e) => {
+    lastError = String(e && e.message ? e.message : e);
+    return mode;
+  }).finally(() => {
+    probing = null;
+  });
+  return probing;
+}
+function getMode() {
+  return refreshMode(false);
+}
+function forceRefreshMode() {
+  return refreshMode(true);
+}
+function startWatchdog() {
+  const tick = () => {
+    refreshMode(true).catch(() => {
+    });
+  };
+  const first = setTimeout(tick, 200);
+  const timer2 = setInterval(tick, WATCHDOG_MS);
+  if (timer2.unref) timer2.unref();
+  return () => {
+    clearTimeout(first);
+    clearInterval(timer2);
+  };
+}
+function pushedTotal(pushed) {
+  if (!pushed) return 0;
+  return Object.values(pushed).reduce((a, b) => a + (Number(b) || 0), 0);
+}
+var import_node_fs16, import_node_path11, cfgPath, mode, lastReachable, lastServerVersion, lastServerUrl, lastProbeAt, lastError, lastUpload, probing, PROBE_TIMEOUT, MODE_CACHE_MS, WATCHDOG_MS;
+var init_mode = __esm({
+  "src/offline/mode.js"() {
+    import_node_fs16 = __toESM(require("node:fs"), 1);
+    import_node_path11 = __toESM(require("node:path"), 1);
+    init_config();
+    init_db();
+    init_util();
+    init_sync();
+    cfgPath = () => import_node_path11.default.join(DATA_DIR, "client.json");
+    mode = "local";
+    lastReachable = false;
+    lastServerVersion = "";
+    lastServerUrl = "";
+    lastProbeAt = 0;
+    lastError = "";
+    lastUpload = null;
+    probing = null;
+    PROBE_TIMEOUT = 1500;
+    MODE_CACHE_MS = 4e3;
+    WATCHDOG_MS = 5e3;
   }
 });
 
@@ -29818,8 +29571,8 @@ function trimSalesSnapshot(sdb, user) {
 }
 function snapshotDb(user) {
   const dir = clientDir();
-  import_node_fs16.default.mkdirSync(dir, { recursive: true });
-  const tmp = import_node_path11.default.join(dir, `snap-${process.pid}-${Date.now()}-${import_node_crypto8.default.randomBytes(3).toString("hex")}.db`);
+  import_node_fs17.default.mkdirSync(dir, { recursive: true });
+  const tmp = import_node_path12.default.join(dir, `snap-${process.pid}-${Date.now()}-${import_node_crypto8.default.randomBytes(3).toString("hex")}.db`);
   db.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`);
   if (user.role === "warehouse") {
     const sdb = new import_node_sqlite2.DatabaseSync(tmp);
@@ -29841,14 +29594,14 @@ function snapshotDb(user) {
 function addDiskFile(entries, seen, name, full) {
   if (seen.has(name)) return;
   try {
-    if (!import_node_fs16.default.statSync(full).isFile()) return;
+    if (!import_node_fs17.default.statSync(full).isFile()) return;
     seen.add(name);
-    entries.push({ name, data: import_node_fs16.default.readFileSync(full) });
+    entries.push({ name, data: import_node_fs17.default.readFileSync(full) });
   } catch {
   }
 }
 function collectEntries(user, tmpDb) {
-  const entries = [{ name: "app.db", data: import_node_fs16.default.readFileSync(tmpDb) }];
+  const entries = [{ name: "app.db", data: import_node_fs17.default.readFileSync(tmpDb) }];
   const seen = /* @__PURE__ */ new Set(["app.db"]);
   const sdb = new import_node_sqlite2.DatabaseSync(tmpDb);
   let files = [];
@@ -29859,10 +29612,10 @@ function collectEntries(user, tmpDb) {
   } finally {
     sdb.close();
   }
-  for (const f of files) addDiskFile(entries, seen, `files/${String(f.stored).replace(/\\/g, "/")}`, import_node_path11.default.join(FILES_DIR, f.stored));
-  for (const a of avatars) addDiskFile(entries, seen, `avatars/${a.avatar}`, import_node_path11.default.join(AVATAR_DIR, a.avatar));
+  for (const f of files) addDiskFile(entries, seen, `files/${String(f.stored).replace(/\\/g, "/")}`, import_node_path12.default.join(FILES_DIR, f.stored));
+  for (const a of avatars) addDiskFile(entries, seen, `avatars/${a.avatar}`, import_node_path12.default.join(AVATAR_DIR, a.avatar));
   try {
-    for (const n of import_node_fs16.default.readdirSync(BRAND_DIR)) addDiskFile(entries, seen, `brand/${n}`, import_node_path11.default.join(BRAND_DIR, n));
+    for (const n of import_node_fs17.default.readdirSync(BRAND_DIR)) addDiskFile(entries, seen, `brand/${n}`, import_node_path12.default.join(BRAND_DIR, n));
   } catch {
   }
   return entries;
@@ -29872,12 +29625,12 @@ function buildSnapshotGz(user) {
   try {
     return packEntries(collectEntries(user, tmp));
   } finally {
-    import_node_fs16.default.rmSync(tmp, { force: true });
+    import_node_fs17.default.rmSync(tmp, { force: true });
   }
 }
 function walkFiles(dir, out = []) {
-  for (const ent of import_node_fs16.default.readdirSync(dir, { withFileTypes: true })) {
-    const full = import_node_path11.default.join(dir, ent.name);
+  for (const ent of import_node_fs17.default.readdirSync(dir, { withFileTypes: true })) {
+    const full = import_node_path12.default.join(dir, ent.name);
     if (ent.isDirectory()) walkFiles(full, out);
     else if (ent.isFile()) out.push(full);
   }
@@ -29885,17 +29638,17 @@ function walkFiles(dir, out = []) {
 }
 function bundleSignature(mainPath, webFiles) {
   const h = import_node_crypto8.default.createHash("sha256");
-  h.update(import_node_fs16.default.readFileSync(mainPath));
+  h.update(import_node_fs17.default.readFileSync(mainPath));
   for (const f of webFiles) {
-    h.update(import_node_path11.default.relative(ROOT, f).replace(/\\/g, "/"));
-    h.update(String(import_node_fs16.default.statSync(f).size));
+    h.update(import_node_path12.default.relative(ROOT, f).replace(/\\/g, "/"));
+    h.update(String(import_node_fs17.default.statSync(f).size));
   }
   return h.digest("hex").slice(0, 12);
 }
 function cleanupOldBases(dir, keep) {
   try {
-    for (const n of import_node_fs16.default.readdirSync(dir)) {
-      if (/^base-.*\.exe$/i.test(n) && import_node_path11.default.join(dir, n) !== keep) import_node_fs16.default.rmSync(import_node_path11.default.join(dir, n), { force: true });
+    for (const n of import_node_fs17.default.readdirSync(dir)) {
+      if (/^base-.*\.exe$/i.test(n) && import_node_path12.default.join(dir, n) !== keep) import_node_fs17.default.rmSync(import_node_path12.default.join(dir, n), { force: true });
     }
   } catch {
   }
@@ -29903,11 +29656,11 @@ function cleanupOldBases(dir, keep) {
 async function windowsNodeSource(log) {
   const ver = process.versions.node;
   const dir = clientDir();
-  import_node_fs16.default.mkdirSync(dir, { recursive: true });
-  const cached = import_node_path11.default.join(dir, `node-win-x64-${ver}.exe`);
+  import_node_fs17.default.mkdirSync(dir, { recursive: true });
+  const cached = import_node_path12.default.join(dir, `node-win-x64-${ver}.exe`);
   const looksExe = (f) => {
     try {
-      const st = import_node_fs16.default.statSync(f);
+      const st = import_node_fs17.default.statSync(f);
       return st.size > 4e7;
     } catch {
       return false;
@@ -29932,7 +29685,7 @@ async function windowsNodeSource(log) {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const buf = Buffer.from(await res.arrayBuffer());
       if (buf.length < 4e7 || buf[0] !== 77 || buf[1] !== 90) throw new Error("\u4E0B\u8F7D\u5185\u5BB9\u4E0D\u662F Windows \u53EF\u6267\u884C\u6587\u4EF6");
-      import_node_fs16.default.writeFileSync(cached, buf);
+      import_node_fs17.default.writeFileSync(cached, buf);
       return cached;
     } catch (e) {
       last = e;
@@ -29948,49 +29701,49 @@ function ensureBaseExe(log = () => {
   return buildingBase;
 }
 async function doBuildBaseExe(log) {
-  const mainPath = import_node_path11.default.join(ROOT, "web", "assets", "client", "main.cjs");
-  if (!import_node_fs16.default.existsSync(mainPath)) throw new Error("\u7F3A\u5C11 web/assets/client/main.cjs\uFF0C\u8BF7\u5148\u5728\u9879\u76EE\u91CC\u6267\u884C npm run build:client");
+  const mainPath = import_node_path12.default.join(ROOT, "web", "assets", "client", "main.cjs");
+  if (!import_node_fs17.default.existsSync(mainPath)) throw new Error("\u7F3A\u5C11 web/assets/client/main.cjs\uFF0C\u8BF7\u5148\u5728\u9879\u76EE\u91CC\u6267\u884C npm run build:client");
   const dir = clientDir();
-  import_node_fs16.default.mkdirSync(dir, { recursive: true });
-  const webFiles = walkFiles(import_node_path11.default.join(ROOT, "web")).filter((f) => !import_node_path11.default.relative(ROOT, f).replace(/\\/g, "/").startsWith("web/assets/client/"));
-  const quotesPath = import_node_path11.default.join(ROOT, "src", "data", "quotes.json");
-  const extraAssets = import_node_fs16.default.existsSync(quotesPath) ? [quotesPath] : [];
+  import_node_fs17.default.mkdirSync(dir, { recursive: true });
+  const webFiles = walkFiles(import_node_path12.default.join(ROOT, "web")).filter((f) => !import_node_path12.default.relative(ROOT, f).replace(/\\/g, "/").startsWith("web/assets/client/"));
+  const quotesPath = import_node_path12.default.join(ROOT, "src", "data", "quotes.json");
+  const extraAssets = import_node_fs17.default.existsSync(quotesPath) ? [quotesPath] : [];
   const sig = bundleSignature(mainPath, [...webFiles, ...extraAssets]);
-  const out = import_node_path11.default.join(dir, `base-${APP_VERSION}-${process.versions.node}-${sig}.exe`);
-  if (import_node_fs16.default.existsSync(out) && import_node_fs16.default.statSync(out).size > 4e7) {
+  const out = import_node_path12.default.join(dir, `base-${APP_VERSION}-${process.versions.node}-${sig}.exe`);
+  if (import_node_fs17.default.existsSync(out) && import_node_fs17.default.statSync(out).size > 4e7) {
     cleanupOldBases(dir, out);
     return out;
   }
   const t0 = Date.now();
-  const work = import_node_fs16.default.mkdtempSync(import_node_path11.default.join(dir, "build-"));
+  const work = import_node_fs17.default.mkdtempSync(import_node_path12.default.join(dir, "build-"));
   try {
     const assets = {};
-    for (const f of webFiles) assets["web/" + import_node_path11.default.relative(import_node_path11.default.join(ROOT, "web"), f).replace(/\\/g, "/")] = f;
-    for (const f of extraAssets) assets[import_node_path11.default.relative(ROOT, f).replace(/\\/g, "/")] = f;
-    const vf = import_node_path11.default.join(ROOT, "VERSION");
-    if (import_node_fs16.default.existsSync(vf)) assets["VERSION"] = vf;
-    const blob = import_node_path11.default.join(work, "sea-prep.blob");
-    const cfgPath = import_node_path11.default.join(work, "sea-config.json");
-    import_node_fs16.default.writeFileSync(cfgPath, JSON.stringify({ main: mainPath, output: blob, disableExperimentalSEAWarning: true, assets }));
+    for (const f of webFiles) assets["web/" + import_node_path12.default.relative(import_node_path12.default.join(ROOT, "web"), f).replace(/\\/g, "/")] = f;
+    for (const f of extraAssets) assets[import_node_path12.default.relative(ROOT, f).replace(/\\/g, "/")] = f;
+    const vf = import_node_path12.default.join(ROOT, "VERSION");
+    if (import_node_fs17.default.existsSync(vf)) assets["VERSION"] = vf;
+    const blob = import_node_path12.default.join(work, "sea-prep.blob");
+    const cfgPath2 = import_node_path12.default.join(work, "sea-config.json");
+    import_node_fs17.default.writeFileSync(cfgPath2, JSON.stringify({ main: mainPath, output: blob, disableExperimentalSEAWarning: true, assets }));
     log("\u6253\u5305 SEA blob\u2026");
-    const r = (0, import_node_child_process2.spawnSync)(process.execPath, ["--experimental-sea-config", cfgPath], { cwd: ROOT, encoding: "utf8", timeout: 24e4, maxBuffer: 32 * 1024 * 1024 });
-    if (r.status !== 0 || !import_node_fs16.default.existsSync(blob)) throw new Error("SEA \u6253\u5305\u5931\u8D25\uFF1A" + String((r.stderr || r.stdout || "").slice(-1500)));
+    const r = (0, import_node_child_process2.spawnSync)(process.execPath, ["--experimental-sea-config", cfgPath2], { cwd: ROOT, encoding: "utf8", timeout: 24e4, maxBuffer: 32 * 1024 * 1024 });
+    if (r.status !== 0 || !import_node_fs17.default.existsSync(blob)) throw new Error("SEA \u6253\u5305\u5931\u8D25\uFF1A" + String((r.stderr || r.stdout || "").slice(-1500)));
     const nodeSrc = await windowsNodeSource(log);
-    const workExe = import_node_path11.default.join(work, "app.exe");
-    import_node_fs16.default.copyFileSync(nodeSrc, workExe);
+    const workExe = import_node_path12.default.join(work, "app.exe");
+    import_node_fs17.default.copyFileSync(nodeSrc, workExe);
     log("\u6CE8\u5165 SEA \u8F7D\u8377\u5230 node.exe\u2026");
     const pj = await import("postject");
     const inject = pj.inject || pj.default && pj.default.inject;
     if (!inject) throw new Error("postject \u4F9D\u8D56\u4E0D\u53EF\u7528\uFF08\u8BF7\u786E\u8BA4\u5DF2\u5B89\u88C5 postject\uFF09");
-    await inject(workExe, "NODE_SEA_BLOB", import_node_fs16.default.readFileSync(blob), { sentinelFuse: SEA_FUSE });
+    await inject(workExe, "NODE_SEA_BLOB", import_node_fs17.default.readFileSync(blob), { sentinelFuse: SEA_FUSE });
     const tmpOut = out + ".part";
-    import_node_fs16.default.copyFileSync(workExe, tmpOut);
-    import_node_fs16.default.renameSync(tmpOut, out);
+    import_node_fs17.default.copyFileSync(workExe, tmpOut);
+    import_node_fs17.default.renameSync(tmpOut, out);
     cleanupOldBases(dir, out);
-    log(`\u5E95\u5305 exe \u6784\u5EFA\u5B8C\u6210\uFF08${(import_node_fs16.default.statSync(out).size / 1048576).toFixed(1)} MB\uFF0C${((Date.now() - t0) / 1e3).toFixed(1)}s\uFF09`);
+    log(`\u5E95\u5305 exe \u6784\u5EFA\u5B8C\u6210\uFF08${(import_node_fs17.default.statSync(out).size / 1048576).toFixed(1)} MB\uFF0C${((Date.now() - t0) / 1e3).toFixed(1)}s\uFF09`);
     return out;
   } finally {
-    import_node_fs16.default.rmSync(work, { recursive: true, force: true });
+    import_node_fs17.default.rmSync(work, { recursive: true, force: true });
   }
 }
 async function createClientExe({ user, serverUrl, log = () => {
@@ -30012,16 +29765,16 @@ async function createClientExe({ user, serverUrl, log = () => {
     since: nowISO()
   };
   const dir = clientDir();
-  const out = import_node_path11.default.join(dir, `dl-${Date.now()}-${import_node_crypto8.default.randomBytes(4).toString("hex")}.exe`);
+  const out = import_node_path12.default.join(dir, `dl-${Date.now()}-${import_node_crypto8.default.randomBytes(4).toString("hex")}.exe`);
   appendTrailer(out, base, payload, config);
-  log(`\u5BA2\u6237\u7AEF exe \u751F\u6210\u5B8C\u6210\uFF08${(import_node_fs16.default.statSync(out).size / 1048576).toFixed(1)} MB\uFF09`);
-  return { file: out, size: import_node_fs16.default.statSync(out).size, key };
+  log(`\u5BA2\u6237\u7AEF exe \u751F\u6210\u5B8C\u6210\uFF08${(import_node_fs17.default.statSync(out).size / 1048576).toFixed(1)} MB\uFF09`);
+  return { file: out, size: import_node_fs17.default.statSync(out).size, key };
 }
-var import_node_fs16, import_node_path11, import_node_crypto8, import_node_child_process2, import_node_sqlite2, SEA_FUSE, clientDir, buildingBase;
+var import_node_fs17, import_node_path12, import_node_crypto8, import_node_child_process2, import_node_sqlite2, SEA_FUSE, clientDir, buildingBase;
 var init_exe = __esm({
   "src/offline/exe.js"() {
-    import_node_fs16 = __toESM(require("node:fs"), 1);
-    import_node_path11 = __toESM(require("node:path"), 1);
+    import_node_fs17 = __toESM(require("node:fs"), 1);
+    import_node_path12 = __toESM(require("node:path"), 1);
     import_node_crypto8 = __toESM(require("node:crypto"), 1);
     import_node_child_process2 = require("node:child_process");
     import_node_sqlite2 = require("node:sqlite");
@@ -30031,7 +29784,7 @@ var init_exe = __esm({
     init_pack();
     init_trailer();
     SEA_FUSE = ["NODE", "SEA", "FUSE", "fce680ab2cc467b6e072b8b5df1996b2"].join("_");
-    clientDir = () => import_node_path11.default.join(DATA_DIR, "client");
+    clientDir = () => import_node_path12.default.join(DATA_DIR, "client");
     buildingBase = null;
   }
 });
@@ -30039,47 +29792,72 @@ var init_exe = __esm({
 // src/routes/offline.js
 function readClientConfig() {
   try {
-    return JSON.parse(import_node_fs17.default.readFileSync(clientCfgPath(), "utf8").replace(/^\uFEFF/, "")) || {};
+    return JSON.parse(import_node_fs18.default.readFileSync(clientCfgPath(), "utf8").replace(/^\uFEFF/, "")) || {};
   } catch {
     return {};
   }
 }
 function writeClientConfig(cfg) {
-  import_node_fs17.default.writeFileSync(clientCfgPath(), JSON.stringify(cfg, null, 2));
+  import_node_fs18.default.writeFileSync(clientCfgPath(), JSON.stringify(cfg, null, 2));
+}
+function localStatus(cfg, info) {
+  const p = pendingCounts();
+  return {
+    offline: true,
+    mode: info.mode,
+    reachable: info.reachable,
+    version: cfg && cfg.version || APP_VERSION,
+    server_version: info.server_version || "",
+    server_url: cfg && cfg.server_url || "",
+    user_id: cfg && cfg.user_id || null,
+    user_name: cfg && cfg.user_name || "",
+    username: cfg && cfg.username || "",
+    role: cfg && cfg.role || "",
+    last_sync: cfg && cfg.last_sync || null,
+    last_result: cfg && cfg.last_result || null,
+    last_upload: info.last_upload || null,
+    pending: { customers: p.customers, products: p.products, documents: p.documents },
+    pending_total: p.total,
+    last_error: info.last_error || "",
+    data_dir: DATA_DIR
+  };
 }
 function register21(router2) {
   if (OFFLINE_MODE) {
     router2.get("/api/offline/ping", () => ({ offline: true, version: APP_VERSION, time: nowISO() }), { auth: false });
-    router2.get("/api/offline/status", async () => offlineStatus(readClientConfig()), { roles: ["admin", "warehouse", "sales"] });
-    router2.get("/api/offline/probe", async () => probeServer(readClientConfig(), 1200), { roles: ["admin", "warehouse", "sales"] });
+    router2.get("/api/offline/status", async () => {
+      await refreshMode(false);
+      return localStatus(readClientConfig(), modeInfo());
+    }, { roles: ["admin", "warehouse", "sales"] });
+    router2.get("/api/offline/probe", async () => {
+      await refreshMode(true);
+      const info = modeInfo();
+      return { reachable: info.reachable, server_version: info.server_version, mode: info.mode };
+    }, { roles: ["admin", "warehouse", "sales"] });
     router2.post("/api/offline/sync", async () => {
+      const before = pendingCounts().total;
+      await refreshMode(true);
+      const info = modeInfo();
       const cfg = readClientConfig();
-      try {
-        const r = await runClientSync(cfg);
-        const at = nowISO();
-        Object.assign(cfg, {
-          since: r.now,
-          last_sync: at,
-          last_result: {
-            ok: true,
-            at,
-            pushed: r.pushed,
-            pulled: r.pulled,
-            failed: r.failed.length,
-            overwritten: (r.overwritten || []).length,
-            pending_total: r.pending_total
-          }
-        });
-        writeClientConfig(cfg);
-        return { ...r, last_sync: at };
-      } catch (e) {
-        try {
-          cfg.last_result = { ok: false, at: nowISO(), error: e.message };
-          writeClientConfig(cfg);
-        } catch {
-        }
-        throw new HttpError(502, "\u540C\u6B65\u5931\u8D25\uFF1A" + e.message, "sync_failed");
+      const p = pendingCounts();
+      if (!info.reachable) {
+        throw new HttpError(502, "\u670D\u52A1\u5668\u8FDE\u4E0D\u4E0A\uFF0C\u5F53\u524D\u4F7F\u7528\u672C\u673A\u6570\u636E\uFF1B\u6539\u52A8\u4FDD\u5B58\u5728\u672C\u673A\uFF0C\u670D\u52A1\u5668\u6062\u590D\u5728\u7EBF\u540E\u4F1A\u81EA\u52A8\u4E0A\u4F20", "offline_keep_local");
       }
+      if (info.mode !== "cloud") {
+        throw new HttpError(502, info.last_error || "\u672C\u673A\u6539\u52A8\u4E0A\u4F20\u5931\u8D25\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5", "upload_failed");
+      }
+      const up = info.last_upload || {};
+      const pushed = before > 0 ? up.pushed || {} : {};
+      return {
+        mode: "cloud",
+        pushed,
+        pushed_total: before > 0 ? pushedTotal(pushed) : 0,
+        uploaded: before,
+        failed: before > 0 ? up.failed || [] : [],
+        pending: { customers: p.customers, products: p.products, documents: p.documents },
+        pending_total: p.total,
+        last_sync: cfg.last_sync || up.at || null
+      };
     }, { roles: ["admin", "warehouse", "sales"] });
     router2.post("/api/offline/config", async (ctx) => {
       const raw = String(ctx.body && ctx.body.server_url || "").trim();
@@ -30096,69 +29874,43 @@ function register21(router2) {
       const cfg = readClientConfig();
       cfg.server_url = clean;
       writeClientConfig(cfg);
-      return await offlineStatus(cfg);
+      await refreshMode(true);
+      return localStatus(cfg, modeInfo());
     }, { roles: ["admin", "warehouse", "sales"] });
     router2.post("/api/offline/exit", (ctx) => {
       ctx.res.on("finish", () => setTimeout(() => process.exit(0), 200));
       return { bye: true };
     }, { roles: ["admin", "warehouse", "sales"] });
     router2.get("/api/offline/client", () => {
-      throw new HttpError(400, "\u5F53\u524D\u5DF2\u7ECF\u5728\u79BB\u7EBF\u5BA2\u6237\u7AEF\u91CC\uFF0C\u4E0D\u9700\u8981\u518D\u751F\u6210\u5BA2\u6237\u7AEF\uFF1B\u670D\u52A1\u5668\u6062\u590D\u540E\u5728\u9875\u9762\u5E95\u90E8\u72B6\u6001\u6761\u70B9\u300C\u53CC\u5411\u540C\u6B65\u300D\u628A\u6539\u52A8\u4F20\u56DE\u53BB", "already_offline");
+      throw new HttpError(400, "\u5F53\u524D\u5DF2\u7ECF\u5728\u79BB\u7EBF\u5BA2\u6237\u7AEF\u91CC\uFF0C\u4E0D\u9700\u8981\u518D\u751F\u6210\u5BA2\u6237\u7AEF\uFF1B\u670D\u52A1\u5668\u5728\u7EBF\u65F6\u81EA\u52A8\u7528\u4E91\u7AEF\u6570\u636E\uFF0C\u79BB\u7EBF\u65F6\u7528\u672C\u673A\u6570\u636E", "already_offline");
     }, { roles: ["admin", "warehouse", "sales"] });
     return;
   }
   router2.get("/api/offline/ping", () => ({ offline: false, version: APP_VERSION, time: nowISO() }), { auth: false });
   router2.get("/api/offline/status", () => ({ offline: false, version: APP_VERSION }), { auth: false });
-  const clientUser = (ctx) => {
-    const key = String(ctx.req.headers["x-client-key"] || "");
-    const byKey = key ? userByClientKey(key) : null;
-    if (byKey) return byKey;
-    const u = currentUser(ctx.req, ctx.res, ctx.url);
-    if (!u || !["admin", "warehouse", "sales"].includes(u.role)) throw new HttpError(401, "\u5BA2\u6237\u7AEF\u5BC6\u94A5\u65E0\u6548\u6216\u5DF2\u88AB\u540A\u9500", "unauthorized");
-    return { id: u.id, username: u.username, name: u.name, role: u.role, client_id: null };
-  };
   router2.post("/api/offline/sync", async (ctx) => {
-    const user = clientUser(ctx);
+    const key = String(ctx.req.headers["x-client-key"] || "");
+    let user = key ? userByClientKey(key) : null;
+    if (!user) {
+      const u = currentUser(ctx.req, ctx.res, ctx.url);
+      if (!u || !["admin", "warehouse", "sales"].includes(u.role)) throw new HttpError(401, "\u5BA2\u6237\u7AEF\u5BC6\u94A5\u65E0\u6548\u6216\u5DF2\u88AB\u540A\u9500", "unauthorized");
+      user = { id: u.id, username: u.username, name: u.name, role: u.role, client_id: null };
+    }
     const r = applyServerSync(ctx.body || {}, user);
     touchClientSync(user.client_id);
     return r;
   }, { auth: false });
-  const canTouchFile = (user, row) => user.role !== "sales" || Number(row.owner_id) === Number(user.id);
-  router2.get("/api/offline/blob", (ctx) => {
-    const user = clientUser(ctx);
-    const row = fileRowByUid(ctx.query.get("uid"));
-    if (!row) throw notFound("\u6587\u4EF6\u4E0D\u5B58\u5728");
-    if (!canTouchFile(user, row)) throw new HttpError(403, "\u65E0\u6743\u8BFB\u53D6\u4ED6\u4EBA\u7684\u6587\u4EF6", "forbidden");
-    const full = absFile(row);
-    if (!row.stored || !import_node_fs17.default.existsSync(full)) throw notFound("\u6587\u4EF6\u5185\u5BB9\u4E0D\u5B58\u5728");
-    ctx.res.writeHead(200, {
-      "Content-Type": row.mime || "application/octet-stream",
-      "Content-Length": import_node_fs17.default.statSync(full).size,
-      "Cache-Control": "no-store"
-    });
-    import_node_fs17.default.createReadStream(full).pipe(ctx.res);
-    return void 0;
-  }, { auth: false });
-  router2.post("/api/offline/blob", (ctx) => {
-    const user = clientUser(ctx);
-    const uid = String(ctx.query.get("uid") || "");
-    const row = fileRowByUid(uid);
-    if (!row) throw notFound("\u6587\u4EF6\u8BB0\u5F55\u4E0D\u5B58\u5728\uFF0C\u8BF7\u5148\u540C\u6B65\u6587\u4EF6\u4FE1\u606F");
-    if (!canTouchFile(user, row)) throw new HttpError(403, "\u65E0\u6743\u4E0A\u4F20\u4ED6\u4EBA\u7684\u6587\u4EF6", "forbidden");
-    if (!Buffer.isBuffer(ctx.raw) || !ctx.raw.length) throw new HttpError(400, "\u6CA1\u6709\u6536\u5230\u6587\u4EF6\u5185\u5BB9", "empty_blob");
-    return writeFileBlob(row, ctx.raw);
-  }, { auth: false });
   router2.get("/api/offline/client", async (ctx) => {
     const t0 = Date.now();
-    let file = null;
+    let file2 = null;
     try {
       const r = await createClientExe({
         user: ctx.user,
         serverUrl: publicBaseUrl(ctx.req),
         log: (m) => console.log(`[offline] ${m}`)
       });
-      file = r.file;
-      const stat = import_node_fs17.default.statSync(file);
+      file2 = r.file;
+      const stat = import_node_fs18.default.statSync(file2);
       const ascii = `CRM-Offline-Client-v${APP_VERSION}.exe`;
       const pretty = `CRM\u79BB\u7EBF\u5BA2\u6237\u7AEF-v${APP_VERSION}.exe`;
       ctx.res.writeHead(200, {
@@ -30173,10 +29925,10 @@ function register21(router2) {
         "\u751F\u6210\u79BB\u7EBF\u5BA2\u6237\u7AEF",
         `${pretty} ${(stat.size / 1048576).toFixed(1)}MB ${((Date.now() - t0) / 1e3).toFixed(1)}s`
       );
-      const stream = import_node_fs17.default.createReadStream(file);
+      const stream = import_node_fs18.default.createReadStream(file2);
       const cleanup = () => {
         try {
-          import_node_fs17.default.rmSync(file, { force: true });
+          import_node_fs18.default.rmSync(file2, { force: true });
         } catch {
         }
       };
@@ -30191,9 +29943,9 @@ function register21(router2) {
       stream.pipe(ctx.res);
       return void 0;
     } catch (e) {
-      if (file) {
+      if (file2) {
         try {
-          import_node_fs17.default.rmSync(file, { force: true });
+          import_node_fs18.default.rmSync(file2, { force: true });
         } catch {
         }
       }
@@ -30217,19 +29969,19 @@ function register21(router2) {
     return { id, revoked_at: row.revoked_at || nowISO() };
   }, { roles: ["admin"] });
 }
-var import_node_fs17, import_node_path12, clientCfgPath;
+var import_node_fs18, import_node_path13, clientCfgPath;
 var init_offline = __esm({
   "src/routes/offline.js"() {
-    import_node_fs17 = __toESM(require("node:fs"), 1);
-    import_node_path12 = __toESM(require("node:path"), 1);
+    import_node_fs18 = __toESM(require("node:fs"), 1);
+    import_node_path13 = __toESM(require("node:path"), 1);
     init_auth();
     init_db();
     init_config();
     init_util();
     init_sync();
+    init_mode();
     init_exe();
-    init_service();
-    clientCfgPath = () => import_node_path12.default.join(DATA_DIR, "client.json");
+    clientCfgPath = () => import_node_path13.default.join(DATA_DIR, "client.json");
   }
 });
 
@@ -30335,16 +30087,16 @@ var init_api = __esm({
 function etagOf(stat) {
   return `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
 }
-function gzipKey(file, stat) {
-  return `${file}|${stat.size}|${Math.floor(stat.mtimeMs)}`;
+function gzipKey(file2, stat) {
+  return `${file2}|${stat.size}|${Math.floor(stat.mtimeMs)}`;
 }
-function gzipFor(key, file) {
+function gzipFor(key, file2) {
   const hit = gzipCache.get(key);
   if (hit) return Promise.resolve(hit);
   const inflight = gzipPending.get(key);
   if (inflight) return inflight;
   const job = new Promise((resolve, reject) => {
-    import_node_zlib4.default.gzip(import_node_fs18.default.readFileSync(file), { level: 6 }, (err, buf) => {
+    import_node_zlib4.default.gzip(import_node_fs19.default.readFileSync(file2), { level: 6 }, (err, buf) => {
       gzipPending.delete(key);
       if (err) {
         reject(err);
@@ -30363,20 +30115,20 @@ async function warmStaticCache() {
   const walk2 = (dir) => {
     let ents = [];
     try {
-      ents = import_node_fs18.default.readdirSync(dir, { withFileTypes: true });
+      ents = import_node_fs19.default.readdirSync(dir, { withFileTypes: true });
     } catch {
       return;
     }
     for (const e of ents) {
-      const p = import_node_path13.default.join(dir, e.name);
+      const p = import_node_path14.default.join(dir, e.name);
       if (e.isDirectory()) {
         walk2(p);
         continue;
       }
-      const ext = import_node_path13.default.extname(e.name).toLowerCase();
+      const ext = import_node_path14.default.extname(e.name).toLowerCase();
       if (!COMPRESSIBLE.has(ext)) continue;
       try {
-        const st = import_node_fs18.default.statSync(p);
+        const st = import_node_fs19.default.statSync(p);
         if (st.size >= 64 * 1024) targets.push({ p, st });
       } catch {
       }
@@ -30404,26 +30156,26 @@ async function serveStatic(req, res, url) {
     return;
   }
   if (rel === "/") rel = "/index.html";
-  const full = import_node_path13.default.normalize(import_node_path13.default.join(WEB_DIR, rel));
+  const full = import_node_path14.default.normalize(import_node_path14.default.join(WEB_DIR, rel));
   if (!full.startsWith(WEB_DIR)) {
     res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" }).end("Forbidden");
     return;
   }
   const isAsset = rel.startsWith("/assets/") || rel.startsWith("/templates/") || rel.startsWith("/vendor/");
-  if (!import_node_fs18.default.existsSync(full) || import_node_fs18.default.statSync(full).isDirectory()) {
+  if (!import_node_fs19.default.existsSync(full) || import_node_fs19.default.statSync(full).isDirectory()) {
     if (isAsset) {
       res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("Not found");
       return;
     }
   }
-  let file = full;
-  if (!import_node_fs18.default.existsSync(file) || import_node_fs18.default.statSync(file).isDirectory()) file = import_node_path13.default.join(WEB_DIR, "index.html");
-  if (!import_node_fs18.default.existsSync(file)) {
+  let file2 = full;
+  if (!import_node_fs19.default.existsSync(file2) || import_node_fs19.default.statSync(file2).isDirectory()) file2 = import_node_path14.default.join(WEB_DIR, "index.html");
+  if (!import_node_fs19.default.existsSync(file2)) {
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("Not found");
     return;
   }
-  const ext = import_node_path13.default.extname(file).toLowerCase();
-  const stat = import_node_fs18.default.statSync(file);
+  const ext = import_node_path14.default.extname(file2).toLowerCase();
+  const stat = import_node_fs19.default.statSync(file2);
   const etag = etagOf(stat);
   const headers = {
     "Content-Type": MIME[ext] || "application/octet-stream",
@@ -30441,7 +30193,7 @@ async function serveStatic(req, res, url) {
   let body = null;
   if (useGzip) {
     try {
-      body = await gzipFor(gzipKey(file, stat), file);
+      body = await gzipFor(gzipKey(file2, stat), file2);
       headers["Content-Encoding"] = "gzip";
     } catch {
       body = null;
@@ -30457,13 +30209,13 @@ async function serveStatic(req, res, url) {
     res.end(body);
     return;
   }
-  import_node_fs18.default.createReadStream(file).pipe(res);
+  import_node_fs19.default.createReadStream(file2).pipe(res);
 }
-var import_node_fs18, import_node_path13, import_node_zlib4, MIME, COMPRESSIBLE, REVALIDATE, gzipCache, gzipPending, GZIP_CACHE_MAX;
+var import_node_fs19, import_node_path14, import_node_zlib4, MIME, COMPRESSIBLE, REVALIDATE, gzipCache, gzipPending, GZIP_CACHE_MAX;
 var init_static = __esm({
   "src/static.js"() {
-    import_node_fs18 = __toESM(require("node:fs"), 1);
-    import_node_path13 = __toESM(require("node:path"), 1);
+    import_node_fs19 = __toESM(require("node:fs"), 1);
+    import_node_path14 = __toESM(require("node:path"), 1);
     import_node_zlib4 = __toESM(require("node:zlib"), 1);
     init_config();
     MIME = {
@@ -30490,6 +30242,146 @@ var init_static = __esm({
   }
 });
 
+// src/offline/gateway.js
+var gateway_exports = {};
+__export(gateway_exports, {
+  handleOfflineApi: () => handleOfflineApi
+});
+function sendJson(res, status, obj) {
+  if (res.headersSent) {
+    try {
+      res.end();
+    } catch {
+    }
+    return;
+  }
+  const body = Buffer.from(JSON.stringify(obj));
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": body.length,
+    "Cache-Control": "no-store"
+  });
+  res.end(body);
+}
+function bearerOf(req) {
+  const h = String(req.headers.authorization || "");
+  return h.startsWith("Bearer ") ? h.slice(7).trim() : "";
+}
+function proxyToCloud(req, res, url) {
+  const base = String(modeInfo().server_url || "").replace(/\/+$/, "");
+  let target = null;
+  try {
+    target = new URL(base);
+  } catch {
+    target = null;
+  }
+  if (!target || !/^https?:$/.test(target.protocol)) {
+    sendJson(res, 502, { ok: false, error: "\u8FD8\u6CA1\u6709\u914D\u7F6E\u540C\u6B65\u670D\u52A1\u5668\u5730\u5740\uFF0C\u5F53\u524D\u7528\u672C\u673A\u6570\u636E", code: "no_server" });
+    return;
+  }
+  const lib = target.protocol === "https:" ? import_node_https.default : import_node_http.default;
+  const headers = { ...req.headers };
+  delete headers.host;
+  delete headers.connection;
+  delete headers["proxy-connection"];
+  delete headers["keep-alive"];
+  delete headers["transfer-encoding"];
+  headers.host = target.host;
+  const bearer = bearerOf(req);
+  const captureBody = req.method === "POST" && url.pathname.startsWith("/api/auth/login");
+  const preq = lib.request({
+    protocol: target.protocol,
+    hostname: target.hostname,
+    port: target.port || (target.protocol === "https:" ? 443 : 80),
+    method: req.method,
+    path: url.pathname + url.search,
+    headers
+  }, (pres) => {
+    const status = pres.statusCode || 502;
+    const okStatus = status < 400;
+    if (okStatus && bearer) rememberToken(bearer);
+    if (captureBody) {
+      const chunks = [];
+      pres.on("data", (c) => chunks.push(c));
+      pres.on("end", () => {
+        const buf = Buffer.concat(chunks);
+        if (okStatus) {
+          try {
+            const j = JSON.parse(buf.toString("utf8"));
+            const t = j && (j.data && j.data.token || j.token);
+            if (t) rememberToken(t);
+          } catch {
+          }
+        }
+        const h = { ...pres.headers };
+        delete h["transfer-encoding"];
+        h["content-length"] = String(buf.length);
+        res.writeHead(status, h);
+        res.end(buf);
+      });
+      pres.on("error", () => {
+        try {
+          res.end();
+        } catch {
+        }
+      });
+    } else {
+      res.writeHead(status, pres.headers);
+      pres.pipe(res);
+      pres.on("error", () => {
+        try {
+          res.destroy();
+        } catch {
+        }
+      });
+    }
+  });
+  preq.on("error", (e) => {
+    forceRefreshMode().catch(() => {
+    });
+    sendJson(res, 502, {
+      ok: false,
+      error: "\u670D\u52A1\u5668\u8FDE\u4E0D\u4E0A\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\uFF08\u5373\u5C06\u5207\u6362\u5230\u672C\u673A\u79BB\u7EBF\u6570\u636E\uFF09\uFF1A" + (e && e.message ? e.message : e),
+      code: "server_unreachable"
+    });
+  });
+  req.on("aborted", () => {
+    try {
+      preq.destroy();
+    } catch {
+    }
+  });
+  req.on("error", () => {
+    try {
+      preq.destroy();
+    } catch {
+    }
+  });
+  req.pipe(preq);
+}
+async function handleOfflineApi(req, res, url) {
+  if (url.pathname.startsWith("/api/offline/")) {
+    await handleApi(req, res, url);
+    return;
+  }
+  const mode2 = await getMode();
+  if (mode2 === "cloud") {
+    proxyToCloud(req, res, url);
+    return;
+  }
+  await handleApi(req, res, url);
+}
+var import_node_http, import_node_https;
+var init_gateway = __esm({
+  "src/offline/gateway.js"() {
+    import_node_http = __toESM(require("node:http"), 1);
+    import_node_https = __toESM(require("node:https"), 1);
+    init_api();
+    init_mode();
+    init_trust();
+  }
+});
+
 // src/boot.js
 var boot_exports = {};
 __export(boot_exports, {
@@ -30501,7 +30393,12 @@ async function handle(req, res) {
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
   res.setHeader("Referrer-Policy", "same-origin");
   if (url.pathname.startsWith("/api/")) {
-    await handleApi(req, res, url);
+    if (OFFLINE_MODE) {
+      const { handleOfflineApi: handleOfflineApi2 } = await Promise.resolve().then(() => (init_gateway(), gateway_exports));
+      await handleOfflineApi2(req, res, url);
+    } else {
+      await handleApi(req, res, url);
+    }
     return;
   }
   if (req.method !== "GET" && req.method !== "HEAD") {
@@ -30528,8 +30425,8 @@ function bannerLine() {
     const brand = db.prepare("SELECT value FROM app_settings WHERE key='sys_name'").get();
     if (brand && brand.value) name = String(brand.value);
     if (row && String(row.value) === "1") {
-      const mode = db.prepare("SELECT value FROM app_settings WHERE key='auth_mode'").get();
-      line = String(mode && mode.value) === "password" ? "\u767B\u5F55\u9700\u8981\u5BC6\u7801\uFF1A\u7528\u5B89\u88C5\u65F6\u8BBE\u7684\u7BA1\u7406\u5458\u8D26\u53F7\u8FDB\u5165" : "\u514D\u5BC6\u7801\u767B\u5F55\uFF1A\u8F93\u7528\u6237\u540D\u5373\u53EF\uFF08\u7BA1\u7406\u5458\u6309\u7CFB\u7EDF\u8BBE\u7F6E\u91CC\u7684\u6B21\u6570\u8FDE\u7EED\u786E\u8BA4\uFF09";
+      const mode2 = db.prepare("SELECT value FROM app_settings WHERE key='auth_mode'").get();
+      line = String(mode2 && mode2.value) === "password" ? "\u767B\u5F55\u9700\u8981\u5BC6\u7801\uFF1A\u7528\u5B89\u88C5\u65F6\u8BBE\u7684\u7BA1\u7406\u5458\u8D26\u53F7\u8FDB\u5165" : "\u514D\u5BC6\u7801\u767B\u5F55\uFF1A\u8F93\u7528\u6237\u540D\u5373\u53EF\uFF08\u7BA1\u7406\u5458\u6309\u7CFB\u7EDF\u8BBE\u7F6E\u91CC\u7684\u6B21\u6570\u8FDE\u7EED\u786E\u8BA4\uFF09";
     }
   } catch {
   }
@@ -30559,7 +30456,7 @@ function startServer(opts = {}) {
   const host = opts.host || HOST;
   const offline = opts.offline === void 0 ? OFFLINE_MODE : !!opts.offline;
   const quiet = !!opts.quiet;
-  const server = import_node_http.default.createServer(safeHandle);
+  const server = import_node_http2.default.createServer(safeHandle);
   return new Promise((resolve, reject) => {
     const onError = (e) => reject(e);
     server.once("error", onError);
@@ -30586,15 +30483,17 @@ function startServer(opts = {}) {
             server.close(() => process.exit(0));
           });
         }
+      } else {
+        Promise.resolve().then(() => (init_mode(), mode_exports)).then((m) => m.startWatchdog()).catch((e) => console.error("[offline] \u6570\u636E\u6E90\u63A2\u6D4B\u542F\u52A8\u5931\u8D25", e));
       }
       resolve({ server, port, host });
     });
   });
 }
-var import_node_http;
+var import_node_http2;
 var init_boot = __esm({
   "src/boot.js"() {
-    import_node_http = __toESM(require("node:http"), 1);
+    import_node_http2 = __toESM(require("node:http"), 1);
     init_config();
     init_db();
     init_api();
@@ -30607,8 +30506,8 @@ var init_boot = __esm({
 });
 
 // tools/client/entry.mjs
-var import_node_fs19 = __toESM(require("node:fs"), 1);
-var import_node_path14 = __toESM(require("node:path"), 1);
+var import_node_fs20 = __toESM(require("node:fs"), 1);
+var import_node_path15 = __toESM(require("node:path"), 1);
 var import_node_os2 = __toESM(require("node:os"), 1);
 var import_node_child_process3 = require("node:child_process");
 var sea = __toESM(require("node:sea"), 1);
@@ -30626,12 +30525,12 @@ function openBrowser(url) {
   } catch {
   }
 }
-function redirectLogTo(file) {
+function redirectLogTo(file2) {
   try {
-    const fd = import_node_fs19.default.openSync(file, "a");
+    const fd = import_node_fs20.default.openSync(file2, "a");
     const write = (chunk, enc, cb) => {
       try {
-        import_node_fs19.default.writeSync(fd, typeof chunk === "string" ? Buffer.from(chunk) : chunk);
+        import_node_fs20.default.writeSync(fd, typeof chunk === "string" ? Buffer.from(chunk) : chunk);
       } catch {
       }
       if (typeof enc === "function") enc();
@@ -30644,7 +30543,7 @@ function redirectLogTo(file) {
   }
 }
 function safeRel(name) {
-  return String(name || "").replace(/\\/g, "/").split("/").filter((p) => p && p !== "." && p !== "..").join(import_node_path14.default.sep);
+  return String(name || "").replace(/\\/g, "/").split("/").filter((p) => p && p !== "." && p !== "..").join(import_node_path15.default.sep);
 }
 async function probeOffline(port) {
   try {
@@ -30656,22 +30555,61 @@ async function probeOffline(port) {
     return false;
   }
 }
-async function detachHidden(home) {
+async function detachHidden(home, wantVersion = "") {
   if (process.platform !== "win32") return false;
   if (process.env.CRM_NO_HIDE === "1") return false;
   if (process.env.CRM_CLIENT_HIDDEN === "1") return false;
-  const lock = import_node_path14.default.join(home, "start.lock");
-  const runFile = import_node_path14.default.join(home, "run.json");
+  const lock = import_node_path15.default.join(home, "start.lock");
+  const runFile = import_node_path15.default.join(home, "run.json");
   const readRun = () => {
     try {
-      return JSON.parse(import_node_fs19.default.readFileSync(runFile, "utf8")) || null;
+      return JSON.parse(import_node_fs20.default.readFileSync(runFile, "utf8")) || null;
     } catch {
       return null;
     }
   };
+  const waitGone = async (pid, ms = 5e3) => {
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms) {
+      let alive = false;
+      try {
+        process.kill(pid, 0);
+        alive = true;
+      } catch {
+        alive = false;
+      }
+      if (!alive) return true;
+      await new Promise((r) => setTimeout(r, 300));
+    }
+    return false;
+  };
+  const stopOld = async (run2) => {
+    try {
+      process.kill(run2.pid);
+    } catch {
+    }
+    if (!await waitGone(run2.pid)) {
+      try {
+        if (process.platform === "win32") (0, import_node_child_process3.spawnSync)("taskkill", ["/PID", String(run2.pid), "/T", "/F"]);
+      } catch {
+      }
+    }
+    try {
+      import_node_fs20.default.rmSync(runFile, { force: true });
+    } catch {
+    }
+    await new Promise((r) => setTimeout(r, 300));
+  };
   const running = async () => {
     const run2 = readRun();
-    return run2 && run2.port && await probeOffline(run2.port) ? run2 : null;
+    if (!run2 || !run2.port) return null;
+    if (!await probeOffline(run2.port)) return null;
+    if (wantVersion && run2.version && run2.version !== wantVersion) {
+      console.log(`\u53D1\u73B0\u65E7\u7248\u672C\u5BA2\u6237\u7AEF\u5728\u8FD0\u884C\uFF08v${run2.version} \u2192 v${wantVersion}\uFF09\uFF0C\u6B63\u5728\u5207\u6362\u5230\u65B0\u7248\u672C\u2026`);
+      await stopOld(run2);
+      return null;
+    }
+    return run2;
   };
   const openExisting = (run2) => {
     if (process.env.CRM_NO_OPEN !== "1") openBrowser(`http://127.0.0.1:${run2.port}/`);
@@ -30682,8 +30620,8 @@ async function detachHidden(home) {
   for (let attempt = 0; attempt < 2; attempt++) {
     let gotLock = false;
     try {
-      import_node_fs19.default.mkdirSync(home, { recursive: true });
-      import_node_fs19.default.writeFileSync(lock, String(process.pid), { flag: "wx" });
+      import_node_fs20.default.mkdirSync(home, { recursive: true });
+      import_node_fs20.default.writeFileSync(lock, String(process.pid), { flag: "wx" });
       gotLock = true;
     } catch {
       gotLock = false;
@@ -30692,7 +30630,7 @@ async function detachHidden(home) {
       const again = await running();
       if (again) {
         try {
-          import_node_fs19.default.rmSync(lock, { force: true });
+          import_node_fs20.default.rmSync(lock, { force: true });
         } catch {
         }
         return openExisting(again);
@@ -30712,7 +30650,7 @@ async function detachHidden(home) {
       if (run2) return openExisting(run2);
       let hasLock = true;
       try {
-        import_node_fs19.default.statSync(lock);
+        import_node_fs20.default.statSync(lock);
       } catch {
         hasLock = false;
       }
@@ -30720,7 +30658,7 @@ async function detachHidden(home) {
       await new Promise((r) => setTimeout(r, 400));
     }
     try {
-      import_node_fs19.default.rmSync(lock, { force: true });
+      import_node_fs20.default.rmSync(lock, { force: true });
     } catch {
     }
   }
@@ -30728,39 +30666,56 @@ async function detachHidden(home) {
 }
 async function main() {
   const exePath = process.execPath;
-  const home = process.env.CRM_CLIENT_HOME || import_node_path14.default.join(process.env.LOCALAPPDATA || import_node_path14.default.join(import_node_os2.default.homedir(), "AppData", "Local"), "CRM\u79BB\u7EBF\u5BA2\u6237\u7AEF");
-  const dataDir = import_node_path14.default.join(home, "data");
-  const appDir = import_node_path14.default.join(home, "app");
-  import_node_fs19.default.mkdirSync(dataDir, { recursive: true });
-  import_node_fs19.default.mkdirSync(appDir, { recursive: true });
-  const det = await detachHidden(home);
-  if (det) process.exit(0);
-  const hidden = process.env.CRM_CLIENT_HIDDEN === "1";
-  const lockFile = import_node_path14.default.join(home, "start.lock");
-  const runFile = import_node_path14.default.join(home, "run.json");
-  const cleanupRun = () => {
-    try {
-      const run2 = JSON.parse(import_node_fs19.default.readFileSync(runFile, "utf8"));
-      if (run2 && run2.pid === process.pid) import_node_fs19.default.rmSync(runFile, { force: true });
-    } catch {
-    }
-    try {
-      if (import_node_fs19.default.readFileSync(lockFile, "utf8") === String(process.pid)) import_node_fs19.default.rmSync(lockFile, { force: true });
-    } catch {
-    }
-  };
-  process.on("exit", cleanupRun);
-  if (hidden) redirectLogTo(import_node_path14.default.join(home, "client.log"));
+  const home = process.env.CRM_CLIENT_HOME || import_node_path15.default.join(process.env.LOCALAPPDATA || import_node_path15.default.join(import_node_os2.default.homedir(), "AppData", "Local"), "CRM\u79BB\u7EBF\u5BA2\u6237\u7AEF");
+  const dataDir = import_node_path15.default.join(home, "data");
+  const appDir = import_node_path15.default.join(home, "app");
+  import_node_fs20.default.mkdirSync(dataDir, { recursive: true });
+  import_node_fs20.default.mkdirSync(appDir, { recursive: true });
   const tr = readTrailer(exePath);
   if (!tr || !tr.config || tr.config.kind !== "crm-offline-client") {
     console.error("\u8FD9\u4E2A exe \u91CC\u6CA1\u6709\u79BB\u7EBF\u5BA2\u6237\u7AEF\u914D\u7F6E\u3002\u8BF7\u56DE\u5230\u7CFB\u7EDF\u7F51\u9875\u91CD\u65B0\u70B9\u300C\u751F\u6210\u5BA2\u6237\u7AEF\u300D\u4E0B\u8F7D\u3002");
     process.exit(1);
   }
   const cfg = tr.config;
+  const det = await detachHidden(home, cfg.version || "");
+  if (det) process.exit(0);
+  const hidden = process.env.CRM_CLIENT_HIDDEN === "1";
+  const lockFile = import_node_path15.default.join(home, "start.lock");
+  const runFile = import_node_path15.default.join(home, "run.json");
+  const cleanupRun = () => {
+    try {
+      const run2 = JSON.parse(import_node_fs20.default.readFileSync(runFile, "utf8"));
+      if (run2 && run2.pid === process.pid) import_node_fs20.default.rmSync(runFile, { force: true });
+    } catch {
+    }
+    try {
+      if (import_node_fs20.default.readFileSync(lockFile, "utf8") === String(process.pid)) import_node_fs20.default.rmSync(lockFile, { force: true });
+    } catch {
+    }
+  };
+  process.on("exit", cleanupRun);
+  if (hidden) redirectLogTo(import_node_path15.default.join(home, "client.log"));
   const keys = typeof sea.getAssetKeys === "function" ? sea.getAssetKeys() : [];
   if (!keys.length) {
     console.error("exe \u5185\u6CA1\u6709\u5185\u5D4C\u8D44\u6E90\uFF0C\u6587\u4EF6\u53EF\u80FD\u635F\u574F\u3002\u8BF7\u91CD\u65B0\u751F\u6210\u5BA2\u6237\u7AEF\u3002");
     process.exit(1);
+  }
+  const verFile = import_node_path15.default.join(appDir, "VERSION");
+  let oldVer = "";
+  try {
+    oldVer = import_node_fs20.default.readFileSync(verFile, "utf8").trim();
+  } catch {
+    oldVer = "";
+  }
+  if (oldVer !== String(cfg.version || "")) {
+    try {
+      import_node_fs20.default.rmSync(import_node_path15.default.join(appDir, "web"), { recursive: true, force: true });
+    } catch {
+    }
+    try {
+      import_node_fs20.default.rmSync(verFile, { force: true });
+    } catch {
+    }
   }
   const wantAsset = (key) => key === "VERSION" || key.startsWith("web/") || key === "src/data/quotes.json";
   for (const key of keys) {
@@ -30768,17 +30723,17 @@ async function main() {
     const rel = safeRel(key);
     if (!rel) continue;
     const src = Buffer.from(sea.getAsset(key));
-    const dest = import_node_path14.default.join(appDir, rel);
+    const dest = import_node_path15.default.join(appDir, rel);
     try {
-      if (import_node_fs19.default.existsSync(dest) && import_node_fs19.default.statSync(dest).size === src.length) continue;
-      import_node_fs19.default.mkdirSync(import_node_path14.default.dirname(dest), { recursive: true });
-      import_node_fs19.default.writeFileSync(dest, src);
+      if (import_node_fs20.default.existsSync(dest) && import_node_fs20.default.statSync(dest).size === src.length) continue;
+      import_node_fs20.default.mkdirSync(import_node_path15.default.dirname(dest), { recursive: true });
+      import_node_fs20.default.writeFileSync(dest, src);
     } catch (e) {
       console.error("\u5199\u5165 " + dest + " \u5931\u8D25\uFF1A" + e.message + "\uFF08\u5982\u679C\u5BA2\u6237\u7AEF\u6B63\u5728\u8FD0\u884C\uFF0C\u8BF7\u5148\u5173\u6389\u65E7\u7A97\u53E3\u518D\u5F00\uFF09");
       process.exit(1);
     }
   }
-  if (!import_node_fs19.default.existsSync(import_node_path14.default.join(dataDir, "app.db"))) {
+  if (!import_node_fs20.default.existsSync(import_node_path15.default.join(dataDir, "app.db"))) {
     const payload = readPayload(exePath);
     if (!payload) {
       console.error("exe \u5185\u6CA1\u6709\u6570\u636E\u5FEB\u7167\uFF0C\u65E0\u6CD5\u521D\u59CB\u5316\u672C\u5730\u6570\u636E\u3002\u8BF7\u91CD\u65B0\u751F\u6210\u5BA2\u6237\u7AEF\u3002");
@@ -30788,15 +30743,15 @@ async function main() {
     for (const e of unpackEntries(payload)) {
       const rel = safeRel(e.name);
       if (!rel) continue;
-      const dest = import_node_path14.default.join(dataDir, rel);
-      import_node_fs19.default.mkdirSync(import_node_path14.default.dirname(dest), { recursive: true });
-      import_node_fs19.default.writeFileSync(dest, e.data);
+      const dest = import_node_path15.default.join(dataDir, rel);
+      import_node_fs20.default.mkdirSync(import_node_path15.default.dirname(dest), { recursive: true });
+      import_node_fs20.default.writeFileSync(dest, e.data);
     }
   }
-  const cfgFile = import_node_path14.default.join(dataDir, "client.json");
+  const cfgFile = import_node_path15.default.join(dataDir, "client.json");
   let old = {};
   try {
-    old = JSON.parse(import_node_fs19.default.readFileSync(cfgFile, "utf8").replace(/^\uFEFF/, "")) || {};
+    old = JSON.parse(import_node_fs20.default.readFileSync(cfgFile, "utf8").replace(/^\uFEFF/, "")) || {};
   } catch {
     old = {};
   }
@@ -30814,7 +30769,7 @@ async function main() {
     last_sync: old.last_sync || null,
     last_result: old.last_result || null
   };
-  import_node_fs19.default.writeFileSync(cfgFile, JSON.stringify(clientCfg, null, 2));
+  import_node_fs20.default.writeFileSync(cfgFile, JSON.stringify(clientCfg, null, 2));
   process.env.CRM_ROOT = appDir;
   process.env.DATA_DIR = dataDir;
   process.env.CRM_OFFLINE = "1";
@@ -30837,11 +30792,11 @@ async function main() {
   }
   const url = `http://127.0.0.1:${started.port}/`;
   try {
-    import_node_fs19.default.writeFileSync(runFile, JSON.stringify({ pid: process.pid, port: started.port, started_at: (/* @__PURE__ */ new Date()).toISOString() }));
+    import_node_fs20.default.writeFileSync(runFile, JSON.stringify({ pid: process.pid, port: started.port, version: cfg.version || "", started_at: (/* @__PURE__ */ new Date()).toISOString() }));
   } catch {
   }
   try {
-    import_node_fs19.default.rmSync(lockFile, { force: true });
+    import_node_fs20.default.rmSync(lockFile, { force: true });
   } catch {
   }
   console.log("");
@@ -30850,7 +30805,7 @@ async function main() {
   console.log(`  \u767B\u5F55\u8D26\u53F7\uFF1A${cfg.username || ""}\uFF08${cfg.user_name || ""}\uFF09`);
   console.log(`  \u6570\u636E\u76EE\u5F55\uFF1A${dataDir}`);
   console.log(`  \u540C\u6B65\u670D\u52A1\u5668\uFF1A${clientCfg.server_url || "(\u672A\u914D\u7F6E)"}`);
-  console.log("  \u670D\u52A1\u5668\u8FDE\u4E0D\u4E0A\u65F6\u7167\u5E38\u4F7F\u7528\uFF1B\u6062\u590D\u540E\u5728\u9875\u9762\u5E95\u90E8\u72B6\u6001\u6761\u70B9\u300C\u53CC\u5411\u540C\u6B65\u300D\uFF1A\u672C\u673A\u6539\u52A8\u4E0A\u4F20\u3001\u670D\u52A1\u5668\u6539\u52A8\u62C9\u56DE\u3002");
+  console.log("  \u670D\u52A1\u5668\u5728\u7EBF\u65F6\u76F4\u63A5\u4F7F\u7528\u4E91\u7AEF\u6570\u636E\uFF1B\u8FDE\u4E0D\u4E0A\u65F6\u81EA\u52A8\u5207\u5230\u672C\u673A\u6570\u636E\uFF0C\u6062\u590D\u5728\u7EBF\u540E\u81EA\u52A8\u4E0A\u4F20\u79BB\u7EBF\u6539\u52A8\u5E76\u5207\u56DE\u4E91\u7AEF\u3002");
   console.log("  \u8981\u9000\u51FA\u5BA2\u6237\u7AEF\uFF1A\u70B9\u72B6\u6001\u6761\u4E0A\u7684\u300C\u9000\u51FA\u300D\uFF0C\u6216\u5728\u4EFB\u52A1\u7BA1\u7406\u5668\u91CC\u7ED3\u675F\u672C\u8FDB\u7A0B\u3002");
   console.log("");
   if (process.env.CRM_NO_OPEN !== "1") openBrowser(url);

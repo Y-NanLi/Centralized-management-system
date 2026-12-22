@@ -37,10 +37,10 @@ function removeOne(user, id) {
   }
   /* 被引用时不再只说「被引用了」，直接把是哪张单 / 哪个客户 / 哪个主体告诉他们 */
   const usedDoc = get(`SELECT d.doc_no, d.deleted_at FROM document_files df JOIN documents d ON d.id=df.document_id
-      WHERE df.file_id=? AND df.deleted_at IS NULL ORDER BY (d.deleted_at IS NULL) DESC, d.id DESC LIMIT 1`, id);
+      WHERE df.file_id=? ORDER BY (d.deleted_at IS NULL) DESC, d.id DESC LIMIT 1`, id);
   if (usedDoc) throw bad(`该文件是单据 ${usedDoc.doc_no} 的附件${usedDoc.deleted_at ? '（这张单在回收站里）' : ''}，不能删除；先到那张单里移除附件`);
   const usedCustomer = get(`SELECT c.name FROM customer_files cf JOIN customers c ON c.id=cf.customer_id
-      WHERE cf.file_id=? AND cf.deleted_at IS NULL LIMIT 1`, id);
+      WHERE cf.file_id=? LIMIT 1`, id);
   if (usedCustomer) throw bad(`该文件是客户「${usedCustomer.name}」的档案附件，不能删除；先到客户详情里移除`);
   const usedCompany = get(`SELECT name, CASE WHEN logo_file_id=? THEN 'logo' ELSE 'stamp' END AS kind
       FROM companies WHERE logo_file_id=? OR stamp_file_id=? LIMIT 1`, id, id, id);
@@ -87,7 +87,7 @@ export function register(router) {
 
     const select = `SELECT files.id,files.name,files.mime,files.size,files.category,files.created_at,files.owner_id,
         u.name AS owner_name, u.username AS owner_username,
-        (SELECT COUNT(*) FROM document_files df WHERE df.file_id=files.id AND df.deleted_at IS NULL) AS doc_count
+        (SELECT COUNT(*) FROM document_files df WHERE df.file_id=files.id) AS doc_count
       FROM files LEFT JOIN users u ON u.id=files.owner_id
       ${where.length ? 'WHERE ' + where.join(' AND ') : ''}`;
 
@@ -123,7 +123,7 @@ export function register(router) {
     const oldExt = extOf(row.name);
     if (oldExt && !/\.[a-z0-9]{1,8}$/i.test(name)) name = str(name + oldExt, 200);
     if (name !== row.name) {
-      run('UPDATE files SET name=?, updated_at=? WHERE id=?', name, new Date().toISOString(), id);
+      run('UPDATE files SET name=? WHERE id=?', name, id);
       audit(ctx.user.id, 'file.rename', row.name, `改为「${name}」`, ctx.req.socket.remoteAddress);
     }
     return { ok: true, id, name };

@@ -21,10 +21,10 @@ export function purgeRecycleBin() {
   const stageTwo = new Date(now - VAULT_MS).toISOString();
 
   const moved = {
-    documents: run(`UPDATE documents SET purged_at=?, updated_at=? WHERE deleted_at IS NOT NULL AND purged_at IS NULL AND deleted_at < ?`,
-      stamp, stamp, stageOne).changes,
-    files: run(`UPDATE files SET purged_at=?, updated_at=? WHERE deleted_at IS NOT NULL AND purged_at IS NULL AND deleted_at < ?`,
-      stamp, stamp, stageOne).changes,
+    documents: run(`UPDATE documents SET purged_at=? WHERE deleted_at IS NOT NULL AND purged_at IS NULL AND deleted_at < ?`,
+      stamp, stageOne).changes,
+    files: run(`UPDATE files SET purged_at=? WHERE deleted_at IS NOT NULL AND purged_at IS NULL AND deleted_at < ?`,
+      stamp, stageOne).changes,
   };
 
   const docs = all('SELECT id,doc_no FROM documents WHERE purged_at IS NOT NULL AND purged_at < ?', stageTwo);
@@ -59,8 +59,7 @@ export function softDeleteDocument(id, userId) {
 export function softDeleteFile(id, userId) {
   const f = get('SELECT * FROM files WHERE id=? AND deleted_at IS NULL', id);
   if (!f) return false;
-  const now = new Date().toISOString();
-  run('UPDATE files SET deleted_at=?, deleted_by=?, updated_at=? WHERE id=?', now, userId, now, id);
+  run('UPDATE files SET deleted_at=?, deleted_by=? WHERE id=?', new Date().toISOString(), userId, id);
   return true;
 }
 
@@ -71,8 +70,8 @@ export function purgeDocumentToVault(id, userId) {
 }
 
 export function purgeFileToVault(id, userId) {
-  return run('UPDATE files SET purged_at=?, purged_by=?, updated_at=? WHERE id=? AND deleted_at IS NOT NULL AND purged_at IS NULL',
-    new Date().toISOString(), userId || null, new Date().toISOString(), id).changes > 0;
+  return run('UPDATE files SET purged_at=?, purged_by=? WHERE id=? AND deleted_at IS NOT NULL AND purged_at IS NULL',
+    new Date().toISOString(), userId || null, id).changes > 0;
 }
 
 /** 保管区恢复：回到正常列表（清空删除与保管标记） */
@@ -81,8 +80,8 @@ export function restoreFromVault(kind, id) {
     return run(`UPDATE documents SET deleted_at=NULL, deleted_by=NULL, purged_at=NULL, purged_by=NULL, updated_at=?
       WHERE id=? AND purged_at IS NOT NULL`, new Date().toISOString(), id).changes > 0;
   }
-  return run('UPDATE files SET deleted_at=NULL, deleted_by=NULL, purged_at=NULL, purged_by=NULL, updated_at=? WHERE id=? AND purged_at IS NOT NULL',
-    new Date().toISOString(), id).changes > 0;
+  return run('UPDATE files SET deleted_at=NULL, deleted_by=NULL, purged_at=NULL, purged_by=NULL WHERE id=? AND purged_at IS NOT NULL',
+    id).changes > 0;
 }
 
 /** 真正删除单据记录 */

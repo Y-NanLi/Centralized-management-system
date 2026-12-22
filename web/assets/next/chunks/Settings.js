@@ -6,7 +6,8 @@ import { S as Select } from "./select.js";
 import { B as Badge } from "./badge.js";
 import { E as Empty } from "./empty.js";
 import { D as Dialog } from "./dialog.js";
-const CHANGELOG_HTML = `v2.12.0 离线客户端同步范围扩大到整套业务数据，并提示冲突覆盖：① 双向同步原来只带单据 / 客户 / 货品，现在补上附件（文件库元数据 + 文件内容一起传，单据附件和客户档案附件双向同步、移除也同步）、成本表、应收与回款（核销明细跟着回款一起走）、电子章（章图文件一起传）；主站新增或修改的用户列表也会同步到客户端（只带账号资料，不带密码，客户端里这些账号不能登录）。② 同一条记录两边都改了仍以更新时间较新的为准，被服务器较新版本覆盖的本机改动会明确提示：状态条提示「N 条本地改动被服务器较新版本覆盖」，手动同步还会弹出明细（客户「…」、单据「…」等），告诉你被覆盖的是哪几条，按服务器版本重新填写即可。③ 离线期间删掉的成本表、附件挂接、客户档案附件等也按软删除同步到另一端，不再两边对不上。<br>
+const CHANGELOG_HTML = `v2.13.0 离线客户端改回简单可靠的两套数据源：**服务器在线就用云端数据，连不上就用本机数据**，不再做双向同步。① 在线：客户端把接口原样转发给主站，开的单、客户、货品、附件、电子章等全部直接读写云端，和网页版看到的完全一样，不再需要「实时同步」。② 离线（服务器连不上）：自动切到本机数据，只保留基本功能——开单（报价 / 合同 / 送货单，含转单据和提交仓库）、客户档案、货品库，数据来自生成客户端时的快照加离线期间的改动；离线改动先存本机。③ 服务器恢复在线后，自动把离线期间的改动**一次性上传**回主站（只上传不拉取；单据号撞号由服务器自动换号并回写，单据父子关系跟着改），上传完切回云端数据；状态条会提示「服务器已恢复在线，离线改动已上传 N 条，已切回云端数据」。④ 去掉 v2.12 的 11 表双向同步与附件同步：离线期间上传的附件只留在本机、不会传回主站；成本表、应收 / 回款、电子章、用户资料不参与离线同步。⑤ 状态条改版：在线时绿点显示「在线 · 使用云端数据」；离线时红点显示「离线模式 · 使用本机数据」、待上传条数与上次上传时间，按钮为「上传本机改动」（有待上传时）或「重试连接」，「改地址」「退出」保留，改地址后会立即重新探测。⑥ 修复旧版本客户端实例仍在运行、而磁盘上的页面资源已被新版 exe 覆盖，导致页面报「组件资源没取到」的问题：检测到版本不一致会自动结束旧实例并重新解压前端资源。<br>
+v2.12.0 离线客户端同步范围扩大到整套业务数据，并提示冲突覆盖：① 双向同步原来只带单据 / 客户 / 货品，现在补上附件（文件库元数据 + 文件内容一起传，单据附件和客户档案附件双向同步、移除也同步）、成本表、应收与回款（核销明细跟着回款一起走）、电子章（章图文件一起传）；主站新增或修改的用户列表也会同步到客户端（只带账号资料，不带密码，客户端里这些账号不能登录）。② 同一条记录两边都改了仍以更新时间较新的为准，被服务器较新版本覆盖的本机改动会明确提示：状态条提示「N 条本地改动被服务器较新版本覆盖」，手动同步还会弹出明细（客户「…」、单据「…」等），告诉你被覆盖的是哪几条，按服务器版本重新填写即可。③ 离线期间删掉的成本表、附件挂接、客户档案附件等也按软删除同步到另一端，不再两边对不上。<br>
 v2.11.4 离线客户端细节优化：① 轮询更省：服务器在线每 8 秒实时同步，连不上时退避到 30 秒探一次（不再每 8 秒干等超时），窗口重新获得焦点时立刻探一次；② 离线时点「双向同步」先做 1.2 秒快速探测，连不上立即提示「服务器连不上，当前是离线模式；改动已保存在本机，服务器恢复在线后会自动同步」；③ 实时同步拉回新数据后，若当前在列表 / 看板页且没有弹窗、没在输入框里打字，会自动刷新当前页面，不用再手动刷新；④ 客户端版本提醒：服务器比当前客户端新时，状态条显示「有新版本」徽标（点开有升级说明），系统设置「离线客户端」卡片里也会提示重新生成客户端升级；⑤ 顺带修复：提示条淡出后不再挡住页面底部按钮的点击；公开接口补上服务器版本号，供客户端判断是否需要升级。<br>
 v2.11.3 离线客户端在线实时同步：① 服务器在线时每 8 秒自动双向同步一次——本机改动实时传上去，服务器上的新数据也实时拉回来；② 服务器连不上时状态条变红并显示「离线模式 · 服务器连不上，恢复后自动同步」，照常离线使用；③ 服务器恢复在线后立刻自动补一次双向同步，并提示「服务器已恢复在线，已自动同步：上传 X 条，拉取 Y 条」。<br>
 v2.11.2 离线客户端体验改进：① 双击 exe 不再弹出黑色控制台窗口，客户端在后台无窗口运行并自动打开浏览器，重复双击只会重新打开已运行实例的页面（启动日志写到 %LOCALAPPDATA%\\CRM离线客户端\\client.log）；② 底部状态条的按钮改为「双向同步」——本机改动传回服务器的同时把服务器上的新数据一起拉回本机，服务器在线且有待同步改动时每 60 秒还会自动同步一次；③ 服务器在线时状态点是绿色、连不上时变红点加「服务器离线」并标红提示；④ 状态条新增「改地址」可直接修改同步服务器地址（服务器换 IP 不用重新生成客户端）、新增「退出」结束本机客户端；⑤ 修复离线客户端里「今日毒鸡汤」取不出来（语料文件没打进客户端）的问题。<br>
@@ -268,7 +269,7 @@ var root_41 = from_html(`<span class="text-destructive">已吊销</span>`);
 var root_42 = from_html(`<span class="text-success">有效</span>`);
 var root_43 = from_html(`<tr class="border-t border-border/70"><td class="px-2.5 py-1.5 text-foreground/80"> </td><td class="px-2.5 py-1.5 text-foreground/80"> </td><td class="px-2.5 py-1.5 text-foreground/80"> </td><td class="px-2.5 py-1.5"><!></td><td class="px-2.5 py-1.5 text-right"><!></td></tr>`);
 var root_44 = from_html(`<div class="mt-3 overflow-hidden rounded-lg border border-border"><table class="w-full text-left text-[11.5px]"><thead class="bg-muted/50 text-muted-foreground"><tr><th class="px-2.5 py-1.5 font-medium">生成时间</th><th class="px-2.5 py-1.5 font-medium">账号</th><th class="px-2.5 py-1.5 font-medium">最后同步</th><th class="px-2.5 py-1.5 font-medium">状态</th><th class="px-2.5 py-1.5"></th></tr></thead><tbody></tbody></table></div>`);
-var root_45 = from_html(`<div class="space-y-1.5 text-[12px] leading-relaxed text-muted-foreground"><div>· 约 110 MB，自带运行环境与前端页面，Windows 64 位双击即用，不用装任何东西；数据存本机 <code>%LOCALAPPDATA%\\CRM离线客户端</code>。</div> <div>· 管理员下载的客户端带全部数据；仓库账号下载的只带仓库打单用到的送货单（待接收 / 处理中 / 已完成）及对应客户、货品；业务员在自己工作台右上角下载，只带本人名下的单据、客户、货品、成本表、应收回款与电子章（别人的数据不会进到客户端里）。</div> <div>· 双向同步覆盖：单据（报价单 / 合同 / 送货单）、客户、货品；附件、电子章、收款等只随快照只读，不参与同步；两边同时改了同一条，按修改时间新的为准，单据号撞号时服务器自动换号并回写客户端。</div> <div>· 每次生成的 exe 内嵌一把专属同步密钥，不再需要这个客户端时可在这里吊销。</div></div> <div class="mt-3 flex flex-wrap items-center gap-2"><!></div> <!>`, 1);
+var root_45 = from_html(`<div class="space-y-1.5 text-[12px] leading-relaxed text-muted-foreground"><div>· 约 110 MB，自带运行环境与前端页面，Windows 64 位双击即用，不用装任何东西；数据存本机 <code>%LOCALAPPDATA%\\CRM离线客户端</code>。</div> <div>· 管理员下载的客户端带全部数据；仓库账号下载的只带仓库打单用到的送货单（待接收 / 处理中 / 已完成）及对应客户、货品；业务员在自己工作台右上角下载，只带本人名下的单据、客户、货品、成本表、应收回款与电子章（别人的数据不会进到客户端里）。</div> <div>· 离线时使用本机数据，只保留基本功能：开单（报价 / 合同 / 送货单）、客户、货品；附件、电子章、收款等不参与同步，离线期间的改动在恢复在线后一次性上传回主站（只上传不拉取），单据号撞号时服务器自动换号并回写客户端。</div> <div>· 每次生成的 exe 内嵌一把专属同步密钥，不再需要这个客户端时可在这里吊销。</div></div> <div class="mt-3 flex flex-wrap items-center gap-2"><!></div> <!>`, 1);
 var root_46 = from_html(`<div class="text-[12px] leading-relaxed text-muted-foreground"> <br/> 建议每天备份 data 目录；部署到 NAS 用 Docker 挂载 /app/data 即可。</div>`);
 var root_47 = from_html(`<button type="button" class="rounded-xl border border-border bg-card p-2 text-center transition-colors hover:border-primary/60 hover:bg-primary/5"><img class="mx-auto size-[72px] object-contain" alt=""/> <div class="mt-1.5 truncate text-[11.5px] text-foreground/80"> </div></button>`);
 var root_48 = from_html(`<p class="rounded-lg bg-muted/70 px-3 py-2 text-[12px] text-muted-foreground"> </p> <div class="mt-2.5 grid max-h-[420px] grid-cols-[repeat(auto-fill,minmax(118px,1fr))] gap-2.5 overflow-auto thin-scroll"></div>`, 1);
@@ -2399,7 +2400,7 @@ data 目录（数据库、附件、备份）不会动；旧代码会备份到 da
   Card(node_83, {
     class: "mt-3.5",
     title: "离线客户端",
-    desc: "生成一个单文件 exe，双击就能在没网的电脑上继续用这套系统：单据、客户、货品数据都在本机，离线期间的改动先存本地。服务器恢复后，在客户端页面底部状态条点「双向同步」，离线改动按记录 uid 合并回主站，主站的新数据也一起拉回来。",
+    desc: "生成一个单文件 exe：服务器在线时直接用云端数据（和网页版一样）；服务器连不上时自动切到本机数据，照常开单、查客户和货品。恢复在线后自动把离线期间的改动上传回主站，再切回云端数据。",
     children: ($$anchor2, $$slotProps) => {
       var fragment_38 = root_45();
       var div_61 = sibling(first_child(fragment_38), 2);
@@ -2421,7 +2422,7 @@ data 目录（数据库、附件、备份）不会动；旧代码会备份到 da
               if (get(offNeedUpgrade)) $$render(consequent_38);
             });
           }
-          template_effect(() => set_text(text_74, `当前已经在离线客户端里${get(offClientVer) ? `（v${get(offClientVer)}）` : ""}；服务器恢复后，用页面底部的「双向同步」把改动传回主站并拉回主站新数据。`));
+          template_effect(() => set_text(text_74, `当前已经在离线客户端里${get(offClientVer) ? `（v${get(offClientVer)}）` : ""}；服务器在线时自动用云端数据，断线时自动切到本机数据，恢复后自动上传离线改动。`));
           append($$anchor3, fragment_39);
         };
         var alternate_8 = ($$anchor3) => {

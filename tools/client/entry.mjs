@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import * as sea from 'node:sea';
 import { unpackEntries } from '../../src/offline/pack.js';
 import { readPayload, readTrailer } from '../../src/offline/trailer.js';
@@ -65,22 +65,46 @@ async function probeOffline(port) {
 
 /* Windows 双击 exe：隐藏控制台窗口重新拉起自己。
    返回 'detached'（已交给无窗口子进程，本进程应退出）/ 'running'（已有实例在跑，浏览器已打开，本进程应退出）/ false（正常继续启动）。 */
-async function detachHidden(home) {
+async function detachHidden(home, wantVersion = '') {
   if (process.platform !== 'win32') return false;
   if (process.env.CRM_NO_HIDE === '1') return false;
   if (process.env.CRM_CLIENT_HIDDEN === '1') return false;
   const lock = path.join(home, 'start.lock');
   const runFile = path.join(home, 'run.json');
   const readRun = () => { try { return JSON.parse(fs.readFileSync(runFile, 'utf8')) || null; } catch { return null; } };
+  const waitGone = async (pid, ms = 5000) => {
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms) {
+      let alive = false;
+      try { process.kill(pid, 0); alive = true; } catch { alive = false; }
+      if (!alive) return true;
+      await new Promise((r) => setTimeout(r, 300));
+    }
+    return false;
+  };
+  /* 旧版本实例还在跑（磁盘上的前端资源已经被新版 exe 换掉，旧进程继续用会出现「组件资源没取到」）→ 结束它再启动新版 */
+  const stopOld = async (run) => {
+    try { process.kill(run.pid); } catch { /* 已退出 */ }
+    if (!(await waitGone(run.pid))) { try { if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(run.pid), '/T', '/F']); } catch { /* 忽略 */ } }
+    try { fs.rmSync(runFile, { force: true }); } catch { /* 没有 */ }
+    await new Promise((r) => setTimeout(r, 300));
+  };
   const running = async () => {
     const run = readRun();
-    return run && run.port && (await probeOffline(run.port)) ? run : null;
+    if (!run || !run.port) return null;
+    if (!(await probeOffline(run.port))) return null;
+    if (wantVersion && run.version && run.version !== wantVersion) {
+      console.log(`发现旧版本客户端在运行（v${run.version} → v${wantVersion}），正在切换到新版本…`);
+      await stopOld(run);
+      return null;
+    }
+    return run;
   };
   const openExisting = (run) => {
     if (process.env.CRM_NO_OPEN !== '1') openBrowser(`http://127.0.0.1:${run.port}/`);
     return 'running';
   };
-  /* 已经在跑的实例：直接把浏览器指向它，不再起第二个（否则两个进程抢同一个本地库） */
+  /* 已经在跑的实例（同版本）：直接把浏览器指向它，不再起第二个（否则两个进程抢同一个本地库） */
   const already = await running();
   if (already) return openExisting(already);
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -127,7 +151,14 @@ async function main() {
   fs.mkdirSync(dataDir, { recursive: true });
   fs.mkdirSync(appDir, { recursive: true });
 
-  const det = await detachHidden(home);
+  const tr = readTrailer(exePath);
+  if (!tr || !tr.config || tr.config.kind !== 'crm-offline-client') {
+    console.error('这个 exe 里没有离线客户端配置。请回到系统网页重新点「生成客户端」下载。');
+    process.exit(1);
+  }
+  const cfg = tr.config;
+
+  const det = await detachHidden(home, cfg.version || '');
   if (det) process.exit(0);
   const hidden = process.env.CRM_CLIENT_HIDDEN === '1';
   const lockFile = path.join(home, 'start.lock');
@@ -144,18 +175,19 @@ async function main() {
   process.on('exit', cleanupRun);
   if (hidden) redirectLogTo(path.join(home, 'client.log'));
 
-  const tr = readTrailer(exePath);
-  if (!tr || !tr.config || tr.config.kind !== 'crm-offline-client') {
-    console.error('这个 exe 里没有离线客户端配置。请回到系统网页重新点「生成客户端」下载。');
-    process.exit(1);
-  }
-  const cfg = tr.config;
-
-  /* 1. 内置前端资源（以及每日语料 src/data/quotes.json） */
+  /* 1. 内置前端资源（以及每日语料 src/data/quotes.json）：
+        exe 版本和已解压的前端版本不一致时（比如刚覆盖了新版 exe），先把旧前端整个清掉再解，避免旧页面加载已不存在的 chunk */
   const keys = typeof sea.getAssetKeys === 'function' ? sea.getAssetKeys() : [];
   if (!keys.length) {
     console.error('exe 内没有内嵌资源，文件可能损坏。请重新生成客户端。');
     process.exit(1);
+  }
+  const verFile = path.join(appDir, 'VERSION');
+  let oldVer = '';
+  try { oldVer = fs.readFileSync(verFile, 'utf8').trim(); } catch { oldVer = ''; }
+  if (oldVer !== String(cfg.version || '')) {
+    try { fs.rmSync(path.join(appDir, 'web'), { recursive: true, force: true }); } catch { /* 忽略 */ }
+    try { fs.rmSync(verFile, { force: true }); } catch { /* 忽略 */ }
   }
   const wantAsset = (key) => key === 'VERSION' || key.startsWith('web/') || key === 'src/data/quotes.json';
   for (const key of keys) {
@@ -237,7 +269,7 @@ async function main() {
 
   const url = `http://127.0.0.1:${started.port}/`;
   try {
-    fs.writeFileSync(runFile, JSON.stringify({ pid: process.pid, port: started.port, started_at: new Date().toISOString() }));
+    fs.writeFileSync(runFile, JSON.stringify({ pid: process.pid, port: started.port, version: cfg.version || '', started_at: new Date().toISOString() }));
   } catch { /* 单实例探测失败不影响使用 */ }
   try { fs.rmSync(lockFile, { force: true }); } catch { /* 没有 */ }
 
@@ -247,7 +279,7 @@ async function main() {
   console.log(`  登录账号：${cfg.username || ''}（${cfg.user_name || ''}）`);
   console.log(`  数据目录：${dataDir}`);
   console.log(`  同步服务器：${clientCfg.server_url || '(未配置)'}`);
-  console.log('  服务器连不上时照常使用；恢复后在页面底部状态条点「双向同步」：本机改动上传、服务器改动拉回。');
+  console.log('  服务器在线时直接使用云端数据；连不上时自动切到本机数据，恢复在线后自动上传离线改动并切回云端。');
   console.log('  要退出客户端：点状态条上的「退出」，或在任务管理器里结束本进程。');
   console.log('');
 

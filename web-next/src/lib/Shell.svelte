@@ -233,11 +233,11 @@
   let offUrl = $state('');
   let offSaving = $state(false);
   let offQuit = $state(false);
-  let offWasOffline = false; /* 上一轮探测时服务器是否连不上：用来识别「刚刚恢复在线」 */
   let offNewTipShown = false; /* 客户端有新版本的提示每次打开只弹一次 */
+  let offLastMode = ''; /* 上一轮看到的数据源模式：cloud / local，用来识别模式切换 */
+  let offPendingToastShown = false; /* 模式切换前写入 sessionStorage 的提示，刷新后弹一次 */
 
-  const OFF_TICK_MS = 8000; /* 在线：8 秒一轮实时同步 */
-  const OFF_OFFLINE_TICK_MS = 30000; /* 离线：退避到 30 秒探一次，别每 8 秒干等超时 */
+  const OFF_TICK_MS = 4000; /* 4 秒看一次数据源模式（真正切换由本机看门狗完成） */
   /* 能自动刷新当前页面的路由（列表/看板类；单据编辑、成本编辑、打印、设置这类有未保存内容的不动） */
   const OFF_REFRESH_PATHS = ['/dashboard', '/customers', '/customer', '/docs', '/products', '/warehouse', '/files', '/recycle', '/logs', '/stamps'];
 
@@ -262,52 +262,63 @@
     return OFF_REFRESH_PATHS.includes(p);
   }
 
+  /* 数据源切换后页面需要刷新才能读到新数据源：把提示存一下，刷新后弹出来 */
+  function reloadWithToast(msg: string, isErr = false) {
+    try { sessionStorage.setItem('off_mode_toast', JSON.stringify({ msg, isErr })); } catch { /* 忽略 */ }
+    setTimeout(() => location.reload(), 500);
+  }
+
+  const modeOf = (d: any): 'cloud' | 'local' => (d && d.mode === 'cloud' ? 'cloud' : 'local');
+
   async function loadOffline() {
-    if (!ctx.state.user || isGuest) { off = null; return null; }
+    if (!ctx.state.user || isGuest) { off = null; offLastMode = ''; return null; }
+    let next: any = null;
     try {
       const r = await fetch('/api/offline/status', { headers: { Authorization: 'Bearer ' + (ctx.state.token || '') } });
       if (!r.ok) { off = null; return null; }
       const j = await r.json();
-      off = j && j.ok && j.data && j.data.offline ? j.data : null;
-    } catch { off = null; }
-    if (off && off.version && off.server_version && verNewer(off.server_version, off.version) && !offNewTipShown) {
+      next = j && j.ok && j.data && j.data.offline ? j.data : null;
+    } catch { next = null; off = null; }
+    if (!next) { off = null; return null; }
+    const nextMode = modeOf(next);
+    const prevMode = offLastMode;
+    off = next;
+    if (!offPendingToastShown) {
+      offPendingToastShown = true;
+      try {
+        const raw = sessionStorage.getItem('off_mode_toast');
+        if (raw) {
+          sessionStorage.removeItem('off_mode_toast');
+          const t = JSON.parse(raw);
+          if (t && t.msg) ctx.toast(String(t.msg), !!t.isErr);
+        }
+      } catch { /* 忽略 */ }
+    }
+    if (next.version && next.server_version && verNewer(next.server_version, next.version) && !offNewTipShown) {
       offNewTipShown = true;
-      ctx.toast(`客户端有新版本：服务器已是 v${off.server_version}，当前客户端 v${off.version}，回网页重新点「生成客户端」即可升级`);
+      ctx.toast(`客户端有新版本：服务器已是 v${next.server_version}，当前客户端 v${next.version}，回网页重新点「生成客户端」即可升级`);
+    }
+    if (!prevMode) {
+      offLastMode = nextMode;
+    } else if (prevMode !== nextMode) {
+      offLastMode = nextMode;
+      if (nextMode === 'cloud') {
+        const up: any = next.last_upload || {};
+        const pushed = up.pushed ? Object.values(up.pushed as Record<string, number>).reduce((a, b) => a + (Number(b) || 0), 0) : 0;
+        const recent = up.at && Date.now() - Date.parse(up.at) < 60000;
+        reloadWithToast(recent && pushed ? `服务器已恢复在线，离线改动已上传 ${pushed} 条，已切回云端数据` : '服务器已恢复在线，已切回云端数据');
+      } else {
+        const msg = '服务器连不上，已切换到本机离线数据，照常使用；恢复在线后自动上传离线改动并切回云端';
+        if (canAutoRefresh()) reloadWithToast(msg);
+        else ctx.toast(msg, true);
+      }
     }
     return off;
   }
 
-  /* 手动同步前先快速探一下（1.2 秒超时）：连不上立刻给提示，不再干等同步请求超时 */
-  async function probeQuick(): Promise<boolean> {
-    try {
-      const r = await fetch('/api/offline/probe', { headers: { Authorization: 'Bearer ' + (ctx.state.token || '') } });
-      const j = await r.json().catch(() => null);
-      return !!(r.ok && j && j.ok && j.data && j.data.reachable);
-    } catch { return false; }
-  }
-
-  function softRefreshPage() {
-    const y = window.scrollY;
-    try { ctx.rerender(); } catch { location.reload(); return; }
-    setTimeout(() => { try { window.scrollTo(0, y); } catch { /* 忽略 */ } }, 300);
-  }
-
-  /* 同步本来就是双向的：本机改动上传 + 服务器上（恢复后补录或别人改的）数据拉回。
-     mode: manual = 手动点按钮（成功/失败都提示，有新数据自动刷新页面）
-           auto = 在线时定时实时同步（有变化才提示，能自动刷新就刷新当前页面）
-           reconnect = 服务器刚恢复在线（提示「服务器已恢复在线，已自动同步」） */
-  async function syncOffline(mode: 'manual' | 'auto' | 'reconnect' = 'manual') {
+  /* 离线模式下手动点「上传本机改动」：立刻探一次服务器，在线就把本机改动传上去并切回云端数据 */
+  async function uploadLocal() {
     if (offSyncing) return null;
-    if (mode === 'manual') {
-      offSyncing = true;
-      let up = false;
-      try { up = await probeQuick(); } finally { offSyncing = false; }
-      if (!up) {
-        ctx.toast('服务器连不上，当前是离线模式；改动已保存在本机，服务器恢复在线后会自动同步');
-        await loadOffline();
-        return null;
-      }
-    }
     offSyncing = true;
     try {
       const r = await fetch('/api/offline/sync', {
@@ -318,64 +329,20 @@
       const j = await r.json().catch(() => null);
       if (!r.ok || !j || !j.ok) throw new Error((j && j.error) || ('HTTP ' + r.status));
       const d = j.data || {};
-      const pushed = d.pushed ? Object.values(d.pushed as Record<string, number>).reduce((a, b) => a + (Number(b) || 0), 0) : 0;
-      const pulled = d.pulled || 0;
+      const pushed = d.pushed_total || 0;
       const badN = d.failed ? d.failed.length : 0;
-      /* 两边都改了同一条：服务器上 updated_at 更新，本机那次的改动被覆盖，这里把明细捞出来提示 */
-      const conflicts: any[] = Array.isArray(d.overwritten) ? d.overwritten : [];
-      /* 只弹一条提示：toast 是单例，弹两次会把「恢复在线」那条立刻盖掉 */
-      let tip = '';
-      if (mode === 'reconnect') tip = `服务器已恢复在线，已自动同步：上传 ${pushed} 条，拉取 ${pulled} 条`;
-      else if (mode === 'manual') tip = `同步完成：上传 ${pushed} 条，拉取 ${pulled} 条`;
-      else if (pushed || pulled || conflicts.length) tip = `已自动同步：上传 ${pushed} 条，拉取 ${pulled} 条`;
-      if (tip && conflicts.length) tip += `；${conflicts.length} 条本地改动被服务器较新版本覆盖`;
-      let refreshNow = false;
-      let doReload = false;
-      if (pushed || pulled) {
-        if (mode === 'manual') doReload = true;
-        else if (canAutoRefresh()) refreshNow = true;
-        else if (mode === 'auto' && tip) tip += '（刷新页面查看新数据）';
-      }
-      if (tip && badN) tip += `，${badN} 条失败`;
-      if (tip) ctx.toast(tip);
-      await loadOffline();
-      if (conflicts.length && mode !== 'auto') {
-        const TBL: Record<string, string> = {
-          documents: '单据', customers: '客户', products: '货品', files: '附件', cost_sheets: '成本表',
-          receivables: '应收', payments: '回款', stamps: '电子章', stamp_docs: '盖章记录',
-          document_files: '单据附件', customer_files: '客户档案',
-        };
-        const names = conflicts.slice(0, 5).map((c: any) => `${TBL[c.tbl] || c.tbl}「${c.label || String(c.uid || '').slice(0, 8)}」`);
-        const more = conflicts.length > 5 ? ` 等 ${conflicts.length} 条` : '';
-        await ctx.confirmBox(
-          `本次同步有 ${conflicts.length} 条本地改动因服务器上已有较新版本而被覆盖（以服务器为准）：${names.join('、')}${more}。如果被覆盖的内容还需要，请按服务器版本重新填写。`,
-          '知道了',
-        );
-      }
-      if (doReload) setTimeout(() => location.reload(), 900);
-      if (refreshNow) setTimeout(softRefreshPage, 400);
+      let tip = pushed > 0 ? `本机改动已上传 ${pushed} 条，已切回云端数据` : '服务器在线，已切回云端数据';
+      if (badN) tip += `，${badN} 条失败`;
+      offSyncing = false;
+      reloadWithToast(tip);
       return d;
     } catch (e: any) {
-      if (mode === 'manual') ctx.toast(String(e.message || e), true);
+      ctx.toast(String(e.message || e), true);
       await loadOffline();
       return null;
     } finally {
       offSyncing = false;
     }
-  }
-
-  /* 每 8 秒探测一次服务器：在线就实时双向同步（推本机改动 + 拉服务器新数据）；
-     连不上状态条显示「离线模式」；一旦恢复在线，立刻自动补同步 */
-  async function onOffTick() {
-    const prevOffline = offWasOffline;
-    const st = await loadOffline();
-    if (!st) return;
-    if (st.reachable === false) { offWasOffline = true; return; }
-    offWasOffline = false;
-    if (offSyncing || offEditing) return;
-    const last = st.last_sync ? Date.parse(st.last_sync) : 0;
-    const due = Date.now() - last >= OFF_TICK_MS - 1500;
-    if (prevOffline || st.pending_total > 0 || due) syncOffline(prevOffline ? 'reconnect' : 'auto');
   }
 
   function startEditServer() {
@@ -394,7 +361,6 @@
       });
       const j = await r.json().catch(() => null);
       if (!r.ok || !j || !j.ok) throw new Error((j && j.error) || ('HTTP ' + r.status));
-      if (j.data && j.data.offline) off = j.data;
       offEditing = false;
       ctx.toast('同步服务器地址已改为 ' + ((j.data && j.data.server_url) || offUrl));
       await loadOffline();
@@ -406,7 +372,7 @@
   }
 
   async function quitOffline() {
-    const ok = await ctx.confirmBox('退出离线客户端？未同步的改动仍保存在本机，下次双击 exe 可继续同步。', '退出客户端');
+    const ok = await ctx.confirmBox('退出离线客户端？未上传的改动仍保存在本机，下次双击 exe 会自动上传。', '退出客户端');
     if (!ok) return;
     try {
       await fetch('/api/offline/exit', {
@@ -427,8 +393,8 @@
     );
   }
 
-  /* 在线时 8 秒一轮实时双向同步；离线时退避到 30 秒探一次（省得每 8 秒干等一次超时）；
-     窗口重新获得焦点 / 切回页面时立刻探一次，服务器恢复能更快被感知 */
+  /* 数据源模式由本机看门狗切换（在线→云端数据，离线→本机数据，恢复在线前自动上传本机改动）；
+     页面只负责每 4 秒看一次状态条，发现模式变了就刷新页面换数据源；窗口重新获得焦点时立刻看一次 */
   $effect(() => {
     const who = ctx.state.user && !isGuest ? ctx.state.user.id : 0;
     if (!who) return;
@@ -438,17 +404,17 @@
     const loop = async () => {
       if (stopped || busy) return;
       busy = true;
-      try { await onOffTick(); } finally { busy = false; }
+      try { await loadOffline(); } finally { busy = false; }
       if (stopped) return;
       clearTimeout(timer);
-      timer = setTimeout(loop, offWasOffline ? OFF_OFFLINE_TICK_MS : OFF_TICK_MS);
+      timer = setTimeout(loop, OFF_TICK_MS);
     };
     const wake = () => {
       if (stopped || busy || document.visibilityState === 'hidden') return;
       clearTimeout(timer);
       loop();
     };
-    loadOffline().then((s) => { if (s && s.reachable === false) offWasOffline = true; });
+    loadOffline();
     timer = setTimeout(loop, OFF_TICK_MS);
     window.addEventListener('focus', wake);
     document.addEventListener('visibilitychange', wake);
@@ -728,29 +694,31 @@
           <button type="button" class="off-btn off-btn-ghost" onclick={() => (offEditing = false)}>取消</button>
         </div>
       {:else}
-        <div class="off-bar" class:off-down={off.reachable === false} role="status" aria-label={off.reachable === false ? '离线模式' : '离线客户端在线，实时同步'}>
-          <span class="off-dot" title={off.reachable === false ? '服务器连不上' : '服务器在线，实时同步中'}></span>
-          {#if off.reachable === false}
+        <div class="off-bar" class:off-down={off.mode === 'local'} role="status" aria-label={off.mode === 'local' ? '离线模式，使用本机数据' : '在线，使用云端数据'}>
+          <span class="off-dot" title={off.mode === 'local' ? '服务器连不上' : '服务器在线'}></span>
+          {#if off.mode === 'local'}
             <span class="off-tag">离线模式</span>
+            <span class="off-state">使用本机数据</span>
             <span class="off-info">
-              {#if off.pending_total > 0}<b>待同步 {off.pending_total} 条</b>{:else}待同步 0 条{/if}
-              <span class="off-sep">·</span>上次同步：{off.last_sync ? ctx.dt(off.last_sync) : '从未'}
-              <span class="off-sep">·</span><span class="off-warn">服务器连不上，恢复后自动同步</span>
+              {#if off.pending_total > 0}<b>待上传 {off.pending_total} 条</b>{:else}本机改动已全部上传{/if}
+              <span class="off-sep">·</span>上次上传：{off.last_sync ? ctx.dt(off.last_sync) : '从未'}
+              <span class="off-sep">·</span><span class="off-warn">服务器恢复后自动上传并切回云端</span>
             </span>
           {:else}
             <span class="off-tag">离线客户端</span>
-            <span class="off-state">在线 · 实时同步</span>
+            <span class="off-state">在线 · 使用云端数据</span>
             <span class="off-info">
-              {#if off.pending_total > 0}<b>待同步 {off.pending_total} 条</b>{:else}待同步 0 条{/if}
-              <span class="off-sep">·</span>上次同步：{off.last_sync ? ctx.dt(off.last_sync) : '从未'}
+              <span class="off-sep">·</span>上次上传：{off.last_sync ? ctx.dt(off.last_sync) : '从未'}
             </span>
           {/if}
           {#if offOutdated}
             <button type="button" class="off-new" onclick={explainNewVersion} title="服务器已是 v{off.server_version}，当前客户端 v{off.version}，建议重新生成客户端升级">有新版本</button>
           {/if}
-          <button type="button" class="off-btn" disabled={offSyncing} onclick={() => syncOffline('manual')}>
-            {offSyncing ? '同步中…' : '双向同步'}
-          </button>
+          {#if off.mode === 'local'}
+            <button type="button" class="off-btn" disabled={offSyncing} onclick={uploadLocal}>
+              {offSyncing ? '上传中…' : (off.pending_total > 0 ? '上传本机改动' : '重试连接')}
+            </button>
+          {/if}
           <button type="button" class="off-btn off-btn-ghost" onclick={startEditServer} title="修改同步服务器地址">改地址</button>
           <button type="button" class="off-btn off-btn-ghost off-btn-quit" onclick={quitOffline} title="退出离线客户端">退出</button>
         </div>
@@ -762,7 +730,7 @@
   <div class="off-bye" role="alertdialog" aria-label="离线客户端已退出">
     <div class="off-bye-card">
       <b>离线客户端已退出</b>
-      <p>可以关闭本页面了。数据仍保存在本机，未同步的改动会在下次打开后点「双向同步」传回服务器。</p>
+      <p>可以关闭本页面了。数据仍保存在本机，未上传的改动会在下次打开后自动上传。</p>
     </div>
   </div>
 {/if}

@@ -4,6 +4,7 @@ import { all, get, run, tx } from './db.js';
 import { hashPassword } from './password.js';
 import { nowISO, unauthorized, forbidden } from './util.js';
 import { guestLabel } from './guest.js';
+import { trustedTokenPayload } from './offline/trust.js';
 
 const b64u = (buf) => Buffer.from(buf).toString('base64url');
 
@@ -84,19 +85,18 @@ export function mergeGuestData(guestUserId, userId) {
   const customers = get('SELECT COUNT(*) AS c FROM customers WHERE created_by=?', guestUserId).c;
   const products = get('SELECT COUNT(*) AS c FROM products WHERE owner_id=?', guestUserId).c;
   if (!docs && !files && !customers && !products) return { documents: 0, files: 0, customers: 0, products: 0 };
-  const now = new Date().toISOString();
   tx(() => {
-    run('UPDATE documents SET owner_id=?, updated_at=? WHERE owner_id=?', userId, now, guestUserId);
-    run('UPDATE files SET owner_id=?, updated_at=? WHERE owner_id=?', userId, now, guestUserId);
+    run('UPDATE documents SET owner_id=? WHERE owner_id=?', userId, guestUserId);
+    run('UPDATE files SET owner_id=? WHERE owner_id=?', userId, guestUserId);
 
     /* 客户按「名称 + 归属人」唯一；同名客户合并，并把单据改挂到账号的客户 */
     for (const c of all('SELECT id,name FROM customers WHERE created_by=?', guestUserId)) {
       const target = get('SELECT id FROM customers WHERE created_by=? AND name=?', userId, c.name);
       if (target) {
-        run('UPDATE documents SET customer_id=?, updated_at=? WHERE customer_id=?', target.id, now, c.id);
+        run('UPDATE documents SET customer_id=? WHERE customer_id=?', target.id, c.id);
         run('DELETE FROM customers WHERE id=?', c.id);
       } else {
-        run('UPDATE customers SET created_by=?, updated_at=? WHERE id=?', userId, now, c.id);
+        run('UPDATE customers SET created_by=? WHERE id=?', userId, c.id);
       }
     }
 
@@ -104,7 +104,7 @@ export function mergeGuestData(guestUserId, userId) {
     for (const p of all('SELECT id,name,spec FROM products WHERE owner_id=?', guestUserId)) {
       const target = get('SELECT id FROM products WHERE owner_id=? AND name=? AND spec=?', userId, p.name, p.spec);
       if (target) run('DELETE FROM products WHERE id=?', p.id);
-      else run('UPDATE products SET owner_id=?, updated_at=? WHERE id=?', userId, now, p.id);
+      else run('UPDATE products SET owner_id=? WHERE id=?', userId, p.id);
     }
 
     run("DELETE FROM users WHERE id=? AND role='guest'", guestUserId);
@@ -159,18 +159,20 @@ export function signToken(user) {
 }
 
 export function verifyToken(token) {
+  let p = null;
   try {
     const [body, sig] = String(token || '').split('.');
-    if (!body || !sig) return null;
-    const expect = crypto.createHmac('sha256', SECRET).update(body).digest('base64url');
-    if (sig.length !== expect.length) return null;
-    if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expect))) return null;
-    const p = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
-    if (!p || !p.exp || p.exp < Date.now()) return null;
-    return p;
-  } catch {
-    return null;
-  }
+    if (body && sig) {
+      const expect = crypto.createHmac('sha256', SECRET).update(body).digest('base64url');
+      if (sig.length === expect.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expect))) {
+        const d = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+        if (d && d.exp && d.exp >= Date.now()) p = d;
+      }
+    }
+  } catch { p = null; }
+  if (p) return p;
+  /* 不是本机签的（离线客户端在线时用的是主站签发的 token）→ 看可信清单里有没有 */
+  return trustedTokenPayload(token);
 }
 
 function tokenFrom(req, url) {

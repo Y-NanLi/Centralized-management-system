@@ -16,7 +16,13 @@ async function handle(req, res) {
   res.setHeader('Referrer-Policy', 'same-origin');
 
   if (url.pathname.startsWith('/api/')) {
-    await handleApi(req, res, url);
+    if (OFFLINE_MODE) {
+      /* 离线客户端：/api/offline/* 走本机，其它请求按数据源模式决定转发主站（云端数据）还是本机库 */
+      const { handleOfflineApi } = await import('./offline/gateway.js');
+      await handleOfflineApi(req, res, url);
+    } else {
+      await handleApi(req, res, url);
+    }
     return;
   }
   if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -117,6 +123,11 @@ export function startServer(opts = {}) {
             server.close(() => process.exit(0));
           });
         }
+      } else {
+        /* 离线客户端：后台看门狗定期探测服务器，在线用云端数据、离线切回本机数据并自动上传离线改动 */
+        import('./offline/mode.js')
+          .then((m) => m.startWatchdog())
+          .catch((e) => console.error('[offline] 数据源探测启动失败', e));
       }
       resolve({ server, port, host });
     });

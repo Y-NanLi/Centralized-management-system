@@ -1034,16 +1034,16 @@
     </div>
   </Card>
 
-  <Card class="mt-3.5" title="离线客户端" desc="生成一个单文件 exe，双击就能在没网的电脑上继续用这套系统：单据、客户、货品数据都在本机，离线期间的改动先存本地。服务器恢复后，在客户端页面底部状态条点「双向同步」，离线改动按记录 uid 合并回主站，主站的新数据也一起拉回来。">
+  <Card class="mt-3.5" title="离线客户端" desc="生成一个单文件 exe：服务器在线时直接用云端数据（和网页版一样）；服务器连不上时自动切到本机数据，照常开单、查客户和货品。恢复在线后自动把离线期间的改动上传回主站，再切回云端数据。">
     <div class="space-y-1.5 text-[12px] leading-relaxed text-muted-foreground">
       <div>· 约 110 MB，自带运行环境与前端页面，Windows 64 位双击即用，不用装任何东西；数据存本机 <code>%LOCALAPPDATA%\CRM离线客户端</code>。</div>
       <div>· 管理员下载的客户端带全部数据；仓库账号下载的只带仓库打单用到的送货单（待接收 / 处理中 / 已完成）及对应客户、货品；业务员在自己工作台右上角下载，只带本人名下的单据、客户、货品、成本表、应收回款与电子章（别人的数据不会进到客户端里）。</div>
-      <div>· 双向同步覆盖：单据（报价单 / 合同 / 送货单）、客户、货品；附件、电子章、收款等只随快照只读，不参与同步；两边同时改了同一条，按修改时间新的为准，单据号撞号时服务器自动换号并回写客户端。</div>
+      <div>· 离线时使用本机数据，只保留基本功能：开单（报价 / 合同 / 送货单）、客户、货品；附件、电子章、收款等不参与同步，离线期间的改动在恢复在线后一次性上传回主站（只上传不拉取），单据号撞号时服务器自动换号并回写客户端。</div>
       <div>· 每次生成的 exe 内嵌一把专属同步密钥，不再需要这个客户端时可在这里吊销。</div>
     </div>
     <div class="mt-3 flex flex-wrap items-center gap-2">
       {#if isOfflineExe}
-        <span class="text-[12px] text-muted-foreground">当前已经在离线客户端里{offClientVer ? `（v${offClientVer}）` : ''}；服务器恢复后，用页面底部的「双向同步」把改动传回主站并拉回主站新数据。</span>
+        <span class="text-[12px] text-muted-foreground">当前已经在离线客户端里{offClientVer ? `（v${offClientVer}）` : ''}；服务器在线时自动用云端数据，断线时自动切到本机数据，恢复后自动上传离线改动。</span>
         {#if offNeedUpgrade}
           <span class="text-[12px] font-medium text-amber-700">服务器已是 v{offServerVer}，当前客户端 v{offClientVer} 偏旧：回网页版重新点「生成客户端（.exe）」下载新版即可升级，本机数据会保留。</span>
         {/if}

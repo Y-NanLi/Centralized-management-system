@@ -6002,12 +6002,13 @@ var root_18 = /* @__PURE__ */ from_html(`<a class="out" href="#/login">登录</a
 var root_19 = /* @__PURE__ */ from_html(`<button class="out" type="button" style="background:none;border:0;padding:0;font:inherit;color:inherit">退出</button>`);
 var root_20 = /* @__PURE__ */ from_html(`<div class="off-bar off-editing svelte-3xbw6c" role="dialog" aria-label="修改同步服务器地址"><span class="off-tag svelte-3xbw6c">同步服务器</span> <input class="off-input svelte-3xbw6c" type="url" placeholder="http://192.168.1.10:9000" spellcheck="false"/> <button type="button" class="off-btn svelte-3xbw6c"> </button> <button type="button" class="off-btn off-btn-ghost svelte-3xbw6c">取消</button></div>`);
 var root_21 = /* @__PURE__ */ from_html(`<b class="svelte-3xbw6c"> </b>`);
-var root_22 = /* @__PURE__ */ from_html(`<span class="off-tag svelte-3xbw6c">离线模式</span> <span class="off-info svelte-3xbw6c"><!> <span class="off-sep svelte-3xbw6c">·</span> <span class="off-sep svelte-3xbw6c">·</span><span class="off-warn svelte-3xbw6c">服务器连不上，恢复后自动同步</span></span>`, 1);
-var root_23 = /* @__PURE__ */ from_html(`<span class="off-tag svelte-3xbw6c">离线客户端</span> <span class="off-state svelte-3xbw6c">在线 · 实时同步</span> <span class="off-info svelte-3xbw6c"><!> <span class="off-sep svelte-3xbw6c">·</span> </span>`, 1);
+var root_22 = /* @__PURE__ */ from_html(`<span class="off-tag svelte-3xbw6c">离线模式</span> <span class="off-state svelte-3xbw6c">使用本机数据</span> <span class="off-info svelte-3xbw6c"><!> <span class="off-sep svelte-3xbw6c">·</span> <span class="off-sep svelte-3xbw6c">·</span><span class="off-warn svelte-3xbw6c">服务器恢复后自动上传并切回云端</span></span>`, 1);
+var root_23 = /* @__PURE__ */ from_html(`<span class="off-tag svelte-3xbw6c">离线客户端</span> <span class="off-state svelte-3xbw6c">在线 · 使用云端数据</span> <span class="off-info svelte-3xbw6c"><span class="off-sep svelte-3xbw6c">·</span> </span>`, 1);
 var root_24 = /* @__PURE__ */ from_html(`<button type="button" class="off-new svelte-3xbw6c">有新版本</button>`);
-var root_25 = /* @__PURE__ */ from_html(`<div role="status"><span class="off-dot svelte-3xbw6c"></span> <!> <!> <button type="button" class="off-btn svelte-3xbw6c"> </button> <button type="button" class="off-btn off-btn-ghost svelte-3xbw6c" title="修改同步服务器地址">改地址</button> <button type="button" class="off-btn off-btn-ghost off-btn-quit svelte-3xbw6c" title="退出离线客户端">退出</button></div>`);
-var root_26 = /* @__PURE__ */ from_html(`<div class="off-bye svelte-3xbw6c" role="alertdialog" aria-label="离线客户端已退出"><div class="off-bye-card svelte-3xbw6c"><b class="svelte-3xbw6c">离线客户端已退出</b> <p class="svelte-3xbw6c">可以关闭本页面了。数据仍保存在本机，未同步的改动会在下次打开后点「双向同步」传回服务器。</p></div></div>`);
-var root_27 = /* @__PURE__ */ from_html(`<div><aside class="sidebar"><button class="nav-toggle" type="button" aria-label="菜单"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><g class="ic-menu"><path d="M2 4.5h14M2 9h14M2 13.5h14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></g><g class="ic-x"><path d="M4.2 4.2l9.6 9.6M13.8 4.2l-9.6 9.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></g></svg></button> <div class="brand"><!> <div class="brand-text"><b> </b> <span> </span> <!></div></div> <div class="tb-search svelte-3xbw6c"><form class="tb-input svelte-3xbw6c"><svg class="tb-glass svelte-3xbw6c" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 21 21"></path></svg> <input placeholder="搜单号 / 客户 / 货品 / 文件" aria-label="全局搜索" autocomplete="off" spellcheck="false" class="svelte-3xbw6c"/> <!></form> <!></div> <nav class="nav"></nav> <div class="userbox"><button type="button" title="个人中心" aria-label="个人中心"><!></button> <a class="who" href="#/me" title="个人中心" style="color:inherit;text-decoration:none"><b> </b> <span> </span></a> <!></div></aside> <div class="main"><div class="topbar"><div class="crumb"> </div> <div class="spacer"></div> <div class="tiny"> </div></div> <div class="content svelte-3xbw6c" id="view"></div> <!></div></div> <!>`, 1);
+var root_25 = /* @__PURE__ */ from_html(`<button type="button" class="off-btn svelte-3xbw6c"> </button>`);
+var root_26 = /* @__PURE__ */ from_html(`<div role="status"><span class="off-dot svelte-3xbw6c"></span> <!> <!> <!> <button type="button" class="off-btn off-btn-ghost svelte-3xbw6c" title="修改同步服务器地址">改地址</button> <button type="button" class="off-btn off-btn-ghost off-btn-quit svelte-3xbw6c" title="退出离线客户端">退出</button></div>`);
+var root_27 = /* @__PURE__ */ from_html(`<div class="off-bye svelte-3xbw6c" role="alertdialog" aria-label="离线客户端已退出"><div class="off-bye-card svelte-3xbw6c"><b class="svelte-3xbw6c">离线客户端已退出</b> <p class="svelte-3xbw6c">可以关闭本页面了。数据仍保存在本机，未上传的改动会在下次打开后自动上传。</p></div></div>`);
+var root_28 = /* @__PURE__ */ from_html(`<div><aside class="sidebar"><button class="nav-toggle" type="button" aria-label="菜单"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><g class="ic-menu"><path d="M2 4.5h14M2 9h14M2 13.5h14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></g><g class="ic-x"><path d="M4.2 4.2l9.6 9.6M13.8 4.2l-9.6 9.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></g></svg></button> <div class="brand"><!> <div class="brand-text"><b> </b> <span> </span> <!></div></div> <div class="tb-search svelte-3xbw6c"><form class="tb-input svelte-3xbw6c"><svg class="tb-glass svelte-3xbw6c" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 21 21"></path></svg> <input placeholder="搜单号 / 客户 / 货品 / 文件" aria-label="全局搜索" autocomplete="off" spellcheck="false" class="svelte-3xbw6c"/> <!></form> <!></div> <nav class="nav"></nav> <div class="userbox"><button type="button" title="个人中心" aria-label="个人中心"><!></button> <a class="who" href="#/me" title="个人中心" style="color:inherit;text-decoration:none"><b> </b> <span> </span></a> <!></div></aside> <div class="main"><div class="topbar"><div class="crumb"> </div> <div class="spacer"></div> <div class="tiny"> </div></div> <div class="content svelte-3xbw6c" id="view"></div> <!></div></div> <!>`, 1);
 function Shell($$anchor, $$props) {
   push($$props, true);
   let nav = prop($$props, "nav", 19, () => []);
@@ -6183,10 +6184,10 @@ function Shell($$anchor, $$props) {
   let offUrl = /* @__PURE__ */ state("");
   let offSaving = /* @__PURE__ */ state(false);
   let offQuit = /* @__PURE__ */ state(false);
-  let offWasOffline = false;
   let offNewTipShown = false;
-  const OFF_TICK_MS = 8e3;
-  const OFF_OFFLINE_TICK_MS = 3e4;
+  let offLastMode = "";
+  let offPendingToastShown = false;
+  const OFF_TICK_MS = 4e3;
   const OFF_REFRESH_PATHS = [
     "/dashboard",
     "/customers",
@@ -6216,11 +6217,21 @@ function Shell($$anchor, $$props) {
     const p = location.hash.replace(/^#/, "").split("?")[0] || "/dashboard";
     return OFF_REFRESH_PATHS.includes(p);
   }
+  function reloadWithToast(msg, isErr = false) {
+    try {
+      sessionStorage.setItem("off_mode_toast", JSON.stringify({ msg, isErr }));
+    } catch {
+    }
+    setTimeout(() => location.reload(), 500);
+  }
+  const modeOf = (d) => d && d.mode === "cloud" ? "cloud" : "local";
   async function loadOffline() {
     if (!$$props.ctx.state.user || get(isGuest)) {
       set(off, null);
+      offLastMode = "";
       return null;
     }
+    let next2 = null;
     try {
       const r2 = await fetch("/api/offline/status", {
         headers: { Authorization: "Bearer " + ($$props.ctx.state.token || "") }
@@ -6230,61 +6241,53 @@ function Shell($$anchor, $$props) {
         return null;
       }
       const j = await r2.json();
-      set(off, j && j.ok && j.data && j.data.offline ? j.data : null, true);
+      next2 = j && j.ok && j.data && j.data.offline ? j.data : null;
     } catch {
+      next2 = null;
       set(off, null);
     }
-    if (get(off) && get(off).version && get(off).server_version && verNewer(get(off).server_version, get(off).version) && !offNewTipShown) {
+    if (!next2) {
+      set(off, null);
+      return null;
+    }
+    const nextMode = modeOf(next2);
+    const prevMode = offLastMode;
+    set(off, next2, true);
+    if (!offPendingToastShown) {
+      offPendingToastShown = true;
+      try {
+        const raw = sessionStorage.getItem("off_mode_toast");
+        if (raw) {
+          sessionStorage.removeItem("off_mode_toast");
+          const t = JSON.parse(raw);
+          if (t && t.msg) $$props.ctx.toast(String(t.msg), !!t.isErr);
+        }
+      } catch {
+      }
+    }
+    if (next2.version && next2.server_version && verNewer(next2.server_version, next2.version) && !offNewTipShown) {
       offNewTipShown = true;
-      $$props.ctx.toast(`客户端有新版本：服务器已是 v${get(off).server_version}，当前客户端 v${get(off).version}，回网页重新点「生成客户端」即可升级`);
+      $$props.ctx.toast(`客户端有新版本：服务器已是 v${next2.server_version}，当前客户端 v${next2.version}，回网页重新点「生成客户端」即可升级`);
+    }
+    if (!prevMode) {
+      offLastMode = nextMode;
+    } else if (prevMode !== nextMode) {
+      offLastMode = nextMode;
+      if (nextMode === "cloud") {
+        const up = next2.last_upload || {};
+        const pushed = up.pushed ? Object.values(up.pushed).reduce((a, b) => a + (Number(b) || 0), 0) : 0;
+        const recent = up.at && Date.now() - Date.parse(up.at) < 6e4;
+        reloadWithToast(recent && pushed ? `服务器已恢复在线，离线改动已上传 ${pushed} 条，已切回云端数据` : "服务器已恢复在线，已切回云端数据");
+      } else {
+        const msg = "服务器连不上，已切换到本机离线数据，照常使用；恢复在线后自动上传离线改动并切回云端";
+        if (canAutoRefresh()) reloadWithToast(msg);
+        else $$props.ctx.toast(msg, true);
+      }
     }
     return get(off);
   }
-  async function probeQuick() {
-    try {
-      const r2 = await fetch("/api/offline/probe", {
-        headers: { Authorization: "Bearer " + ($$props.ctx.state.token || "") }
-      });
-      const j = await r2.json().catch(() => null);
-      return !!(r2.ok && j && j.ok && j.data && j.data.reachable);
-    } catch {
-      return false;
-    }
-  }
-  function softRefreshPage() {
-    const y = window.scrollY;
-    try {
-      $$props.ctx.rerender();
-    } catch {
-      location.reload();
-      return;
-    }
-    setTimeout(
-      () => {
-        try {
-          window.scrollTo(0, y);
-        } catch {
-        }
-      },
-      300
-    );
-  }
-  async function syncOffline(mode = "manual") {
+  async function uploadLocal() {
     if (get(offSyncing)) return null;
-    if (mode === "manual") {
-      set(offSyncing, true);
-      let up = false;
-      try {
-        up = await probeQuick();
-      } finally {
-        set(offSyncing, false);
-      }
-      if (!up) {
-        $$props.ctx.toast("服务器连不上，当前是离线模式；改动已保存在本机，服务器恢复在线后会自动同步");
-        await loadOffline();
-        return null;
-      }
-    }
     set(offSyncing, true);
     try {
       const r2 = await fetch("/api/offline/sync", {
@@ -6298,67 +6301,20 @@ function Shell($$anchor, $$props) {
       const j = await r2.json().catch(() => null);
       if (!r2.ok || !j || !j.ok) throw new Error(j && j.error || "HTTP " + r2.status);
       const d = j.data || {};
-      const pushed = d.pushed ? Object.values(d.pushed).reduce((a, b) => a + (Number(b) || 0), 0) : 0;
-      const pulled = d.pulled || 0;
+      const pushed = d.pushed_total || 0;
       const badN = d.failed ? d.failed.length : 0;
-      const conflicts = Array.isArray(d.overwritten) ? d.overwritten : [];
-      let tip = "";
-      if (mode === "reconnect") tip = `服务器已恢复在线，已自动同步：上传 ${pushed} 条，拉取 ${pulled} 条`;
-      else if (mode === "manual") tip = `同步完成：上传 ${pushed} 条，拉取 ${pulled} 条`;
-      else if (pushed || pulled || conflicts.length) tip = `已自动同步：上传 ${pushed} 条，拉取 ${pulled} 条`;
-      if (tip && conflicts.length) tip += `；${conflicts.length} 条本地改动被服务器较新版本覆盖`;
-      let refreshNow = false;
-      let doReload = false;
-      if (pushed || pulled) {
-        if (mode === "manual") doReload = true;
-        else if (canAutoRefresh()) refreshNow = true;
-        else if (mode === "auto" && tip) tip += "（刷新页面查看新数据）";
-      }
-      if (tip && badN) tip += `，${badN} 条失败`;
-      if (tip) $$props.ctx.toast(tip);
-      await loadOffline();
-      if (conflicts.length && mode !== "auto") {
-        const TBL = {
-          documents: "单据",
-          customers: "客户",
-          products: "货品",
-          files: "附件",
-          cost_sheets: "成本表",
-          receivables: "应收",
-          payments: "回款",
-          stamps: "电子章",
-          stamp_docs: "盖章记录",
-          document_files: "单据附件",
-          customer_files: "客户档案"
-        };
-        const names = conflicts.slice(0, 5).map((c) => `${TBL[c.tbl] || c.tbl}「${c.label || String(c.uid || "").slice(0, 8)}」`);
-        const more = conflicts.length > 5 ? ` 等 ${conflicts.length} 条` : "";
-        await $$props.ctx.confirmBox(`本次同步有 ${conflicts.length} 条本地改动因服务器上已有较新版本而被覆盖（以服务器为准）：${names.join("、")}${more}。如果被覆盖的内容还需要，请按服务器版本重新填写。`, "知道了");
-      }
-      if (doReload) setTimeout(() => location.reload(), 900);
-      if (refreshNow) setTimeout(softRefreshPage, 400);
+      let tip = pushed > 0 ? `本机改动已上传 ${pushed} 条，已切回云端数据` : "服务器在线，已切回云端数据";
+      if (badN) tip += `，${badN} 条失败`;
+      set(offSyncing, false);
+      reloadWithToast(tip);
       return d;
     } catch (e) {
-      if (mode === "manual") $$props.ctx.toast(String(e.message || e), true);
+      $$props.ctx.toast(String(e.message || e), true);
       await loadOffline();
       return null;
     } finally {
       set(offSyncing, false);
     }
-  }
-  async function onOffTick() {
-    const prevOffline = offWasOffline;
-    const st = await loadOffline();
-    if (!st) return;
-    if (st.reachable === false) {
-      offWasOffline = true;
-      return;
-    }
-    offWasOffline = false;
-    if (get(offSyncing) || get(offEditing)) return;
-    const last = st.last_sync ? Date.parse(st.last_sync) : 0;
-    const due = Date.now() - last >= OFF_TICK_MS - 1500;
-    if (prevOffline || st.pending_total > 0 || due) syncOffline(prevOffline ? "reconnect" : "auto");
   }
   function startEditServer() {
     set(offUrl, get(off) && get(off).server_url || "", true);
@@ -6378,7 +6334,6 @@ function Shell($$anchor, $$props) {
       });
       const j = await r2.json().catch(() => null);
       if (!r2.ok || !j || !j.ok) throw new Error(j && j.error || "HTTP " + r2.status);
-      if (j.data && j.data.offline) set(off, j.data, true);
       set(offEditing, false);
       $$props.ctx.toast("同步服务器地址已改为 " + (j.data && j.data.server_url || get(offUrl)));
       await loadOffline();
@@ -6389,7 +6344,7 @@ function Shell($$anchor, $$props) {
     }
   }
   async function quitOffline() {
-    const ok = await $$props.ctx.confirmBox("退出离线客户端？未同步的改动仍保存在本机，下次双击 exe 可继续同步。", "退出客户端");
+    const ok = await $$props.ctx.confirmBox("退出离线客户端？未上传的改动仍保存在本机，下次双击 exe 会自动上传。", "退出客户端");
     if (!ok) return;
     try {
       await fetch("/api/offline/exit", {
@@ -6418,22 +6373,20 @@ function Shell($$anchor, $$props) {
       if (stopped || busy) return;
       busy = true;
       try {
-        await onOffTick();
+        await loadOffline();
       } finally {
         busy = false;
       }
       if (stopped) return;
       clearTimeout(timer2);
-      timer2 = setTimeout(loop, offWasOffline ? OFF_OFFLINE_TICK_MS : OFF_TICK_MS);
+      timer2 = setTimeout(loop, OFF_TICK_MS);
     };
     const wake = () => {
       if (stopped || busy || document.visibilityState === "hidden") return;
       clearTimeout(timer2);
       loop();
     };
-    loadOffline().then((s) => {
-      if (s && s.reachable === false) offWasOffline = true;
-    });
+    loadOffline();
     timer2 = setTimeout(loop, OFF_TICK_MS);
     window.addEventListener("focus", wake);
     document.addEventListener("visibilitychange", wake);
@@ -6444,7 +6397,7 @@ function Shell($$anchor, $$props) {
       document.removeEventListener("visibilitychange", wake);
     };
   });
-  var fragment = root_27();
+  var fragment = root_28();
   var div = first_child(fragment);
   let classes;
   var aside = child(div);
@@ -6867,25 +6820,25 @@ function Shell($$anchor, $$props) {
           delegated("click", button_11, () => set(offEditing, false));
           append($$anchor3, div_23);
         };
-        var alternate_8 = ($$anchor3) => {
-          var div_24 = root_25();
+        var alternate_7 = ($$anchor3) => {
+          var div_24 = root_26();
           let classes_10;
           var span_12 = child(div_24);
           var node_19 = sibling(span_12, 2);
           {
             var consequent_16 = ($$anchor4) => {
               var fragment_9 = root_22();
-              var span_13 = sibling(first_child(fragment_9), 2);
+              var span_13 = sibling(first_child(fragment_9), 4);
               var node_20 = child(span_13);
               {
                 var consequent_15 = ($$anchor5) => {
                   var b_7 = root_21();
                   var text_27 = only_child(b_7);
-                  template_effect(() => set_text(text_27, `待同步 ${get(off).pending_total ?? ""} 条`));
+                  template_effect(() => set_text(text_27, `待上传 ${get(off).pending_total ?? ""} 条`));
                   append($$anchor5, b_7);
                 };
                 var alternate_5 = ($$anchor5) => {
-                  var text_28 = text("待同步 0 条");
+                  var text_28 = text("本机改动已全部上传");
                   append($$anchor5, text_28);
                 };
                 if_block(node_20, ($$render) => {
@@ -6896,75 +6849,69 @@ function Shell($$anchor, $$props) {
               var text_29 = sibling(node_20, 3);
               next(2);
               reset(span_13);
-              template_effect(($0) => set_text(text_29, `上次同步：${$0 ?? ""} `), [
+              template_effect(($0) => set_text(text_29, `上次上传：${$0 ?? ""} `), [
                 () => get(off).last_sync ? $$props.ctx.dt(get(off).last_sync) : "从未"
               ]);
               append($$anchor4, fragment_9);
             };
-            var alternate_7 = ($$anchor4) => {
+            var alternate_6 = ($$anchor4) => {
               var fragment_10 = root_23();
               var span_14 = sibling(first_child(fragment_10), 4);
-              var node_21 = child(span_14);
-              {
-                var consequent_17 = ($$anchor5) => {
-                  var b_8 = root_21();
-                  var text_30 = only_child(b_8);
-                  template_effect(() => set_text(text_30, `待同步 ${get(off).pending_total ?? ""} 条`));
-                  append($$anchor5, b_8);
-                };
-                var alternate_6 = ($$anchor5) => {
-                  var text_31 = text("待同步 0 条");
-                  append($$anchor5, text_31);
-                };
-                if_block(node_21, ($$render) => {
-                  if (get(off).pending_total > 0) $$render(consequent_17);
-                  else $$render(alternate_6, -1);
-                });
-              }
-              var text_32 = sibling(node_21, 3);
+              var text_30 = sibling(child(span_14));
               reset(span_14);
-              template_effect(($0) => set_text(text_32, `上次同步：${$0 ?? ""}`), [
+              template_effect(($0) => set_text(text_30, `上次上传：${$0 ?? ""}`), [
                 () => get(off).last_sync ? $$props.ctx.dt(get(off).last_sync) : "从未"
               ]);
               append($$anchor4, fragment_10);
             };
             if_block(node_19, ($$render) => {
-              if (get(off).reachable === false) $$render(consequent_16);
-              else $$render(alternate_7, -1);
+              if (get(off).mode === "local") $$render(consequent_16);
+              else $$render(alternate_6, -1);
             });
           }
-          var node_22 = sibling(node_19, 2);
+          var node_21 = sibling(node_19, 2);
           {
-            var consequent_18 = ($$anchor4) => {
+            var consequent_17 = ($$anchor4) => {
               var button_12 = root_24();
               template_effect(() => set_attribute(button_12, "title", `服务器已是 v${get(off).server_version ?? ""}，当前客户端 v${get(off).version ?? ""}，建议重新生成客户端升级`));
               delegated("click", button_12, explainNewVersion);
               append($$anchor4, button_12);
             };
-            if_block(node_22, ($$render) => {
-              if (get(offOutdated)) $$render(consequent_18);
+            if_block(node_21, ($$render) => {
+              if (get(offOutdated)) $$render(consequent_17);
             });
           }
-          var button_13 = sibling(node_22, 2);
-          var text_33 = only_child(button_13, true);
-          var button_14 = sibling(button_13, 2);
+          var node_22 = sibling(node_21, 2);
+          {
+            var consequent_18 = ($$anchor4) => {
+              var button_13 = root_25();
+              var text_31 = only_child(button_13, true);
+              template_effect(() => {
+                button_13.disabled = get(offSyncing);
+                set_text(text_31, get(offSyncing) ? "上传中…" : get(off).pending_total > 0 ? "上传本机改动" : "重试连接");
+              });
+              delegated("click", button_13, uploadLocal);
+              append($$anchor4, button_13);
+            };
+            if_block(node_22, ($$render) => {
+              if (get(off).mode === "local") $$render(consequent_18);
+            });
+          }
+          var button_14 = sibling(node_22, 2);
           var button_15 = sibling(button_14, 2);
           reset(div_24);
           template_effect(() => {
-            classes_10 = set_class(div_24, 1, "off-bar svelte-3xbw6c", null, classes_10, { "off-down": get(off).reachable === false });
-            set_attribute(div_24, "aria-label", get(off).reachable === false ? "离线模式" : "离线客户端在线，实时同步");
-            set_attribute(span_12, "title", get(off).reachable === false ? "服务器连不上" : "服务器在线，实时同步中");
-            button_13.disabled = get(offSyncing);
-            set_text(text_33, get(offSyncing) ? "同步中…" : "双向同步");
+            classes_10 = set_class(div_24, 1, "off-bar svelte-3xbw6c", null, classes_10, { "off-down": get(off).mode === "local" });
+            set_attribute(div_24, "aria-label", get(off).mode === "local" ? "离线模式，使用本机数据" : "在线，使用云端数据");
+            set_attribute(span_12, "title", get(off).mode === "local" ? "服务器连不上" : "服务器在线");
           });
-          delegated("click", button_13, () => syncOffline("manual"));
           delegated("click", button_14, startEditServer);
           delegated("click", button_15, quitOffline);
           append($$anchor3, div_24);
         };
         if_block(node_18, ($$render) => {
           if (get(offEditing)) $$render(consequent_14);
-          else $$render(alternate_8, -1);
+          else $$render(alternate_7, -1);
         });
       }
       append($$anchor2, fragment_8);
@@ -6978,7 +6925,7 @@ function Shell($$anchor, $$props) {
   var node_23 = sibling(div, 2);
   {
     var consequent_20 = ($$anchor2) => {
-      var div_25 = root_26();
+      var div_25 = root_27();
       append($$anchor2, div_25);
     };
     if_block(node_23, ($$render) => {

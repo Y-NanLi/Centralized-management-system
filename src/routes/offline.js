@@ -7,9 +7,9 @@ import { audit, currentUser } from '../auth.js';
 import { all, get, run } from '../db.js';
 import { APP_VERSION, DATA_DIR, OFFLINE_MODE } from '../config.js';
 import { HttpError, notFound, nowISO } from '../util.js';
-import { applyServerSync, fileRowByUid, offlineStatus, probeServer, runClientSync, writeFileBlob } from '../offline/sync.js';
+import { applyServerSync } from '../offline/sync.js';
+import { modeInfo, pendingCounts, pushedTotal, refreshMode } from '../offline/mode.js';
 import { createClientExe, publicBaseUrl, touchClientSync, userByClientKey } from '../offline/exe.js';
-import { absFile } from '../service.js';
 
 const clientCfgPath = () => path.join(DATA_DIR, 'client.json');
 function readClientConfig() {
@@ -18,37 +18,70 @@ function readClientConfig() {
 function writeClientConfig(cfg) {
   fs.writeFileSync(clientCfgPath(), JSON.stringify(cfg, null, 2));
 }
+/* 离线客户端状态条数据：mode=cloud 在线用云端数据 / mode=local 离线用本机数据 */
+function localStatus(cfg, info) {
+  const p = pendingCounts();
+  return {
+    offline: true,
+    mode: info.mode,
+    reachable: info.reachable,
+    version: (cfg && cfg.version) || APP_VERSION,
+    server_version: info.server_version || '',
+    server_url: (cfg && cfg.server_url) || '',
+    user_id: (cfg && cfg.user_id) || null,
+    user_name: (cfg && cfg.user_name) || '',
+    username: (cfg && cfg.username) || '',
+    role: (cfg && cfg.role) || '',
+    last_sync: (cfg && cfg.last_sync) || null,
+    last_result: (cfg && cfg.last_result) || null,
+    last_upload: info.last_upload || null,
+    pending: { customers: p.customers, products: p.products, documents: p.documents },
+    pending_total: p.total,
+    last_error: info.last_error || '',
+    data_dir: DATA_DIR,
+  };
+}
 
 export function register(router) {
   if (OFFLINE_MODE) {
     /* ---------- 离线客户端本机 ---------- */
     router.get('/api/offline/ping', () => ({ offline: true, version: APP_VERSION, time: nowISO() }), { auth: false });
-    router.get('/api/offline/status', async () => offlineStatus(readClientConfig()), { roles: ['admin', 'warehouse', 'sales'] });
-    /* 快速探测（1.2 秒超时）：状态条/手动同步前先问一下服务器在不在，连不上就不用干等同步请求超时 */
-    router.get('/api/offline/probe', async () => probeServer(readClientConfig(), 1200), { roles: ['admin', 'warehouse', 'sales'] });
+    router.get('/api/offline/status', async () => {
+      await refreshMode(false);
+      return localStatus(readClientConfig(), modeInfo());
+    }, { roles: ['admin', 'warehouse', 'sales'] });
+    /* 立刻探一次服务器（不等缓存 / 看门狗），状态条和手动按钮用 */
+    router.get('/api/offline/probe', async () => {
+      await refreshMode(true);
+      const info = modeInfo();
+      return { reachable: info.reachable, server_version: info.server_version, mode: info.mode };
+    }, { roles: ['admin', 'warehouse', 'sales'] });
 
+    /* 手动「上传本机改动」：立刻探一次服务器；在线且有本机改动就上传，上传干净后切到云端数据 */
     router.post('/api/offline/sync', async () => {
+      const before = pendingCounts().total;
+      await refreshMode(true);
+      const info = modeInfo();
       const cfg = readClientConfig();
-      try {
-        const r = await runClientSync(cfg);
-        const at = nowISO();
-        Object.assign(cfg, {
-          since: r.now,
-          last_sync: at,
-          last_result: {
-            ok: true, at, pushed: r.pushed, pulled: r.pulled, failed: r.failed.length,
-            overwritten: (r.overwritten || []).length, pending_total: r.pending_total,
-          },
-        });
-        writeClientConfig(cfg);
-        return { ...r, last_sync: at };
-      } catch (e) {
-        try {
-          cfg.last_result = { ok: false, at: nowISO(), error: e.message };
-          writeClientConfig(cfg);
-        } catch { /* 写状态失败不影响报错 */ }
-        throw new HttpError(502, '同步失败：' + e.message, 'sync_failed');
+      const p = pendingCounts();
+      if (!info.reachable) {
+        throw new HttpError(502, '服务器连不上，当前使用本机数据；改动保存在本机，服务器恢复在线后会自动上传', 'offline_keep_local');
       }
+      if (info.mode !== 'cloud') {
+        throw new HttpError(502, info.last_error || '本机改动上传失败，请稍后重试', 'upload_failed');
+      }
+      const up = info.last_upload || {};
+      const pushed = before > 0 ? (up.pushed || {}) : {};
+      return {
+        mode: 'cloud',
+        pushed,
+        pushed_total: before > 0 ? pushedTotal(pushed) : 0,
+        uploaded: before,
+        failed: before > 0 ? (up.failed || []) : [],
+        pending: { customers: p.customers, products: p.products, documents: p.documents },
+        pending_total: p.total,
+        last_sync: cfg.last_sync || up.at || null,
+      };
     }, { roles: ['admin', 'warehouse', 'sales'] });
 
     /* 在状态条上直接改同步服务器地址（服务器 IP 换了、或者从局域网切到外网时不用重新生成客户端） */
@@ -63,10 +96,11 @@ export function register(router) {
       const cfg = readClientConfig();
       cfg.server_url = clean;
       writeClientConfig(cfg);
-      return await offlineStatus(cfg);
+      await refreshMode(true);
+      return localStatus(cfg, modeInfo());
     }, { roles: ['admin', 'warehouse', 'sales'] });
 
-    /* 退出离线客户端：exe 现在不弹黑窗口了，状态条上的「退出」走这里把本机进程关掉（未同步改动仍留在本地） */
+    /* 退出离线客户端：状态条上的「退出」走这里把本机进程关掉（未上传改动仍留在本地，下次打开会自动上传） */
     router.post('/api/offline/exit', (ctx) => {
       ctx.res.on('finish', () => setTimeout(() => process.exit(0), 200));
       return { bye: true };
@@ -74,7 +108,7 @@ export function register(router) {
 
     /* 页面里「生成客户端」按钮在离线客户端里也可能被点到：给一句明确提示 */
     router.get('/api/offline/client', () => {
-      throw new HttpError(400, '当前已经在离线客户端里，不需要再生成客户端；服务器恢复后在页面底部状态条点「双向同步」把改动传回去', 'already_offline');
+      throw new HttpError(400, '当前已经在离线客户端里，不需要再生成客户端；服务器在线时自动用云端数据，离线时用本机数据', 'already_offline');
     }, { roles: ['admin', 'warehouse', 'sales'] });
     return;
   }
@@ -85,46 +119,17 @@ export function register(router) {
   router.get('/api/offline/status', () => ({ offline: false, version: APP_VERSION }), { auth: false });
 
   /* 客户端推拉数据：优先用 x-client-key 鉴权，也允许普通管理员/仓库登录态（调试、脚本） */
-  const clientUser = (ctx) => {
-    const key = String(ctx.req.headers['x-client-key'] || '');
-    const byKey = key ? userByClientKey(key) : null;
-    if (byKey) return byKey;
-    const u = currentUser(ctx.req, ctx.res, ctx.url);
-    if (!u || !['admin', 'warehouse', 'sales'].includes(u.role)) throw new HttpError(401, '客户端密钥无效或已被吊销', 'unauthorized');
-    return { id: u.id, username: u.username, name: u.name, role: u.role, client_id: null };
-  };
   router.post('/api/offline/sync', async (ctx) => {
-    const user = clientUser(ctx);
+    const key = String(ctx.req.headers['x-client-key'] || '');
+    let user = key ? userByClientKey(key) : null;
+    if (!user) {
+      const u = currentUser(ctx.req, ctx.res, ctx.url);
+      if (!u || !['admin', 'warehouse', 'sales'].includes(u.role)) throw new HttpError(401, '客户端密钥无效或已被吊销', 'unauthorized');
+      user = { id: u.id, username: u.username, name: u.name, role: u.role, client_id: null };
+    }
     const r = applyServerSync(ctx.body || {}, user);
     touchClientSync(user.client_id);
     return r;
-  }, { auth: false });
-
-  /* 附件文件内容通道：同步里的 files 行只传元数据，二进制走这里按 uid 上传 / 下载 */
-  const canTouchFile = (user, row) => user.role !== 'sales' || Number(row.owner_id) === Number(user.id);
-  router.get('/api/offline/blob', (ctx) => {
-    const user = clientUser(ctx);
-    const row = fileRowByUid(ctx.query.get('uid'));
-    if (!row) throw notFound('文件不存在');
-    if (!canTouchFile(user, row)) throw new HttpError(403, '无权读取他人的文件', 'forbidden');
-    const full = absFile(row);
-    if (!row.stored || !fs.existsSync(full)) throw notFound('文件内容不存在');
-    ctx.res.writeHead(200, {
-      'Content-Type': row.mime || 'application/octet-stream',
-      'Content-Length': fs.statSync(full).size,
-      'Cache-Control': 'no-store',
-    });
-    fs.createReadStream(full).pipe(ctx.res);
-    return undefined;
-  }, { auth: false });
-  router.post('/api/offline/blob', (ctx) => {
-    const user = clientUser(ctx);
-    const uid = String(ctx.query.get('uid') || '');
-    const row = fileRowByUid(uid);
-    if (!row) throw notFound('文件记录不存在，请先同步文件信息');
-    if (!canTouchFile(user, row)) throw new HttpError(403, '无权上传他人的文件', 'forbidden');
-    if (!Buffer.isBuffer(ctx.raw) || !ctx.raw.length) throw new HttpError(400, '没有收到文件内容', 'empty_blob');
-    return writeFileBlob(row, ctx.raw);
   }, { auth: false });
 
   /* 网页「生成客户端」：现场拍快照 + 底包 exe 追加尾部，流式返回单个 exe */
