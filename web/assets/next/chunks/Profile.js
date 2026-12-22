@@ -861,7 +861,7 @@ function Profile($$anchor, $$props) {
         var consequent_10 = ($$anchor3) => {
           Card($$anchor3, {
             title: "登录密码",
-            desc: "改完下次登录就用新密码",
+            desc: "改完下次登录就用新密码；还没设过密码的账号原密码留空即可",
             children: ($$anchor4, $$slotProps) => {
               var fragment_14 = root_14();
               var div_30 = first_child(fragment_14);
@@ -872,7 +872,7 @@ function Profile($$anchor, $$props) {
                 for: "pw-old",
                 children: ($$anchor5, $$slotProps2) => {
                   next();
-                  var text_23 = text("原密码");
+                  var text_23 = text("原密码（没设过可留空）");
                   append($$anchor5, text_23);
                 },
                 $$slots: { default: true }

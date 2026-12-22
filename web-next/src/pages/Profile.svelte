@@ -487,10 +487,10 @@
         </Card>
 
         {#if needPwd}
-          <Card title="登录密码" desc="改完下次登录就用新密码">
+          <Card title="登录密码" desc="改完下次登录就用新密码；还没设过密码的账号原密码留空即可">
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div class={fieldCls}>
-                <Label for="pw-old">原密码</Label>
+                <Label for="pw-old">原密码（没设过可留空）</Label>
                 <Input id="pw-old" type="password" autocomplete="current-password" bind:value={pwdOld} />
               </div>
               <div class={fieldCls}>

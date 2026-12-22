@@ -5989,7 +5989,7 @@ var root_5$1 = /* @__PURE__ */ from_html(`<div class="tb-empty svelte-3xbw6c">�
 var root_6$1 = /* @__PURE__ */ from_html(`<div class="tb-empty svelte-3xbw6c"> </div>`);
 var root_7$1 = /* @__PURE__ */ from_html(`<button type="button"><b class="svelte-3xbw6c"> </b> <span class="tb-sub svelte-3xbw6c"> </span></button>`);
 var root_8$1 = /* @__PURE__ */ from_html(`<div class="tb-grp svelte-3xbw6c">单据 <span class="svelte-3xbw6c"> </span></div> <!>`, 1);
-var root_9 = /* @__PURE__ */ from_html(`<div class="tb-grp svelte-3xbw6c">客户 <span class="svelte-3xbw6c"> </span></div> <!>`, 1);
+var root_9$1 = /* @__PURE__ */ from_html(`<div class="tb-grp svelte-3xbw6c">客户 <span class="svelte-3xbw6c"> </span></div> <!>`, 1);
 var root_10 = /* @__PURE__ */ from_html(`<div class="tb-grp svelte-3xbw6c">货品 <span class="svelte-3xbw6c"> </span></div> <!>`, 1);
 var root_11 = /* @__PURE__ */ from_html(`<div class="tb-grp svelte-3xbw6c">文件 <span class="svelte-3xbw6c"> </span></div> <!>`, 1);
 var root_12 = /* @__PURE__ */ from_html(`<div class="tb-list svelte-3xbw6c"><!> <!> <!> <!></div> <div class="tb-foot svelte-3xbw6c"><button type="button" class="svelte-3xbw6c"> </button></div>`, 1);
@@ -6525,7 +6525,7 @@ function Shell($$anchor, $$props) {
           var node_8 = sibling(node_6, 2);
           {
             var consequent_7 = ($$anchor4) => {
-              var fragment_3 = root_9();
+              var fragment_3 = root_9$1();
               var div_12 = first_child(fragment_3);
               var span_3 = sibling(child(div_12));
               var text_8 = only_child(span_3, true);
@@ -10566,12 +10566,13 @@ function Button($$anchor, $$props) {
 var root = /* @__PURE__ */ from_html(`<div class="login-logo has-img"><img alt=""/></div>`);
 var root_1 = /* @__PURE__ */ from_html(`<div class="login-logo"> </div>`);
 var root_2 = /* @__PURE__ */ from_html(`<div class="login-err" role="alert"> </div>`);
-var root_3 = /* @__PURE__ */ from_html(`<div class="field"><!> <!></div>`);
-var root_4 = /* @__PURE__ */ from_html(`<div class="field"><!> <!></div> <div class="field"><!> <!></div>`, 1);
-var root_5 = /* @__PURE__ */ from_html(`<div class="login-note">用「用户名 + 密码」登录；密码忘了找管理员在用户管理里重置。<br/>每个人只能看到自己的工作台和单据；新注册账号默认业务员。</div>`);
-var root_6 = /* @__PURE__ */ from_html(`<div class="login-note">登录不需要密码，凭用户名识别身份。用户名支持中文、字母、数字、下划线、点或短横。<br/> 每个人只能看到自己的工作台和单据；注册后默认为业务员，没有系统设置和用户管理；仓库账号只进入仓库打单。</div>`);
-var root_7 = /* @__PURE__ */ from_html(`<div class="login-brand"><!> <div><h1> </h1></div></div> <div class="sub"> </div> <!> <form novalidate=""><div class="field"><!> <!></div> <!> <!> <!> <div class="flex gap-2.5 mt-2.5"><!> <!></div></form> <!>`, 1);
-var root_8 = /* @__PURE__ */ from_html(`<div class="login-wrap"><!></div>`);
+var root_3 = /* @__PURE__ */ from_html(`<div class="login-note" style="margin-top:0;margin-bottom:12px;text-align:left"> </div>`);
+var root_4 = /* @__PURE__ */ from_html(`<div class="field"><!> <!></div>`);
+var root_5 = /* @__PURE__ */ from_html(`<div class="field"><!> <!></div> <div class="field"><!> <!></div>`, 1);
+var root_6 = /* @__PURE__ */ from_html(`<div class="login-note">用「用户名 + 密码」登录；密码忘了找管理员在用户管理里重置。<br/> 原来免密登录的账号还没设过密码，输入用户名后会提示先设一个新密码，设好即可登录。<br/> 每个人只能看到自己的工作台和单据；新注册账号默认业务员。</div>`);
+var root_7 = /* @__PURE__ */ from_html(`<div class="login-note">登录不需要密码，凭用户名识别身份。用户名支持中文、字母、数字、下划线、点或短横。<br/> 每个人只能看到自己的工作台和单据；注册后默认为业务员，没有系统设置和用户管理；仓库账号只进入仓库打单。</div>`);
+var root_8 = /* @__PURE__ */ from_html(`<div class="login-brand"><!> <div><h1> </h1></div></div> <div class="sub"> </div> <!> <!> <form novalidate=""><div class="field"><!> <!></div> <!> <!> <!> <!> <div class="flex gap-2.5 mt-2.5"><!> <!></div></form> <!>`, 1);
+var root_9 = /* @__PURE__ */ from_html(`<div class="login-wrap"><!></div>`);
 function Login($$anchor, $$props) {
   push($$props, true);
   let mode = prop($$props, "mode", 3, "login"), msg = prop($$props, "msg", 3, ""), confirm = prop($$props, "confirm", 3, null);
@@ -10582,17 +10583,56 @@ function Login($$anchor, $$props) {
   const logoMark = /* @__PURE__ */ user_derived(() => get(brand).sys_mark || String(get(sysName)).slice(0, 2));
   let modeSel = /* @__PURE__ */ state(proxy(untrack(() => mode() === "register" ? "register" : "login")));
   let ticket = /* @__PURE__ */ state(proxy(untrack(() => confirm() && confirm().ticket ? String(confirm().ticket) : "")));
+  let setPwdTicket = /* @__PURE__ */ state("");
   let errMsg = /* @__PURE__ */ state(proxy(untrack(() => msg() || "")));
+  let infoMsg = /* @__PURE__ */ state("");
   let username = /* @__PURE__ */ state("");
   let password = /* @__PURE__ */ state("");
+  let pwd2 = /* @__PURE__ */ state("");
   let displayName = /* @__PURE__ */ state("");
   let phone = /* @__PURE__ */ state("");
   let busy = /* @__PURE__ */ state(false);
   const isConfirm = /* @__PURE__ */ user_derived(() => !!get(ticket));
-  const reg = /* @__PURE__ */ user_derived(() => get(modeSel) === "register" && !get(isConfirm));
+  const isSetPwd = /* @__PURE__ */ user_derived(() => !!get(setPwdTicket));
+  const reg = /* @__PURE__ */ user_derived(() => get(modeSel) === "register" && !get(isConfirm) && !get(isSetPwd));
+  function backToLogin() {
+    set(setPwdTicket, "");
+    set(password, "");
+    set(pwd2, "");
+    set(errMsg, "");
+    set(infoMsg, "");
+  }
   async function submit(e) {
     e.preventDefault();
     if (get(busy)) return;
+    if (get(isSetPwd)) {
+      if (get(password).length < 4) {
+        set(errMsg, "密码至少 4 位");
+        return;
+      }
+      if (get(password).length > 64) {
+        set(errMsg, "密码不要超过 64 位");
+        return;
+      }
+      if (get(password) !== get(pwd2)) {
+        set(errMsg, "两次输入的密码不一致");
+        return;
+      }
+      set(busy, true);
+      set(errMsg, "");
+      try {
+        const r2 = await $$props.ctx.api("/auth/login/set-password", {
+          method: "POST",
+          body: { ticket: get(setPwdTicket), password: get(password) }
+        });
+        await $$props.ctx.enterSystem(r2, false);
+      } catch (err) {
+        set(errMsg, String(err && err.message || err || "设置密码失败"), true);
+      } finally {
+        set(busy, false);
+      }
+      return;
+    }
     const uname = get(username).trim();
     if (!uname) {
       set(errMsg, "请填写用户名");
@@ -10629,6 +10669,15 @@ function Login($$anchor, $$props) {
         set(username, "");
         return;
       }
+      if (r2 && r2.needSetPassword) {
+        set(setPwdTicket, String(r2.ticket || ""), true);
+        set(modeSel, "login");
+        set(password, "");
+        set(pwd2, "");
+        set(errMsg, "");
+        set(infoMsg, `账号「${r2.username || uname}」还没设过登录密码，请设置一个新密码（至少 4 位），设好会自动登录`);
+        return;
+      }
       await $$props.ctx.enterSystem(r2, get(reg));
     } catch (err) {
       set(errMsg, String(err && err.message || err || "登录失败"), true);
@@ -10638,10 +10687,12 @@ function Login($$anchor, $$props) {
   }
   function toRegister() {
     set(errMsg, "");
+    set(infoMsg, "");
     set(modeSel, "register");
   }
   function toLogin() {
     set(errMsg, "");
+    set(infoMsg, "");
     set(modeSel, "login");
   }
   function guest() {
@@ -10651,13 +10702,13 @@ function Login($$anchor, $$props) {
       set(busy, false);
     });
   }
-  var div = root_8();
+  var div = root_9();
   var node = child(div);
   Card(node, {
     class: "login-card",
     padded: false,
     children: ($$anchor2, $$slotProps) => {
-      var fragment = root_7();
+      var fragment = root_8();
       var div_1 = first_child(fragment);
       var node_1 = child(div_1);
       {
@@ -10697,22 +10748,37 @@ function Login($$anchor, $$props) {
           if (get(errMsg)) $$render(consequent_1);
         });
       }
-      var form = sibling(node_2, 2);
-      var div_7 = child(form);
-      var node_3 = child(div_7);
-      Label(node_3, {
+      var node_3 = sibling(node_2, 2);
+      {
+        var consequent_2 = ($$anchor3) => {
+          var div_7 = root_3();
+          var text_4 = only_child(div_7, true);
+          template_effect(() => set_text(text_4, get(infoMsg)));
+          append($$anchor3, div_7);
+        };
+        if_block(node_3, ($$render) => {
+          if (get(infoMsg) && !get(errMsg)) $$render(consequent_2);
+        });
+      }
+      var form = sibling(node_3, 2);
+      var div_8 = child(form);
+      var node_4 = child(div_8);
+      Label(node_4, {
         for: "lg-user",
         children: ($$anchor3, $$slotProps2) => {
           next();
-          var text_4 = text("用户名");
-          append($$anchor3, text_4);
+          var text_5 = text("用户名");
+          append($$anchor3, text_5);
         },
         $$slots: { default: true }
       });
-      var node_4 = sibling(node_3, 2);
-      Input(node_4, {
+      var node_5 = sibling(node_4, 2);
+      Input(node_5, {
         id: "lg-user",
         name: "username",
+        get disabled() {
+          return get(isSetPwd);
+        },
         autocomplete: "username",
         autocapitalize: "none",
         autocorrect: "off",
@@ -10727,26 +10793,27 @@ function Login($$anchor, $$props) {
           set(username, $$value, true);
         }
       });
-      reset(div_7);
-      var node_5 = sibling(div_7, 2);
+      reset(div_8);
+      var node_6 = sibling(div_8, 2);
       {
-        var consequent_2 = ($$anchor3) => {
-          var div_8 = root_3();
-          var node_6 = child(div_8);
-          Label(node_6, {
+        var consequent_3 = ($$anchor3) => {
+          var div_9 = root_4();
+          var node_7 = child(div_9);
+          Label(node_7, {
             for: "lg-pwd",
             children: ($$anchor4, $$slotProps2) => {
               next();
-              var text_5 = text("密码");
-              append($$anchor4, text_5);
+              var text_6 = text();
+              template_effect(() => set_text(text_6, get(isSetPwd) ? "新密码（至少 4 位）" : "密码"));
+              append($$anchor4, text_6);
             },
             $$slots: { default: true }
           });
-          var node_7 = sibling(node_6, 2);
+          var node_8 = sibling(node_7, 2);
           {
-            let $0 = /* @__PURE__ */ user_derived(() => get(reg) ? "new-password" : "current-password");
-            let $1 = /* @__PURE__ */ user_derived(() => get(reg) ? "至少 4 位" : "登录密码");
-            Input(node_7, {
+            let $0 = /* @__PURE__ */ user_derived(() => get(reg) || get(isSetPwd) ? "new-password" : "current-password");
+            let $1 = /* @__PURE__ */ user_derived(() => get(reg) || get(isSetPwd) ? "至少 4 位" : "登录密码");
+            Input(node_8, {
               id: "lg-pwd",
               name: "password",
               type: "password",
@@ -10765,30 +10832,66 @@ function Login($$anchor, $$props) {
               }
             });
           }
-          reset(div_8);
-          append($$anchor3, div_8);
+          reset(div_9);
+          append($$anchor3, div_9);
         };
-        if_block(node_5, ($$render) => {
-          if (get(needPwd) && !get(isConfirm)) $$render(consequent_2);
+        if_block(node_6, ($$render) => {
+          if (get(needPwd) && !get(isConfirm)) $$render(consequent_3);
         });
       }
-      var node_8 = sibling(node_5, 2);
+      var node_9 = sibling(node_6, 2);
       {
-        var consequent_3 = ($$anchor3) => {
-          var fragment_1 = root_4();
-          var div_9 = first_child(fragment_1);
-          var node_9 = child(div_9);
-          Label(node_9, {
-            for: "lg-name",
+        var consequent_4 = ($$anchor3) => {
+          var div_10 = root_4();
+          var node_10 = child(div_10);
+          Label(node_10, {
+            for: "lg-pwd2",
             children: ($$anchor4, $$slotProps2) => {
               next();
-              var text_6 = text("显示名称");
-              append($$anchor4, text_6);
+              var text_7 = text("确认新密码");
+              append($$anchor4, text_7);
             },
             $$slots: { default: true }
           });
-          var node_10 = sibling(node_9, 2);
-          Input(node_10, {
+          var node_11 = sibling(node_10, 2);
+          Input(node_11, {
+            id: "lg-pwd2",
+            name: "password2",
+            type: "password",
+            autocomplete: "new-password",
+            placeholder: "再输一遍新密码",
+            class: "bg-white/80",
+            get value() {
+              return get(pwd2);
+            },
+            set value($$value) {
+              set(pwd2, $$value, true);
+            }
+          });
+          reset(div_10);
+          append($$anchor3, div_10);
+        };
+        if_block(node_9, ($$render) => {
+          if (get(isSetPwd)) $$render(consequent_4);
+        });
+      }
+      var node_12 = sibling(node_9, 2);
+      {
+        var consequent_5 = ($$anchor3) => {
+          var fragment_2 = root_5();
+          var div_11 = first_child(fragment_2);
+          var node_13 = child(div_11);
+          Label(node_13, {
+            for: "lg-name",
+            children: ($$anchor4, $$slotProps2) => {
+              next();
+              var text_8 = text("显示名称");
+              append($$anchor4, text_8);
+            },
+            $$slots: { default: true }
+          });
+          var node_14 = sibling(node_13, 2);
+          Input(node_14, {
             id: "lg-name",
             name: "name",
             placeholder: "留空则与用户名相同",
@@ -10800,20 +10903,20 @@ function Login($$anchor, $$props) {
               set(displayName, $$value, true);
             }
           });
-          reset(div_9);
-          var div_10 = sibling(div_9, 2);
-          var node_11 = child(div_10);
-          Label(node_11, {
+          reset(div_11);
+          var div_12 = sibling(div_11, 2);
+          var node_15 = child(div_12);
+          Label(node_15, {
             for: "lg-phone",
             children: ($$anchor4, $$slotProps2) => {
               next();
-              var text_7 = text("电话（可选）");
-              append($$anchor4, text_7);
+              var text_9 = text("电话（可选）");
+              append($$anchor4, text_9);
             },
             $$slots: { default: true }
           });
-          var node_12 = sibling(node_11, 2);
-          Input(node_12, {
+          var node_16 = sibling(node_15, 2);
+          Input(node_16, {
             id: "lg-phone",
             name: "phone",
             placeholder: "联系电话",
@@ -10825,15 +10928,15 @@ function Login($$anchor, $$props) {
               set(phone, $$value, true);
             }
           });
-          reset(div_10);
-          append($$anchor3, fragment_1);
+          reset(div_12);
+          append($$anchor3, fragment_2);
         };
-        if_block(node_8, ($$render) => {
-          if (get(reg)) $$render(consequent_3);
+        if_block(node_12, ($$render) => {
+          if (get(reg)) $$render(consequent_5);
         });
       }
-      var node_13 = sibling(node_8, 2);
-      Button(node_13, {
+      var node_17 = sibling(node_12, 2);
+      Button(node_17, {
         type: "submit",
         size: "lg",
         class: "w-full",
@@ -10842,24 +10945,37 @@ function Login($$anchor, $$props) {
         },
         children: ($$anchor3, $$slotProps2) => {
           next();
-          var text_8 = text();
-          template_effect(() => set_text(text_8, get(reg) ? "注 册 并 登 录" : "登 录"));
-          append($$anchor3, text_8);
+          var text_10 = text();
+          template_effect(() => set_text(text_10, get(isSetPwd) ? "设置密码并登录" : get(reg) ? "注 册 并 登 录" : "登 录"));
+          append($$anchor3, text_10);
         },
         $$slots: { default: true }
       });
-      var div_11 = sibling(node_13, 2);
-      var node_14 = child(div_11);
+      var div_13 = sibling(node_17, 2);
+      var node_18 = child(div_13);
       {
-        var consequent_4 = ($$anchor3) => {
+        var consequent_6 = ($$anchor3) => {
+          Button($$anchor3, {
+            variant: "outline",
+            class: "flex-1",
+            onclick: backToLogin,
+            children: ($$anchor4, $$slotProps2) => {
+              next();
+              var text_11 = text("返回登录");
+              append($$anchor4, text_11);
+            },
+            $$slots: { default: true }
+          });
+        };
+        var consequent_7 = ($$anchor3) => {
           Button($$anchor3, {
             variant: "outline",
             class: "flex-1",
             onclick: toLogin,
             children: ($$anchor4, $$slotProps2) => {
               next();
-              var text_9 = text("返回登录");
-              append($$anchor4, text_9);
+              var text_12 = text("返回登录");
+              append($$anchor4, text_12);
             },
             $$slots: { default: true }
           });
@@ -10871,20 +10987,21 @@ function Login($$anchor, $$props) {
             onclick: toRegister,
             children: ($$anchor4, $$slotProps2) => {
               next();
-              var text_10 = text("注册新账号");
-              append($$anchor4, text_10);
+              var text_13 = text("注册新账号");
+              append($$anchor4, text_13);
             },
             $$slots: { default: true }
           });
         };
-        if_block(node_14, ($$render) => {
-          if (get(reg)) $$render(consequent_4);
+        if_block(node_18, ($$render) => {
+          if (get(isSetPwd)) $$render(consequent_6);
+          else if (get(reg)) $$render(consequent_7, 1);
           else $$render(alternate_1, -1);
         });
       }
-      var node_15 = sibling(node_14, 2);
+      var node_19 = sibling(node_18, 2);
       {
-        var consequent_5 = ($$anchor3) => {
+        var consequent_8 = ($$anchor3) => {
           Button($$anchor3, {
             variant: "outline",
             class: "flex-1",
@@ -10894,30 +11011,30 @@ function Login($$anchor, $$props) {
             onclick: guest,
             children: ($$anchor4, $$slotProps2) => {
               next();
-              var text_11 = text("临时游客模式");
-              append($$anchor4, text_11);
+              var text_14 = text("临时游客模式");
+              append($$anchor4, text_14);
             },
             $$slots: { default: true }
           });
         };
-        if_block(node_15, ($$render) => {
-          if (!get(needPwd)) $$render(consequent_5);
+        if_block(node_19, ($$render) => {
+          if (!get(needPwd) && !get(isSetPwd)) $$render(consequent_8);
         });
       }
-      reset(div_11);
+      reset(div_13);
       reset(form);
-      var node_16 = sibling(form, 2);
+      var node_20 = sibling(form, 2);
       {
-        var consequent_6 = ($$anchor3) => {
-          var div_12 = root_5();
-          append($$anchor3, div_12);
+        var consequent_9 = ($$anchor3) => {
+          var div_14 = root_6();
+          append($$anchor3, div_14);
         };
         var alternate_2 = ($$anchor3) => {
-          var div_13 = root_6();
-          append($$anchor3, div_13);
+          var div_15 = root_7();
+          append($$anchor3, div_15);
         };
-        if_block(node_16, ($$render) => {
-          if (get(needPwd)) $$render(consequent_6);
+        if_block(node_20, ($$render) => {
+          if (get(needPwd)) $$render(consequent_9);
           else $$render(alternate_2, -1);
         });
       }

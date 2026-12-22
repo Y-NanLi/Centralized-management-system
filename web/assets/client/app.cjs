@@ -1328,6 +1328,31 @@ function findLoginUser(input) {
   }
   return { user: u, empty: false };
 }
+function issueSetPwdTicket(u) {
+  const payload = { uid: u.id, purpose: "setpwd", exp: Date.now() + SETPWD_TTL };
+  const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  const sig = import_node_crypto5.default.createHmac("sha256", SECRET).update("setpwd:" + body).digest("base64url");
+  return `${body}.${sig}`;
+}
+function readSetPwdTicket(ticket) {
+  try {
+    const key = String(ticket || "");
+    if (!key || usedSetPwdTickets.has(key)) return null;
+    const [body, sig] = key.split(".");
+    if (!body || !sig) return null;
+    const expect = import_node_crypto5.default.createHmac("sha256", SECRET).update("setpwd:" + body).digest("base64url");
+    if (sig.length !== expect.length || !import_node_crypto5.default.timingSafeEqual(Buffer.from(sig), Buffer.from(expect))) return null;
+    const p = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+    if (!p || p.purpose !== "setpwd" || !p.exp || p.exp < Date.now() || !p.uid) return null;
+    return p;
+  } catch {
+    return null;
+  }
+}
+function consumeSetPwdTicket(ticket) {
+  usedSetPwdTickets.add(String(ticket || ""));
+  if (usedSetPwdTickets.size > 500) usedSetPwdTickets.clear();
+}
 function finishLogin(ctx, u, note) {
   audit(u.id, "login", "user", note ? `${u.username}\uFF08${note}\uFF09` : u.username, ctx.req.socket.remoteAddress);
   const merged = consumeGuest(ctx, u);
@@ -1341,6 +1366,7 @@ function register(router2) {
     if (!u) throw unauthorized("\u8BE5\u7528\u6237\u4E0D\u5B58\u5728");
     if (!u.active) throw unauthorized("\u8D26\u53F7\u5DF2\u505C\u7528\uFF0C\u8BF7\u8054\u7CFB\u7BA1\u7406\u5458");
     if (authMode() === "password") {
+      if (!u.password) return { needSetPassword: true, ticket: issueSetPwdTicket(u), username: u.username };
       if (!verifyPassword(String(ctx.body.password || ""), u.password)) throw unauthorized("\u7528\u6237\u540D\u6216\u5BC6\u7801\u4E0D\u5BF9");
       return finishLogin(ctx, u);
     }
@@ -1348,6 +1374,26 @@ function register(router2) {
     if (u.role === "admin" && times > 1) {
       return { needConfirm: true, ticket: issueAdminConfirm(u, times - 1, times), total: times, step: 1 };
     }
+    return finishLogin(ctx, u);
+  }, { auth: false });
+  router2.post("/api/auth/login/set-password", (ctx) => {
+    if (!isInstalled()) throw unauthorized("\u7CFB\u7EDF\u8FD8\u6CA1\u5B8C\u6210\u5B89\u88C5\uFF0C\u8BF7\u5148\u8D70\u4E00\u904D\u5B89\u88C5\u5411\u5BFC");
+    const ticket = String(ctx.body.ticket || "");
+    const p = readSetPwdTicket(ticket);
+    if (!p) throw unauthorized("\u8BBE\u7F6E\u5BC6\u7801\u7684\u63D0\u793A\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u8FD4\u56DE\u91CD\u65B0\u767B\u5F55");
+    const u = get("SELECT * FROM users WHERE id=?", p.uid);
+    if (!u || u.role === "guest") throw unauthorized("\u8BBE\u7F6E\u5BC6\u7801\u7684\u63D0\u793A\u5DF2\u5931\u6548\uFF0C\u8BF7\u8FD4\u56DE\u91CD\u65B0\u767B\u5F55");
+    if (!u.active) throw unauthorized("\u8D26\u53F7\u5DF2\u505C\u7528\uFF0C\u8BF7\u8054\u7CFB\u7BA1\u7406\u5458");
+    if (u.password) {
+      consumeSetPwdTicket(ticket);
+      throw unauthorized("\u8FD9\u4E2A\u8D26\u53F7\u5DF2\u7ECF\u8BBE\u8FC7\u5BC6\u7801\u4E86\uFF0C\u8BF7\u76F4\u63A5\u7528\u5BC6\u7801\u767B\u5F55");
+    }
+    const password = String(ctx.body.password || "");
+    if (password.length < 4) throw bad("\u5BC6\u7801\u81F3\u5C11 4 \u4F4D");
+    if (password.length > 64) throw bad("\u5BC6\u7801\u4E0D\u8981\u8D85\u8FC7 64 \u4F4D");
+    consumeSetPwdTicket(ticket);
+    run("UPDATE users SET password=?, updated_at=? WHERE id=?", hashPassword(password), (/* @__PURE__ */ new Date()).toISOString(), u.id);
+    audit(u.id, "update", "user", "\u9996\u6B21\u8BBE\u7F6E\u767B\u5F55\u5BC6\u7801", ctx.req.socket.remoteAddress);
     return finishLogin(ctx, u);
   }, { auth: false });
   router2.post("/api/auth/login/confirm", (ctx) => {
@@ -1539,13 +1585,13 @@ function register(router2) {
     if (next.length < 4) throw bad("\u65B0\u5BC6\u7801\u81F3\u5C11 4 \u4F4D");
     if (next.length > 64) throw bad("\u5BC6\u7801\u4E0D\u8981\u8D85\u8FC7 64 \u4F4D");
     const u = get("SELECT * FROM users WHERE id=?", ctx.user.id);
-    if (!verifyPassword(oldPwd, u.password)) throw bad("\u539F\u5BC6\u7801\u4E0D\u5BF9");
+    if (u.password && !verifyPassword(oldPwd, u.password)) throw bad("\u539F\u5BC6\u7801\u4E0D\u5BF9");
     run("UPDATE users SET password=?, updated_at=? WHERE id=?", hashPassword(next), (/* @__PURE__ */ new Date()).toISOString(), u.id);
     audit(u.id, "update", "user", "\u4FEE\u6539\u767B\u5F55\u5BC6\u7801", ctx.req.socket.remoteAddress);
     return { ok: true };
   });
 }
-var import_node_fs5, import_node_path5, import_node_crypto5, publicUser, UI_FACES, isHexColor, hexOrEmpty, UI_FONTS, UI_DENSITIES, UI_LANDINGS, pickOne, AVATAR_MAX, AVATAR_EXT, AVATAR_MIME, SKINS, skinOf;
+var import_node_fs5, import_node_path5, import_node_crypto5, publicUser, UI_FACES, isHexColor, hexOrEmpty, UI_FONTS, UI_DENSITIES, UI_LANDINGS, pickOne, AVATAR_MAX, AVATAR_EXT, AVATAR_MIME, SKINS, skinOf, SETPWD_TTL, usedSetPwdTickets;
 var init_auth2 = __esm({
   "src/routes/auth.js"() {
     init_db();
@@ -1595,6 +1641,8 @@ var init_auth2 = __esm({
     }
     SKINS = ["blue", "pink", "yellow", "green", "purple", "custom"];
     skinOf = (v) => SKINS.includes(String(v || "")) ? String(v) : "blue";
+    SETPWD_TTL = 10 * 60 * 1e3;
+    usedSetPwdTickets = /* @__PURE__ */ new Set();
   }
 });
 

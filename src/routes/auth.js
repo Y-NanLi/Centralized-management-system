@@ -2,7 +2,7 @@ import { all, get, run } from '../db.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { AVATAR_DIR } from '../config.js';
+import { AVATAR_DIR, SECRET } from '../config.js';
 import {
   signToken, audit, getOrCreateGuest, guestCookieId, guestUser,
   mergeGuestData, clearGuestCookie, issueAdminConfirm, readAdminConfirm, consumeAdminConfirm,
@@ -116,6 +116,36 @@ function findLoginUser(input) {
   return { user: u, empty: false };
 }
 
+/* ---------- 首次设密码票据：免密模式建的老账号没设过密码，密码登录时先凭用户名签一张 10 分钟的一次性票，
+   设好新密码再换正式 token；票里只带 uid，不给人绕过「原密码」去改已设过密码的账号 ---------- */
+const SETPWD_TTL = 10 * 60 * 1000;
+const usedSetPwdTickets = new Set();
+function issueSetPwdTicket(u) {
+  const payload = { uid: u.id, purpose: 'setpwd', exp: Date.now() + SETPWD_TTL };
+  const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const sig = crypto.createHmac('sha256', SECRET).update('setpwd:' + body).digest('base64url');
+  return `${body}.${sig}`;
+}
+function readSetPwdTicket(ticket) {
+  try {
+    const key = String(ticket || '');
+    if (!key || usedSetPwdTickets.has(key)) return null;
+    const [body, sig] = key.split('.');
+    if (!body || !sig) return null;
+    const expect = crypto.createHmac('sha256', SECRET).update('setpwd:' + body).digest('base64url');
+    if (sig.length !== expect.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expect))) return null;
+    const p = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    if (!p || p.purpose !== 'setpwd' || !p.exp || p.exp < Date.now() || !p.uid) return null;
+    return p;
+  } catch {
+    return null;
+  }
+}
+function consumeSetPwdTicket(ticket) {
+  usedSetPwdTickets.add(String(ticket || ''));
+  if (usedSetPwdTickets.size > 500) usedSetPwdTickets.clear();
+}
+
 function finishLogin(ctx, u, note) {
   audit(u.id, 'login', 'user', note ? `${u.username}（${note}）` : u.username, ctx.req.socket.remoteAddress);
   const merged = consumeGuest(ctx, u);
@@ -133,6 +163,8 @@ export function register(router) {
     if (!u) throw unauthorized('该用户不存在');
     if (!u.active) throw unauthorized('账号已停用，请联系管理员');
     if (authMode() === 'password') {
+      /* 免密模式带过来的老账号从没设过密码：不发 token，先让他设一个新密码再自动登录 */
+      if (!u.password) return { needSetPassword: true, ticket: issueSetPwdTicket(u), username: u.username };
       if (!verifyPassword(String(ctx.body.password || ''), u.password)) throw unauthorized('用户名或密码不对');
       return finishLogin(ctx, u);
     }
@@ -141,6 +173,28 @@ export function register(router) {
       /* 页面不暴露「要输几遍」：第一遍照常返回，前端统一提示再确认一次 */
       return { needConfirm: true, ticket: issueAdminConfirm(u, times - 1, times), total: times, step: 1 };
     }
+    return finishLogin(ctx, u);
+  }, { auth: false });
+
+  /* 老账号首次密码登录：凭一次性票据设置新密码（4–64 位），设完直接登录 */
+  router.post('/api/auth/login/set-password', (ctx) => {
+    if (!isInstalled()) throw unauthorized('系统还没完成安装，请先走一遍安装向导');
+    const ticket = String(ctx.body.ticket || '');
+    const p = readSetPwdTicket(ticket);
+    if (!p) throw unauthorized('设置密码的提示已过期，请返回重新登录');
+    const u = get('SELECT * FROM users WHERE id=?', p.uid);
+    if (!u || u.role === 'guest') throw unauthorized('设置密码的提示已失效，请返回重新登录');
+    if (!u.active) throw unauthorized('账号已停用，请联系管理员');
+    if (u.password) {
+      consumeSetPwdTicket(ticket);
+      throw unauthorized('这个账号已经设过密码了，请直接用密码登录');
+    }
+    const password = String(ctx.body.password || '');
+    if (password.length < 4) throw bad('密码至少 4 位');
+    if (password.length > 64) throw bad('密码不要超过 64 位');
+    consumeSetPwdTicket(ticket);
+    run('UPDATE users SET password=?, updated_at=? WHERE id=?', hashPassword(password), new Date().toISOString(), u.id);
+    audit(u.id, 'update', 'user', '首次设置登录密码', ctx.req.socket.remoteAddress);
     return finishLogin(ctx, u);
   }, { auth: false });
 
@@ -331,7 +385,8 @@ export function register(router) {
     if (next.length < 4) throw bad('新密码至少 4 位');
     if (next.length > 64) throw bad('密码不要超过 64 位');
     const u = get('SELECT * FROM users WHERE id=?', ctx.user.id);
-    if (!verifyPassword(oldPwd, u.password)) throw bad('原密码不对');
+    /* 老账号还没设过密码：不用原密码，直接设第一个密码 */
+    if (u.password && !verifyPassword(oldPwd, u.password)) throw bad('原密码不对');
     run('UPDATE users SET password=?, updated_at=? WHERE id=?', hashPassword(next), new Date().toISOString(), u.id);
     audit(u.id, 'update', 'user', '修改登录密码', ctx.req.socket.remoteAddress);
     return { ok: true };

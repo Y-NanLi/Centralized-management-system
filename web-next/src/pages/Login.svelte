@@ -24,19 +24,57 @@
 
   let modeSel = $state(untrack(() => (mode === 'register' ? 'register' : 'login')));
   let ticket = $state(untrack(() => (confirm && confirm.ticket ? String(confirm.ticket) : '')));
+  let setPwdTicket = $state('');
   let errMsg = $state(untrack(() => msg || ''));
+  let infoMsg = $state('');
   let username = $state('');
   let password = $state('');
+  let pwd2 = $state('');
   let displayName = $state('');
   let phone = $state('');
   let busy = $state(false);
 
   const isConfirm = $derived(!!ticket);
-  const reg = $derived(modeSel === 'register' && !isConfirm);
+  const isSetPwd = $derived(!!setPwdTicket);
+  const reg = $derived(modeSel === 'register' && !isConfirm && !isSetPwd);
+
+  function backToLogin() {
+    setPwdTicket = '';
+    password = '';
+    pwd2 = '';
+    errMsg = '';
+    infoMsg = '';
+  }
 
   async function submit(e: SubmitEvent) {
     e.preventDefault();
     if (busy) return;
+    /* 免密模式带过来的老账号还没设过密码：先设新密码，设完自动登录 */
+    if (isSetPwd) {
+      if (password.length < 4) {
+        errMsg = '密码至少 4 位';
+        return;
+      }
+      if (password.length > 64) {
+        errMsg = '密码不要超过 64 位';
+        return;
+      }
+      if (password !== pwd2) {
+        errMsg = '两次输入的密码不一致';
+        return;
+      }
+      busy = true;
+      errMsg = '';
+      try {
+        const r = await ctx.api('/auth/login/set-password', { method: 'POST', body: { ticket: setPwdTicket, password } });
+        await ctx.enterSystem(r, false);
+      } catch (err: any) {
+        errMsg = String((err && err.message) || err || '设置密码失败');
+      } finally {
+        busy = false;
+      }
+      return;
+    }
     const uname = username.trim();
     if (!uname) {
       errMsg = '请填写用户名';
@@ -70,6 +108,15 @@
         username = '';
         return;
       }
+      if (r && r.needSetPassword) {
+        setPwdTicket = String(r.ticket || '');
+        modeSel = 'login';
+        password = '';
+        pwd2 = '';
+        errMsg = '';
+        infoMsg = `账号「${r.username || uname}」还没设过登录密码，请设置一个新密码（至少 4 位），设好会自动登录`;
+        return;
+      }
       await ctx.enterSystem(r, reg);
     } catch (err: any) {
       errMsg = String((err && err.message) || err || '登录失败');
@@ -80,10 +127,12 @@
 
   function toRegister() {
     errMsg = '';
+    infoMsg = '';
     modeSel = 'register';
   }
   function toLogin() {
     errMsg = '';
+    infoMsg = '';
     modeSel = 'login';
   }
   /* 游客入口要点两下建身份，点完先锁住，别让人连点出两个游客 */
@@ -111,6 +160,9 @@
     {#if errMsg}
       <div class="login-err" role="alert">{errMsg}</div>
     {/if}
+    {#if infoMsg && !errMsg}
+      <div class="login-note" style="margin-top:0;margin-bottom:12px;text-align:left">{infoMsg}</div>
+    {/if}
 
     <form onsubmit={submit} novalidate>
       <div class="field">
@@ -119,6 +171,7 @@
           id="lg-user"
           name="username"
           bind:value={username}
+          disabled={isSetPwd}
           autocomplete="username"
           autocapitalize="none"
           autocorrect="off"
@@ -131,14 +184,29 @@
 
       {#if needPwd && !isConfirm}
         <div class="field">
-          <Label for="lg-pwd">密码</Label>
+          <Label for="lg-pwd">{isSetPwd ? '新密码（至少 4 位）' : '密码'}</Label>
           <Input
             id="lg-pwd"
             name="password"
             type="password"
             bind:value={password}
-            autocomplete={reg ? 'new-password' : 'current-password'}
-            placeholder={reg ? '至少 4 位' : '登录密码'}
+            autocomplete={reg || isSetPwd ? 'new-password' : 'current-password'}
+            placeholder={reg || isSetPwd ? '至少 4 位' : '登录密码'}
+            class="bg-white/80"
+          />
+        </div>
+      {/if}
+
+      {#if isSetPwd}
+        <div class="field">
+          <Label for="lg-pwd2">确认新密码</Label>
+          <Input
+            id="lg-pwd2"
+            name="password2"
+            type="password"
+            bind:value={pwd2}
+            autocomplete="new-password"
+            placeholder="再输一遍新密码"
             class="bg-white/80"
           />
         </div>
@@ -156,16 +224,18 @@
       {/if}
 
       <Button type="submit" size="lg" class="w-full" disabled={busy}>
-        {reg ? '注 册 并 登 录' : '登 录'}
+        {isSetPwd ? '设置密码并登录' : reg ? '注 册 并 登 录' : '登 录'}
       </Button>
 
       <div class="flex gap-2.5 mt-2.5">
-        {#if reg}
+        {#if isSetPwd}
+          <Button variant="outline" class="flex-1" onclick={backToLogin}>返回登录</Button>
+        {:else if reg}
           <Button variant="outline" class="flex-1" onclick={toLogin}>返回登录</Button>
         {:else}
           <Button variant="outline" class="flex-1" onclick={toRegister}>注册新账号</Button>
         {/if}
-        {#if !needPwd}
+        {#if !needPwd && !isSetPwd}
           <Button variant="outline" class="flex-1" disabled={busy} onclick={guest}>临时游客模式</Button>
         {/if}
       </div>
@@ -173,7 +243,9 @@
 
     {#if needPwd}
       <div class="login-note">
-        用「用户名 + 密码」登录；密码忘了找管理员在用户管理里重置。<br />每个人只能看到自己的工作台和单据；新注册账号默认业务员。
+        用「用户名 + 密码」登录；密码忘了找管理员在用户管理里重置。<br />
+        原来免密登录的账号还没设过密码，输入用户名后会提示先设一个新密码，设好即可登录。<br />
+        每个人只能看到自己的工作台和单据；新注册账号默认业务员。
       </div>
     {:else}
       <div class="login-note">
