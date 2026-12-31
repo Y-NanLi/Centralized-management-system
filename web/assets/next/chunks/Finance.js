@@ -83,8 +83,8 @@ var root_71 = from_html(`<tr><td><input type="checkbox"/></td><td> <div class="m
 var root_72 = from_html(`· <span class="text-destructive">冲抵超过了回款金额</span>`, 1);
 var root_73 = from_html(`<div class="overflow-hidden rounded-lg border border-border bg-card"><table><thead><tr><th></th><th>应收</th><th>应收金额</th><th>未收</th><th>本次冲抵</th></tr></thead><tbody></tbody></table></div> <p class="mt-2 text-[11.5px] text-muted-foreground">本次冲抵合计 <b class="text-foreground"> </b> <!></p>`, 1);
 var root_74 = from_html(`<div class="grid grid-cols-1 gap-3 sm:grid-cols-2"><div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div></div> <div class="mt-3.5 rounded-lg border border-border bg-muted/40 p-3"><div class="flex flex-wrap items-center justify-between gap-2"><b class="text-[12.5px] text-foreground">冲抵哪几张应收</b> <!></div> <div class="mt-2.5"><!></div></div>`, 1);
-var root_75 = from_html(`<tr><td><input type="checkbox"/></td><td> <div class="mt-0.5 font-sans text-[11px] text-muted-foreground"> </div></td><td> </td><td> </td><td> </td></tr>`);
-var root_76 = from_html(`<p class="rounded-lg bg-muted/70 px-3 py-2 text-[11.5px] leading-relaxed text-muted-foreground">这里只列<b class="text-foreground">交货中 / 已完成</b>且还没生成过应收的合同。签了还没交货的（草稿、已签订）先不生成，等状态改成「交货中」或「已完成」再来导入；已取消的不列，金额为 0 的跳过。生成后金额取合同金额，约定回款日留空，之后可以在台账里逐张补。</p> <div class="mt-2.5 max-h-[52vh] overflow-auto rounded-lg border border-border"><table><thead><tr><th><input type="checkbox"/></th><th>合同</th><th>客户</th><th>金额</th><th>日期</th></tr></thead><tbody></tbody></table></div>`, 1);
+var root_75 = from_html(`<tr><td><input type="checkbox"/></td><td> <div class="mt-0.5 font-sans text-[11px] text-muted-foreground"> </div></td><td> </td><td> </td><td> </td><td> </td></tr>`);
+var root_76 = from_html(`<p class="rounded-lg bg-muted/70 px-3 py-2 text-[11.5px] leading-relaxed text-muted-foreground">这里列出<b class="text-foreground">交货中 / 已完成</b>的销售合同，以及<b class="text-foreground">已确认</b>且还没生成销售合同的报价单；已经生成过应收的、已生成销售合同的报价单、已取消和金额为 0 的都不列。生成后金额取单据金额，约定回款日留空，之后可以在台账里逐张补。</p> <div class="mt-2.5 max-h-[52vh] overflow-auto rounded-lg border border-border"><table><thead><tr><th><input type="checkbox"/></th><th>单据</th><th>类型 / 状态</th><th>客户</th><th>金额</th><th>日期</th></tr></thead><tbody></tbody></table></div>`, 1);
 var root_77 = from_html(`<div class="ui-v2"><!> <!> <!> <!> <!> <!> <!> <!></div>`);
 function Finance($$anchor, $$props) {
   push($$props, true);
@@ -896,7 +896,7 @@ function Finance($$anchor, $$props) {
   async function doImport() {
     const ids = get(cands).filter((d) => get(impChecked)[String(d.id)]).map((d) => Number(d.id));
     if (!ids.length) {
-      $$props.ctx.toast("至少勾选一张合同", true);
+      $$props.ctx.toast("至少勾选一张单据", true);
       return;
     }
     set(impSaving, true);
@@ -943,7 +943,7 @@ function Finance($$anchor, $$props) {
           onclick: importForm,
           children: ($$anchor3, $$slotProps2) => {
             next();
-            var text_2 = text("从合同导入应收");
+            var text_2 = text("从合同 / 报价导入应收");
             append($$anchor3, text_2);
           },
           $$slots: { default: true }
@@ -1341,7 +1341,7 @@ function Finance($$anchor, $$props) {
                   var node_29 = child(div_5);
                   Empty(node_29, {
                     title: "还没有应收记录",
-                    desc: "合同改成「交货中」或「已完成」后，点「从合同导入应收」把金额一次带过来，也可以手工新增",
+                    desc: "销售合同改成「交货中」或「已完成」，或报价单改成「已确认」后，点「从合同 / 报价导入应收」把金额一次带过来；也可以手工新增",
                     icon: true
                   });
                   reset(div_5);
@@ -4073,7 +4073,7 @@ function Finance($$anchor, $$props) {
           append($$anchor3, fragment_80);
         };
         Dialog($$anchor2, {
-          title: "从合同生成应收",
+          title: "从合同 / 报价单生成应收",
           wide: true,
           onclose: () => set(impOpen, false),
           footer,
@@ -4096,6 +4096,7 @@ function Finance($$anchor, $$props) {
                 var th_45 = sibling(th_44);
                 var th_46 = sibling(th_45);
                 var th_47 = sibling(th_46);
+                var th_48 = sibling(th_47);
                 reset(tr_14);
                 reset(thead_7);
                 var tbody_7 = sibling(thead_7);
@@ -4112,30 +4113,37 @@ function Finance($$anchor, $$props) {
                   var text_141 = only_child(div_93, true);
                   reset(td_44);
                   var td_45 = sibling(td_44);
-                  var text_142 = only_child(td_45, true);
+                  var text_142 = only_child(td_45);
                   var td_46 = sibling(td_45);
                   var text_143 = only_child(td_46, true);
                   var td_47 = sibling(td_46);
                   var text_144 = only_child(td_47, true);
+                  var td_48 = sibling(td_47);
+                  var text_145 = only_child(td_48, true);
                   reset(tr_15);
                   template_effect(
-                    ($0, $1, $2, $3, $4) => {
+                    ($0, $1, $2, $3, $4, $5, $6, $7) => {
                       set_class(td_43, 1, $0);
                       set_checked(input_12, $1);
                       set_class(td_44, 1, $2);
                       set_text(text_140, `${get(d).doc_no ?? ""} `);
                       set_text(text_141, get(d).title || "");
-                      set_class(td_45, 1, clsx(tdCls));
-                      set_text(text_142, get(d).customer_name || "—");
-                      set_class(td_46, 1, clsx(tdRightCls));
-                      set_text(text_143, $3);
-                      set_class(td_47, 1, $4);
-                      set_text(text_144, get(d).doc_date);
+                      set_class(td_45, 1, $3);
+                      set_text(text_142, `${$4 ?? ""} · ${$5 ?? ""}`);
+                      set_class(td_46, 1, clsx(tdCls));
+                      set_text(text_143, get(d).customer_name || "—");
+                      set_class(td_47, 1, clsx(tdRightCls));
+                      set_text(text_144, $6);
+                      set_class(td_48, 1, $7);
+                      set_text(text_145, get(d).doc_date);
                     },
                     [
                       () => clsx(cn(tdCls, "text-center")),
                       () => !!get(impChecked)[String(get(d).id)],
                       () => clsx(cn(tdCls, "font-mono text-[12px]")),
+                      () => clsx(cn(tdCls, "whitespace-nowrap text-[12px]")),
+                      () => $$props.ctx.typeLabel(get(d).type),
+                      () => $$props.ctx.statusLabel(get(d).type, get(d).status),
                       () => money(get(d).amount),
                       () => clsx(cn(tdCls, "whitespace-nowrap text-[12px] tabular-nums text-muted-foreground"))
                     ]
@@ -4162,8 +4170,9 @@ function Finance($$anchor, $$props) {
                     set_checked(input_11, get(allChecked));
                     set_class(th_44, 1, clsx(thCls));
                     set_class(th_45, 1, clsx(thCls));
-                    set_class(th_46, 1, clsx(thRightCls));
-                    set_class(th_47, 1, clsx(thCls));
+                    set_class(th_46, 1, clsx(thCls));
+                    set_class(th_47, 1, clsx(thRightCls));
+                    set_class(th_48, 1, clsx(thCls));
                   },
                   [() => clsx(cn(thCls, "w-10 text-center"))]
                 );
@@ -4172,8 +4181,8 @@ function Finance($$anchor, $$props) {
               };
               var alternate_21 = ($$anchor4) => {
                 Empty($$anchor4, {
-                  title: "没有可导入的合同",
-                  desc: "合同要么已经生成过应收，要么没有金额 / 客户。新签合同后回到这里再导入一次。",
+                  title: "没有可导入的单据",
+                  desc: "销售合同要么还没到交货中 / 已完成，要么已经生成过应收；已确认的报价单如果已经生成销售合同，会统一走销售合同，不在这里重复列出。",
                   icon: true
                 });
               };

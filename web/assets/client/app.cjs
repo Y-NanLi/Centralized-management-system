@@ -27921,12 +27921,15 @@ function register17(router2) {
         r.due_date, r.id DESC`, ...params);
     return filterReceivableList(rows.map(shapeReceivable), q);
   }, { roles: ROLES3 });
+  const CAND_DOC_WHERE = `((d.type='contract' AND d.status IN ('delivering','completed'))
+      OR (d.type='quote' AND d.status='accepted'
+        AND NOT EXISTS (SELECT 1 FROM documents ct WHERE ct.type='contract' AND ct.deleted_at IS NULL
+          AND (ct.parent_id=d.id OR ct.root_id=d.id))))`;
   router2.get("/api/receivables/contract-candidates", (ctx) => {
     const owner = requestedOwner(ctx.user, ctx.query);
     const where = [
-      `d.type='contract'`,
+      CAND_DOC_WHERE,
       "d.deleted_at IS NULL",
-      `d.status IN ('delivering','completed')`,
       "d.amount>0",
       "d.customer_id IS NOT NULL",
       "NOT EXISTS (SELECT 1 FROM receivables r WHERE r.document_id=d.id AND r.deleted_at IS NULL)"
@@ -27936,7 +27939,7 @@ function register17(router2) {
       where.push("d.owner_id=?");
       params.push(owner);
     }
-    return all(`SELECT d.id,d.doc_no,d.title,d.amount,d.doc_date,d.status,COALESCE(c.name,'') AS customer_name
+    return all(`SELECT d.id,d.type,d.doc_no,d.title,d.amount,d.doc_date,d.status,COALESCE(c.name,'') AS customer_name
       FROM documents d LEFT JOIN customers c ON c.id=d.customer_id
       WHERE ${where.join(" AND ")} ORDER BY d.doc_date DESC, d.id DESC LIMIT 300`, ...params);
   }, { roles: ROLES3 });
@@ -28184,9 +28187,8 @@ function register17(router2) {
     const ids = Array.isArray(b.ids) ? b.ids.map((x) => num(x)).filter(Boolean) : [];
     const owner = requestedOwner(ctx.user, ctx.query);
     const where = [
-      `d.type='contract'`,
+      CAND_DOC_WHERE,
       "d.deleted_at IS NULL",
-      `d.status IN ('delivering','completed')`,
       "d.amount>0",
       "d.customer_id IS NOT NULL",
       "NOT EXISTS (SELECT 1 FROM receivables r WHERE r.document_id=d.id AND r.deleted_at IS NULL)"
@@ -28200,18 +28202,19 @@ function register17(router2) {
       where.push("d.owner_id=?");
       params.push(owner);
     }
-    const rows = all(`SELECT d.id,d.doc_no,d.title,d.amount,d.doc_date,d.customer_id,d.owner_id
+    const rows = all(`SELECT d.id,d.type,d.doc_no,d.title,d.amount,d.doc_date,d.customer_id,d.owner_id
       FROM documents d WHERE ${where.join(" AND ")} ORDER BY d.doc_date, d.id`, ...params);
     const now = nowISO();
     tx(() => {
       for (const d of rows) {
+        const isQuote = d.type === "quote";
         run(
           `INSERT INTO receivables (customer_id,source,document_id,title,amount,due_date,invoice_no,note,owner_id,created_at,updated_at)
           VALUES (?,?,?,?,?,'','','',?,?,?)`,
           d.customer_id,
-          "contract",
+          isQuote ? "quote" : "contract",
           d.id,
-          str(d.title, 120) || `\u5408\u540C\u5E94\u6536 ${d.doc_no}`,
+          str(d.title, 120) || `${isQuote ? "\u62A5\u4EF7\u5E94\u6536" : "\u5408\u540C\u5E94\u6536"} ${d.doc_no}`,
           money(d.amount),
           d.owner_id || ctx.user.id,
           now,
@@ -28219,7 +28222,7 @@ function register17(router2) {
         );
       }
     });
-    audit(ctx.user.id, "ar.import", "contract", `${rows.length} \u5F20\u5408\u540C \u2192 \u5E94\u6536`, ctx.req.socket.remoteAddress);
+    audit(ctx.user.id, "ar.import", "document", `${rows.length} \u5F20\u5408\u540C / \u5DF2\u786E\u8BA4\u62A5\u4EF7\u5355 \u2192 \u5E94\u6536`, ctx.req.socket.remoteAddress);
     return { created: rows.length };
   }, { roles: ROLES3 });
   router2.get("/api/payments", (ctx) => {

@@ -295,17 +295,21 @@ export function register(router) {
     return filterReceivableList(rows.map(shapeReceivable), q);
   }, { roles: ROLES });
 
-  /* 可导入的合同：只认「交货中 / 已完成」——签了还没交货的合同先在工作台待跟进里盯着，交货了才形成应收。
+  /* 可导入的应收来源：①「交货中 / 已完成」的销售合同；②「已确认」的报价单，但已经生成过销售合同的报价单不再列（统一走合同生成应收）。
      还要求有金额、有客户、还没生成过应收。必须排在 /api/receivables/:id 前面，
      否则 contract-candidates 会被当成 id。 */
+  const CAND_DOC_WHERE = `((d.type='contract' AND d.status IN ('delivering','completed'))
+      OR (d.type='quote' AND d.status='accepted'
+        AND NOT EXISTS (SELECT 1 FROM documents ct WHERE ct.type='contract' AND ct.deleted_at IS NULL
+          AND (ct.parent_id=d.id OR ct.root_id=d.id))))`;
   router.get('/api/receivables/contract-candidates', (ctx) => {
     const owner = requestedOwner(ctx.user, ctx.query);
-    const where = [`d.type='contract'`, 'd.deleted_at IS NULL',
-      `d.status IN ('delivering','completed')`, 'd.amount>0', 'd.customer_id IS NOT NULL',
+    const where = [CAND_DOC_WHERE, 'd.deleted_at IS NULL',
+      'd.amount>0', 'd.customer_id IS NOT NULL',
       'NOT EXISTS (SELECT 1 FROM receivables r WHERE r.document_id=d.id AND r.deleted_at IS NULL)'];
     const params = [];
     if (owner) { where.push('d.owner_id=?'); params.push(owner); }
-    return all(`SELECT d.id,d.doc_no,d.title,d.amount,d.doc_date,d.status,COALESCE(c.name,'') AS customer_name
+    return all(`SELECT d.id,d.type,d.doc_no,d.title,d.amount,d.doc_date,d.status,COALESCE(c.name,'') AS customer_name
       FROM documents d LEFT JOIN customers c ON c.id=d.customer_id
       WHERE ${where.join(' AND ')} ORDER BY d.doc_date DESC, d.id DESC LIMIT 300`, ...params);
   }, { roles: ROLES });
@@ -521,29 +525,31 @@ export function register(router) {
     return { action, done, skipped, removed, locked };
   }, { roles: ROLES });
 
-  /* 从合同批量生成应收：跳过已取消、金额为 0、已生成过的 */
+  /* 从销售合同 / 已确认报价单批量生成应收：跳过已取消、金额为 0、已生成过的；已生成合同的报价单不参与 */
   router.post('/api/receivables/from-contracts', (ctx) => {
     const b = ctx.body || {};
     const ids = Array.isArray(b.ids) ? b.ids.map((x) => num(x)).filter(Boolean) : [];
     const owner = requestedOwner(ctx.user, ctx.query);
-    const where = [`d.type='contract'`, 'd.deleted_at IS NULL',
-      `d.status IN ('delivering','completed')`, 'd.amount>0', 'd.customer_id IS NOT NULL',
+    const where = [CAND_DOC_WHERE, 'd.deleted_at IS NULL',
+      'd.amount>0', 'd.customer_id IS NOT NULL',
       'NOT EXISTS (SELECT 1 FROM receivables r WHERE r.document_id=d.id AND r.deleted_at IS NULL)'];
     const params = [];
     if (ids.length) { where.push(`d.id IN (${ids.map(() => '?').join(',')})`); params.push(...ids); }
     if (owner) { where.push('d.owner_id=?'); params.push(owner); }
-    const rows = all(`SELECT d.id,d.doc_no,d.title,d.amount,d.doc_date,d.customer_id,d.owner_id
+    const rows = all(`SELECT d.id,d.type,d.doc_no,d.title,d.amount,d.doc_date,d.customer_id,d.owner_id
       FROM documents d WHERE ${where.join(' AND ')} ORDER BY d.doc_date, d.id`, ...params);
     const now = nowISO();
     tx(() => {
       for (const d of rows) {
+        const isQuote = d.type === 'quote';
         run(`INSERT INTO receivables (customer_id,source,document_id,title,amount,due_date,invoice_no,note,owner_id,created_at,updated_at)
           VALUES (?,?,?,?,?,'','','',?,?,?)`,
-          d.customer_id, 'contract', d.id, str(d.title, 120) || `合同应收 ${d.doc_no}`, money(d.amount),
+          d.customer_id, isQuote ? 'quote' : 'contract', d.id,
+          str(d.title, 120) || `${isQuote ? '报价应收' : '合同应收'} ${d.doc_no}`, money(d.amount),
           d.owner_id || ctx.user.id, now, now);
       }
     });
-    audit(ctx.user.id, 'ar.import', 'contract', `${rows.length} 张合同 → 应收`, ctx.req.socket.remoteAddress);
+    audit(ctx.user.id, 'ar.import', 'document', `${rows.length} 张合同 / 已确认报价单 → 应收`, ctx.req.socket.remoteAddress);
     return { created: rows.length };
   }, { roles: ROLES });
 

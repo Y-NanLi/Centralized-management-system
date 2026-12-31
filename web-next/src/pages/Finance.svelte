@@ -811,7 +811,7 @@
   async function doImport() {
     const ids = cands.filter((d: any) => impChecked[String(d.id)]).map((d: any) => Number(d.id));
     if (!ids.length) {
-      ctx.toast('至少勾选一张合同', true);
+      ctx.toast('至少勾选一张单据', true);
       return;
     }
     impSaving = true;
@@ -839,7 +839,7 @@
     desc={`${isAdmin ? (owner0 ? '管理员查看指定成员的应收与回款' : '全部成员应收汇总，可切换成员查看') : '只统计你名下客户的应收与回款'} · 未收金额一律由回款核销自动算出`}
   >
     <Button variant="outline" onclick={openStatement}>客户对账单</Button>
-    <Button variant="outline" onclick={importForm}>从合同导入应收</Button>
+    <Button variant="outline" onclick={importForm}>从合同 / 报价导入应收</Button>
     <Button variant="outline" onclick={exportCsv}>{tab0 === 'inv' ? '导出应收 CSV' : '导出 CSV'}</Button>
     <Button variant="outline" onclick={() => payForm(null)}>+ 记一笔回款</Button>
     <Button onclick={() => arForm(null)}>+ 新增应收</Button>
@@ -921,7 +921,7 @@
       {#if tab0 === 'ar'}
         {#if !list.length}
           <div class="p-4">
-            <Empty title="还没有应收记录" desc="合同改成「交货中」或「已完成」后，点「从合同导入应收」把金额一次带过来，也可以手工新增" icon />
+            <Empty title="还没有应收记录" desc="销售合同改成「交货中」或「已完成」，或报价单改成「已确认」后，点「从合同 / 报价导入应收」把金额一次带过来；也可以手工新增" icon />
           </div>
         {:else}
           <div class="overflow-x-auto">
@@ -1674,10 +1674,10 @@
   {/if}
 
   {#if impOpen}
-    <Dialog title="从合同生成应收" wide onclose={() => (impOpen = false)}>
+    <Dialog title="从合同 / 报价单生成应收" wide onclose={() => (impOpen = false)}>
       {#if cands.length}
         <p class="rounded-lg bg-muted/70 px-3 py-2 text-[11.5px] leading-relaxed text-muted-foreground">
-          这里只列<b class="text-foreground">交货中 / 已完成</b>且还没生成过应收的合同。签了还没交货的（草稿、已签订）先不生成，等状态改成「交货中」或「已完成」再来导入；已取消的不列，金额为 0 的跳过。生成后金额取合同金额，约定回款日留空，之后可以在台账里逐张补。
+          这里列出<b class="text-foreground">交货中 / 已完成</b>的销售合同，以及<b class="text-foreground">已确认</b>且还没生成销售合同的报价单；已经生成过应收的、已生成销售合同的报价单、已取消和金额为 0 的都不列。生成后金额取单据金额，约定回款日留空，之后可以在台账里逐张补。
         </p>
         <div class="mt-2.5 max-h-[52vh] overflow-auto rounded-lg border border-border">
           <table class={tableCls}>
@@ -1686,7 +1686,8 @@
                 <th class={cn(thCls, 'w-10 text-center')}>
                   <input class={cbCls} type="checkbox" checked={allChecked} onchange={toggleAll} />
                 </th>
-                <th class={thCls}>合同</th>
+                <th class={thCls}>单据</th>
+                <th class={thCls}>类型 / 状态</th>
                 <th class={thCls}>客户</th>
                 <th class={thRightCls}>金额</th>
                 <th class={thCls}>日期</th>
@@ -1709,6 +1710,7 @@
                     {d.doc_no}
                     <div class="mt-0.5 font-sans text-[11px] text-muted-foreground">{d.title || ''}</div>
                   </td>
+                  <td class={cn(tdCls, 'whitespace-nowrap text-[12px]')}>{ctx.typeLabel(d.type)} · {ctx.statusLabel(d.type, d.status)}</td>
                   <td class={tdCls}>{d.customer_name || '—'}</td>
                   <td class={tdRightCls}>{money(d.amount)}</td>
                   <td class={cn(tdCls, 'whitespace-nowrap text-[12px] tabular-nums text-muted-foreground')}>{d.doc_date}</td>
@@ -1718,7 +1720,7 @@
           </table>
         </div>
       {:else}
-        <Empty title="没有可导入的合同" desc="合同要么已经生成过应收，要么没有金额 / 客户。新签合同后回到这里再导入一次。" icon />
+        <Empty title="没有可导入的单据" desc="销售合同要么还没到交货中 / 已完成，要么已经生成过应收；已确认的报价单如果已经生成销售合同，会统一走销售合同，不在这里重复列出。" icon />
       {/if}
       {#snippet footer()}
         <Button variant="outline" onclick={() => (impOpen = false)}>{cands.length ? '取消' : '知道了'}</Button>
