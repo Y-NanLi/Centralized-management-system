@@ -324,7 +324,7 @@
         <form class="flex items-center gap-2" onsubmit={search}>
           <div class="relative w-[200px]">
             <svg class="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></svg>
-            <Input class="pl-8" bind:value={kw} placeholder="文件名" />
+            <Input class="pl-8" bind:value={kw} placeholder="文件名 / 单据号 / 客户" />
           </div>
           <Button type="submit" size="sm" variant="outline">搜索</Button>
         </form>
@@ -391,9 +391,20 @@
               <div class="truncate text-[12.5px] font-medium text-foreground" title={f.name}>{f.name}</div>
               <div class="mt-0.5 truncate text-[11.5px] tabular-nums text-muted-foreground">
                 {(f.size / 1024).toFixed(0)} KB · {String(f.created_at).slice(0, 10)}
-                {#if f.doc_count}<span class="hidden sm:inline"> · 关联 {f.doc_count}</span>{/if}
                 {#if showOwner}<span class="hidden sm:inline"> · {f.owner_name || f.owner_username || '—'}</span>{/if}
               </div>
+              {#if f.docs?.length}
+                <div class="mt-1 flex flex-wrap items-center gap-1">
+                  <span class="text-[11px] text-muted-foreground">关联单据</span>
+                  {#each f.docs as d (d.id)}
+                    <a
+                      href={`#/doc?id=${d.id}`}
+                      class="inline-flex max-w-[190px] items-center truncate rounded-[5px] border border-primary/20 bg-primary/[.06] px-1.5 py-0.5 font-mono text-[11px] text-primary hover:bg-primary/10"
+                      title={`${ctx.typeLabel(d.type)} · ${ctx.statusLabel(d.type, d.status)}${d.customer_name ? ' · ' + d.customer_name : ''}`}
+                    >{d.doc_no}</a>
+                  {/each}
+                </div>
+              {/if}
             </div>
             <div class="flex shrink-0 items-center gap-1 max-sm:w-full max-sm:justify-end">
               <Button variant="outline" size="xs" onclick={() => ctx.previewFile(f)}>预览</Button>
@@ -451,9 +462,22 @@
               <div class="truncate text-[12.5px] font-medium text-foreground" title={f.name}>{f.name}</div>
               <div class="mt-1 truncate text-[11.5px] tabular-nums text-muted-foreground">
                 {(f.size / 1024).toFixed(0)} KB · {String(f.created_at).slice(0, 10)}
-                {#if f.doc_count} · 关联 {f.doc_count}{/if}
                 {#if showOwner} · {f.owner_name || f.owner_username || '—'}{/if}
               </div>
+              {#if f.docs?.length}
+                <div class="mt-1.5 flex flex-wrap items-center gap-1">
+                  {#each f.docs.slice(0, 2) as d (d.id)}
+                    <a
+                      href={`#/doc?id=${d.id}`}
+                      class="inline-flex max-w-[130px] items-center truncate rounded-[5px] border border-primary/20 bg-primary/[.06] px-1.5 py-0.5 font-mono text-[10.5px] text-primary hover:bg-primary/10"
+                      title={`${ctx.typeLabel(d.type)} · ${ctx.statusLabel(d.type, d.status)}${d.customer_name ? ' · ' + d.customer_name : ''}`}
+                    >{d.doc_no}</a>
+                  {/each}
+                  {#if f.docs.length > 2}
+                    <span class="text-[10.5px] text-muted-foreground" title={f.docs.slice(2).map((d: any) => d.doc_no).join('、')}>+{f.docs.length - 2}</span>
+                  {/if}
+                </div>
+              {/if}
             </div>
             <div class="mt-auto flex flex-wrap items-center gap-1 px-2.5 py-2.5">
               <Button variant="outline" size="xs" onclick={() => ctx.previewFile(f)}>预览</Button>

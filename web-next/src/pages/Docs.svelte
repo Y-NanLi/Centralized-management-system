@@ -395,7 +395,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <div class="relative min-w-[190px] flex-1">
           <svg class="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></svg>
-          <Input class="pl-8" bind:value={kw} placeholder="单号 / 客户 / 标题" />
+          <Input class="pl-8" bind:value={kw} placeholder="单号 / 客户 / 标题 / 附件文件名" />
         </div>
         <Select class="w-[132px]" bind:value={quickSel} title="快捷筛选">
           {#each quickOpts as [k, l] (k)}<option value={k}>{l}</option>{/each}
@@ -468,6 +468,7 @@
               <th class={thCls}>关联</th>
               <th class={thRightCls}>金额</th>
               <th class={thCls}>状态</th>
+              <th class={thCls}>文件</th>
               <th class={thCls}>日期</th>
               <th class={thCls}>制单人</th>
             </tr>
@@ -476,7 +477,7 @@
             {#each groups as g, gi (gi)}
               {#if g.chain}
                 <tr class="bg-[#f5f9ff]">
-                  <td colspan="8" class="border-y border-[#dce7f7] px-3 py-2">
+                  <td colspan="9" class="border-y border-[#dce7f7] px-3 py-2">
                     <div class="flex flex-wrap items-center gap-2 text-[12px]">
                       <span class="rounded-[5px] bg-primary/10 px-1.5 py-0.5 font-medium text-primary">关联单据</span>
                       <b class="font-mono text-[12.5px] text-foreground">{g.root.root_doc_no || g.root.doc_no}</b>
@@ -512,6 +513,32 @@
                         <Badge variant={whVariant(r.doc.warehouse_status)} dot>仓 {whText(r.doc.warehouse_status)}</Badge>
                       {/if}
                     </div>
+                  </td>
+                  <td class={cn(tdCls, 'max-w-[200px]')}>
+                    {#if r.doc.files?.length}
+                      <div class="flex flex-wrap items-center gap-1">
+                        {#each r.doc.files.slice(0, 3) as f (f.id)}
+                          <button
+                            type="button"
+                            class="inline-flex max-w-[150px] items-center rounded-[5px] border border-border bg-secondary/50 px-1.5 py-0.5 text-[11px] text-foreground/80 transition-colors hover:border-primary/40 hover:text-primary"
+                            title={`点击预览：${f.name}`}
+                            onclick={(e) => {
+                              e.stopPropagation();
+                              ctx.previewFile(f);
+                            }}
+                            ondblclick={(e) => e.stopPropagation()}
+                          ><span class="truncate">{f.name}</span></button>
+                        {/each}
+                        {#if r.doc.files.length > 3}
+                          <span
+                            class="text-[11px] text-muted-foreground"
+                            title={r.doc.files.slice(3).map((x: any) => x.name).join('、')}
+                          >+{r.doc.files.length - 3}</span>
+                        {/if}
+                      </div>
+                    {:else}
+                      <span class="text-[12px] text-muted-foreground">—</span>
+                    {/if}
                   </td>
                   <td class={cn(tdCls, 'whitespace-nowrap text-[12px] text-muted-foreground')}>{r.doc.doc_date}</td>
                   <td class={cn(tdCls, 'whitespace-nowrap text-[12px] text-muted-foreground')}>{r.doc.owner_name || r.doc.owner_username || ''}</td>

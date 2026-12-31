@@ -25339,8 +25339,10 @@ function buildDocWhere(ctx) {
     params.push(to);
   }
   if (keyword) {
-    where.push("(d.doc_no LIKE ? OR d.title LIKE ? OR c.name LIKE ?)");
-    params.push(`%${keyword}%`, `%${keyword}%`, `%${keyword}%`);
+    where.push(`(d.doc_no LIKE ? OR d.title LIKE ? OR c.name LIKE ? OR EXISTS (
+      SELECT 1 FROM document_files df JOIN files f ON f.id=df.file_id AND f.deleted_at IS NULL
+      WHERE df.document_id=d.id AND f.name LIKE ?))`);
+    params.push(`%${keyword}%`, `%${keyword}%`, `%${keyword}%`, `%${keyword}%`);
   }
   if (quick === "quote_no_contract") {
     where.push(`d.type='quote' AND d.status<>'closed' AND NOT EXISTS (SELECT 1 FROM documents x
@@ -25398,6 +25400,21 @@ function register6(router2) {
       LEFT JOIN documents rd ON rd.id=d.root_id
       ${sqlWhere} AND COALESCE(NULLIF(d.root_id,0),d.id) IN (${gids.map(() => "?").join(",")})
       ORDER BY d.doc_date DESC, d.id DESC`, ...params, ...gids) : [];
+    if (rows.length) {
+      const docIds = rows.map((r) => Number(r.id));
+      const links = all(`SELECT df.document_id,f.id,f.name,f.mime,f.size,f.category
+        FROM document_files df JOIN files f ON f.id=df.file_id
+        WHERE df.document_id IN (${docIds.map(() => "?").join(",")}) AND f.deleted_at IS NULL
+        ORDER BY df.id DESC`, ...docIds);
+      const map = /* @__PURE__ */ new Map();
+      for (const l of links) {
+        const k = Number(l.document_id);
+        if (!map.has(k)) map.set(k, []);
+        const { document_id, ...file2 } = l;
+        map.get(k).push(file2);
+      }
+      for (const r of rows) r.files = map.get(Number(r.id)) || [];
+    }
     return { items: rows, total, page, pages, page_size: pageSize };
   });
   router2.get("/api/documents/export", (ctx) => {
@@ -25865,8 +25882,12 @@ function register7(router2) {
       params.push(owner);
     }
     if (q) {
-      where.push("files.name LIKE ?");
-      params.push(`%${q}%`);
+      where.push(`(files.name LIKE ? OR EXISTS (
+        SELECT 1 FROM document_files df
+        JOIN documents d ON d.id=df.document_id AND d.deleted_at IS NULL
+        LEFT JOIN customers c ON c.id=d.customer_id
+        WHERE df.file_id=files.id AND (d.doc_no LIKE ? OR d.title LIKE ? OR COALESCE(c.name,'') LIKE ?)))`);
+      params.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`);
     }
     if (category) {
       where.push("files.category=?");
@@ -25874,17 +25895,36 @@ function register7(router2) {
     }
     const select = `SELECT files.id,files.name,files.mime,files.size,files.category,files.created_at,files.owner_id,
         u.name AS owner_name, u.username AS owner_username,
-        (SELECT COUNT(*) FROM document_files df WHERE df.file_id=files.id) AS doc_count
+        (SELECT COUNT(*) FROM document_files df JOIN documents d ON d.id=df.document_id AND d.deleted_at IS NULL WHERE df.file_id=files.id) AS doc_count
       FROM files LEFT JOIN users u ON u.id=files.owner_id
       ${where.length ? "WHERE " + where.join(" AND ") : ""}`;
+    const withDocs = (rows) => {
+      if (!rows.length) return rows;
+      const ids = rows.map((r) => Number(r.id));
+      const links = all(`SELECT df.file_id,d.id,d.doc_no,d.type,d.status,d.title,d.doc_date,
+          COALESCE(c.name,'') AS customer_name
+        FROM document_files df
+        JOIN documents d ON d.id=df.document_id AND d.deleted_at IS NULL
+        LEFT JOIN customers c ON c.id=d.customer_id
+        WHERE df.file_id IN (${ids.map(() => "?").join(",")})
+        ORDER BY d.doc_date DESC, d.id DESC`, ...ids);
+      const map = /* @__PURE__ */ new Map();
+      for (const l of links) {
+        const k = Number(l.file_id);
+        if (!map.has(k)) map.set(k, []);
+        const { file_id, ...doc } = l;
+        map.get(k).push(doc);
+      }
+      return rows.map((r) => ({ ...r, docs: map.get(Number(r.id)) || [] }));
+    };
     if (ctx.query.get("page") === null) {
-      return all(`${select} ORDER BY files.id DESC LIMIT 500`, ...params);
+      return withDocs(all(`${select} ORDER BY files.id DESC LIMIT 500`, ...params));
     }
     const pageSize = Math.min(200, Math.max(10, Number(ctx.query.get("page_size")) || 50));
     const total = Number(get(`SELECT COUNT(*) AS n FROM files ${where.length ? "WHERE " + where.join(" AND ") : ""}`, ...params).n);
     const pages = Math.max(1, Math.ceil(total / pageSize));
     const page = Math.min(Math.max(1, Number(ctx.query.get("page")) || 1), pages);
-    const items = all(`${select} ORDER BY files.id DESC LIMIT ? OFFSET ?`, ...params, pageSize, (page - 1) * pageSize);
+    const items = withDocs(all(`${select} ORDER BY files.id DESC LIMIT ? OFFSET ?`, ...params, pageSize, (page - 1) * pageSize));
     return { items, total, page, pages, page_size: pageSize };
   });
   router2.get("/api/files/:id/raw", (ctx) => sendFile2(ctx, false), { auth: true });

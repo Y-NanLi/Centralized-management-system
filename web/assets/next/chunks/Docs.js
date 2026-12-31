@@ -1,5 +1,5 @@
 /* 由 web-next（Svelte 5 + Vite）编译生成，改源码请改 web-next/src 后执行 npm run build:next，不要直接改本文件 */
-import { u as untrack, s as state, p as proxy, a as user_effect, C as Card, b as append, c as pop, d as push, l as first_child, i as if_block, g as get, B as Button, v as html, t as template_effect, J as Input, e as set, D as comment, n as each, K as event, j as child, h as user_derived, m as sibling, f as from_html, w as next, H as text, q as set_text, o as only_child, r as reset, N as to_array, x as clsx, y as cn, z as set_class, F as delegated, S as set_selected, E as money, O as index, k as delegate } from "./mount.js";
+import { u as untrack, s as state, p as proxy, a as user_effect, C as Card, b as append, c as pop, d as push, l as first_child, i as if_block, g as get, B as Button, v as html, t as template_effect, J as Input, e as set, D as comment, n as each, K as event, j as child, h as user_derived, m as sibling, f as from_html, w as next, H as text, q as set_text, o as only_child, r as reset, N as to_array, x as clsx, y as cn, z as set_class, F as delegated, S as set_selected, E as money, G as set_attribute, O as index, k as delegate } from "./mount.js";
 import { P as Page_head } from "./page-head.js";
 import { S as Select } from "./select.js";
 import { B as Badge } from "./badge.js";
@@ -22,11 +22,15 @@ var root_11 = from_html(`<!>筛选`, 1);
 var root_12 = from_html(`<!>重置`, 1);
 var root_13 = from_html(`<button type="button"> </button>`);
 var root_14 = from_html(`<div class="p-4"><!></div>`);
-var root_15 = from_html(`<tr class="bg-[#f5f9ff]"><td colspan="8" class="border-y border-[#dce7f7] px-3 py-2"><div class="flex flex-wrap items-center gap-2 text-[12px]"><span class="rounded-[5px] bg-primary/10 px-1.5 py-0.5 font-medium text-primary">关联单据</span> <b class="font-mono text-[12.5px] text-foreground"> </b> <!> <span class="text-foreground/70"> </span> <span class="ml-auto text-[11.5px] text-muted-foreground"> </span></div></td></tr>`);
-var root_16 = from_html(`<tr title="单击查看详情，双击进入编辑"><td><span> </span></td><td> </td><td> </td><td> </td><td> </td><td><div class="flex flex-wrap items-center gap-1.5"><!> <!></div></td><td> </td><td> </td></tr>`);
-var root_17 = from_html(`<div class="overflow-x-auto"><table><thead><tr><th>类型</th><th>编号</th><th>客户</th><th>关联</th><th>金额</th><th>状态</th><th>日期</th><th>制单人</th></tr></thead><tbody></tbody></table></div>`);
-var root_18 = from_html(`<div class="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3"><!> <div class="ml-auto flex flex-wrap items-center gap-2"><span class="text-[12px] text-muted-foreground tabular-nums"> </span> <!> <!> <!></div></div> <form class="border-b border-border px-4 pb-3 pt-3"><div class="flex flex-wrap items-center gap-2"><div class="relative min-w-[190px] flex-1"><svg class="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 21 21"></path></svg> <!></div> <!> <div class="flex items-center gap-1.5"><!> <span class="text-[12px] text-muted-foreground">至</span> <!></div> <!> <!> <!></div> <div class="mt-2.5 flex flex-wrap items-center gap-1.5"><!> <!> <span class="mx-1 h-4 w-px bg-border"></span> <span class="text-[12px] text-muted-foreground">日期快选</span> <!> <span class="ml-auto text-[11.5px] text-muted-foreground">导出会带上当前筛选条件</span></div></form> <!>`, 1);
-var root_19 = from_html(`<div class="ui-v2"><!> <!></div>`);
+var root_15 = from_html(`<tr class="bg-[#f5f9ff]"><td colspan="9" class="border-y border-[#dce7f7] px-3 py-2"><div class="flex flex-wrap items-center gap-2 text-[12px]"><span class="rounded-[5px] bg-primary/10 px-1.5 py-0.5 font-medium text-primary">关联单据</span> <b class="font-mono text-[12.5px] text-foreground"> </b> <!> <span class="text-foreground/70"> </span> <span class="ml-auto text-[11.5px] text-muted-foreground"> </span></div></td></tr>`);
+var root_16 = from_html(`<button type="button" class="inline-flex max-w-[150px] items-center rounded-[5px] border border-border bg-secondary/50 px-1.5 py-0.5 text-[11px] text-foreground/80 transition-colors hover:border-primary/40 hover:text-primary"><span class="truncate"> </span></button>`);
+var root_17 = from_html(`<span class="text-[11px] text-muted-foreground"> </span>`);
+var root_18 = from_html(`<div class="flex flex-wrap items-center gap-1"><!> <!></div>`);
+var root_19 = from_html(`<span class="text-[12px] text-muted-foreground">—</span>`);
+var root_20 = from_html(`<tr title="单击查看详情，双击进入编辑"><td><span> </span></td><td> </td><td> </td><td> </td><td> </td><td><div class="flex flex-wrap items-center gap-1.5"><!> <!></div></td><td><!></td><td> </td><td> </td></tr>`);
+var root_21 = from_html(`<div class="overflow-x-auto"><table><thead><tr><th>类型</th><th>编号</th><th>客户</th><th>关联</th><th>金额</th><th>状态</th><th>文件</th><th>日期</th><th>制单人</th></tr></thead><tbody></tbody></table></div>`);
+var root_22 = from_html(`<div class="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3"><!> <div class="ml-auto flex flex-wrap items-center gap-2"><span class="text-[12px] text-muted-foreground tabular-nums"> </span> <!> <!> <!></div></div> <form class="border-b border-border px-4 pb-3 pt-3"><div class="flex flex-wrap items-center gap-2"><div class="relative min-w-[190px] flex-1"><svg class="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 21 21"></path></svg> <!></div> <!> <div class="flex items-center gap-1.5"><!> <span class="text-[12px] text-muted-foreground">至</span> <!></div> <!> <!> <!></div> <div class="mt-2.5 flex flex-wrap items-center gap-1.5"><!> <!> <span class="mx-1 h-4 w-px bg-border"></span> <span class="text-[12px] text-muted-foreground">日期快选</span> <!> <span class="ml-auto text-[11.5px] text-muted-foreground">导出会带上当前筛选条件</span></div></form> <!>`, 1);
+var root_23 = from_html(`<div class="ui-v2"><!> <!></div>`);
 function Docs($$anchor, $$props) {
   push($$props, true);
   const me = user_derived(() => $$props.ctx.state.user);
@@ -300,7 +304,7 @@ function Docs($$anchor, $$props) {
     return "secondary";
   }
   const tabValue = user_derived(() => type0 || "");
-  var div = root_19();
+  var div = root_23();
   var node = child(div);
   {
     let $0 = user_derived(() => `共 ${get(data)?.total ?? 0} 张 · 编号全系统共用，遇到已占用号自动跳过 · 单击查看，双击编辑${get(isAdmin) && get(allMode) ? " · 当前显示所有成员的单据" : ""}${get(viewingOther) ? " · 正在查看成员单据，新建请先切回“我的单据”" : ""}`);
@@ -407,7 +411,7 @@ function Docs($$anchor, $$props) {
   Card(node_11, {
     padded: false,
     children: ($$anchor2, $$slotProps) => {
-      var fragment_8 = root_18();
+      var fragment_8 = root_22();
       var div_1 = first_child(fragment_8);
       var node_12 = child(div_1);
       {
@@ -505,7 +509,7 @@ function Docs($$anchor, $$props) {
       var node_17 = sibling(child(div_4), 2);
       Input(node_17, {
         class: "pl-8",
-        placeholder: "单号 / 客户 / 标题",
+        placeholder: "单号 / 客户 / 标题 / 附件文件名",
         get value() {
           return get(kw);
         },
@@ -783,8 +787,8 @@ function Docs($$anchor, $$props) {
           reset(div_9);
           append($$anchor3, div_9);
         };
-        var alternate = ($$anchor3) => {
-          var div_10 = root_17();
+        var alternate_1 = ($$anchor3) => {
+          var div_10 = root_21();
           var table = child(div_10);
           var thead = child(table);
           var tr = child(thead);
@@ -796,6 +800,7 @@ function Docs($$anchor, $$props) {
           var th_5 = sibling(th_4);
           var th_6 = sibling(th_5);
           var th_7 = sibling(th_6);
+          var th_8 = sibling(th_7);
           reset(tr);
           reset(thead);
           var tbody = sibling(thead);
@@ -840,7 +845,7 @@ function Docs($$anchor, $$props) {
             }
             var node_39 = sibling(node_37, 2);
             each(node_39, 17, () => get(g).rows, (r) => r.doc.id, ($$anchor5, r) => {
-              var tr_2 = root_16();
+              var tr_2 = root_20();
               var td_1 = child(tr_2);
               var span_3 = child(td_1);
               var text_14 = only_child(span_3, true);
@@ -901,12 +906,67 @@ function Docs($$anchor, $$props) {
               reset(div_12);
               reset(td_6);
               var td_7 = sibling(td_6);
-              var text_21 = only_child(td_7, true);
+              var node_42 = child(td_7);
+              {
+                var consequent_11 = ($$anchor6) => {
+                  var div_13 = root_18();
+                  var node_43 = child(div_13);
+                  each(node_43, 17, () => get(r).doc.files.slice(0, 3), (f) => f.id, ($$anchor7, f) => {
+                    var button_1 = root_16();
+                    var span_4 = child(button_1);
+                    var text_21 = only_child(span_4, true);
+                    reset(button_1);
+                    template_effect(() => {
+                      set_attribute(button_1, "title", `点击预览：${get(f).name}`);
+                      set_text(text_21, get(f).name);
+                    });
+                    delegated("click", button_1, (e) => {
+                      e.stopPropagation();
+                      $$props.ctx.previewFile(get(f));
+                    });
+                    delegated("dblclick", button_1, (e) => e.stopPropagation());
+                    append($$anchor7, button_1);
+                  });
+                  var node_44 = sibling(node_43, 2);
+                  {
+                    var consequent_10 = ($$anchor7) => {
+                      var span_5 = root_17();
+                      var text_22 = only_child(span_5);
+                      template_effect(
+                        ($0) => {
+                          set_attribute(span_5, "title", $0);
+                          set_text(text_22, `+${get(r).doc.files.length - 3}`);
+                        },
+                        [
+                          () => get(r).doc.files.slice(3).map((x) => x.name).join("、")
+                        ]
+                      );
+                      append($$anchor7, span_5);
+                    };
+                    if_block(node_44, ($$render) => {
+                      if (get(r).doc.files.length > 3) $$render(consequent_10);
+                    });
+                  }
+                  reset(div_13);
+                  append($$anchor6, div_13);
+                };
+                var alternate = ($$anchor6) => {
+                  var span_6 = root_19();
+                  append($$anchor6, span_6);
+                };
+                if_block(node_42, ($$render) => {
+                  if (get(r).doc.files?.length) $$render(consequent_11);
+                  else $$render(alternate, -1);
+                });
+              }
+              reset(td_7);
               var td_8 = sibling(td_7);
-              var text_22 = only_child(td_8, true);
+              var text_23 = only_child(td_8, true);
+              var td_9 = sibling(td_8);
+              var text_24 = only_child(td_9, true);
               reset(tr_2);
               template_effect(
-                ($0, $1, $2, $3, $4, $5, $6, $7, $8, $9) => {
+                ($0, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10) => {
                   set_class(tr_2, 1, $0);
                   set_class(td_1, 1, $1);
                   set_class(span_3, 1, $2);
@@ -921,9 +981,10 @@ function Docs($$anchor, $$props) {
                   set_text(text_18, $7);
                   set_class(td_6, 1, clsx(tdCls));
                   set_class(td_7, 1, $8);
-                  set_text(text_21, get(r).doc.doc_date);
                   set_class(td_8, 1, $9);
-                  set_text(text_22, get(r).doc.owner_name || get(r).doc.owner_username || "");
+                  set_text(text_23, get(r).doc.doc_date);
+                  set_class(td_9, 1, $10);
+                  set_text(text_24, get(r).doc.owner_name || get(r).doc.owner_username || "");
                 },
                 [
                   () => clsx(cn("cursor-pointer transition-colors hover:bg-accent/60", get(g).chain && "bg-[#fcfdff]")),
@@ -934,6 +995,7 @@ function Docs($$anchor, $$props) {
                   () => clsx(cn(tdCls, "whitespace-nowrap text-[12px] text-muted-foreground")),
                   () => clsx(cn(tdRightCls, "whitespace-nowrap")),
                   () => money(get(r).doc.amount),
+                  () => clsx(cn(tdCls, "max-w-[200px]")),
                   () => clsx(cn(tdCls, "whitespace-nowrap text-[12px] text-muted-foreground")),
                   () => clsx(cn(tdCls, "whitespace-nowrap text-[12px] text-muted-foreground"))
                 ]
@@ -957,6 +1019,7 @@ function Docs($$anchor, $$props) {
             set_class(th_5, 1, clsx(thCls));
             set_class(th_6, 1, clsx(thCls));
             set_class(th_7, 1, clsx(thCls));
+            set_class(th_8, 1, clsx(thCls));
           });
           append($$anchor3, div_10);
         };
@@ -964,7 +1027,7 @@ function Docs($$anchor, $$props) {
           if (get(error)) $$render(consequent_5);
           else if (get(loading) && !get(data)) $$render(consequent_6, 1);
           else if (!get(groups).length) $$render(consequent_7, 2);
-          else $$render(alternate, -1);
+          else $$render(alternate_1, -1);
         });
       }
       template_effect(() => set_text(text_1, `第 ${get(data)?.page ?? 1 ?? ""} / ${get(pages) ?? ""} 页 · 共 ${get(data)?.total ?? 0 ?? ""} 张`));

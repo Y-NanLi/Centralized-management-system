@@ -108,8 +108,10 @@ function buildDocWhere(ctx) {
   if (from) { where.push('d.doc_date>=?'); params.push(from); }
   if (to) { where.push('d.doc_date<=?'); params.push(to); }
   if (keyword) {
-    where.push('(d.doc_no LIKE ? OR d.title LIKE ? OR c.name LIKE ?)');
-    params.push(`%${keyword}%`, `%${keyword}%`, `%${keyword}%`);
+    where.push(`(d.doc_no LIKE ? OR d.title LIKE ? OR c.name LIKE ? OR EXISTS (
+      SELECT 1 FROM document_files df JOIN files f ON f.id=df.file_id AND f.deleted_at IS NULL
+      WHERE df.document_id=d.id AND f.name LIKE ?))`);
+    params.push(`%${keyword}%`, `%${keyword}%`, `%${keyword}%`, `%${keyword}%`);
   }
   if (quick === 'quote_no_contract') {
     where.push(`d.type='quote' AND d.status<>'closed' AND NOT EXISTS (SELECT 1 FROM documents x
@@ -172,6 +174,22 @@ export function register(router) {
       LEFT JOIN documents rd ON rd.id=d.root_id
       ${sqlWhere} AND COALESCE(NULLIF(d.root_id,0),d.id) IN (${gids.map(() => '?').join(',')})
       ORDER BY d.doc_date DESC, d.id DESC`, ...params, ...gids) : [];
+    /* 列表顺手把每张单的附件带出来，搜索时可以直接看到文件并点开预览 */
+    if (rows.length) {
+      const docIds = rows.map((r) => Number(r.id));
+      const links = all(`SELECT df.document_id,f.id,f.name,f.mime,f.size,f.category
+        FROM document_files df JOIN files f ON f.id=df.file_id
+        WHERE df.document_id IN (${docIds.map(() => '?').join(',')}) AND f.deleted_at IS NULL
+        ORDER BY df.id DESC`, ...docIds);
+      const map = new Map();
+      for (const l of links) {
+        const k = Number(l.document_id);
+        if (!map.has(k)) map.set(k, []);
+        const { document_id, ...file } = l;
+        map.get(k).push(file);
+      }
+      for (const r of rows) r.files = map.get(Number(r.id)) || [];
+    }
     return { items: rows, total, page, pages, page_size: pageSize };
   });
 
