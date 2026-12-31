@@ -12,7 +12,7 @@ export const METHOD_LABEL = {
 };
 
 /* 一张应收 + 已收金额：LEFT JOIN 核销明细后按 r.id 聚合 */
-const R_SELECT = `SELECT r.id,r.customer_id,r.source,r.document_id,r.title,r.amount,r.due_date,r.invoice_no,r.note,
+const R_SELECT = `SELECT r.id,r.customer_id,r.source,r.document_id,r.title,r.amount,r.due_date,r.invoice_no,r.invoiced,r.note,
     r.owner_id,r.created_at,r.updated_at,
     COALESCE(c.name,'') AS customer_name, COALESCE(u.name,'') AS owner_name,
     COALESCE(d.doc_no,'') AS doc_no, COALESCE(d.type,'') AS doc_type,
@@ -31,7 +31,7 @@ function shapeReceivable(row) {
   if (received > 0) status = outstanding > 0 ? 'partial' : 'paid';
   /* 已结清的不算逾期；没约定回款日的也不算 */
   const overdue = status !== 'paid' && !!row.due_date && row.due_date < today();
-  return { ...row, amount, received, outstanding, status, overdue };
+  return { ...row, invoiced: !!row.invoiced, amount, received, outstanding, status, overdue };
 }
 
 function receivableOne(id) {
@@ -113,9 +113,10 @@ export function register(router) {
     const rows = all(`${R_SELECT} WHERE r.deleted_at IS NULL${oc} GROUP BY r.id`, ...(owner ? [owner] : []));
     const list = rows.map(shapeReceivable);
 
-    const stat = { total: 0, received: 0, outstanding: 0, overdueAmount: 0, overdueCount: 0, count: list.length, open: 0, partial: 0, paid: 0 };
+    const stat = { total: 0, received: 0, outstanding: 0, overdueAmount: 0, overdueCount: 0, count: list.length, open: 0, partial: 0, paid: 0, invoicedCount: 0, uninvoicedCount: 0 };
     const byCustomer = new Map();
     for (const r of list) {
+      if (r.invoiced) stat.invoicedCount += 1; else stat.uninvoicedCount += 1;
       stat.total = money(stat.total + r.amount);
       stat.received = money(stat.received + r.received);
       stat.outstanding = money(stat.outstanding + r.outstanding);
@@ -179,6 +180,9 @@ export function register(router) {
     if (st === 'unpaid') list = list.filter((r) => r.status !== 'paid');
     else if (st === 'overdue') list = list.filter((r) => r.overdue);
     else if (st === 'paid') list = list.filter((r) => r.status === 'paid');
+    const inv = String(q.get('inv') || '');
+    if (inv === 'yes') list = list.filter((r) => r.invoiced);
+    else if (inv === 'no') list = list.filter((r) => !r.invoiced);
     return list;
   }, { roles: ROLES });
 
@@ -220,10 +224,10 @@ export function register(router) {
       }
     }
     const now = nowISO();
-    const id = run(`INSERT INTO receivables (customer_id,source,document_id,title,amount,due_date,invoice_no,note,owner_id,created_at,updated_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+    const id = run(`INSERT INTO receivables (customer_id,source,document_id,title,amount,due_date,invoice_no,invoiced,note,owner_id,created_at,updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
       customerId, docId ? 'contract' : 'manual', docId, str(b.title, 120), amount, str(b.due_date, 20),
-      str(b.invoice_no, 60), str(b.note, 500), ctx.user.id, now, now).lastId;
+      str(b.invoice_no, 60), b.invoiced ? 1 : 0, str(b.note, 500), ctx.user.id, now, now).lastId;
     audit(ctx.user.id, 'ar.create', String(id), `客户#${customerId} ￥${amount}`, ctx.req.socket.remoteAddress);
     return receivableOne(id);
   }, { roles: ROLES });
@@ -235,10 +239,11 @@ export function register(router) {
     const amount = b.amount == null ? current.amount : money(b.amount);
     if (!(amount > 0)) throw bad('应收金额要大于 0');
     if (amount < current.received) throw bad(`这张应收已经收到 ￥${current.received.toFixed(2)}，金额不能改到比已收还少`);
-    run('UPDATE receivables SET title=?,amount=?,due_date=?,invoice_no=?,note=?,updated_at=? WHERE id=?',
+    run('UPDATE receivables SET title=?,amount=?,due_date=?,invoice_no=?,invoiced=?,note=?,updated_at=? WHERE id=?',
       b.title == null ? row.title : str(b.title, 120), amount,
       b.due_date == null ? row.due_date : str(b.due_date, 20),
       b.invoice_no == null ? row.invoice_no : str(b.invoice_no, 60),
+      b.invoiced == null ? (row.invoiced ? 1 : 0) : (b.invoiced ? 1 : 0),
       b.note == null ? row.note : str(b.note, 500), nowISO(), row.id);
     audit(ctx.user.id, 'ar.update', String(row.id), `￥${amount}`, ctx.req.socket.remoteAddress);
     return receivableOne(row.id);
@@ -390,12 +395,12 @@ export function register(router) {
       if (owner) { where.push('r.owner_id=?'); params.push(owner); }
       const rows = all(`${R_SELECT} WHERE ${where.join(' AND ')} GROUP BY r.id ORDER BY r.id DESC`, ...params)
         .map(shapeReceivable);
-      lines.push(['客户', '摘要', '关联单号', '应收金额', '已回款', '未收', '约定回款日', '状态', '发票号', '备注', '负责人'].map(cell).join(','));
+      lines.push(['客户', '摘要', '关联单号', '应收金额', '已回款', '未收', '约定回款日', '状态', '是否已开票', '发票号', '备注', '负责人'].map(cell).join(','));
       for (const r of rows) {
         lines.push([
           r.customer_name, r.title || '', r.doc_no || '', r.amount.toFixed(2), r.received.toFixed(2), r.outstanding.toFixed(2),
           r.due_date || '', r.status === 'paid' ? '已结清' : r.overdue ? '已逾期' : r.status === 'partial' ? '部分回款' : '未回款',
-          r.invoice_no || '', r.note || '', r.owner_name || '',
+          r.invoiced ? '已开票' : '未开票', r.invoice_no || '', r.note || '', r.owner_name || '',
         ].map(cell).join(','));
       }
       audit(ctx.user.id, 'ar.export', 'receivable', `${rows.length} 行`, ctx.req.socket.remoteAddress);

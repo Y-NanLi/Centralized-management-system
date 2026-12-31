@@ -5753,6 +5753,24 @@ function bind_value(input, get2, set2 = get2) {
     }
   });
 }
+function bind_checked(input, get2, set2 = get2) {
+  listen_to_event_and_reset_event(input, "change", (is_reset) => {
+    var value = is_reset ? input.defaultChecked : input.checked;
+    set2(value);
+  });
+  if (
+    // If we are hydrating and the value has since changed,
+    // then use the update value from the input instead.
+    hydrating && input.defaultChecked !== input.checked || // If defaultChecked is set, then checked == defaultChecked
+    untrack(get2) == null
+  ) {
+    set2(input.checked);
+  }
+  render_effect(() => {
+    var value = get2();
+    input.checked = Boolean(value);
+  });
+}
 function is_numberlike_input(input) {
   var type = input.type;
   return type === "number" || type === "range";
@@ -11149,7 +11167,7 @@ async function mountPage(name, target, ctx, params, onReady) {
   };
 }
 export {
-  replay_events as $,
+  tick as $,
   set_style as A,
   Button as B,
   Card as C,
@@ -11175,26 +11193,27 @@ export {
   rest_props as W,
   remove_input_defaults as X,
   set_value as Y,
-  set_checked as Z,
-  tick as _,
+  bind_checked as Z,
+  set_checked as _,
   user_effect as a,
-  set_hydrating as a0,
-  create_comment as a1,
-  hydrating as a2,
-  set_hydrate_node as a3,
-  create_element as a4,
-  create_trusted_html as a5,
-  bind_select_value as a6,
-  component_context as a7,
-  hasPage as a8,
-  mountLogin as a9,
-  mountPage as aa,
-  mountShell as ab,
-  pageNames as ac,
-  setShellCrumb as ad,
-  setShellNav as ae,
-  setShellTopbar as af,
-  setShellUser as ag,
+  replay_events as a0,
+  set_hydrating as a1,
+  create_comment as a2,
+  hydrating as a3,
+  set_hydrate_node as a4,
+  create_element as a5,
+  create_trusted_html as a6,
+  bind_select_value as a7,
+  component_context as a8,
+  hasPage as a9,
+  mountLogin as aa,
+  mountPage as ab,
+  mountShell as ac,
+  pageNames as ad,
+  setShellCrumb as ae,
+  setShellNav as af,
+  setShellTopbar as ag,
+  setShellUser as ah,
   append as b,
   pop as c,
   push as d,

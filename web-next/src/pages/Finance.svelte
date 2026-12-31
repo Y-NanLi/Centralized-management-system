@@ -24,6 +24,7 @@
   const tab0 = untrack(() => (params.get('tab') === 'pay' ? 'pay' : 'ar')) as 'ar' | 'pay';
   const kw0 = untrack(() => params.get('q') || '');
   const st0 = untrack(() => params.get('st') || '');
+  const inv0 = untrack(() => params.get('inv') || '');
   const cid0 = untrack(() => params.get('customer_id') || '');
   const owner0 = untrack(() => (ctx.state.user?.role === 'admin' ? params.get('owner') || '' : ''));
 
@@ -44,6 +45,7 @@
   let kw = $state(kw0);
   let cid = $state(cid0);
   let st = $state(st0);
+  let inv = $state(inv0);
   let owner = $state(owner0);
 
   let ov = $state<any>(null);
@@ -84,6 +86,7 @@
       if (kw0) fl.set('q', kw0);
       if (cid0) fl.set('customer_id', cid0);
       if (tab0 === 'ar' && st0) fl.set('st', st0);
+      if (tab0 === 'ar' && inv0) fl.set('inv', inv0);
       const [o, l] = await Promise.all([
         ctx.api('/finance/overview' + (base.toString() ? '?' + base.toString() : '')),
         ctx.api((tab0 === 'ar' ? '/receivables?' : '/payments?') + fl.toString()),
@@ -104,7 +107,7 @@
 
   function go(patch: Record<string, any> = {}) {
     const next = new URLSearchParams();
-    const keep: Record<string, string> = { tab: tab0, q: kw0, st: st0, customer_id: cid0, owner: owner0 };
+    const keep: Record<string, string> = { tab: tab0, q: kw0, st: st0, inv: inv0, customer_id: cid0, owner: owner0 };
     for (const [k, v] of Object.entries(keep)) if (v) next.set(k, v);
     for (const [k, v] of Object.entries(patch)) {
       if (v) next.set(k, String(v));
@@ -115,7 +118,7 @@
 
   function submitFilter(e: Event) {
     e.preventDefault();
-    go({ q: kw.trim(), customer_id: cid, st, owner });
+    go({ q: kw.trim(), customer_id: cid, st, inv, owner });
   }
 
   function exportCsv() {
@@ -134,7 +137,7 @@
   /* ---------------- 应收表单 ---------------- */
   let arOpen = $state(false);
   let arEditing = $state<any>(null);
-  let ar = $state({ customer_id: '', amount: '', due_date: '', invoice_no: '', title: '', note: '' });
+  let ar = $state({ customer_id: '', amount: '', due_date: '', invoice_no: '', invoiced: false, title: '', note: '' });
   let arSaving = $state(false);
 
   function arForm(row: any) {
@@ -144,6 +147,7 @@
       amount: row ? String(row.amount) : '',
       due_date: row ? String(row.due_date || '') : '',
       invoice_no: row ? String(row.invoice_no || '') : '',
+      invoiced: row ? !!row.invoiced : false,
       title: row ? String(row.title || '') : '',
       note: row ? String(row.note || '') : '',
     };
@@ -156,7 +160,7 @@
       ctx.toast('应收金额要大于 0', true);
       return;
     }
-    const body: any = { amount, due_date: ar.due_date, invoice_no: ar.invoice_no, title: ar.title, note: ar.note };
+    const body: any = { amount, due_date: ar.due_date, invoice_no: ar.invoice_no, invoiced: ar.invoiced, title: ar.title, note: ar.note };
     if (!arEditing) body.customer_id = Number(ar.customer_id);
     arSaving = true;
     try {
@@ -169,6 +173,23 @@
       ctx.toast(e.message, true);
     } finally {
       arSaving = false;
+    }
+  }
+
+  /* 快捷切换是否已开票 */
+  let invToggling = $state<Record<string, boolean>>({});
+  async function toggleInvoiced(r: any) {
+    if (invToggling[String(r.id)]) return;
+    invToggling = { ...invToggling, [String(r.id)]: true };
+    try {
+      const next = await ctx.api('/receivables/' + r.id, { method: 'PUT', body: { invoiced: !r.invoiced } });
+      list = list.map((x: any) => (x.id === r.id ? { ...x, invoiced: !!next.invoiced } : x));
+      ctx.toast(next.invoiced ? '已标记为已开发票' : '已改为未开发票');
+      await load();
+    } catch (e: any) {
+      ctx.toast(e.message, true);
+    } finally {
+      invToggling = { ...invToggling, [String(r.id)]: false };
     }
   }
 
@@ -412,7 +433,7 @@
     <Card><Empty title="正在加载应收台账…" /></Card>
   {:else if ov}
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <Stat label="应收总额" value={money(ov.total)} sub={`共 ${ov.count} 笔 · 未回款 ${ov.open} 笔`} tone="primary" />
+      <Stat label="应收总额" value={money(ov.total)} sub={`共 ${ov.count} 笔 · 未回款 ${ov.open} 笔 · 已开票 ${ov.invoicedCount || 0} 笔`} tone="primary" />
       <Stat label="已回款" value={money(ov.received)} sub={`本月回款 ${money(ov.monthReceived)}`} tone="success" />
       <Stat label="未回款" value={money(ov.outstanding)} sub={`部分回款 ${ov.partial} 笔 · 已结清 ${ov.paid} 笔`} tone="warning" />
       <Stat label="逾期未收" value={money(ov.overdueAmount)} sub={`${ov.overdueCount} 笔逾期 · 预收余额 ${money(ov.prepaid)}`} tone="muted" />
@@ -426,27 +447,32 @@
             { value: 'ar', label: '应收台账' },
             { value: 'pay', label: '回款记录' },
           ]}
-          onchange={(v) => go({ tab: v || 'ar', st: '' })}
+          onchange={(v) => go({ tab: v || 'ar', st: '', inv: '' })}
         />
         <form class="flex flex-1 flex-wrap items-center gap-2" onsubmit={submitFilter}>
-          <div class="relative min-w-[190px] flex-1">
+          <div class="relative min-w-[150px] flex-1">
             <svg class="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></svg>
             <Input class="pl-8" bind:value={kw} placeholder={tab0 === 'ar' ? '客户 / 单号 / 摘要' : '客户 / 凭证号 / 备注'} />
           </div>
-          <Select class="w-[172px]" bind:value={cid}>
+          <Select class="w-[150px]" bind:value={cid}>
             <option value="">全部客户</option>
             {#each custList() as c (c.id)}<option value={String(c.id)}>{custDisp(c)}</option>{/each}
           </Select>
           {#if tab0 === 'ar'}
-            <Select class="w-[124px]" bind:value={st}>
+            <Select class="w-[110px]" bind:value={st}>
               <option value="">全部状态</option>
               <option value="unpaid">未结清</option>
               <option value="overdue">已逾期</option>
               <option value="paid">已结清</option>
             </Select>
+            <Select class="w-[110px]" bind:value={inv}>
+              <option value="">全部开票</option>
+              <option value="yes">已开票</option>
+              <option value="no">未开票</option>
+            </Select>
           {/if}
           {#if isAdmin}
-            <Select class="w-[144px]" name="owner" bind:value={owner}>
+            <Select class="w-[126px]" name="owner" bind:value={owner}>
               <option value="">全部成员</option>
               {#each ctx.state.owners as o (o.id)}
                 <option value={String(o.id)}>{o.display_name}{o.role === 'guest' ? '（游客）' : ''}</option>
@@ -473,6 +499,7 @@
                   <th class={thRightCls}>已回款</th>
                   <th class={thRightCls}>未收</th>
                   <th class={thCls}>约定回款日</th>
+                  <th class={thCls}>是否已开票</th>
                   <th class={thCls}>状态</th>
                   <th class={thRightCls}>操作</th>
                 </tr>
@@ -502,6 +529,21 @@
                       {:else}
                         <span class="text-muted-foreground">未约定</span>
                       {/if}
+                    </td>
+                    <td class={tdCls}>
+                      <button
+                        type="button"
+                        class="cursor-pointer disabled:cursor-wait disabled:opacity-60"
+                        disabled={!!invToggling[String(r.id)]}
+                        title="点击切换是否已开发票"
+                        onclick={() => toggleInvoiced(r)}
+                      >
+                        {#if r.invoiced}
+                          <Badge variant="success" dot>已开票</Badge>
+                        {:else}
+                          <Badge variant="secondary" dot>未开票</Badge>
+                        {/if}
+                      </button>
                     </td>
                     <td class={tdCls}>
                       {#if r.status === 'paid'}
@@ -614,6 +656,13 @@
         <div class={fieldCls}>
           <Label for="ar-inv">发票号</Label>
           <Input id="ar-inv" placeholder="选填" bind:value={ar.invoice_no} />
+        </div>
+        <div class={cn(fieldCls, 'sm:col-span-2')}>
+          <Label for="ar-invoiced">是否已开发票</Label>
+          <label class="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-input bg-card px-3 text-[13px] text-foreground">
+            <input id="ar-invoiced" class={cbCls} type="checkbox" bind:checked={ar.invoiced} />
+            <span>{ar.invoiced ? '已开发票' : '未开发票'}</span>
+          </label>
         </div>
         <div class={cn(fieldCls, 'sm:col-span-2')}>
           <Label for="ar-title">摘要</Label>

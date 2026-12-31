@@ -430,6 +430,8 @@ ensureColumn('users', 'ui_brand', "ui_brand TEXT NOT NULL DEFAULT ''");
 ensureColumn('users', 'ui_bg', "ui_bg TEXT NOT NULL DEFAULT ''");
 ensureColumn('users', 'ui_face', "ui_face TEXT NOT NULL DEFAULT ''");
 /* v1.38.0 成本表新增「品名」：生成报价单时只带 品名 + 配置名称 + 加点后总价 */
+/* v2.18.0 应收新增「是否已开发票」（0 未开 / 1 已开） */
+ensureColumn('receivables', 'invoiced', 'invoiced INTEGER NOT NULL DEFAULT 0');
 ensureColumn('cost_sheets', 'product_name', "product_name TEXT DEFAULT ''");
 /* v1.44.0 条款模板可设一个「默认」：新建单据时自动套用 */
 ensureColumn('term_templates', 'is_default', 'is_default INTEGER NOT NULL DEFAULT 0');
