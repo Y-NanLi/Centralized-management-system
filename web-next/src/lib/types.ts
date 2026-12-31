@@ -115,6 +115,15 @@ export interface DashboardData {
   products: number;
   trend: TrendPoint[];
   tasks: { quote_no_contract: TaskItem[]; contract_no_delivery: TaskItem[] };
+  finance: {
+    outstanding: number;
+    overdue_amount: number;
+    overdue_count: number;
+    invoiced_unpaid: number;
+    invoiced_unpaid_count: number;
+    uninvoiced_amount: number;
+    count: number;
+  };
   recent: RecentDoc[];
 }
 

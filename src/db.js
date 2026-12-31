@@ -264,6 +264,22 @@ CREATE INDEX IF NOT EXISTS idx_receivables_due ON receivables(due_date);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_receivables_doc
   ON receivables(document_id) WHERE document_id IS NOT NULL AND deleted_at IS NULL;
 
+/* v2.19.0 应收开票明细：一张应收可分多次开票（普票 / 专票），是否已开票由开票合计自动判定 */
+CREATE TABLE IF NOT EXISTS receivable_invoices (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  receivable_id INTEGER NOT NULL,
+  invoice_no TEXT NOT NULL DEFAULT '',
+  invoice_type TEXT NOT NULL DEFAULT 'general',
+  amount REAL NOT NULL DEFAULT 0,
+  invoice_date TEXT NOT NULL DEFAULT '',
+  note TEXT NOT NULL DEFAULT '',
+  owner_id INTEGER,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_receivable_invoices_rec ON receivable_invoices(receivable_id);
+CREATE INDEX IF NOT EXISTS idx_receivable_invoices_date ON receivable_invoices(invoice_date);
+
 CREATE TABLE IF NOT EXISTS payments (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   customer_id INTEGER,
@@ -432,6 +448,22 @@ ensureColumn('users', 'ui_face', "ui_face TEXT NOT NULL DEFAULT ''");
 /* v1.38.0 成本表新增「品名」：生成报价单时只带 品名 + 配置名称 + 加点后总价 */
 /* v2.18.0 应收新增「是否已开发票」（0 未开 / 1 已开） */
 ensureColumn('receivables', 'invoiced', 'invoiced INTEGER NOT NULL DEFAULT 0');
+/* v2.19.0 把 v2.18 的「已开票 / 发票号」迁移成一条开票明细（按整张应收金额、普票、取更新日期） */
+{
+  const done = db.prepare("SELECT value FROM app_settings WHERE key='mig_ar_invoices_v1'").get();
+  if (!done) {
+    const legacy = db.prepare(`SELECT r.id,r.amount,r.invoice_no,r.owner_id,r.created_at,r.updated_at FROM receivables r
+      WHERE (r.invoiced=1 OR COALESCE(r.invoice_no,'')<>'')
+        AND NOT EXISTS (SELECT 1 FROM receivable_invoices ri WHERE ri.receivable_id=r.id)`).all();
+    for (const r of legacy) {
+      const d = String(r.updated_at || r.created_at || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
+      const now = new Date().toISOString();
+      db.prepare(`INSERT INTO receivable_invoices (receivable_id,invoice_no,invoice_type,amount,invoice_date,note,owner_id,created_at,updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?)`).run(r.id, String(r.invoice_no || ''), 'general', Number(r.amount) || 0, d, '从旧版开票标记迁移', r.owner_id || null, now, now);
+    }
+    db.prepare("INSERT OR REPLACE INTO app_settings (key,value) VALUES ('mig_ar_invoices_v1','1')").run();
+  }
+}
 ensureColumn('cost_sheets', 'product_name', "product_name TEXT DEFAULT ''");
 /* v1.44.0 条款模板可设一个「默认」：新建单据时自动套用 */
 ensureColumn('term_templates', 'is_default', 'is_default INTEGER NOT NULL DEFAULT 0');

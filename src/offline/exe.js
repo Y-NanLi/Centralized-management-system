@@ -55,6 +55,7 @@ function trimWarehouseSnapshot(sdb, user) {
   sdb.exec('PRAGMA foreign_keys = OFF');
   sdb.exec(`
     DELETE FROM cost_sheets;
+    DELETE FROM receivable_invoices;
     DELETE FROM receivables;
     DELETE FROM payment_allocs;
     DELETE FROM payments;
@@ -89,6 +90,7 @@ function trimSalesSnapshot(sdb, user) {
     DELETE FROM products WHERE owner_id <> ${uid};
     DELETE FROM cost_sheets WHERE owner_id <> ${uid};
     DELETE FROM receivables WHERE owner_id <> ${uid};
+    DELETE FROM receivable_invoices WHERE receivable_id NOT IN (SELECT id FROM receivables);
     DELETE FROM payments WHERE owner_id <> ${uid};
     DELETE FROM payment_allocs WHERE payment_id NOT IN (SELECT id FROM payments) OR receivable_id NOT IN (SELECT id FROM receivables);
     DELETE FROM term_templates WHERE owner_id <> ${uid};

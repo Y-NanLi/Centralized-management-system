@@ -16,18 +16,19 @@ var root_6 = from_html(`<!>送货单`, 1);
 var root_7 = from_html(`<!> <!> <!> <!> <!>`, 1);
 var root_8 = from_html(`<!> <!>`, 1);
 var root_9 = from_html(`<div class="mb-3.5 rounded-lg border border-border border-l-[3px] border-l-primary/70 bg-card px-4 py-3 shadow-[0_1px_2px_rgba(16,24,40,.04)]"><p class="text-[13px] leading-relaxed text-foreground/75"> </p></div>`);
-var root_10 = from_html(`<div class="flex flex-1 flex-col items-center gap-1.5"><span> </span> <div style="height:150px"><div class="absolute inset-x-0 bottom-0 rounded-t-[5px] bg-gradient-to-b from-[#5f9bf0] to-primary shadow-[0_10px_18px_-14px_rgba(30,75,143,.9)]"></div></div> <span> </span></div>`);
-var root_11 = from_html(`<div class="mb-1 flex items-center gap-2"><span class="h-[15px] w-[3px] rounded-full bg-primary"></span> <h3 class="text-[14.5px] font-semibold text-foreground">近 6 个月合同金额</h3></div> <p class="mb-4 text-[12px] text-muted-foreground">按合同日期统计，已取消的不计；没有合同的月份留空槽</p> <div class="flex h-[228px] items-end gap-3 px-1"></div>`, 1);
-var root_12 = from_html(`<button type="button" class="group flex w-full items-center gap-2.5 rounded-[9px] border border-border/70 px-3 py-2.5 text-left transition-colors hover:border-border hover:bg-muted/60"><span class="shrink-0 rounded-[5px] bg-[#2f6fd0]/10 px-1.5 py-0.5 text-[10.5px] font-semibold text-[#2f6fd0]"> </span> <span class="min-w-0 flex-1"><span class="flex items-center gap-2"><b class="truncate text-[13px] font-medium text-foreground"> </b> <span> </span></span> <span class="mt-0.5 block truncate text-[11.5px] text-muted-foreground tabular-nums"> </span></span> <span class="shrink-0 text-[11.5px] text-muted-foreground transition-colors group-hover:text-primary">查看 →</span></button>`);
-var root_13 = from_html(`<button type="button" class="group flex w-full items-center gap-2.5 rounded-[9px] border border-border/70 px-3 py-2.5 text-left transition-colors hover:border-border hover:bg-muted/60"><span class="shrink-0 rounded-[5px] bg-primary/10 px-1.5 py-0.5 text-[10.5px] font-semibold text-primary"> </span> <span class="min-w-0 flex-1"><span class="flex items-center gap-2"><b class="truncate text-[13px] font-medium text-foreground"> </b> <span> </span></span> <span class="mt-0.5 block truncate text-[11.5px] text-muted-foreground tabular-nums"> </span></span> <span class="shrink-0 text-[11.5px] text-muted-foreground transition-colors group-hover:text-primary">查看 →</span></button>`);
-var root_14 = from_html(`<div class="mb-1 flex items-center gap-2"><span class="h-[15px] w-[3px] rounded-full bg-primary"></span> <h3 class="text-[14.5px] font-semibold text-foreground">待跟进</h3></div> <p class="mb-3 text-[12px] leading-relaxed text-muted-foreground">报价还没转合同；合同没结束的列在这里（草稿、已签订、交货中），已完成和已取消的自动收起</p> <div class="mb-1.5 flex items-center justify-between"><span class="text-[11.5px] font-medium text-foreground/70">报价未转合同</span> <span class="text-[11px] tabular-nums text-muted-foreground"> </span></div> <div class="thin-scroll flex max-h-[252px] flex-col gap-2 overflow-y-auto pr-0.5"></div> <div class="mb-1.5 mt-3 flex items-center justify-between border-t border-border/70 pt-3"><span class="text-[11.5px] font-medium text-foreground/70">合同待跟进</span> <span class="text-[11px] tabular-nums text-muted-foreground"> </span></div> <div class="thin-scroll flex max-h-[252px] flex-col gap-2 overflow-y-auto pr-0.5"></div>`, 1);
-var root_15 = from_html(`<th>归属人</th>`);
-var root_16 = from_html(`<td> </td>`);
-var root_17 = from_html(`<tr><td><span> </span></td><td> </td><td> </td><!><td> </td><td><span><span class="size-1 rounded-full bg-current opacity-70"></span> </span></td><td> </td></tr>`);
-var root_18 = from_html(`<tr><td class="px-3 py-3"><!></td></tr>`);
-var root_19 = from_html(`<div class="flex items-center gap-2 px-[18px] pt-4"><span class="h-[15px] w-[3px] rounded-full bg-primary"></span> <h3 class="text-[14.5px] font-semibold text-foreground">最近单据</h3></div> <div class="mt-3 overflow-x-auto"><table><thead><tr><th>类型</th><th>编号</th><th>客户</th><!><th>金额</th><th>状态</th><th>日期</th></tr></thead><tbody><!></tbody></table></div>`, 1);
-var root_20 = from_html(`<!> <!> <div class="mb-4 grid grid-cols-4 gap-3.5 max-[1180px]:grid-cols-2"><!> <!> <!> <!></div> <div class="grid grid-cols-[1.25fr_1fr] items-start gap-3.5 max-[1180px]:grid-cols-1"><!> <!></div> <!>`, 1);
-var root_21 = from_html(`<div class="ui-v2"><!></div>`);
+var root_10 = from_html(`<div class="flex flex-wrap items-center justify-between gap-2 px-[18px] pt-4"><div class="flex items-center gap-2"><span class="h-[15px] w-[3px] rounded-full bg-primary"></span> <h3 class="text-[14.5px] font-semibold text-foreground">应收 · 开票提醒</h3></div> <button type="button" class="text-[12px] text-primary hover:underline">进入应收回款 →</button></div> <div class="grid grid-cols-1 gap-3 p-[18px] pt-3 sm:grid-cols-3"><button type="button" class="flex items-center justify-between gap-2 rounded-[9px] border border-border/70 px-3.5 py-3 text-left transition-colors hover:border-border hover:bg-muted/60"><span><span class="block text-[11.5px] text-muted-foreground">逾期未收</span> <b> </b></span> <span class="shrink-0 text-[11.5px] text-muted-foreground"> </span></button> <button type="button" class="flex items-center justify-between gap-2 rounded-[9px] border border-border/70 px-3.5 py-3 text-left transition-colors hover:border-border hover:bg-muted/60"><span><span class="block text-[11.5px] text-muted-foreground">已开票未回款</span> <b> </b></span> <span class="shrink-0 text-[11.5px] text-muted-foreground"> </span></button> <button type="button" class="flex items-center justify-between gap-2 rounded-[9px] border border-border/70 px-3.5 py-3 text-left transition-colors hover:border-border hover:bg-muted/60"><span><span class="block text-[11.5px] text-muted-foreground">未开票余额</span> <b class="mt-1 block text-[17px] tabular-nums text-foreground"> </b></span> <span class="shrink-0 text-[11.5px] text-muted-foreground">去看 →</span></button></div>`, 1);
+var root_11 = from_html(`<div class="flex flex-1 flex-col items-center gap-1.5"><span> </span> <div style="height:150px"><div class="absolute inset-x-0 bottom-0 rounded-t-[5px] bg-gradient-to-b from-[#5f9bf0] to-primary shadow-[0_10px_18px_-14px_rgba(30,75,143,.9)]"></div></div> <span> </span></div>`);
+var root_12 = from_html(`<div class="mb-1 flex items-center gap-2"><span class="h-[15px] w-[3px] rounded-full bg-primary"></span> <h3 class="text-[14.5px] font-semibold text-foreground">近 6 个月合同金额</h3></div> <p class="mb-4 text-[12px] text-muted-foreground">按合同日期统计，已取消的不计；没有合同的月份留空槽</p> <div class="flex h-[228px] items-end gap-3 px-1"></div>`, 1);
+var root_13 = from_html(`<button type="button" class="group flex w-full items-center gap-2.5 rounded-[9px] border border-border/70 px-3 py-2.5 text-left transition-colors hover:border-border hover:bg-muted/60"><span class="shrink-0 rounded-[5px] bg-[#2f6fd0]/10 px-1.5 py-0.5 text-[10.5px] font-semibold text-[#2f6fd0]"> </span> <span class="min-w-0 flex-1"><span class="flex items-center gap-2"><b class="truncate text-[13px] font-medium text-foreground"> </b> <span> </span></span> <span class="mt-0.5 block truncate text-[11.5px] text-muted-foreground tabular-nums"> </span></span> <span class="shrink-0 text-[11.5px] text-muted-foreground transition-colors group-hover:text-primary">查看 →</span></button>`);
+var root_14 = from_html(`<button type="button" class="group flex w-full items-center gap-2.5 rounded-[9px] border border-border/70 px-3 py-2.5 text-left transition-colors hover:border-border hover:bg-muted/60"><span class="shrink-0 rounded-[5px] bg-primary/10 px-1.5 py-0.5 text-[10.5px] font-semibold text-primary"> </span> <span class="min-w-0 flex-1"><span class="flex items-center gap-2"><b class="truncate text-[13px] font-medium text-foreground"> </b> <span> </span></span> <span class="mt-0.5 block truncate text-[11.5px] text-muted-foreground tabular-nums"> </span></span> <span class="shrink-0 text-[11.5px] text-muted-foreground transition-colors group-hover:text-primary">查看 →</span></button>`);
+var root_15 = from_html(`<div class="mb-1 flex items-center gap-2"><span class="h-[15px] w-[3px] rounded-full bg-primary"></span> <h3 class="text-[14.5px] font-semibold text-foreground">待跟进</h3></div> <p class="mb-3 text-[12px] leading-relaxed text-muted-foreground">报价还没转合同；合同没结束的列在这里（草稿、已签订、交货中），已完成和已取消的自动收起</p> <div class="mb-1.5 flex items-center justify-between"><span class="text-[11.5px] font-medium text-foreground/70">报价未转合同</span> <span class="text-[11px] tabular-nums text-muted-foreground"> </span></div> <div class="thin-scroll flex max-h-[252px] flex-col gap-2 overflow-y-auto pr-0.5"></div> <div class="mb-1.5 mt-3 flex items-center justify-between border-t border-border/70 pt-3"><span class="text-[11.5px] font-medium text-foreground/70">合同待跟进</span> <span class="text-[11px] tabular-nums text-muted-foreground"> </span></div> <div class="thin-scroll flex max-h-[252px] flex-col gap-2 overflow-y-auto pr-0.5"></div>`, 1);
+var root_16 = from_html(`<th>归属人</th>`);
+var root_17 = from_html(`<td> </td>`);
+var root_18 = from_html(`<tr><td><span> </span></td><td> </td><td> </td><!><td> </td><td><span><span class="size-1 rounded-full bg-current opacity-70"></span> </span></td><td> </td></tr>`);
+var root_19 = from_html(`<tr><td class="px-3 py-3"><!></td></tr>`);
+var root_20 = from_html(`<div class="flex items-center gap-2 px-[18px] pt-4"><span class="h-[15px] w-[3px] rounded-full bg-primary"></span> <h3 class="text-[14.5px] font-semibold text-foreground">最近单据</h3></div> <div class="mt-3 overflow-x-auto"><table><thead><tr><th>类型</th><th>编号</th><th>客户</th><!><th>金额</th><th>状态</th><th>日期</th></tr></thead><tbody><!></tbody></table></div>`, 1);
+var root_21 = from_html(`<!> <!> <div class="mb-4 grid grid-cols-4 gap-3.5 max-[1180px]:grid-cols-2"><!> <!> <!> <!></div> <!> <div class="grid grid-cols-[1.25fr_1fr] items-start gap-3.5 max-[1180px]:grid-cols-1"><!> <!></div> <!>`, 1);
+var root_22 = from_html(`<div class="ui-v2"><!></div>`);
 function Dashboard($$anchor, $$props) {
   push($$props, true);
   const me = user_derived(() => $$props.ctx.state.user);
@@ -144,7 +145,7 @@ function Dashboard($$anchor, $$props) {
     if (/(pending|待|delivering|交货)/.test(s)) return "border-transparent bg-warning/14 text-warning";
     return "border-transparent bg-muted text-muted-foreground";
   }
-  var div = root_21();
+  var div = root_22();
   var node = child(div);
   {
     var consequent = ($$anchor2) => {
@@ -169,8 +170,8 @@ function Dashboard($$anchor, $$props) {
         $$slots: { default: true }
       });
     };
-    var consequent_9 = ($$anchor2) => {
-      var fragment_4 = root_20();
+    var consequent_10 = ($$anchor2) => {
+      var fragment_4 = root_21();
       var node_1 = first_child(fragment_4);
       Page_head(node_1, {
         get title() {
@@ -387,29 +388,96 @@ function Dashboard($$anchor, $$props) {
         });
       }
       reset(div_2);
-      var div_3 = sibling(div_2, 2);
-      var node_19 = child(div_3);
-      Card(node_19, {
+      var node_19 = sibling(div_2, 2);
+      {
+        var consequent_6 = ($$anchor3) => {
+          Card($$anchor3, {
+            class: "mb-4",
+            padded: false,
+            children: ($$anchor4, $$slotProps) => {
+              var fragment_16 = root_10();
+              var div_3 = first_child(fragment_16);
+              var button = sibling(child(div_3), 2);
+              reset(div_3);
+              var div_4 = sibling(div_3, 2);
+              var button_1 = child(div_4);
+              var span_1 = child(button_1);
+              var b = sibling(child(span_1), 2);
+              var text_3 = only_child(b, true);
+              reset(span_1);
+              var span_2 = sibling(span_1, 2);
+              var text_4 = only_child(span_2);
+              reset(button_1);
+              var button_2 = sibling(button_1, 2);
+              var span_3 = child(button_2);
+              var b_1 = sibling(child(span_3), 2);
+              var text_5 = only_child(b_1, true);
+              reset(span_3);
+              var span_4 = sibling(span_3, 2);
+              var text_6 = only_child(span_4);
+              reset(button_2);
+              var button_3 = sibling(button_2, 2);
+              var span_5 = child(button_3);
+              var b_2 = sibling(child(span_5), 2);
+              var text_7 = only_child(b_2, true);
+              reset(span_5);
+              next(2);
+              reset(button_3);
+              reset(div_4);
+              template_effect(
+                ($0, $1, $2, $3, $4) => {
+                  set_class(b, 1, $0);
+                  set_text(text_3, $1);
+                  set_text(text_4, `${get(data).finance.overdue_count ?? ""} 笔 →`);
+                  set_class(b_1, 1, $2);
+                  set_text(text_5, $3);
+                  set_text(text_6, `${get(data).finance.invoiced_unpaid_count ?? ""} 笔 →`);
+                  set_text(text_7, $4);
+                },
+                [
+                  () => clsx(cn("mt-1 block text-[17px] tabular-nums", get(data).finance.overdue_count ? "text-destructive" : "text-foreground")),
+                  () => money(get(data).finance.overdue_amount),
+                  () => clsx(cn("mt-1 block text-[17px] tabular-nums", get(data).finance.invoiced_unpaid_count ? "text-warning" : "text-foreground")),
+                  () => money(get(data).finance.invoiced_unpaid),
+                  () => money(get(data).finance.uninvoiced_amount)
+                ]
+              );
+              delegated("click", button, () => $$props.ctx.nav("#/finance"));
+              delegated("click", button_1, () => $$props.ctx.nav("#/finance?tab=ar&st=overdue"));
+              delegated("click", button_2, () => $$props.ctx.nav("#/finance?tab=ar&inv=yes"));
+              delegated("click", button_3, () => $$props.ctx.nav("#/finance?tab=ar&inv=no"));
+              append($$anchor4, fragment_16);
+            },
+            $$slots: { default: true }
+          });
+        };
+        if_block(node_19, ($$render) => {
+          if (get(data).finance) $$render(consequent_6);
+        });
+      }
+      var div_5 = sibling(node_19, 2);
+      var node_20 = child(div_5);
+      Card(node_20, {
         children: ($$anchor3, $$slotProps) => {
-          var fragment_15 = root_11();
-          var div_4 = sibling(first_child(fragment_15), 4);
-          each(div_4, 23, () => get(data).trend, (t) => t.month, ($$anchor4, t, i) => {
-            var div_5 = root_10();
-            var span_1 = child(div_5);
-            var text_3 = only_child(span_1, true);
-            var div_6 = sibling(span_1, 2);
-            var div_7 = only_child(div_6);
-            var span_2 = sibling(div_6, 2);
-            var text_4 = only_child(span_2);
-            reset(div_5);
+          var fragment_17 = root_12();
+          var div_6 = sibling(first_child(fragment_17), 4);
+          each(div_6, 23, () => get(data).trend, (t) => t.month, ($$anchor4, t, i) => {
+            var div_7 = root_11();
+            var span_6 = child(div_7);
+            var text_8 = only_child(span_6, true);
+            var div_8 = sibling(span_6, 2);
+            var div_9 = only_child(div_8);
+            var span_7 = sibling(div_8, 2);
+            var text_9 = only_child(span_7);
+            reset(div_7);
             template_effect(
               ($0, $1, $2, $3, $4, $5) => {
-                set_class(span_1, 1, $0);
-                set_text(text_3, $1);
-                set_class(div_6, 1, $2);
-                set_style(div_7, `height:${$3 ?? ""}px`);
-                set_class(span_2, 1, $4);
-                set_text(text_4, `${$5 ?? ""}月`);
+                set_class(span_6, 1, $0);
+                set_text(text_8, $1);
+                set_class(div_8, 1, $2);
+                set_style(div_9, `height:${$3 ?? ""}px`);
+                set_class(span_7, 1, $4);
+                set_text(text_9, `${$5 ?? ""}月`);
               },
               [
                 () => clsx(cn("h-[13px] text-[10.5px] tabular-nums", get(i) === get(data).trend.length - 1 ? "font-medium text-foreground/70" : "text-muted-foreground")),
@@ -420,100 +488,48 @@ function Dashboard($$anchor, $$props) {
                 () => get(t).month.slice(5)
               ]
             );
-            append($$anchor4, div_5);
+            append($$anchor4, div_7);
           });
-          reset(div_4);
-          append($$anchor3, fragment_15);
+          reset(div_6);
+          append($$anchor3, fragment_17);
         },
         $$slots: { default: true }
       });
-      var node_20 = sibling(node_19, 2);
-      Card(node_20, {
+      var node_21 = sibling(node_20, 2);
+      Card(node_21, {
         children: ($$anchor3, $$slotProps) => {
-          var fragment_16 = root_14();
-          var div_8 = sibling(first_child(fragment_16), 4);
-          var span_3 = sibling(child(div_8), 2);
-          var text_5 = only_child(span_3);
-          reset(div_8);
-          var div_9 = sibling(div_8, 2);
-          each(
-            div_9,
-            21,
-            () => get(data).tasks.quote_no_contract,
-            (x) => x.id,
-            ($$anchor4, x) => {
-              var button = root_12();
-              var span_4 = child(button);
-              var text_6 = only_child(span_4, true);
-              var span_5 = sibling(span_4, 2);
-              var span_6 = child(span_5);
-              var b = child(span_6);
-              var text_7 = only_child(b, true);
-              var span_7 = sibling(b, 2);
-              var text_8 = only_child(span_7);
-              reset(span_6);
-              var span_8 = sibling(span_6, 2);
-              var text_9 = only_child(span_8);
-              reset(span_5);
-              next(2);
-              reset(button);
-              template_effect(
-                ($0, $1, $2, $3) => {
-                  set_text(text_6, $0);
-                  set_text(text_7, get(x).customer_name || "未填客户");
-                  set_class(span_7, 1, $1);
-                  set_text(text_8, `已放 ${$2 ?? ""} 天`);
-                  set_text(text_9, `${get(x).doc_no ?? ""} · ${get(x).doc_date ?? ""} · ${$3 ?? ""}`);
-                },
-                [
-                  () => get(x).doc_no.split("-")[1] || "",
-                  () => clsx(cn("shrink-0 rounded-full px-1.5 py-0.5 text-[10.5px]", ageTone(get(x).days).cls)),
-                  () => ageTone(get(x).days).n,
-                  () => money(get(x).amount)
-                ]
-              );
-              delegated("click", button, () => $$props.ctx.nav("#/doc?id=" + get(x).id));
-              append($$anchor4, button);
-            },
-            ($$anchor4) => {
-              var fragment_17 = comment();
-              var node_21 = first_child(fragment_17);
-              Empty(node_21, { class: "py-5", title: "没有待转合同的报价单" });
-              append($$anchor4, fragment_17);
-            }
-          );
-          reset(div_9);
-          var div_10 = sibling(div_9, 2);
-          var span_9 = sibling(child(div_10), 2);
-          var text_10 = only_child(span_9);
+          var fragment_18 = root_15();
+          var div_10 = sibling(first_child(fragment_18), 4);
+          var span_8 = sibling(child(div_10), 2);
+          var text_10 = only_child(span_8);
           reset(div_10);
           var div_11 = sibling(div_10, 2);
           each(
             div_11,
             21,
-            () => get(data).tasks.contract_no_delivery,
+            () => get(data).tasks.quote_no_contract,
             (x) => x.id,
             ($$anchor4, x) => {
-              var button_1 = root_13();
-              var span_10 = child(button_1);
-              var text_11 = only_child(span_10, true);
-              var span_11 = sibling(span_10, 2);
-              var span_12 = child(span_11);
-              var b_1 = child(span_12);
-              var text_12 = only_child(b_1, true);
-              var span_13 = sibling(b_1, 2);
-              var text_13 = only_child(span_13);
-              reset(span_12);
-              var span_14 = sibling(span_12, 2);
-              var text_14 = only_child(span_14);
+              var button_4 = root_13();
+              var span_9 = child(button_4);
+              var text_11 = only_child(span_9, true);
+              var span_10 = sibling(span_9, 2);
+              var span_11 = child(span_10);
+              var b_3 = child(span_11);
+              var text_12 = only_child(b_3, true);
+              var span_12 = sibling(b_3, 2);
+              var text_13 = only_child(span_12);
               reset(span_11);
+              var span_13 = sibling(span_11, 2);
+              var text_14 = only_child(span_13);
+              reset(span_10);
               next(2);
-              reset(button_1);
+              reset(button_4);
               template_effect(
                 ($0, $1, $2, $3) => {
                   set_text(text_11, $0);
                   set_text(text_12, get(x).customer_name || "未填客户");
-                  set_class(span_13, 1, $1);
+                  set_class(span_12, 1, $1);
                   set_text(text_13, `已放 ${$2 ?? ""} 天`);
                   set_text(text_14, `${get(x).doc_no ?? ""} · ${get(x).doc_date ?? ""} · ${$3 ?? ""}`);
                 },
@@ -524,116 +540,168 @@ function Dashboard($$anchor, $$props) {
                   () => money(get(x).amount)
                 ]
               );
-              delegated("click", button_1, () => $$props.ctx.nav("#/doc?id=" + get(x).id));
-              append($$anchor4, button_1);
+              delegated("click", button_4, () => $$props.ctx.nav("#/doc?id=" + get(x).id));
+              append($$anchor4, button_4);
             },
             ($$anchor4) => {
-              var fragment_18 = comment();
-              var node_22 = first_child(fragment_18);
-              Empty(node_22, { class: "py-5", title: "没有待跟进的合同" });
-              append($$anchor4, fragment_18);
+              var fragment_19 = comment();
+              var node_22 = first_child(fragment_19);
+              Empty(node_22, { class: "py-5", title: "没有待转合同的报价单" });
+              append($$anchor4, fragment_19);
             }
           );
           reset(div_11);
+          var div_12 = sibling(div_11, 2);
+          var span_14 = sibling(child(div_12), 2);
+          var text_15 = only_child(span_14);
+          reset(div_12);
+          var div_13 = sibling(div_12, 2);
+          each(
+            div_13,
+            21,
+            () => get(data).tasks.contract_no_delivery,
+            (x) => x.id,
+            ($$anchor4, x) => {
+              var button_5 = root_14();
+              var span_15 = child(button_5);
+              var text_16 = only_child(span_15, true);
+              var span_16 = sibling(span_15, 2);
+              var span_17 = child(span_16);
+              var b_4 = child(span_17);
+              var text_17 = only_child(b_4, true);
+              var span_18 = sibling(b_4, 2);
+              var text_18 = only_child(span_18);
+              reset(span_17);
+              var span_19 = sibling(span_17, 2);
+              var text_19 = only_child(span_19);
+              reset(span_16);
+              next(2);
+              reset(button_5);
+              template_effect(
+                ($0, $1, $2, $3) => {
+                  set_text(text_16, $0);
+                  set_text(text_17, get(x).customer_name || "未填客户");
+                  set_class(span_18, 1, $1);
+                  set_text(text_18, `已放 ${$2 ?? ""} 天`);
+                  set_text(text_19, `${get(x).doc_no ?? ""} · ${get(x).doc_date ?? ""} · ${$3 ?? ""}`);
+                },
+                [
+                  () => get(x).doc_no.split("-")[1] || "",
+                  () => clsx(cn("shrink-0 rounded-full px-1.5 py-0.5 text-[10.5px]", ageTone(get(x).days).cls)),
+                  () => ageTone(get(x).days).n,
+                  () => money(get(x).amount)
+                ]
+              );
+              delegated("click", button_5, () => $$props.ctx.nav("#/doc?id=" + get(x).id));
+              append($$anchor4, button_5);
+            },
+            ($$anchor4) => {
+              var fragment_20 = comment();
+              var node_23 = first_child(fragment_20);
+              Empty(node_23, { class: "py-5", title: "没有待跟进的合同" });
+              append($$anchor4, fragment_20);
+            }
+          );
+          reset(div_13);
           template_effect(() => {
-            set_text(text_5, `${get(data).tasks.quote_no_contract.length ?? ""} 张`);
-            set_text(text_10, `${get(data).tasks.contract_no_delivery.length ?? ""} 张`);
+            set_text(text_10, `${get(data).tasks.quote_no_contract.length ?? ""} 张`);
+            set_text(text_15, `${get(data).tasks.contract_no_delivery.length ?? ""} 张`);
           });
-          append($$anchor3, fragment_16);
+          append($$anchor3, fragment_18);
         },
         $$slots: { default: true }
       });
-      reset(div_3);
-      var node_23 = sibling(div_3, 2);
-      Card(node_23, {
+      reset(div_5);
+      var node_24 = sibling(div_5, 2);
+      Card(node_24, {
         class: "mt-4",
         padded: false,
         children: ($$anchor3, $$slotProps) => {
-          var fragment_19 = root_19();
-          var div_12 = sibling(first_child(fragment_19), 2);
-          var table = child(div_12);
+          var fragment_21 = root_20();
+          var div_14 = sibling(first_child(fragment_21), 2);
+          var table = child(div_14);
           var thead = child(table);
           var tr = child(thead);
           var th = child(tr);
           var th_1 = sibling(th);
           var th_2 = sibling(th_1);
-          var node_24 = sibling(th_2);
+          var node_25 = sibling(th_2);
           {
-            var consequent_6 = ($$anchor4) => {
-              var th_3 = root_15();
+            var consequent_7 = ($$anchor4) => {
+              var th_3 = root_16();
               template_effect(() => set_class(th_3, 1, clsx(thCls)));
               append($$anchor4, th_3);
             };
-            if_block(node_24, ($$render) => {
-              if (get(showOwnerCol)) $$render(consequent_6);
+            if_block(node_25, ($$render) => {
+              if (get(showOwnerCol)) $$render(consequent_7);
             });
           }
-          var th_4 = sibling(node_24);
+          var th_4 = sibling(node_25);
           var th_5 = sibling(th_4);
           var th_6 = sibling(th_5);
           reset(tr);
           reset(thead);
           var tbody = sibling(thead);
-          var node_25 = child(tbody);
+          var node_26 = child(tbody);
           {
-            var consequent_8 = ($$anchor4) => {
-              var fragment_20 = comment();
-              var node_26 = first_child(fragment_20);
-              each(node_26, 17, () => get(data).recent, (x) => x.id, ($$anchor5, x) => {
-                var tr_1 = root_17();
+            var consequent_9 = ($$anchor4) => {
+              var fragment_22 = comment();
+              var node_27 = first_child(fragment_22);
+              each(node_27, 17, () => get(data).recent, (x) => x.id, ($$anchor5, x) => {
+                var tr_1 = root_18();
                 var td = child(tr_1);
-                var span_15 = child(td);
-                var text_15 = only_child(span_15, true);
+                var span_20 = child(td);
+                var text_20 = only_child(span_20, true);
                 reset(td);
                 var td_1 = sibling(td);
-                var text_16 = only_child(td_1, true);
+                var text_21 = only_child(td_1, true);
                 var td_2 = sibling(td_1);
-                var text_17 = only_child(td_2, true);
-                var node_27 = sibling(td_2);
+                var text_22 = only_child(td_2, true);
+                var node_28 = sibling(td_2);
                 {
-                  var consequent_7 = ($$anchor6) => {
-                    var td_3 = root_16();
-                    var text_18 = only_child(td_3, true);
+                  var consequent_8 = ($$anchor6) => {
+                    var td_3 = root_17();
+                    var text_23 = only_child(td_3, true);
                     template_effect(
                       ($0) => {
                         set_class(td_3, 1, $0);
-                        set_text(text_18, get(x).owner_name || get(x).owner_username || "—");
+                        set_text(text_23, get(x).owner_name || get(x).owner_username || "—");
                       },
                       [() => clsx(cn(tdCls, "text-[12px] text-muted-foreground"))]
                     );
                     append($$anchor6, td_3);
                   };
-                  if_block(node_27, ($$render) => {
-                    if (get(showOwnerCol)) $$render(consequent_7);
+                  if_block(node_28, ($$render) => {
+                    if (get(showOwnerCol)) $$render(consequent_8);
                   });
                 }
-                var td_4 = sibling(node_27);
-                var text_19 = only_child(td_4, true);
+                var td_4 = sibling(node_28);
+                var text_24 = only_child(td_4, true);
                 var td_5 = sibling(td_4);
-                var span_16 = child(td_5);
-                var text_20 = sibling(child(span_16));
-                reset(span_16);
+                var span_21 = child(td_5);
+                var text_25 = sibling(child(span_21));
+                reset(span_21);
                 reset(td_5);
                 var td_6 = sibling(td_5);
-                var text_21 = only_child(td_6, true);
+                var text_26 = only_child(td_6, true);
                 reset(tr_1);
                 template_effect(
                   ($0, $1, $2, $3, $4, $5, $6) => {
                     set_class(tr_1, 1, clsx(rowClickCls));
                     set_class(td, 1, clsx(tdCls));
-                    set_class(span_15, 1, $0);
-                    set_text(text_15, $1);
+                    set_class(span_20, 1, $0);
+                    set_text(text_20, $1);
                     set_class(td_1, 1, $2);
-                    set_text(text_16, get(x).doc_no);
+                    set_text(text_21, get(x).doc_no);
                     set_class(td_2, 1, clsx(tdCls));
-                    set_text(text_17, get(x).customer_name || "—");
+                    set_text(text_22, get(x).customer_name || "—");
                     set_class(td_4, 1, clsx(tdRightCls));
-                    set_text(text_19, $3);
+                    set_text(text_24, $3);
                     set_class(td_5, 1, clsx(tdCls));
-                    set_class(span_16, 1, $4);
-                    set_text(text_20, ` ${$5 ?? ""}`);
+                    set_class(span_21, 1, $4);
+                    set_text(text_25, ` ${$5 ?? ""}`);
                     set_class(td_6, 1, $6);
-                    set_text(text_21, get(x).doc_date);
+                    set_text(text_26, get(x).doc_date);
                   },
                   [
                     () => clsx(cn("inline-flex rounded-[5px] px-1.5 py-0.5 text-[11px] font-medium", typeTone[get(x).type] || "bg-muted text-muted-foreground")),
@@ -648,26 +716,26 @@ function Dashboard($$anchor, $$props) {
                 delegated("click", tr_1, () => $$props.ctx.nav("#/doc?id=" + get(x).id));
                 append($$anchor5, tr_1);
               });
-              append($$anchor4, fragment_20);
+              append($$anchor4, fragment_22);
             };
             var alternate_1 = ($$anchor4) => {
-              var tr_2 = root_18();
+              var tr_2 = root_19();
               var td_7 = child(tr_2);
-              var node_28 = child(td_7);
-              Empty(node_28, { title: "还没有单据", desc: "点右上角新建一张" });
+              var node_29 = child(td_7);
+              Empty(node_29, { title: "还没有单据", desc: "点右上角新建一张" });
               reset(td_7);
               reset(tr_2);
               template_effect(() => set_attribute(td_7, "colspan", get(showOwnerCol) ? 7 : 6));
               append($$anchor4, tr_2);
             };
-            if_block(node_25, ($$render) => {
-              if (get(data).recent.length) $$render(consequent_8);
+            if_block(node_26, ($$render) => {
+              if (get(data).recent.length) $$render(consequent_9);
               else $$render(alternate_1, -1);
             });
           }
           reset(tbody);
           reset(table);
-          reset(div_12);
+          reset(div_14);
           template_effect(() => {
             set_class(table, 1, clsx(tableCls));
             set_class(th, 1, clsx(thCls));
@@ -677,7 +745,7 @@ function Dashboard($$anchor, $$props) {
             set_class(th_5, 1, clsx(thCls));
             set_class(th_6, 1, clsx(thCls));
           });
-          append($$anchor3, fragment_19);
+          append($$anchor3, fragment_21);
         },
         $$slots: { default: true }
       });
@@ -686,7 +754,7 @@ function Dashboard($$anchor, $$props) {
     if_block(node, ($$render) => {
       if (get(error)) $$render(consequent);
       else if (get(loading) && !get(data)) $$render(consequent_1, 1);
-      else if (get(data)) $$render(consequent_9, 2);
+      else if (get(data)) $$render(consequent_10, 2);
     });
   }
   reset(div);

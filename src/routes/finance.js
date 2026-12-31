@@ -10,13 +10,17 @@ const ROLES = ['admin', 'sales'];
 export const METHOD_LABEL = {
   bank: '银行转账', cash: '现金', acceptance: '承兑汇票', wechat: '微信', alipay: '支付宝', check: '支票', other: '其他',
 };
+export const INVOICE_TYPE_LABEL = { general: '普票', special: '专票' };
 
-/* 一张应收 + 已收金额：LEFT JOIN 核销明细后按 r.id 聚合 */
+/* 一张应收 + 已收金额 + 开票合计：LEFT JOIN 核销明细后按 r.id 聚合 */
 const R_SELECT = `SELECT r.id,r.customer_id,r.source,r.document_id,r.title,r.amount,r.due_date,r.invoice_no,r.invoiced,r.note,
     r.owner_id,r.created_at,r.updated_at,
     COALESCE(c.name,'') AS customer_name, COALESCE(u.name,'') AS owner_name,
     COALESCE(d.doc_no,'') AS doc_no, COALESCE(d.type,'') AS doc_type,
-    COALESCE(SUM(pa.amount),0) AS received
+    COALESCE(SUM(pa.amount),0) AS received,
+    COALESCE((SELECT SUM(ri.amount) FROM receivable_invoices ri WHERE ri.receivable_id=r.id),0) AS invoice_total,
+    (SELECT COUNT(*) FROM receivable_invoices ri WHERE ri.receivable_id=r.id) AS invoice_count,
+    COALESCE((SELECT GROUP_CONCAT(ri.invoice_no,'、') FROM receivable_invoices ri WHERE ri.receivable_id=r.id AND ri.invoice_no<>''),'') AS invoice_nos
   FROM receivables r
   LEFT JOIN customers c ON c.id=r.customer_id
   LEFT JOIN users u ON u.id=r.owner_id
@@ -27,16 +31,85 @@ function shapeReceivable(row) {
   const amount = money(row.amount);
   const received = money(row.received);
   const outstanding = money(Math.max(0, amount - received));
+  const invoiceTotal = money(row.invoice_total);
+  let invoice_status = 'none';
+  if (invoiceTotal > 0.004) invoice_status = invoiceTotal >= amount - 0.004 ? 'full' : 'partial';
   let status = 'open';
   if (received > 0) status = outstanding > 0 ? 'partial' : 'paid';
   /* 已结清的不算逾期；没约定回款日的也不算 */
   const overdue = status !== 'paid' && !!row.due_date && row.due_date < today();
-  return { ...row, invoiced: !!row.invoiced, amount, received, outstanding, status, overdue };
+  return {
+    ...row,
+    invoiced: invoice_status === 'full',
+    invoice_status,
+    invoice_total: invoiceTotal,
+    invoice_remaining: money(Math.max(0, amount - invoiceTotal)),
+    invoice_count: Number(row.invoice_count) || 0,
+    amount, received, outstanding, status, overdue,
+  };
+}
+
+function receivableInvoices(receivableId) {
+  return all('SELECT * FROM receivable_invoices WHERE receivable_id=? ORDER BY invoice_date DESC, id DESC', receivableId)
+    .map((x) => ({ ...x, amount: money(x.amount), invoice_type_label: INVOICE_TYPE_LABEL[x.invoice_type] || x.invoice_type }));
+}
+
+function invoiceSum(receivableId, excludeId) {
+  const row = get(`SELECT COALESCE(SUM(amount),0) AS s FROM receivable_invoices WHERE receivable_id=?${excludeId ? ' AND id<>?' : ''}`,
+    ...(excludeId ? [receivableId, excludeId] : [receivableId]));
+  return money(row ? row.s : 0);
+}
+
+/** 老列 receivables.invoiced 保持和开票明细一致（仅作兼容，读取一律按明细汇总） */
+function syncLegacyInvoiced(receivableId) {
+  const r = get('SELECT amount FROM receivables WHERE id=?', receivableId);
+  if (!r) return;
+  const sum = invoiceSum(receivableId);
+  run('UPDATE receivables SET invoiced=? WHERE id=?', sum > 0.004 && sum >= money(r.amount) - 0.004 ? 1 : 0, receivableId);
 }
 
 function receivableOne(id) {
   const row = get(`${R_SELECT} WHERE r.id=? AND r.deleted_at IS NULL GROUP BY r.id`, id);
-  return row ? shapeReceivable(row) : null;
+  if (!row) return null;
+  return { ...shapeReceivable(row), invoices: receivableInvoices(row.id) };
+}
+
+/** 应收列表 / 导出共用的筛选条件（关键词含发票号、开票状态） */
+function receivableFilter(q, owner) {
+  const where = ['r.deleted_at IS NULL'];
+  const params = [];
+  if (owner) { where.push('r.owner_id=?'); params.push(owner); }
+  if (q) {
+    const customerId = num(q.get('customer_id'));
+    if (customerId) { where.push('r.customer_id=?'); params.push(customerId); }
+    const from = q.get('from');
+    const to = q.get('to');
+    if (from) { where.push('r.due_date>=?'); params.push(from); }
+    if (to) { where.push('r.due_date<=?'); params.push(to); }
+    const kw = String(q.get('q') || '').trim();
+    if (kw) {
+      where.push(`(c.name LIKE ? OR r.title LIKE ? OR d.doc_no LIKE ? OR r.note LIKE ? OR r.invoice_no LIKE ?
+        OR EXISTS (SELECT 1 FROM receivable_invoices ri WHERE ri.receivable_id=r.id AND ri.invoice_no LIKE ?))`);
+      const like = `%${kw}%`;
+      params.push(like, like, like, like, like, like);
+    }
+  }
+  return { where, params };
+}
+
+function filterReceivableList(list, q) {
+  let out = list;
+  if (q) {
+    const st = String(q.get('st') || '');
+    if (st === 'unpaid') out = out.filter((r) => r.status !== 'paid');
+    else if (st === 'overdue') out = out.filter((r) => r.overdue);
+    else if (st === 'paid') out = out.filter((r) => r.status === 'paid');
+    const inv = String(q.get('inv') || '');
+    if (inv === 'yes') out = out.filter((r) => r.invoice_status === 'full');
+    else if (inv === 'partial') out = out.filter((r) => r.invoice_status === 'partial');
+    else if (inv === 'no') out = out.filter((r) => r.invoice_status === 'none');
+  }
+  return out;
 }
 
 /** 某张应收当前还能核销多少（编辑回款时要先把它自己的旧分摊排除掉） */
@@ -113,10 +186,14 @@ export function register(router) {
     const rows = all(`${R_SELECT} WHERE r.deleted_at IS NULL${oc} GROUP BY r.id`, ...(owner ? [owner] : []));
     const list = rows.map(shapeReceivable);
 
-    const stat = { total: 0, received: 0, outstanding: 0, overdueAmount: 0, overdueCount: 0, count: list.length, open: 0, partial: 0, paid: 0, invoicedCount: 0, uninvoicedCount: 0 };
+    const stat = { total: 0, received: 0, outstanding: 0, overdueAmount: 0, overdueCount: 0, count: list.length, open: 0, partial: 0, paid: 0, invoicedCount: 0, partialInvoicedCount: 0, uninvoicedCount: 0, invoicedTotal: 0, uninvoicedAmount: 0 };
     const byCustomer = new Map();
     for (const r of list) {
-      if (r.invoiced) stat.invoicedCount += 1; else stat.uninvoicedCount += 1;
+      if (r.invoice_status === 'full') stat.invoicedCount += 1;
+      else if (r.invoice_status === 'partial') stat.partialInvoicedCount += 1;
+      else stat.uninvoicedCount += 1;
+      stat.invoicedTotal = money(stat.invoicedTotal + r.invoice_total);
+      stat.uninvoicedAmount = money(stat.uninvoicedAmount + r.invoice_remaining);
       stat.total = money(stat.total + r.amount);
       stat.received = money(stat.received + r.received);
       stat.outstanding = money(stat.outstanding + r.outstanding);
@@ -157,33 +234,12 @@ export function register(router) {
   router.get('/api/receivables', (ctx) => {
     const q = ctx.query;
     const owner = requestedOwner(ctx.user, q);
-    const where = ['r.deleted_at IS NULL'];
-    const params = [];
-    if (owner) { where.push('r.owner_id=?'); params.push(owner); }
-    const customerId = num(q.get('customer_id'));
-    if (customerId) { where.push('r.customer_id=?'); params.push(customerId); }
-    const from = q.get('from');
-    const to = q.get('to');
-    if (from) { where.push('r.due_date>=?'); params.push(from); }
-    if (to) { where.push('r.due_date<=?'); params.push(to); }
-    const kw = String(q.get('q') || '').trim();
-    if (kw) {
-      where.push('(c.name LIKE ? OR r.title LIKE ? OR d.doc_no LIKE ? OR r.note LIKE ?)');
-      params.push(`%${kw}%`, `%${kw}%`, `%${kw}%`, `%${kw}%`);
-    }
+    const { where, params } = receivableFilter(q, owner);
     const rows = all(`${R_SELECT} WHERE ${where.join(' AND ')} GROUP BY r.id
       ORDER BY CASE WHEN COALESCE(SUM(pa.amount),0) >= r.amount THEN 1 ELSE 0 END,
         CASE WHEN r.due_date IS NULL OR r.due_date='' THEN 1 ELSE 0 END,
         r.due_date, r.id DESC`, ...params);
-    let list = rows.map(shapeReceivable);
-    const st = String(q.get('st') || '');
-    if (st === 'unpaid') list = list.filter((r) => r.status !== 'paid');
-    else if (st === 'overdue') list = list.filter((r) => r.overdue);
-    else if (st === 'paid') list = list.filter((r) => r.status === 'paid');
-    const inv = String(q.get('inv') || '');
-    if (inv === 'yes') list = list.filter((r) => r.invoiced);
-    else if (inv === 'no') list = list.filter((r) => !r.invoiced);
-    return list;
+    return filterReceivableList(rows.map(shapeReceivable), q);
   }, { roles: ROLES });
 
   /* 可导入的合同：只认「交货中 / 已完成」——签了还没交货的合同先在工作台待跟进里盯着，交货了才形成应收。
@@ -228,6 +284,12 @@ export function register(router) {
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
       customerId, docId ? 'contract' : 'manual', docId, str(b.title, 120), amount, str(b.due_date, 20),
       str(b.invoice_no, 60), b.invoiced ? 1 : 0, str(b.note, 500), ctx.user.id, now, now).lastId;
+    /* 兼容旧表单：新建时勾了「已开票」就直接记一条整额开票明细（普票、开票日今天） */
+    if (b.invoiced) {
+      run(`INSERT INTO receivable_invoices (receivable_id,invoice_no,invoice_type,amount,invoice_date,note,owner_id,created_at,updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?)`, id, str(b.invoice_no, 60), 'general', amount, today(), '', ctx.user.id, now, now);
+      syncLegacyInvoiced(id);
+    }
     audit(ctx.user.id, 'ar.create', String(id), `客户#${customerId} ￥${amount}`, ctx.req.socket.remoteAddress);
     return receivableOne(id);
   }, { roles: ROLES });
@@ -239,12 +301,28 @@ export function register(router) {
     const amount = b.amount == null ? current.amount : money(b.amount);
     if (!(amount > 0)) throw bad('应收金额要大于 0');
     if (amount < current.received) throw bad(`这张应收已经收到 ￥${current.received.toFixed(2)}，金额不能改到比已收还少`);
+    const invoiceTotal = invoiceSum(row.id);
+    if (invoiceTotal > amount + 0.004) throw bad(`这张应收已经开票 ￥${invoiceTotal.toFixed(2)}，金额不能改到比已开票还少`);
     run('UPDATE receivables SET title=?,amount=?,due_date=?,invoice_no=?,invoiced=?,note=?,updated_at=? WHERE id=?',
       b.title == null ? row.title : str(b.title, 120), amount,
       b.due_date == null ? row.due_date : str(b.due_date, 20),
       b.invoice_no == null ? row.invoice_no : str(b.invoice_no, 60),
       b.invoiced == null ? (row.invoiced ? 1 : 0) : (b.invoiced ? 1 : 0),
       b.note == null ? row.note : str(b.note, 500), nowISO(), row.id);
+    /* 兼容旧客户端：传 invoiced=true 补一条整额开票；false 清空开票明细 */
+    if (b.invoiced != null) {
+      const now = nowISO();
+      if (b.invoiced) {
+        const remain = money(amount - invoiceTotal);
+        if (remain > 0.004) {
+          run(`INSERT INTO receivable_invoices (receivable_id,invoice_no,invoice_type,amount,invoice_date,note,owner_id,created_at,updated_at)
+            VALUES (?,?,?,?,?,?,?,?,?)`, row.id, b.invoice_no != null ? str(b.invoice_no, 60) : str(row.invoice_no, 60), 'general', remain, today(), '', row.owner_id || ctx.user.id, now, now);
+        }
+      } else {
+        run('DELETE FROM receivable_invoices WHERE receivable_id=?', row.id);
+      }
+      syncLegacyInvoiced(row.id);
+    }
     audit(ctx.user.id, 'ar.update', String(row.id), `￥${amount}`, ctx.req.socket.remoteAddress);
     return receivableOne(row.id);
   }, { roles: ROLES });
@@ -256,6 +334,80 @@ export function register(router) {
     run('UPDATE receivables SET deleted_at=?,deleted_by=? WHERE id=?', nowISO(), ctx.user.id, row.id);
     audit(ctx.user.id, 'ar.delete', String(row.id), row.title, ctx.req.socket.remoteAddress);
     return { ok: true };
+  }, { roles: ROLES });
+
+  /* ---------------- 开票登记（一张应收可分多次开票） ---------------- */
+  router.post('/api/receivables/:id/invoices', (ctx) => {
+    const row = assertOwner(ctx.user, get('SELECT * FROM receivables WHERE id=? AND deleted_at IS NULL', Number(ctx.params.id)));
+    const b = ctx.body || {};
+    const used = invoiceSum(row.id);
+    const remain = money(money(row.amount) - used);
+    const amount = b.amount == null ? remain : money(b.amount);
+    if (!(amount > 0.004)) throw bad('开票金额要大于 0');
+    if (amount > remain + 0.004) throw bad(`开票金额超过了未开票余额（还可开 ￥${remain.toFixed(2)}）`);
+    const invoiceDate = str(b.invoice_date, 20) || today();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(invoiceDate)) throw bad('开票日期格式应为 YYYY-MM-DD');
+    const type = INVOICE_TYPE_LABEL[b.invoice_type] ? b.invoice_type : 'general';
+    const now = nowISO();
+    const iid = run(`INSERT INTO receivable_invoices (receivable_id,invoice_no,invoice_type,amount,invoice_date,note,owner_id,created_at,updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?)`,
+      row.id, str(b.invoice_no, 60), type, amount, invoiceDate, str(b.note, 200), row.owner_id || ctx.user.id, now, now).lastId;
+    syncLegacyInvoiced(row.id);
+    audit(ctx.user.id, 'ar.invoice.add', String(iid), `应收#${row.id} ￥${amount} ${INVOICE_TYPE_LABEL[type]}`, ctx.req.socket.remoteAddress);
+    return receivableOne(row.id);
+  }, { roles: ROLES });
+
+  router.del('/api/receivable-invoices/:id', (ctx) => {
+    const inv = get('SELECT * FROM receivable_invoices WHERE id=?', Number(ctx.params.id));
+    if (!inv) throw notFound('开票记录不存在');
+    const row = assertOwner(ctx.user, get('SELECT * FROM receivables WHERE id=? AND deleted_at IS NULL', inv.receivable_id));
+    run('DELETE FROM receivable_invoices WHERE id=?', inv.id);
+    syncLegacyInvoiced(row.id);
+    audit(ctx.user.id, 'ar.invoice.del', String(inv.id), `应收#${row.id} ￥${money(inv.amount)} ${inv.invoice_no || ''}`.trim(), ctx.req.socket.remoteAddress);
+    return receivableOne(row.id);
+  }, { roles: ROLES });
+
+  /* 批量操作：标记已开票（按未开票余额补一条整额普票）/ 标为未开票（清空开票明细）/ 删除 */
+  router.post('/api/receivables/batch', (ctx) => {
+    const b = ctx.body || {};
+    const action = String(b.action || '');
+    if (!['invoice', 'uninvoice', 'delete'].includes(action)) throw bad('不支持的批量操作');
+    const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map((x) => num(x)).filter(Boolean))];
+    if (!ids.length) throw bad('先勾选要操作的应收');
+    const now = nowISO();
+    let done = 0;
+    let skipped = 0;
+    let removed = 0;
+    tx(() => {
+      for (const id of ids) {
+        const row = get('SELECT * FROM receivables WHERE id=? AND deleted_at IS NULL', id);
+        if (!row) { skipped += 1; continue; }
+        if (!isAdmin(ctx.user) && Number(row.owner_id) !== Number(ctx.user.id)) { skipped += 1; continue; }
+        if (action === 'invoice') {
+          const remain = money(money(row.amount) - invoiceSum(row.id));
+          if (remain <= 0.004) { skipped += 1; continue; }
+          run(`INSERT INTO receivable_invoices (receivable_id,invoice_no,invoice_type,amount,invoice_date,note,owner_id,created_at,updated_at)
+            VALUES (?, '', 'general', ?, ?, '', ?, ?, ?)`, row.id, remain, today(), row.owner_id || ctx.user.id, now, now);
+          syncLegacyInvoiced(row.id);
+          done += 1;
+        } else if (action === 'uninvoice') {
+          const c = get('SELECT COUNT(*) AS c FROM receivable_invoices WHERE receivable_id=?', row.id).c;
+          if (!c) { skipped += 1; continue; }
+          run('DELETE FROM receivable_invoices WHERE receivable_id=?', row.id);
+          syncLegacyInvoiced(row.id);
+          done += 1;
+          removed += c;
+        } else {
+          const used = get('SELECT COUNT(*) AS c FROM payment_allocs WHERE receivable_id=?', row.id).c;
+          if (used) { skipped += 1; continue; }
+          run('UPDATE receivables SET deleted_at=?, deleted_by=? WHERE id=?', now, ctx.user.id, row.id);
+          done += 1;
+        }
+      }
+    });
+    const label = action === 'invoice' ? '批量标记已开票' : action === 'uninvoice' ? '批量标为未开票' : '批量删除应收';
+    audit(ctx.user.id, action === 'delete' ? 'ar.batch.delete' : action === 'invoice' ? 'ar.batch.invoice' : 'ar.batch.uninvoice', ids.join(','), `${label} 成功 ${done}，跳过 ${skipped}`, ctx.req.socket.remoteAddress);
+    return { action, done, skipped, removed };
   }, { roles: ROLES });
 
   /* 从合同批量生成应收：跳过已取消、金额为 0、已生成过的 */
@@ -390,17 +542,20 @@ export function register(router) {
     const owner = requestedOwner(ctx.user, q);
     const lines = [];
     if (kind === 'receivables') {
-      const where = ['r.deleted_at IS NULL'];
-      const params = [];
-      if (owner) { where.push('r.owner_id=?'); params.push(owner); }
-      const rows = all(`${R_SELECT} WHERE ${where.join(' AND ')} GROUP BY r.id ORDER BY r.id DESC`, ...params)
-        .map(shapeReceivable);
-      lines.push(['客户', '摘要', '关联单号', '应收金额', '已回款', '未收', '约定回款日', '状态', '是否已开票', '发票号', '备注', '负责人'].map(cell).join(','));
+      const { where, params } = receivableFilter(q, owner);
+      const rows = filterReceivableList(
+        all(`${R_SELECT} WHERE ${where.join(' AND ')} GROUP BY r.id ORDER BY r.id DESC`, ...params).map(shapeReceivable),
+        q,
+      );
+      lines.push(['客户', '摘要', '关联单号', '应收金额', '已回款', '未收', '约定回款日', '状态', '开票状态', '已开票金额', '开票明细', '备注', '负责人'].map(cell).join(','));
       for (const r of rows) {
+        const invs = receivableInvoices(r.id);
+        const invText = invs.map((x) => `${x.invoice_no || '未填票号'}(${x.invoice_type_label},${x.amount.toFixed(2)},${x.invoice_date})`).join('; ');
+        const invStatus = r.invoice_status === 'full' ? '已开票' : r.invoice_status === 'partial' ? '部分开票' : '未开票';
         lines.push([
           r.customer_name, r.title || '', r.doc_no || '', r.amount.toFixed(2), r.received.toFixed(2), r.outstanding.toFixed(2),
           r.due_date || '', r.status === 'paid' ? '已结清' : r.overdue ? '已逾期' : r.status === 'partial' ? '部分回款' : '未回款',
-          r.invoiced ? '已开票' : '未开票', r.invoice_no || '', r.note || '', r.owner_name || '',
+          invStatus, r.invoice_total.toFixed(2), invText, r.note || '', r.owner_name || '',
         ].map(cell).join(','));
       }
       audit(ctx.user.id, 'ar.export', 'receivable', `${rows.length} 行`, ctx.req.socket.remoteAddress);
@@ -424,5 +579,148 @@ export function register(router) {
     const name = `${kind === 'payments' ? '回款记录' : '应收台账'}-${today()}.csv`;
     ctx.res.setHeader('Content-Disposition', `attachment; filename="${kind}.csv"; filename*=UTF-8''${encodeURIComponent(name)}`);
     text(ctx.res, 200, '\uFEFF' + lines.join('\r\n'), 'text/csv; charset=utf-8');
+  }, { roles: ROLES });
+
+  /* ---------------- 开票统计（近 12 个月 + 当前未开票余额） ---------------- */
+  router.get('/api/finance/invoice-stats', (ctx) => {
+    const owner = requestedOwner(ctx.user, ctx.query);
+    const rows = all(`${R_SELECT} WHERE r.deleted_at IS NULL${owner ? ' AND r.owner_id=?' : ''} GROUP BY r.id`, ...(owner ? [owner] : []))
+      .map(shapeReceivable);
+    let total_receivable = 0;
+    let invoiced_total = 0;
+    let uninvoiced_amount = 0;
+    let invoice_count = 0;
+    let invoiced_count = 0;
+    let partial_count = 0;
+    let uninvoiced_count = 0;
+    for (const r of rows) {
+      total_receivable = money(total_receivable + r.amount);
+      invoiced_total = money(invoiced_total + r.invoice_total);
+      uninvoiced_amount = money(uninvoiced_amount + r.invoice_remaining);
+      invoice_count += r.invoice_count;
+      if (r.invoice_status === 'full') invoiced_count += 1;
+      else if (r.invoice_status === 'partial') partial_count += 1;
+      else uninvoiced_count += 1;
+    }
+    const ty = Number(today().slice(0, 4));
+    const tm = Number(today().slice(5, 7));
+    const months = [];
+    for (let i = 11; i >= 0; i--) {
+      const d = new Date(ty, tm - 1 - i, 1);
+      months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+    }
+    const invRows = all(`SELECT substr(ri.invoice_date,1,7) AS m, COUNT(*) AS c, COALESCE(SUM(ri.amount),0) AS amt
+      FROM receivable_invoices ri JOIN receivables r ON r.id=ri.receivable_id
+      WHERE r.deleted_at IS NULL AND ri.invoice_date>=?${owner ? ' AND r.owner_id=?' : ''}
+      GROUP BY m`, months[0] + '-01', ...(owner ? [owner] : []));
+    const map = Object.fromEntries(invRows.map((x) => [x.m, x]));
+    const monthList = months.map((m) => ({
+      month: m,
+      invoice_amount: map[m] ? money(map[m].amt) : 0,
+      invoice_count: map[m] ? map[m].c : 0,
+    }));
+    const cur = monthList[monthList.length - 1] || { invoice_amount: 0, invoice_count: 0 };
+    return {
+      months: monthList,
+      total_receivable, invoiced_total, uninvoiced_amount, invoice_count,
+      invoiced_count, partial_count, uninvoiced_count,
+      month_invoiced: cur.invoice_amount, month_invoice_count: cur.invoice_count,
+    };
+  }, { roles: ROLES });
+
+  /* ---------------- 客户对账单（可打印 / 另存 PDF） ---------------- */
+  router.get('/api/finance/statement', (ctx) => {
+    const q = ctx.query;
+    const customerId = num(q.get('customer_id'));
+    if (!customerId) throw bad('请选择客户');
+    const owner = requestedOwner(ctx.user, q);
+    const cust = get('SELECT id,name FROM customers WHERE id=?', customerId);
+    if (!cust) throw notFound('客户不存在');
+    const rows = all(`${R_SELECT} WHERE r.deleted_at IS NULL AND r.customer_id=?${owner ? ' AND r.owner_id=?' : ''} GROUP BY r.id
+      ORDER BY CASE WHEN r.due_date IS NULL OR r.due_date='' THEN 1 ELSE 0 END, r.due_date, r.id`, customerId, ...(owner ? [owner] : []))
+      .map(shapeReceivable);
+    const pays = all(`SELECT p.*,u.name AS owner_name FROM payments p LEFT JOIN users u ON u.id=p.owner_id
+      WHERE p.deleted_at IS NULL AND p.customer_id=?${owner ? ' AND p.owner_id=?' : ''} ORDER BY p.pay_date DESC, p.id DESC`, customerId, ...(owner ? [owner] : []));
+    let tAmt = 0; let tRecv = 0; let tOut = 0; let tInv = 0; let tRemain = 0; let tPay = 0;
+    for (const r of rows) {
+      tAmt = money(tAmt + r.amount); tRecv = money(tRecv + r.received); tOut = money(tOut + r.outstanding);
+      tInv = money(tInv + r.invoice_total); tRemain = money(tRemain + r.invoice_remaining);
+    }
+    for (const p of pays) tPay = money(tPay + money(p.amount));
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const f2 = (n) => money(n).toFixed(2);
+    const invStatusText = (r) => (r.invoice_status === 'full' ? '已开票' : r.invoice_status === 'partial' ? '部分开票' : '未开票');
+    const arRows = rows.map((r) => {
+      const invs = receivableInvoices(r.id);
+      const invText = invs.length
+        ? invs.map((x) => `${x.invoice_date} ${x.invoice_type_label} ${x.invoice_no || '未填票号'} ￥${x.amount.toFixed(2)}`).join('<br>')
+        : '—';
+      return `<tr>
+        <td>${esc(r.due_date || '—')}</td>
+        <td>${esc(r.doc_no || '—')}</td>
+        <td>${esc(r.title || '—')}</td>
+        <td class="r">${f2(r.amount)}</td>
+        <td class="r">${f2(r.received)}</td>
+        <td class="r">${f2(r.outstanding)}</td>
+        <td>${invStatusText(r)}（已开 ￥${f2(r.invoice_total)}）</td>
+        <td class="small">${invText}</td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="8" class="empty">暂无应收记录</td></tr>';
+    const payRows = pays.map((p) => `<tr>
+        <td>${esc(p.pay_date)}</td>
+        <td class="r">${f2(p.amount)}</td>
+        <td>${esc(METHOD_LABEL[p.method] || p.method)}</td>
+        <td>${esc(p.ref_no || '—')}</td>
+        <td>${esc(p.account || '—')}</td>
+        <td>${esc(p.note || '')}</td>
+      </tr>`).join('') || '<tr><td colspan="6" class="empty">暂无回款记录</td></tr>';
+    const invList = [];
+    for (const r of rows) for (const x of receivableInvoices(r.id)) invList.push({ ...x, arTitle: r.title || r.doc_no || '应收' });
+    const invRowsHtml = invList.map((x) => `<tr>
+        <td>${esc(x.invoice_date)}</td>
+        <td>${esc(x.invoice_no || '—')}</td>
+        <td>${esc(x.invoice_type_label)}</td>
+        <td class="r">${f2(x.amount)}</td>
+        <td>${esc(x.arTitle)}</td>
+        <td>${esc(x.note || '')}</td>
+      </tr>`).join('') || '<tr><td colspan="6" class="empty">暂无开票记录</td></tr>';
+    const html = `<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>对账单-${esc(cust.name)}-${today()}</title>
+<style>
+  *{box-sizing:border-box} body{font-family:"Microsoft YaHei","PingFang SC",Arial,sans-serif;margin:0;padding:26px 32px;color:#1f2937;background:#fff}
+  .bar{display:flex;justify-content:flex-end;margin-bottom:10px}
+  .bar button{padding:7px 16px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;cursor:pointer;font-size:13px}
+  h1{font-size:20px;margin:0 0 4px} .sub{color:#6b7280;font-size:12px;margin-bottom:16px}
+  .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:14px 0 20px}
+  .kpi{border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px}
+  .kpi b{display:block;font-size:16px;margin-top:4px}.kpi span{font-size:11.5px;color:#6b7280}
+  h2{font-size:14px;margin:20px 0 8px;padding-left:8px;border-left:3px solid #2563eb}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{border:1px solid #e5e7eb;padding:6px 7px;text-align:left;vertical-align:top}
+  th{background:#f8fafc;font-weight:600} td.r,th.r{text-align:right;white-space:nowrap}
+  td.small{font-size:11px;color:#4b5563} td.empty{text-align:center;color:#9ca3af;padding:16px}
+  .foot{margin-top:18px;color:#9ca3af;font-size:11px}
+  @media print{ .bar{display:none} body{padding:8mm 10mm} @page{size:A4 landscape;margin:8mm} }
+</style></head><body>
+  <div class="bar"><button onclick="window.print()">打印 / 另存为 PDF</button></div>
+  <h1>客户对账单</h1>
+  <div class="sub">客户：${esc(cust.name)} · 导出日期：${today()}${owner ? ' · 仅含指定成员名下记录' : ''}</div>
+  <div class="kpis">
+    <div class="kpi"><span>应收合计</span><b>￥${f2(tAmt)}</b></div>
+    <div class="kpi"><span>已回款（核销）</span><b>￥${f2(tRecv)}</b></div>
+    <div class="kpi"><span>未收合计</span><b>￥${f2(tOut)}</b></div>
+    <div class="kpi"><span>已开票合计</span><b>￥${f2(tInv)}</b></div>
+    <div class="kpi"><span>未开票余额</span><b>￥${f2(tRemain)}</b></div>
+  </div>
+  <h2>一、应收明细（${rows.length} 笔）</h2>
+  <table><thead><tr><th>约定回款日</th><th>关联单号</th><th>摘要</th><th class="r">应收</th><th class="r">已回款</th><th class="r">未收</th><th>开票状态</th><th>开票明细</th></tr></thead><tbody>${arRows}</tbody></table>
+  <h2>二、开票明细（${invList.length} 张，合计 ￥${f2(tInv)}）</h2>
+  <table><thead><tr><th>开票日期</th><th>发票号</th><th>类型</th><th class="r">金额</th><th>对应应收</th><th>备注</th></tr></thead><tbody>${invRowsHtml}</tbody></table>
+  <h2>三、回款记录（${pays.length} 笔，合计 ￥${f2(tPay)}）</h2>
+  <table><thead><tr><th>回款日期</th><th class="r">金额</th><th>方式</th><th>凭证号</th><th>账户</th><th>备注</th></tr></thead><tbody>${payRows}</tbody></table>
+  <div class="foot">说明：已回款（核销）指已冲抵应收的金额；实际回款合计 ￥${f2(tPay)}，差额为预收或跨期核销。</div>
+</body></html>`;
+    audit(ctx.user.id, 'ar.statement', String(customerId), cust.name, ctx.req.socket.remoteAddress);
+    text(ctx.res, 200, html, 'text/html; charset=utf-8');
   }, { roles: ROLES });
 }

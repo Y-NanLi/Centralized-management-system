@@ -58,6 +58,33 @@ export function register(router) {
     // 今天（按东八区算），用于给待跟进单据算「已放多少天」
     const todayKey = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
     const todayTs = Date.parse(todayKey + 'T00:00:00Z');
+    /* 应收 · 开票概况：逾期未收、已开票未回款、未开票余额；同样跟随成员筛选 */
+    const finRows = all(`SELECT r.id,r.amount,r.due_date,
+        COALESCE((SELECT SUM(pa.amount) FROM payment_allocs pa WHERE pa.receivable_id=r.id),0) AS received,
+        COALESCE((SELECT SUM(ri.amount) FROM receivable_invoices ri WHERE ri.receivable_id=r.id),0) AS invoice_total
+      FROM receivables r WHERE r.deleted_at IS NULL${owner ? ' AND r.owner_id=?' : ''}`, ...p);
+    let fOutstanding = 0; let fOverdueAmount = 0; let fOverdueCount = 0;
+    let fInvoicedUnpaid = 0; let fInvoicedUnpaidCount = 0; let fUninvoicedAmount = 0;
+    for (const r of finRows) {
+      const amt = Number(r.amount) || 0;
+      const recv = Number(r.received) || 0;
+      const inv = Number(r.invoice_total) || 0;
+      const out = Math.max(0, amt - recv);
+      fOutstanding += out;
+      if (out > 0.004 && r.due_date && r.due_date < todayKey) { fOverdueAmount += out; fOverdueCount += 1; }
+      if (amt > 0 && inv >= amt - 0.004 && out > 0.004) { fInvoicedUnpaid += out; fInvoicedUnpaidCount += 1; }
+      if (amt - inv > 0.004) fUninvoicedAmount += amt - inv;
+    }
+    const r2 = (n) => Math.round(n * 100) / 100;
+    const finance = {
+      outstanding: r2(fOutstanding),
+      overdue_amount: r2(fOverdueAmount),
+      overdue_count: fOverdueCount,
+      invoiced_unpaid: r2(fInvoicedUnpaid),
+      invoiced_unpaid_count: fInvoicedUnpaidCount,
+      uninvoiced_amount: r2(fUninvoicedAmount),
+      count: finRows.length,
+    };
     const withDays = (rows) => rows.map((r) => {
       const ts = Date.parse(String(r.doc_date || '').slice(0, 10) + 'T00:00:00Z');
       const days = Number.isFinite(ts) ? Math.max(0, Math.round((todayTs - ts) / 86400000)) : 0;
@@ -87,7 +114,7 @@ export function register(router) {
     return {
       owner_id: owner,
       owner_name: ownerName,
-      month: thisMonth, counts, amount, status, recent, trend, tasks, top_customers: topCustomers,
+      month: thisMonth, counts, amount, status, recent, trend, tasks, top_customers: topCustomers, finance,
       customers: get(`SELECT COUNT(*) AS c FROM customers${owner ? ' WHERE created_by=?' : ''}`, ...(owner ? [owner] : [])).c,
       products: get(`SELECT COUNT(*) AS c FROM products${owner ? ' WHERE owner_id=?' : ''}`, ...(owner ? [owner] : [])).c,
       files: get(`SELECT COUNT(*) AS c FROM files WHERE deleted_at IS NULL${owner ? ' AND owner_id=?' : ''}`, ...(owner ? [owner] : [])).c,

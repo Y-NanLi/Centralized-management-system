@@ -207,6 +207,53 @@
       />
     </div>
 
+    {#if data.finance}
+      <Card class="mb-4" padded={false}>
+        <div class="flex flex-wrap items-center justify-between gap-2 px-[18px] pt-4">
+          <div class="flex items-center gap-2">
+            <span class="h-[15px] w-[3px] rounded-full bg-primary"></span>
+            <h3 class="text-[14.5px] font-semibold text-foreground">应收 · 开票提醒</h3>
+          </div>
+          <button type="button" class="text-[12px] text-primary hover:underline" onclick={() => ctx.nav('#/finance')}>进入应收回款 →</button>
+        </div>
+        <div class="grid grid-cols-1 gap-3 p-[18px] pt-3 sm:grid-cols-3">
+          <button
+            type="button"
+            class="flex items-center justify-between gap-2 rounded-[9px] border border-border/70 px-3.5 py-3 text-left transition-colors hover:border-border hover:bg-muted/60"
+            onclick={() => ctx.nav('#/finance?tab=ar&st=overdue')}
+          >
+            <span>
+              <span class="block text-[11.5px] text-muted-foreground">逾期未收</span>
+              <b class={cn('mt-1 block text-[17px] tabular-nums', data.finance.overdue_count ? 'text-destructive' : 'text-foreground')}>{money(data.finance.overdue_amount)}</b>
+            </span>
+            <span class="shrink-0 text-[11.5px] text-muted-foreground">{data.finance.overdue_count} 笔 →</span>
+          </button>
+          <button
+            type="button"
+            class="flex items-center justify-between gap-2 rounded-[9px] border border-border/70 px-3.5 py-3 text-left transition-colors hover:border-border hover:bg-muted/60"
+            onclick={() => ctx.nav('#/finance?tab=ar&inv=yes')}
+          >
+            <span>
+              <span class="block text-[11.5px] text-muted-foreground">已开票未回款</span>
+              <b class={cn('mt-1 block text-[17px] tabular-nums', data.finance.invoiced_unpaid_count ? 'text-warning' : 'text-foreground')}>{money(data.finance.invoiced_unpaid)}</b>
+            </span>
+            <span class="shrink-0 text-[11.5px] text-muted-foreground">{data.finance.invoiced_unpaid_count} 笔 →</span>
+          </button>
+          <button
+            type="button"
+            class="flex items-center justify-between gap-2 rounded-[9px] border border-border/70 px-3.5 py-3 text-left transition-colors hover:border-border hover:bg-muted/60"
+            onclick={() => ctx.nav('#/finance?tab=ar&inv=no')}
+          >
+            <span>
+              <span class="block text-[11.5px] text-muted-foreground">未开票余额</span>
+              <b class="mt-1 block text-[17px] tabular-nums text-foreground">{money(data.finance.uninvoiced_amount)}</b>
+            </span>
+            <span class="shrink-0 text-[11.5px] text-muted-foreground">去看 →</span>
+          </button>
+        </div>
+      </Card>
+    {/if}
+
     <div class="grid grid-cols-[1.25fr_1fr] items-start gap-3.5 max-[1180px]:grid-cols-1">
       <Card>
         <div class="mb-1 flex items-center gap-2">

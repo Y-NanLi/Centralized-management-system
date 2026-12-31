@@ -261,6 +261,10 @@
     margin-top: auto;
   }
 
+  .mr-1 {
+    margin-right: var(--spacing);
+  }
+
   .mb-1 {
     margin-bottom: var(--spacing);
   }
@@ -549,6 +553,10 @@
     width: calc(var(--spacing) * 7);
   }
 
+  .w-8 {
+    width: calc(var(--spacing) * 8);
+  }
+
   .w-9 {
     width: calc(var(--spacing) * 9);
   }
@@ -691,6 +699,10 @@
 
   .max-w-\[120px\] {
     max-width: 120px;
+  }
+
+  .max-w-\[140px\] {
+    max-width: 140px;
   }
 
   .max-w-\[220px\] {
@@ -2034,6 +2046,10 @@
     font-size: 17px;
   }
 
+  .text-\[18px\] {
+    font-size: 18px;
+  }
+
   .text-\[19px\] {
     font-size: 19px;
   }
@@ -2866,10 +2882,6 @@
     cursor: not-allowed;
   }
 
-  .disabled\:cursor-wait:disabled {
-    cursor: wait;
-  }
-
   .disabled\:bg-muted:disabled {
     background-color: var(--ui-muted);
   }
@@ -2933,6 +2945,14 @@
 
     .sm\:grid-cols-3 {
       grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .sm\:grid-cols-4 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .sm\:grid-cols-5 {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
     }
 
     .sm\:grid-cols-12 {

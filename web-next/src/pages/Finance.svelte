@@ -21,7 +21,7 @@
   const me = $derived(ctx.state.user);
   const isAdmin = $derived(me?.role === 'admin');
 
-  const tab0 = untrack(() => (params.get('tab') === 'pay' ? 'pay' : 'ar')) as 'ar' | 'pay';
+  const tab0 = untrack(() => (params.get('tab') === 'pay' ? 'pay' : params.get('tab') === 'inv' ? 'inv' : 'ar')) as 'ar' | 'pay' | 'inv';
   const kw0 = untrack(() => params.get('q') || '');
   const st0 = untrack(() => params.get('st') || '');
   const inv0 = untrack(() => params.get('inv') || '');
@@ -50,6 +50,7 @@
 
   let ov = $state<any>(null);
   let list = $state<any[]>([]);
+  let invStats = $state<any>(null);
   let error = $state('');
   let loading = $state(true);
 
@@ -89,10 +90,13 @@
       if (tab0 === 'ar' && inv0) fl.set('inv', inv0);
       const [o, l] = await Promise.all([
         ctx.api('/finance/overview' + (base.toString() ? '?' + base.toString() : '')),
-        ctx.api((tab0 === 'ar' ? '/receivables?' : '/payments?') + fl.toString()),
+        tab0 === 'inv'
+          ? ctx.api('/finance/invoice-stats' + (base.toString() ? '?' + base.toString() : ''))
+          : ctx.api((tab0 === 'ar' ? '/receivables?' : '/payments?') + fl.toString()),
       ]);
       ov = o;
-      list = l;
+      if (tab0 === 'inv') { invStats = l; list = []; }
+      else list = l;
     } catch (e: any) {
       error = String(e?.message || e || '加载失败');
     } finally {
@@ -118,13 +122,23 @@
 
   function submitFilter(e: Event) {
     e.preventDefault();
+    if (tab0 === 'inv') {
+      go({ owner });
+      return;
+    }
     go({ q: kw.trim(), customer_id: cid, st, inv, owner });
   }
 
   function exportCsv() {
     const p = new URLSearchParams();
-    p.set('kind', tab0 === 'ar' ? 'receivables' : 'payments');
+    p.set('kind', tab0 === 'pay' ? 'payments' : 'receivables');
     if (owner0) p.set('owner', owner0);
+    if (tab0 === 'ar') {
+      if (kw0) p.set('q', kw0);
+      if (cid0) p.set('customer_id', cid0);
+      if (st0) p.set('st', st0);
+      if (inv0) p.set('inv', inv0);
+    }
     if (ctx.state.token) p.set('token', ctx.state.token);
     const a = document.createElement('a');
     a.href = '/api/finance/export?' + p.toString();
@@ -147,7 +161,7 @@
       amount: row ? String(row.amount) : '',
       due_date: row ? String(row.due_date || '') : '',
       invoice_no: row ? String(row.invoice_no || '') : '',
-      invoiced: row ? !!row.invoiced : false,
+      invoiced: row ? row.invoice_status === 'full' : false,
       title: row ? String(row.title || '') : '',
       note: row ? String(row.note || '') : '',
     };
@@ -160,8 +174,8 @@
       ctx.toast('应收金额要大于 0', true);
       return;
     }
-    const body: any = { amount, due_date: ar.due_date, invoice_no: ar.invoice_no, invoiced: ar.invoiced, title: ar.title, note: ar.note };
-    if (!arEditing) body.customer_id = Number(ar.customer_id);
+    const body: any = { amount, due_date: ar.due_date, title: ar.title, note: ar.note };
+    if (!arEditing) Object.assign(body, { customer_id: Number(ar.customer_id), invoice_no: ar.invoice_no, invoiced: ar.invoiced });
     arSaving = true;
     try {
       if (arEditing) await ctx.api('/receivables/' + arEditing.id, { method: 'PUT', body });
@@ -176,21 +190,156 @@
     }
   }
 
-  /* 快捷切换是否已开票 */
-  let invToggling = $state<Record<string, boolean>>({});
-  async function toggleInvoiced(r: any) {
-    if (invToggling[String(r.id)]) return;
-    invToggling = { ...invToggling, [String(r.id)]: true };
+  /* ---------------- 开票登记（一张应收可分多次开票） ---------------- */
+  const INV_TYPES: [string, string][] = [
+    ['general', '普票'],
+    ['special', '专票'],
+  ];
+  let invOpen = $state(false);
+  let invRec = $state<any>(null);
+  let invForm = $state({ invoice_no: '', invoice_type: 'general', amount: '', invoice_date: '', note: '' });
+  let invSaving = $state(false);
+
+  async function openInvoice(r: any) {
     try {
-      const next = await ctx.api('/receivables/' + r.id, { method: 'PUT', body: { invoiced: !r.invoiced } });
-      list = list.map((x: any) => (x.id === r.id ? { ...x, invoiced: !!next.invoiced } : x));
-      ctx.toast(next.invoiced ? '已标记为已开发票' : '已改为未开发票');
+      const full = await ctx.api('/receivables/' + r.id);
+      invRec = full;
+      invForm = {
+        invoice_no: '',
+        invoice_type: 'general',
+        amount: full.invoice_remaining > 0.004 ? String(full.invoice_remaining) : '',
+        invoice_date: ctx.today(),
+        note: '',
+      };
+      invOpen = true;
+    } catch (e: any) {
+      ctx.toast(e.message, true);
+    }
+  }
+
+  async function addInvoice() {
+    if (!invRec) return;
+    const amount = Number(invForm.amount);
+    if (!(amount > 0)) {
+      ctx.toast('开票金额要大于 0', true);
+      return;
+    }
+    if (amount > invRec.invoice_remaining + 0.004) {
+      ctx.toast(`开票金额超过了未开票余额（还可开 ${money(invRec.invoice_remaining)}）`, true);
+      return;
+    }
+    if (!invForm.invoice_date) {
+      ctx.toast('开票日期不能为空', true);
+      return;
+    }
+    invSaving = true;
+    try {
+      const next = await ctx.api('/receivables/' + invRec.id + '/invoices', {
+        method: 'POST',
+        body: {
+          invoice_no: invForm.invoice_no,
+          invoice_type: invForm.invoice_type,
+          amount,
+          invoice_date: invForm.invoice_date,
+          note: invForm.note,
+        },
+      });
+      invRec = next;
+      invForm = {
+        invoice_no: '',
+        invoice_type: 'general',
+        amount: next.invoice_remaining > 0.004 ? String(next.invoice_remaining) : '',
+        invoice_date: ctx.today(),
+        note: '',
+      };
+      ctx.toast('已登记开票');
       await load();
     } catch (e: any) {
       ctx.toast(e.message, true);
     } finally {
-      invToggling = { ...invToggling, [String(r.id)]: false };
+      invSaving = false;
     }
+  }
+
+  async function delInvoice(x: any) {
+    if (!invRec) return;
+    if (!(await ctx.confirmBox(`删除这张发票${x.invoice_no ? '「' + x.invoice_no + '」' : ''}（${money(x.amount)}）？`, '删除'))) return;
+    try {
+      const next = await ctx.api('/receivable-invoices/' + x.id, { method: 'DELETE' });
+      invRec = next;
+      invForm = {
+        ...invForm,
+        amount: next.invoice_remaining > 0.004 ? String(next.invoice_remaining) : '',
+      };
+      ctx.toast('已删除发票记录');
+      await load();
+    } catch (e: any) {
+      ctx.toast(e.message, true);
+    }
+  }
+
+  /* ---------------- 批量操作 ---------------- */
+  let selected = $state<Record<string, boolean>>({});
+  let batchBusy = $state(false);
+  const selIds = $derived(list.filter((r: any) => tab0 === 'ar' && selected[String(r.id)]).map((r: any) => r.id));
+  const selCount = $derived(selIds.length);
+  const allSel = $derived(tab0 === 'ar' && list.length > 0 && list.every((r: any) => selected[String(r.id)]));
+
+  function toggleSel(id: any, on: boolean) {
+    selected = { ...selected, [String(id)]: on };
+  }
+  function toggleAllSel() {
+    const on = !allSel;
+    const next: Record<string, boolean> = {};
+    if (on) for (const r of list) next[String(r.id)] = true;
+    selected = next;
+  }
+
+  async function runBatch(action: 'invoice' | 'uninvoice' | 'delete') {
+    if (!selCount || batchBusy) return;
+    if (action === 'uninvoice') {
+      if (!(await ctx.confirmBox(`把选中的 ${selCount} 张应收全部标为未开票？对应的开票明细会被清空。`, '标为未开票'))) return;
+    }
+    if (action === 'delete') {
+      if (!(await ctx.confirmBox(`批量删除选中的 ${selCount} 张应收？已有回款核销的会自动跳过。`, '批量删除'))) return;
+    }
+    batchBusy = true;
+    try {
+      const r = await ctx.api('/receivables/batch', { method: 'POST', body: { action, ids: selIds } });
+      const verb = action === 'invoice' ? '已标记已开票' : action === 'uninvoice' ? '已标为未开票' : '已删除';
+      ctx.toast(`${verb} ${r.done} 张${r.skipped ? `，跳过 ${r.skipped} 张` : ''}`);
+      selected = {};
+      await load();
+    } catch (e: any) {
+      ctx.toast(e.message, true);
+    } finally {
+      batchBusy = false;
+    }
+  }
+
+  /* ---------------- 客户对账单 ---------------- */
+  let stOpen = $state(false);
+  let stCid = $state('');
+  function openStatement() {
+    const cs = custList();
+    if (!cs.length) {
+      ctx.toast('先去「客户档案」建一个客户', true);
+      return;
+    }
+    stCid = cid0 || String(cs[0].id);
+    stOpen = true;
+  }
+  function printStatement() {
+    if (!stCid) {
+      ctx.toast('请选择客户', true);
+      return;
+    }
+    const p = new URLSearchParams();
+    p.set('customer_id', stCid);
+    if (owner0) p.set('owner', owner0);
+    if (ctx.state.token) p.set('token', ctx.state.token);
+    window.open('/api/finance/statement?' + p.toString(), '_blank');
+    stOpen = false;
   }
 
   async function delAr(r: any) {
@@ -421,8 +570,9 @@
     title="应收 · 回款"
     desc={`${isAdmin ? (owner0 ? '管理员查看指定成员的应收与回款' : '全部成员应收汇总，可切换成员查看') : '只统计你名下客户的应收与回款'} · 未收金额一律由回款核销自动算出`}
   >
+    <Button variant="outline" onclick={openStatement}>客户对账单</Button>
     <Button variant="outline" onclick={importForm}>从合同导入应收</Button>
-    <Button variant="outline" onclick={exportCsv}>导出 CSV</Button>
+    <Button variant="outline" onclick={exportCsv}>{tab0 === 'inv' ? '导出应收 CSV' : '导出 CSV'}</Button>
     <Button variant="outline" onclick={() => payForm(null)}>+ 记一笔回款</Button>
     <Button onclick={() => arForm(null)}>+ 新增应收</Button>
   </PageHead>
@@ -433,7 +583,7 @@
     <Card><Empty title="正在加载应收台账…" /></Card>
   {:else if ov}
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <Stat label="应收总额" value={money(ov.total)} sub={`共 ${ov.count} 笔 · 未回款 ${ov.open} 笔 · 已开票 ${ov.invoicedCount || 0} 笔`} tone="primary" />
+      <Stat label="应收总额" value={money(ov.total)} sub={`共 ${ov.count} 笔 · 未回款 ${ov.open} 笔 · 已开票 ${ov.invoicedCount || 0} 笔${ov.partialInvoicedCount ? ` · 部分开票 ${ov.partialInvoicedCount} 笔` : ''}`} tone="primary" />
       <Stat label="已回款" value={money(ov.received)} sub={`本月回款 ${money(ov.monthReceived)}`} tone="success" />
       <Stat label="未回款" value={money(ov.outstanding)} sub={`部分回款 ${ov.partial} 笔 · 已结清 ${ov.paid} 笔`} tone="warning" />
       <Stat label="逾期未收" value={money(ov.overdueAmount)} sub={`${ov.overdueCount} 笔逾期 · 预收余额 ${money(ov.prepaid)}`} tone="muted" />
@@ -446,18 +596,24 @@
           options={[
             { value: 'ar', label: '应收台账' },
             { value: 'pay', label: '回款记录' },
+            { value: 'inv', label: '开票统计' },
           ]}
-          onchange={(v) => go({ tab: v || 'ar', st: '', inv: '' })}
+          onchange={(v) => {
+            selected = {};
+            go({ tab: v || 'ar', st: '', inv: '' });
+          }}
         />
         <form class="flex flex-1 flex-wrap items-center gap-2" onsubmit={submitFilter}>
-          <div class="relative min-w-[150px] flex-1">
-            <svg class="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></svg>
-            <Input class="pl-8" bind:value={kw} placeholder={tab0 === 'ar' ? '客户 / 单号 / 摘要' : '客户 / 凭证号 / 备注'} />
-          </div>
-          <Select class="w-[150px]" bind:value={cid}>
-            <option value="">全部客户</option>
-            {#each custList() as c (c.id)}<option value={String(c.id)}>{custDisp(c)}</option>{/each}
-          </Select>
+          {#if tab0 !== 'inv'}
+            <div class="relative min-w-[150px] flex-1">
+              <svg class="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></svg>
+              <Input class="pl-8" bind:value={kw} placeholder={tab0 === 'ar' ? '客户 / 单号 / 摘要 / 发票号' : '客户 / 凭证号 / 备注'} />
+            </div>
+            <Select class="w-[150px]" bind:value={cid}>
+              <option value="">全部客户</option>
+              {#each custList() as c (c.id)}<option value={String(c.id)}>{custDisp(c)}</option>{/each}
+            </Select>
+          {/if}
           {#if tab0 === 'ar'}
             <Select class="w-[110px]" bind:value={st}>
               <option value="">全部状态</option>
@@ -468,6 +624,7 @@
             <Select class="w-[110px]" bind:value={inv}>
               <option value="">全部开票</option>
               <option value="yes">已开票</option>
+              <option value="partial">部分开票</option>
               <option value="no">未开票</option>
             </Select>
           {/if}
@@ -483,6 +640,16 @@
         </form>
       </div>
 
+      {#if tab0 === 'ar' && selCount > 0}
+        <div class="flex flex-wrap items-center gap-2 border-b border-border bg-muted/40 px-4 py-2 text-[12px]">
+          <span class="mr-1 font-medium text-foreground">已选 {selCount} 张</span>
+          <Button size="sm" variant="outline" disabled={batchBusy} onclick={() => runBatch('invoice')}>标为已开票</Button>
+          <Button size="sm" variant="outline" disabled={batchBusy} onclick={() => runBatch('uninvoice')}>标为未开票</Button>
+          <Button size="sm" variant="outline" class="text-destructive" disabled={batchBusy} onclick={() => runBatch('delete')}>批量删除</Button>
+          <button type="button" class="ml-1 text-[12px] text-muted-foreground hover:underline" onclick={() => (selected = {})}>取消选择</button>
+        </div>
+      {/if}
+
       {#if tab0 === 'ar'}
         {#if !list.length}
           <div class="p-4">
@@ -493,6 +660,9 @@
             <table class={tableCls}>
               <thead>
                 <tr>
+                  <th class={cn(thCls, 'w-8')}>
+                    <input class={cbCls} type="checkbox" checked={allSel} onchange={toggleAllSel} title="全选当前列表" />
+                  </th>
                   <th class={thCls}>客户</th>
                   <th class={thCls}>摘要 / 关联单据</th>
                   <th class={thRightCls}>应收</th>
@@ -507,6 +677,14 @@
               <tbody>
                 {#each list as r (r.id)}
                   <tr class={rowCls}>
+                    <td class={cn(tdCls, 'w-8')}>
+                      <input
+                        class={cbCls}
+                        type="checkbox"
+                        checked={!!selected[String(r.id)]}
+                        onchange={(e) => toggleSel(r.id, (e.currentTarget as HTMLInputElement).checked)}
+                      />
+                    </td>
                     <td class={tdCls}>
                       <div class="font-medium text-foreground">{r.customer_name || '—'}</div>
                       {#if isAdmin && r.owner_name}<div class="mt-0.5 text-[11.5px] text-muted-foreground">{r.owner_name}</div>{/if}
@@ -517,7 +695,6 @@
                       {:else}
                         {r.title || '—'}
                       {/if}
-                      {#if r.invoice_no}<div class="mt-0.5 text-[11.5px] text-muted-foreground">发票 {r.invoice_no}</div>{/if}
                       {#if r.note}<div class="mt-0.5 text-[11.5px] text-muted-foreground">{r.note}</div>{/if}
                     </td>
                     <td class={tdRightCls}>{money(r.amount)}</td>
@@ -531,19 +708,25 @@
                       {/if}
                     </td>
                     <td class={tdCls}>
-                      <button
-                        type="button"
-                        class="cursor-pointer disabled:cursor-wait disabled:opacity-60"
-                        disabled={!!invToggling[String(r.id)]}
-                        title="点击切换是否已开发票"
-                        onclick={() => toggleInvoiced(r)}
-                      >
-                        {#if r.invoiced}
-                          <Badge variant="success" dot>已开票</Badge>
-                        {:else}
-                          <Badge variant="secondary" dot>未开票</Badge>
+                      <div class="flex flex-col items-start gap-1">
+                        <button type="button" class="cursor-pointer" title="点击登记 / 查看开票明细" onclick={() => openInvoice(r)}>
+                          {#if r.invoice_status === 'full'}
+                            <Badge variant="success" dot>已开票</Badge>
+                          {:else if r.invoice_status === 'partial'}
+                            <Badge variant="warning" dot>部分开票</Badge>
+                          {:else}
+                            <Badge variant="secondary" dot>未开票</Badge>
+                          {/if}
+                        </button>
+                        {#if r.invoice_total > 0}
+                          <span class="whitespace-nowrap text-[11px] text-muted-foreground">
+                            已开 {money(r.invoice_total)}{#if r.invoice_count > 1} · {r.invoice_count} 张{/if}{#if r.invoice_status === 'partial'} · 余 {money(r.invoice_remaining)}{/if}
+                          </span>
                         {/if}
-                      </button>
+                        {#if r.invoice_nos}
+                          <span class="max-w-[140px] truncate text-[11px] text-muted-foreground" title={r.invoice_nos}>{r.invoice_nos}</span>
+                        {/if}
+                      </div>
                     </td>
                     <td class={tdCls}>
                       {#if r.status === 'paid'}
@@ -564,6 +747,7 @@
                             class="text-primary hover:underline"
                             onclick={() => payForm({ customer_id: r.customer_id, receivable_id: r.id, amount: r.outstanding })}>记回款</button>
                         {/if}
+                        <button type="button" class="text-foreground/75 hover:underline" onclick={() => openInvoice(r)}>开票</button>
                         <button type="button" class="text-foreground/75 hover:underline" onclick={() => arForm(r)}>编辑</button>
                         <button type="button" class="text-destructive hover:underline" onclick={() => delAr(r)}>删除</button>
                       </div>
@@ -574,7 +758,7 @@
             </table>
           </div>
         {/if}
-      {:else}
+      {:else if tab0 === 'pay'}
         {#if !list.length}
           <div class="p-4"><Empty title="还没有回款记录" desc="收到客户货款后在这里记一笔，会自动冲抵对应的应收" icon /></div>
         {:else}
@@ -626,8 +810,56 @@
             </table>
           </div>
         {/if}
+      {:else}
+        {#if invStats}
+          <div class="grid grid-cols-2 gap-3 border-b border-border p-4 lg:grid-cols-4">
+            <div class="rounded-lg border border-border bg-muted/30 px-3 py-2.5">
+              <div class="text-[11.5px] text-muted-foreground">已开票总额</div>
+              <div class="mt-1 text-[18px] font-semibold tabular-nums text-success">{money(invStats.invoiced_total)}</div>
+              <div class="mt-0.5 text-[11.5px] text-muted-foreground">共 {invStats.invoice_count} 张发票</div>
+            </div>
+            <div class="rounded-lg border border-border bg-muted/30 px-3 py-2.5">
+              <div class="text-[11.5px] text-muted-foreground">未开票余额</div>
+              <div class="mt-1 text-[18px] font-semibold tabular-nums text-warning">{money(invStats.uninvoiced_amount)}</div>
+              <div class="mt-0.5 text-[11.5px] text-muted-foreground">未开 {invStats.uninvoiced_count} 笔 · 部分开票 {invStats.partial_count} 笔</div>
+            </div>
+            <div class="rounded-lg border border-border bg-muted/30 px-3 py-2.5">
+              <div class="text-[11.5px] text-muted-foreground">本月开票</div>
+              <div class="mt-1 text-[18px] font-semibold tabular-nums text-primary">{money(invStats.month_invoiced)}</div>
+              <div class="mt-0.5 text-[11.5px] text-muted-foreground">本月 {invStats.month_invoice_count} 张</div>
+            </div>
+            <div class="rounded-lg border border-border bg-muted/30 px-3 py-2.5">
+              <div class="text-[11.5px] text-muted-foreground">应收总额</div>
+              <div class="mt-1 text-[18px] font-semibold tabular-nums text-foreground">{money(invStats.total_receivable)}</div>
+              <div class="mt-0.5 text-[11.5px] text-muted-foreground">已全额开票 {invStats.invoiced_count} 笔</div>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class={tableCls}>
+              <thead>
+                <tr>
+                  <th class={thCls}>月份</th>
+                  <th class={thRightCls}>开票金额</th>
+                  <th class={thRightCls}>开票张数</th>
+                </tr>
+              </thead>
+              <tbody>
+                {#each [...invStats.months].reverse() as m (m.month)}
+                  <tr class={rowCls}>
+                    <td class={cn(tdCls, 'font-mono text-[12px]')}>{m.month}</td>
+                    <td class={cn(tdRightCls, 'font-semibold')}>{m.invoice_amount ? money(m.invoice_amount) : '—'}</td>
+                    <td class={cn(tdRightCls, 'text-muted-foreground')}>{m.invoice_count || '—'}</td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+          <div class="border-t border-border px-4 py-2.5 text-[11.5px] text-muted-foreground">按开票日期统计近 12 个月；未开票余额 = 应收金额 − 已开票合计</div>
+        {:else}
+          <div class="p-4"><Empty title="正在加载开票统计…" /></div>
+        {/if}
       {/if}
-      {#if list.length}
+      {#if tab0 !== 'inv' && list.length}
         <div class="border-t border-border px-4 py-2.5 text-[11.5px] text-muted-foreground">
           共 {list.length} 条{tab0 === 'ar' ? ' · 未结清的排在前面，同状态按约定回款日先后' : ''}
         </div>
@@ -653,17 +885,25 @@
           <Label for="ar-due">约定回款日</Label>
           <Input id="ar-due" type="date" bind:value={ar.due_date} />
         </div>
-        <div class={fieldCls}>
-          <Label for="ar-inv">发票号</Label>
-          <Input id="ar-inv" placeholder="选填" bind:value={ar.invoice_no} />
-        </div>
-        <div class={cn(fieldCls, 'sm:col-span-2')}>
-          <Label for="ar-invoiced">是否已开发票</Label>
-          <label class="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-input bg-card px-3 text-[13px] text-foreground">
-            <input id="ar-invoiced" class={cbCls} type="checkbox" bind:checked={ar.invoiced} />
-            <span>{ar.invoiced ? '已开发票' : '未开发票'}</span>
-          </label>
-        </div>
+        {#if !arEditing}
+          <div class={fieldCls}>
+            <Label for="ar-inv">发票号（选填，勾选已开票时自动记一张整额普票）</Label>
+            <Input id="ar-inv" placeholder="选填" bind:value={ar.invoice_no} />
+          </div>
+          <div class={cn(fieldCls, 'sm:col-span-2')}>
+            <Label for="ar-invoiced">是否已开发票</Label>
+            <label class="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-input bg-card px-3 text-[13px] text-foreground">
+              <input id="ar-invoiced" class={cbCls} type="checkbox" bind:checked={ar.invoiced} />
+              <span>{ar.invoiced ? '已开发票' : '未开发票'}</span>
+            </label>
+          </div>
+        {:else}
+          <div class={cn(fieldCls, 'sm:col-span-2')}>
+            <p class="rounded-lg bg-muted/70 px-3 py-2 text-[11.5px] leading-relaxed text-muted-foreground">
+              开票信息（开票日期、普票 / 专票、分次开票与发票号）请在台账里点「开票」登记。
+            </p>
+          </div>
+        {/if}
         <div class={cn(fieldCls, 'sm:col-span-2')}>
           <Label for="ar-title">摘要</Label>
           <Input id="ar-title" placeholder="如：XX 项目合同款 / 尾款" bind:value={ar.title} />
@@ -684,6 +924,116 @@
       {#snippet footer()}
         <Button variant="outline" onclick={() => (arOpen = false)}>取消</Button>
         <Button disabled={arSaving} onclick={saveAr}>{arSaving ? '保存中…' : '保存'}</Button>
+      {/snippet}
+    </Dialog>
+  {/if}
+
+  {#if invOpen && invRec}
+    <Dialog title={`开票登记 · ${invRec.customer_name || ''}`} wide onclose={() => (invOpen = false)}>
+      <div class="mb-3 grid grid-cols-2 gap-3 rounded-lg border border-border bg-muted/40 p-3 text-[12.5px] sm:grid-cols-4">
+        <div><div class="text-[11.5px] text-muted-foreground">应收金额</div><b class="tabular-nums">{money(invRec.amount)}</b></div>
+        <div><div class="text-[11.5px] text-muted-foreground">已开票</div><b class="tabular-nums text-success">{money(invRec.invoice_total)}</b></div>
+        <div><div class="text-[11.5px] text-muted-foreground">未开票余额</div><b class="tabular-nums text-warning">{money(invRec.invoice_remaining)}</b></div>
+        <div>
+          <div class="text-[11.5px] text-muted-foreground">开票状态</div>
+          {#if invRec.invoice_status === 'full'}
+            <Badge variant="success" dot>已开票</Badge>
+          {:else if invRec.invoice_status === 'partial'}
+            <Badge variant="warning" dot>部分开票</Badge>
+          {:else}
+            <Badge variant="secondary" dot>未开票</Badge>
+          {/if}
+        </div>
+      </div>
+      {#if invRec.title || invRec.doc_no}
+        <p class="mb-3 text-[11.5px] text-muted-foreground">对应应收：{invRec.doc_no ? invRec.doc_no + ' · ' : ''}{invRec.title || '—'}</p>
+      {/if}
+      {#if invRec.invoices && invRec.invoices.length}
+        <div class="overflow-hidden rounded-lg border border-border">
+          <table class={tableCls}>
+            <thead>
+              <tr>
+                <th class={thCls}>开票日期</th>
+                <th class={thCls}>发票号</th>
+                <th class={thCls}>类型</th>
+                <th class={thRightCls}>金额</th>
+                <th class={thCls}>备注</th>
+                <th class={thRightCls}>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each invRec.invoices as x (x.id)}
+                <tr>
+                  <td class={cn(tdCls, 'whitespace-nowrap text-[12px] tabular-nums')}>{x.invoice_date}</td>
+                  <td class={cn(tdCls, 'font-mono text-[12px]')}>{x.invoice_no || '—'}</td>
+                  <td class={tdCls}>{x.invoice_type_label}</td>
+                  <td class={cn(tdRightCls, 'font-semibold')}>{money(x.amount)}</td>
+                  <td class={cn(tdCls, 'text-[12px] text-muted-foreground')}>{x.note || '—'}</td>
+                  <td class={cn(tdRightCls, 'whitespace-nowrap')}>
+                    <button type="button" class="text-[12px] text-destructive hover:underline" onclick={() => delInvoice(x)}>删除</button>
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+      {:else}
+        <p class="rounded-lg bg-muted/50 px-3 py-2.5 text-[12px] text-muted-foreground">还没有开票记录，在下面登记第一张发票。</p>
+      {/if}
+      {#if invRec.invoice_remaining > 0.004}
+        <div class="mt-3.5 rounded-lg border border-border p-3">
+          <b class="text-[12.5px] text-foreground">登记一张发票</b>
+          <div class="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-5">
+            <div class={fieldCls}>
+              <Label for="iv-no">发票号</Label>
+              <Input id="iv-no" placeholder="选填" bind:value={invForm.invoice_no} />
+            </div>
+            <div class={fieldCls}>
+              <Label for="iv-type">发票类型</Label>
+              <Select id="iv-type" bind:value={invForm.invoice_type}>
+                {#each INV_TYPES as [k, l] (k)}<option value={k}>{l}</option>{/each}
+              </Select>
+            </div>
+            <div class={fieldCls}>
+              <Label for="iv-amount">开票金额</Label>
+              <Input id="iv-amount" type="number" min="0" step="0.01" bind:value={invForm.amount} />
+            </div>
+            <div class={fieldCls}>
+              <Label for="iv-date">开票日期</Label>
+              <Input id="iv-date" type="date" bind:value={invForm.invoice_date} />
+            </div>
+            <div class={fieldCls}>
+              <Label for="iv-note">备注</Label>
+              <Input id="iv-note" placeholder="选填" bind:value={invForm.note} />
+            </div>
+          </div>
+          <div class="mt-2.5 flex justify-end">
+            <Button size="sm" disabled={invSaving} onclick={addInvoice}>{invSaving ? '登记中…' : '添加发票'}</Button>
+          </div>
+        </div>
+      {:else}
+        <p class="mt-3 text-[11.5px] text-success">这张应收已全额开票。</p>
+      {/if}
+      {#snippet footer()}
+        <Button variant="outline" onclick={() => (invOpen = false)}>关闭</Button>
+      {/snippet}
+    </Dialog>
+  {/if}
+
+  {#if stOpen}
+    <Dialog title="客户对账单" onclose={() => (stOpen = false)}>
+      <div class={fieldCls}>
+        <Label for="st-cust">选择客户</Label>
+        <Select id="st-cust" bind:value={stCid}>
+          {#each custList() as c (c.id)}<option value={String(c.id)}>{custDisp(c)}</option>{/each}
+        </Select>
+      </div>
+      <p class="mt-3 rounded-lg bg-muted/70 px-3 py-2 text-[11.5px] leading-relaxed text-muted-foreground">
+        在新窗口生成可打印的对账单，含应收明细、开票明细、回款记录和合计，可直接打印或另存为 PDF。
+      </p>
+      {#snippet footer()}
+        <Button variant="outline" onclick={() => (stOpen = false)}>取消</Button>
+        <Button onclick={printStatement}>生成并打开</Button>
       {/snippet}
     </Dialog>
   {/if}
