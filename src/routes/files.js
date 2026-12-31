@@ -42,6 +42,8 @@ function removeOne(user, id) {
   const usedCustomer = get(`SELECT c.name FROM customer_files cf JOIN customers c ON c.id=cf.customer_id
       WHERE cf.file_id=? LIMIT 1`, id);
   if (usedCustomer) throw bad(`该文件是客户「${usedCustomer.name}」的档案附件，不能删除；先到客户详情里移除`);
+  const usedInvoice = get('SELECT id FROM receivable_invoices WHERE invoice_file_id=? LIMIT 1', id);
+  if (usedInvoice) throw bad('该文件是应收回款的发票附件，不能直接删除；请到「应收回款」删除对应的开票记录');
   const usedCompany = get(`SELECT name, CASE WHEN logo_file_id=? THEN 'logo' ELSE 'stamp' END AS kind
       FROM companies WHERE logo_file_id=? OR stamp_file_id=? LIMIT 1`, id, id, id);
   if (usedCompany) throw bad(`该文件是公司主体「${usedCompany.name}」的${usedCompany.kind === 'logo' ? 'Logo' : '印章图'}，不能删除；先到系统设置里换掉`);

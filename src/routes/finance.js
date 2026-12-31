@@ -5,6 +5,7 @@ import { all, get, run, tx } from '../db.js';
 import { audit } from '../auth.js';
 import { bad, notFound, num, str, nowISO, money, today, text } from '../util.js';
 import { requestedOwner, assertOwner, isAdmin } from '../scope.js';
+import { softDeleteFile } from '../recycle.js';
 
 const ROLES = ['admin', 'sales'];
 export const METHOD_LABEL = {
@@ -50,8 +51,49 @@ function shapeReceivable(row) {
 }
 
 function receivableInvoices(receivableId) {
-  return all('SELECT * FROM receivable_invoices WHERE receivable_id=? ORDER BY invoice_date DESC, id DESC', receivableId)
-    .map((x) => ({ ...x, amount: money(x.amount), invoice_type_label: INVOICE_TYPE_LABEL[x.invoice_type] || x.invoice_type }));
+  return all(`SELECT ri.*, f.name AS file_name, f.mime AS file_mime, f.size AS file_size
+      FROM receivable_invoices ri LEFT JOIN files f ON f.id=ri.invoice_file_id AND f.deleted_at IS NULL
+      WHERE ri.receivable_id=? ORDER BY ri.invoice_date DESC, ri.id DESC`, receivableId)
+    .map((x) => {
+      const hasFile = !!x.file_name;
+      return {
+        ...x,
+        amount: money(x.amount),
+        invoice_type_label: INVOICE_TYPE_LABEL[x.invoice_type] || x.invoice_type,
+        file_id: hasFile ? x.invoice_file_id : null,
+        file_name: x.file_name || '',
+        file_mime: x.file_mime || '',
+        file_size: hasFile ? Number(x.file_size) || 0 : 0,
+      };
+    });
+}
+
+/** 校验开票附件：必须是当前账号能用的、未删除的文件 */
+function invoiceFileFor(ctx, fileId) {
+  const fid = num(fileId);
+  if (!fid) return null;
+  const f = get('SELECT * FROM files WHERE id=? AND deleted_at IS NULL', fid);
+  if (!f) return null;
+  if (!isAdmin(ctx.user) && Number(f.owner_id) !== Number(ctx.user.id)) throw bad('只能使用自己上传的发票文件');
+  return f;
+}
+
+function requireInvoiceFile(ctx, fileId) {
+  const f = invoiceFileFor(ctx, fileId);
+  if (!f) throw bad('设置已开发票需要上传发票文件');
+  return f;
+}
+
+/** 开票记录删除后，把不再被引用的发票文件移入回收站 */
+function recycleInvoiceFiles(fileIds, userId) {
+  const seen = new Set();
+  for (const raw of fileIds || []) {
+    const fid = num(raw);
+    if (!fid || seen.has(fid)) continue;
+    seen.add(fid);
+    const used = get('SELECT COUNT(*) AS c FROM receivable_invoices WHERE invoice_file_id=?', fid).c;
+    if (!used) softDeleteFile(fid, userId);
+  }
 }
 
 function invoiceSum(receivableId, excludeId) {
@@ -280,14 +322,19 @@ export function register(router) {
       }
     }
     const now = nowISO();
+    /* 勾了「已开发票」就必须带一张发票文件 */
+    const invFile = b.invoiced ? requireInvoiceFile(ctx, b.invoice_file_id) : null;
+    const invDate = str(b.invoice_date, 20) || today();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(invDate)) throw bad('开票日期格式应为 YYYY-MM-DD');
+    const invType = INVOICE_TYPE_LABEL[b.invoice_type] ? b.invoice_type : 'general';
     const id = run(`INSERT INTO receivables (customer_id,source,document_id,title,amount,due_date,invoice_no,invoiced,note,owner_id,created_at,updated_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
       customerId, docId ? 'contract' : 'manual', docId, str(b.title, 120), amount, str(b.due_date, 20),
       str(b.invoice_no, 60), b.invoiced ? 1 : 0, str(b.note, 500), ctx.user.id, now, now).lastId;
-    /* 兼容旧表单：新建时勾了「已开票」就直接记一条整额开票明细（普票、开票日今天） */
+    /* 新建时勾了「已开票」就直接记一条整额开票明细（带发票类型、日期和上传的发票文件） */
     if (b.invoiced) {
-      run(`INSERT INTO receivable_invoices (receivable_id,invoice_no,invoice_type,amount,invoice_date,note,owner_id,created_at,updated_at)
-        VALUES (?,?,?,?,?,?,?,?,?)`, id, str(b.invoice_no, 60), 'general', amount, today(), '', ctx.user.id, now, now);
+      run(`INSERT INTO receivable_invoices (receivable_id,invoice_no,invoice_type,amount,invoice_date,note,invoice_file_id,owner_id,created_at,updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?)`, id, str(b.invoice_no, 60), invType, amount, invDate, '', invFile.id, ctx.user.id, now, now);
       syncLegacyInvoiced(id);
     }
     audit(ctx.user.id, 'ar.create', String(id), `客户#${customerId} ￥${amount}`, ctx.req.socket.remoteAddress);
@@ -303,23 +350,36 @@ export function register(router) {
     if (amount < current.received) throw bad(`这张应收已经收到 ￥${current.received.toFixed(2)}，金额不能改到比已收还少`);
     const invoiceTotal = invoiceSum(row.id);
     if (invoiceTotal > amount + 0.004) throw bad(`这张应收已经开票 ￥${invoiceTotal.toFixed(2)}，金额不能改到比已开票还少`);
+    /* 先校验开票附件与日期，避免应收已更新后才发现开票失败 */
+    let legacyInv = null;
+    if (b.invoiced === true) {
+      const remain = money(amount - invoiceTotal);
+      if (remain > 0.004) {
+        const invFile = requireInvoiceFile(ctx, b.invoice_file_id);
+        const invDate = str(b.invoice_date, 20) || today();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(invDate)) throw bad('开票日期格式应为 YYYY-MM-DD');
+        const invType = INVOICE_TYPE_LABEL[b.invoice_type] ? b.invoice_type : 'general';
+        legacyInv = { remain, invFile, invDate, invType };
+      }
+    }
     run('UPDATE receivables SET title=?,amount=?,due_date=?,invoice_no=?,invoiced=?,note=?,updated_at=? WHERE id=?',
       b.title == null ? row.title : str(b.title, 120), amount,
       b.due_date == null ? row.due_date : str(b.due_date, 20),
       b.invoice_no == null ? row.invoice_no : str(b.invoice_no, 60),
       b.invoiced == null ? (row.invoiced ? 1 : 0) : (b.invoiced ? 1 : 0),
       b.note == null ? row.note : str(b.note, 500), nowISO(), row.id);
-    /* 兼容旧客户端：传 invoiced=true 补一条整额开票；false 清空开票明细 */
+    /* 兼容旧客户端：传 invoiced=true 补一条整额开票（必须带发票文件）；false 清空开票明细 */
     if (b.invoiced != null) {
       const now = nowISO();
       if (b.invoiced) {
-        const remain = money(amount - invoiceTotal);
-        if (remain > 0.004) {
-          run(`INSERT INTO receivable_invoices (receivable_id,invoice_no,invoice_type,amount,invoice_date,note,owner_id,created_at,updated_at)
-            VALUES (?,?,?,?,?,?,?,?,?)`, row.id, b.invoice_no != null ? str(b.invoice_no, 60) : str(row.invoice_no, 60), 'general', remain, today(), '', row.owner_id || ctx.user.id, now, now);
+        if (legacyInv) {
+          run(`INSERT INTO receivable_invoices (receivable_id,invoice_no,invoice_type,amount,invoice_date,note,invoice_file_id,owner_id,created_at,updated_at)
+            VALUES (?,?,?,?,?,?,?,?,?,?)`, row.id, b.invoice_no != null ? str(b.invoice_no, 60) : str(row.invoice_no, 60), legacyInv.invType, legacyInv.remain, legacyInv.invDate, '', legacyInv.invFile.id, row.owner_id || ctx.user.id, now, now);
         }
       } else {
+        const oldFiles = all('SELECT invoice_file_id FROM receivable_invoices WHERE receivable_id=?', row.id).map((x) => x.invoice_file_id);
         run('DELETE FROM receivable_invoices WHERE receivable_id=?', row.id);
+        recycleInvoiceFiles(oldFiles, ctx.user.id);
       }
       syncLegacyInvoiced(row.id);
     }
@@ -348,12 +408,24 @@ export function register(router) {
     const invoiceDate = str(b.invoice_date, 20) || today();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(invoiceDate)) throw bad('开票日期格式应为 YYYY-MM-DD');
     const type = INVOICE_TYPE_LABEL[b.invoice_type] ? b.invoice_type : 'general';
+    const invFile = requireInvoiceFile(ctx, b.invoice_file_id);
     const now = nowISO();
-    const iid = run(`INSERT INTO receivable_invoices (receivable_id,invoice_no,invoice_type,amount,invoice_date,note,owner_id,created_at,updated_at)
-      VALUES (?,?,?,?,?,?,?,?,?)`,
-      row.id, str(b.invoice_no, 60), type, amount, invoiceDate, str(b.note, 200), row.owner_id || ctx.user.id, now, now).lastId;
+    const iid = run(`INSERT INTO receivable_invoices (receivable_id,invoice_no,invoice_type,amount,invoice_date,note,invoice_file_id,owner_id,created_at,updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      row.id, str(b.invoice_no, 60), type, amount, invoiceDate, str(b.note, 200), invFile.id, row.owner_id || ctx.user.id, now, now).lastId;
     syncLegacyInvoiced(row.id);
-    audit(ctx.user.id, 'ar.invoice.add', String(iid), `应收#${row.id} ￥${amount} ${INVOICE_TYPE_LABEL[type]}`, ctx.req.socket.remoteAddress);
+    audit(ctx.user.id, 'ar.invoice.add', String(iid), `应收#${row.id} ￥${amount} ${INVOICE_TYPE_LABEL[type]} 附件:${invFile.name}`, ctx.req.socket.remoteAddress);
+    return receivableOne(row.id);
+  }, { roles: ROLES });
+
+  /* 给已有开票记录补传 / 更换发票文件（老数据或迁移记录用） */
+  router.put('/api/receivable-invoices/:id/file', (ctx) => {
+    const inv = get('SELECT * FROM receivable_invoices WHERE id=?', Number(ctx.params.id));
+    if (!inv) throw notFound('开票记录不存在');
+    const row = assertOwner(ctx.user, get('SELECT * FROM receivables WHERE id=? AND deleted_at IS NULL', inv.receivable_id));
+    const invFile = requireInvoiceFile(ctx, (ctx.body || {}).invoice_file_id);
+    run('UPDATE receivable_invoices SET invoice_file_id=?, updated_at=? WHERE id=?', invFile.id, nowISO(), inv.id);
+    audit(ctx.user.id, 'ar.invoice.file', String(inv.id), `应收#${row.id} 附件:${invFile.name}`, ctx.req.socket.remoteAddress);
     return receivableOne(row.id);
   }, { roles: ROLES });
 
@@ -362,41 +434,38 @@ export function register(router) {
     if (!inv) throw notFound('开票记录不存在');
     const row = assertOwner(ctx.user, get('SELECT * FROM receivables WHERE id=? AND deleted_at IS NULL', inv.receivable_id));
     run('DELETE FROM receivable_invoices WHERE id=?', inv.id);
+    recycleInvoiceFiles([inv.invoice_file_id], ctx.user.id);
     syncLegacyInvoiced(row.id);
     audit(ctx.user.id, 'ar.invoice.del', String(inv.id), `应收#${row.id} ￥${money(inv.amount)} ${inv.invoice_no || ''}`.trim(), ctx.req.socket.remoteAddress);
     return receivableOne(row.id);
   }, { roles: ROLES });
 
-  /* 批量操作：标记已开票（按未开票余额补一条整额普票）/ 标为未开票（清空开票明细）/ 删除 */
+  /* 批量操作：标为未开票（清空开票明细）/ 删除；「标为已开票」需要逐张上传发票文件，走开票登记接口 */
   router.post('/api/receivables/batch', (ctx) => {
     const b = ctx.body || {};
     const action = String(b.action || '');
-    if (!['invoice', 'uninvoice', 'delete'].includes(action)) throw bad('不支持的批量操作');
+    if (action === 'invoice') throw bad('标为已开票需要上传发票文件，请逐张点「开票」登记');
+    if (!['uninvoice', 'delete'].includes(action)) throw bad('不支持的批量操作');
     const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map((x) => num(x)).filter(Boolean))];
     if (!ids.length) throw bad('先勾选要操作的应收');
     const now = nowISO();
     let done = 0;
     let skipped = 0;
     let removed = 0;
+    const oldFiles = [];
     tx(() => {
       for (const id of ids) {
         const row = get('SELECT * FROM receivables WHERE id=? AND deleted_at IS NULL', id);
         if (!row) { skipped += 1; continue; }
         if (!isAdmin(ctx.user) && Number(row.owner_id) !== Number(ctx.user.id)) { skipped += 1; continue; }
-        if (action === 'invoice') {
-          const remain = money(money(row.amount) - invoiceSum(row.id));
-          if (remain <= 0.004) { skipped += 1; continue; }
-          run(`INSERT INTO receivable_invoices (receivable_id,invoice_no,invoice_type,amount,invoice_date,note,owner_id,created_at,updated_at)
-            VALUES (?, '', 'general', ?, ?, '', ?, ?, ?)`, row.id, remain, today(), row.owner_id || ctx.user.id, now, now);
-          syncLegacyInvoiced(row.id);
-          done += 1;
-        } else if (action === 'uninvoice') {
-          const c = get('SELECT COUNT(*) AS c FROM receivable_invoices WHERE receivable_id=?', row.id).c;
-          if (!c) { skipped += 1; continue; }
+        if (action === 'uninvoice') {
+          const invs = all('SELECT id,invoice_file_id FROM receivable_invoices WHERE receivable_id=?', row.id);
+          if (!invs.length) { skipped += 1; continue; }
+          for (const x of invs) if (x.invoice_file_id) oldFiles.push(x.invoice_file_id);
           run('DELETE FROM receivable_invoices WHERE receivable_id=?', row.id);
           syncLegacyInvoiced(row.id);
           done += 1;
-          removed += c;
+          removed += invs.length;
         } else {
           const used = get('SELECT COUNT(*) AS c FROM payment_allocs WHERE receivable_id=?', row.id).c;
           if (used) { skipped += 1; continue; }
@@ -405,8 +474,9 @@ export function register(router) {
         }
       }
     });
-    const label = action === 'invoice' ? '批量标记已开票' : action === 'uninvoice' ? '批量标为未开票' : '批量删除应收';
-    audit(ctx.user.id, action === 'delete' ? 'ar.batch.delete' : action === 'invoice' ? 'ar.batch.invoice' : 'ar.batch.uninvoice', ids.join(','), `${label} 成功 ${done}，跳过 ${skipped}`, ctx.req.socket.remoteAddress);
+    recycleInvoiceFiles(oldFiles, ctx.user.id);
+    const label = action === 'uninvoice' ? '批量标为未开票' : '批量删除应收';
+    audit(ctx.user.id, action === 'delete' ? 'ar.batch.delete' : 'ar.batch.uninvoice', ids.join(','), `${label} 成功 ${done}，跳过 ${skipped}`, ctx.req.socket.remoteAddress);
     return { action, done, skipped, removed };
   }, { roles: ROLES });
 

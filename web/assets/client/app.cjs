@@ -520,6 +520,7 @@ CREATE TABLE IF NOT EXISTS receivable_invoices (
   amount REAL NOT NULL DEFAULT 0,
   invoice_date TEXT NOT NULL DEFAULT '',
   note TEXT NOT NULL DEFAULT '',
+  invoice_file_id INTEGER,
   owner_id INTEGER,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
@@ -677,6 +678,7 @@ CREATE INDEX IF NOT EXISTS idx_alloc_receivable ON payment_allocs(receivable_id)
         db.prepare("INSERT OR REPLACE INTO app_settings (key,value) VALUES ('mig_ar_invoices_v1','1')").run();
       }
     }
+    ensureColumn("receivable_invoices", "invoice_file_id", "invoice_file_id INTEGER");
     ensureColumn("cost_sheets", "product_name", "product_name TEXT DEFAULT ''");
     ensureColumn("term_templates", "is_default", "is_default INTEGER NOT NULL DEFAULT 0");
     ensureColumn("documents", "warehouse_at", "warehouse_at TEXT");
@@ -25815,6 +25817,8 @@ function removeOne(user, id) {
   const usedCustomer = get(`SELECT c.name FROM customer_files cf JOIN customers c ON c.id=cf.customer_id
       WHERE cf.file_id=? LIMIT 1`, id);
   if (usedCustomer) throw bad(`\u8BE5\u6587\u4EF6\u662F\u5BA2\u6237\u300C${usedCustomer.name}\u300D\u7684\u6863\u6848\u9644\u4EF6\uFF0C\u4E0D\u80FD\u5220\u9664\uFF1B\u5148\u5230\u5BA2\u6237\u8BE6\u60C5\u91CC\u79FB\u9664`);
+  const usedInvoice = get("SELECT id FROM receivable_invoices WHERE invoice_file_id=? LIMIT 1", id);
+  if (usedInvoice) throw bad("\u8BE5\u6587\u4EF6\u662F\u5E94\u6536\u56DE\u6B3E\u7684\u53D1\u7968\u9644\u4EF6\uFF0C\u4E0D\u80FD\u76F4\u63A5\u5220\u9664\uFF1B\u8BF7\u5230\u300C\u5E94\u6536\u56DE\u6B3E\u300D\u5220\u9664\u5BF9\u5E94\u7684\u5F00\u7968\u8BB0\u5F55");
   const usedCompany = get(`SELECT name, CASE WHEN logo_file_id=? THEN 'logo' ELSE 'stamp' END AS kind
       FROM companies WHERE logo_file_id=? OR stamp_file_id=? LIMIT 1`, id, id, id);
   if (usedCompany) throw bad(`\u8BE5\u6587\u4EF6\u662F\u516C\u53F8\u4E3B\u4F53\u300C${usedCompany.name}\u300D\u7684${usedCompany.kind === "logo" ? "Logo" : "\u5370\u7AE0\u56FE"}\uFF0C\u4E0D\u80FD\u5220\u9664\uFF1B\u5148\u5230\u7CFB\u7EDF\u8BBE\u7F6E\u91CC\u6362\u6389`);
@@ -27688,7 +27692,43 @@ function shapeReceivable(row) {
   };
 }
 function receivableInvoices(receivableId) {
-  return all("SELECT * FROM receivable_invoices WHERE receivable_id=? ORDER BY invoice_date DESC, id DESC", receivableId).map((x) => ({ ...x, amount: money(x.amount), invoice_type_label: INVOICE_TYPE_LABEL[x.invoice_type] || x.invoice_type }));
+  return all(`SELECT ri.*, f.name AS file_name, f.mime AS file_mime, f.size AS file_size
+      FROM receivable_invoices ri LEFT JOIN files f ON f.id=ri.invoice_file_id AND f.deleted_at IS NULL
+      WHERE ri.receivable_id=? ORDER BY ri.invoice_date DESC, ri.id DESC`, receivableId).map((x) => {
+    const hasFile = !!x.file_name;
+    return {
+      ...x,
+      amount: money(x.amount),
+      invoice_type_label: INVOICE_TYPE_LABEL[x.invoice_type] || x.invoice_type,
+      file_id: hasFile ? x.invoice_file_id : null,
+      file_name: x.file_name || "",
+      file_mime: x.file_mime || "",
+      file_size: hasFile ? Number(x.file_size) || 0 : 0
+    };
+  });
+}
+function invoiceFileFor(ctx, fileId) {
+  const fid = num(fileId);
+  if (!fid) return null;
+  const f = get("SELECT * FROM files WHERE id=? AND deleted_at IS NULL", fid);
+  if (!f) return null;
+  if (!isAdmin(ctx.user) && Number(f.owner_id) !== Number(ctx.user.id)) throw bad("\u53EA\u80FD\u4F7F\u7528\u81EA\u5DF1\u4E0A\u4F20\u7684\u53D1\u7968\u6587\u4EF6");
+  return f;
+}
+function requireInvoiceFile(ctx, fileId) {
+  const f = invoiceFileFor(ctx, fileId);
+  if (!f) throw bad("\u8BBE\u7F6E\u5DF2\u5F00\u53D1\u7968\u9700\u8981\u4E0A\u4F20\u53D1\u7968\u6587\u4EF6");
+  return f;
+}
+function recycleInvoiceFiles(fileIds, userId) {
+  const seen = /* @__PURE__ */ new Set();
+  for (const raw of fileIds || []) {
+    const fid = num(raw);
+    if (!fid || seen.has(fid)) continue;
+    seen.add(fid);
+    const used = get("SELECT COUNT(*) AS c FROM receivable_invoices WHERE invoice_file_id=?", fid).c;
+    if (!used) softDeleteFile(fid, userId);
+  }
 }
 function invoiceSum(receivableId, excludeId) {
   const row = get(
@@ -27914,6 +27954,10 @@ function register17(router2) {
       }
     }
     const now = nowISO();
+    const invFile = b.invoiced ? requireInvoiceFile(ctx, b.invoice_file_id) : null;
+    const invDate = str(b.invoice_date, 20) || today();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(invDate)) throw bad("\u5F00\u7968\u65E5\u671F\u683C\u5F0F\u5E94\u4E3A YYYY-MM-DD");
+    const invType = INVOICE_TYPE_LABEL[b.invoice_type] ? b.invoice_type : "general";
     const id = run(
       `INSERT INTO receivables (customer_id,source,document_id,title,amount,due_date,invoice_no,invoiced,note,owner_id,created_at,updated_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
@@ -27931,8 +27975,8 @@ function register17(router2) {
       now
     ).lastId;
     if (b.invoiced) {
-      run(`INSERT INTO receivable_invoices (receivable_id,invoice_no,invoice_type,amount,invoice_date,note,owner_id,created_at,updated_at)
-        VALUES (?,?,?,?,?,?,?,?,?)`, id, str(b.invoice_no, 60), "general", amount, today(), "", ctx.user.id, now, now);
+      run(`INSERT INTO receivable_invoices (receivable_id,invoice_no,invoice_type,amount,invoice_date,note,invoice_file_id,owner_id,created_at,updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?)`, id, str(b.invoice_no, 60), invType, amount, invDate, "", invFile.id, ctx.user.id, now, now);
       syncLegacyInvoiced(id);
     }
     audit(ctx.user.id, "ar.create", String(id), `\u5BA2\u6237#${customerId} \uFFE5${amount}`, ctx.req.socket.remoteAddress);
@@ -27947,6 +27991,17 @@ function register17(router2) {
     if (amount < current.received) throw bad(`\u8FD9\u5F20\u5E94\u6536\u5DF2\u7ECF\u6536\u5230 \uFFE5${current.received.toFixed(2)}\uFF0C\u91D1\u989D\u4E0D\u80FD\u6539\u5230\u6BD4\u5DF2\u6536\u8FD8\u5C11`);
     const invoiceTotal = invoiceSum(row.id);
     if (invoiceTotal > amount + 4e-3) throw bad(`\u8FD9\u5F20\u5E94\u6536\u5DF2\u7ECF\u5F00\u7968 \uFFE5${invoiceTotal.toFixed(2)}\uFF0C\u91D1\u989D\u4E0D\u80FD\u6539\u5230\u6BD4\u5DF2\u5F00\u7968\u8FD8\u5C11`);
+    let legacyInv = null;
+    if (b.invoiced === true) {
+      const remain = money(amount - invoiceTotal);
+      if (remain > 4e-3) {
+        const invFile = requireInvoiceFile(ctx, b.invoice_file_id);
+        const invDate = str(b.invoice_date, 20) || today();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(invDate)) throw bad("\u5F00\u7968\u65E5\u671F\u683C\u5F0F\u5E94\u4E3A YYYY-MM-DD");
+        const invType = INVOICE_TYPE_LABEL[b.invoice_type] ? b.invoice_type : "general";
+        legacyInv = { remain, invFile, invDate, invType };
+      }
+    }
     run(
       "UPDATE receivables SET title=?,amount=?,due_date=?,invoice_no=?,invoiced=?,note=?,updated_at=? WHERE id=?",
       b.title == null ? row.title : str(b.title, 120),
@@ -27961,13 +28016,14 @@ function register17(router2) {
     if (b.invoiced != null) {
       const now = nowISO();
       if (b.invoiced) {
-        const remain = money(amount - invoiceTotal);
-        if (remain > 4e-3) {
-          run(`INSERT INTO receivable_invoices (receivable_id,invoice_no,invoice_type,amount,invoice_date,note,owner_id,created_at,updated_at)
-            VALUES (?,?,?,?,?,?,?,?,?)`, row.id, b.invoice_no != null ? str(b.invoice_no, 60) : str(row.invoice_no, 60), "general", remain, today(), "", row.owner_id || ctx.user.id, now, now);
+        if (legacyInv) {
+          run(`INSERT INTO receivable_invoices (receivable_id,invoice_no,invoice_type,amount,invoice_date,note,invoice_file_id,owner_id,created_at,updated_at)
+            VALUES (?,?,?,?,?,?,?,?,?,?)`, row.id, b.invoice_no != null ? str(b.invoice_no, 60) : str(row.invoice_no, 60), legacyInv.invType, legacyInv.remain, legacyInv.invDate, "", legacyInv.invFile.id, row.owner_id || ctx.user.id, now, now);
         }
       } else {
+        const oldFiles = all("SELECT invoice_file_id FROM receivable_invoices WHERE receivable_id=?", row.id).map((x) => x.invoice_file_id);
         run("DELETE FROM receivable_invoices WHERE receivable_id=?", row.id);
+        recycleInvoiceFiles(oldFiles, ctx.user.id);
       }
       syncLegacyInvoiced(row.id);
     }
@@ -27993,22 +28049,33 @@ function register17(router2) {
     const invoiceDate = str(b.invoice_date, 20) || today();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(invoiceDate)) throw bad("\u5F00\u7968\u65E5\u671F\u683C\u5F0F\u5E94\u4E3A YYYY-MM-DD");
     const type = INVOICE_TYPE_LABEL[b.invoice_type] ? b.invoice_type : "general";
+    const invFile = requireInvoiceFile(ctx, b.invoice_file_id);
     const now = nowISO();
     const iid = run(
-      `INSERT INTO receivable_invoices (receivable_id,invoice_no,invoice_type,amount,invoice_date,note,owner_id,created_at,updated_at)
-      VALUES (?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO receivable_invoices (receivable_id,invoice_no,invoice_type,amount,invoice_date,note,invoice_file_id,owner_id,created_at,updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?)`,
       row.id,
       str(b.invoice_no, 60),
       type,
       amount,
       invoiceDate,
       str(b.note, 200),
+      invFile.id,
       row.owner_id || ctx.user.id,
       now,
       now
     ).lastId;
     syncLegacyInvoiced(row.id);
-    audit(ctx.user.id, "ar.invoice.add", String(iid), `\u5E94\u6536#${row.id} \uFFE5${amount} ${INVOICE_TYPE_LABEL[type]}`, ctx.req.socket.remoteAddress);
+    audit(ctx.user.id, "ar.invoice.add", String(iid), `\u5E94\u6536#${row.id} \uFFE5${amount} ${INVOICE_TYPE_LABEL[type]} \u9644\u4EF6:${invFile.name}`, ctx.req.socket.remoteAddress);
+    return receivableOne(row.id);
+  }, { roles: ROLES3 });
+  router2.put("/api/receivable-invoices/:id/file", (ctx) => {
+    const inv = get("SELECT * FROM receivable_invoices WHERE id=?", Number(ctx.params.id));
+    if (!inv) throw notFound("\u5F00\u7968\u8BB0\u5F55\u4E0D\u5B58\u5728");
+    const row = assertOwner(ctx.user, get("SELECT * FROM receivables WHERE id=? AND deleted_at IS NULL", inv.receivable_id));
+    const invFile = requireInvoiceFile(ctx, (ctx.body || {}).invoice_file_id);
+    run("UPDATE receivable_invoices SET invoice_file_id=?, updated_at=? WHERE id=?", invFile.id, nowISO(), inv.id);
+    audit(ctx.user.id, "ar.invoice.file", String(inv.id), `\u5E94\u6536#${row.id} \u9644\u4EF6:${invFile.name}`, ctx.req.socket.remoteAddress);
     return receivableOne(row.id);
   }, { roles: ROLES3 });
   router2.del("/api/receivable-invoices/:id", (ctx) => {
@@ -28016,6 +28083,7 @@ function register17(router2) {
     if (!inv) throw notFound("\u5F00\u7968\u8BB0\u5F55\u4E0D\u5B58\u5728");
     const row = assertOwner(ctx.user, get("SELECT * FROM receivables WHERE id=? AND deleted_at IS NULL", inv.receivable_id));
     run("DELETE FROM receivable_invoices WHERE id=?", inv.id);
+    recycleInvoiceFiles([inv.invoice_file_id], ctx.user.id);
     syncLegacyInvoiced(row.id);
     audit(ctx.user.id, "ar.invoice.del", String(inv.id), `\u5E94\u6536#${row.id} \uFFE5${money(inv.amount)} ${inv.invoice_no || ""}`.trim(), ctx.req.socket.remoteAddress);
     return receivableOne(row.id);
@@ -28023,13 +28091,15 @@ function register17(router2) {
   router2.post("/api/receivables/batch", (ctx) => {
     const b = ctx.body || {};
     const action = String(b.action || "");
-    if (!["invoice", "uninvoice", "delete"].includes(action)) throw bad("\u4E0D\u652F\u6301\u7684\u6279\u91CF\u64CD\u4F5C");
+    if (action === "invoice") throw bad("\u6807\u4E3A\u5DF2\u5F00\u7968\u9700\u8981\u4E0A\u4F20\u53D1\u7968\u6587\u4EF6\uFF0C\u8BF7\u9010\u5F20\u70B9\u300C\u5F00\u7968\u300D\u767B\u8BB0");
+    if (!["uninvoice", "delete"].includes(action)) throw bad("\u4E0D\u652F\u6301\u7684\u6279\u91CF\u64CD\u4F5C");
     const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map((x) => num(x)).filter(Boolean))];
     if (!ids.length) throw bad("\u5148\u52FE\u9009\u8981\u64CD\u4F5C\u7684\u5E94\u6536");
     const now = nowISO();
     let done = 0;
     let skipped = 0;
     let removed = 0;
+    const oldFiles = [];
     tx(() => {
       for (const id of ids) {
         const row = get("SELECT * FROM receivables WHERE id=? AND deleted_at IS NULL", id);
@@ -28041,26 +28111,17 @@ function register17(router2) {
           skipped += 1;
           continue;
         }
-        if (action === "invoice") {
-          const remain = money(money(row.amount) - invoiceSum(row.id));
-          if (remain <= 4e-3) {
+        if (action === "uninvoice") {
+          const invs = all("SELECT id,invoice_file_id FROM receivable_invoices WHERE receivable_id=?", row.id);
+          if (!invs.length) {
             skipped += 1;
             continue;
           }
-          run(`INSERT INTO receivable_invoices (receivable_id,invoice_no,invoice_type,amount,invoice_date,note,owner_id,created_at,updated_at)
-            VALUES (?, '', 'general', ?, ?, '', ?, ?, ?)`, row.id, remain, today(), row.owner_id || ctx.user.id, now, now);
-          syncLegacyInvoiced(row.id);
-          done += 1;
-        } else if (action === "uninvoice") {
-          const c = get("SELECT COUNT(*) AS c FROM receivable_invoices WHERE receivable_id=?", row.id).c;
-          if (!c) {
-            skipped += 1;
-            continue;
-          }
+          for (const x of invs) if (x.invoice_file_id) oldFiles.push(x.invoice_file_id);
           run("DELETE FROM receivable_invoices WHERE receivable_id=?", row.id);
           syncLegacyInvoiced(row.id);
           done += 1;
-          removed += c;
+          removed += invs.length;
         } else {
           const used = get("SELECT COUNT(*) AS c FROM payment_allocs WHERE receivable_id=?", row.id).c;
           if (used) {
@@ -28072,8 +28133,9 @@ function register17(router2) {
         }
       }
     });
-    const label = action === "invoice" ? "\u6279\u91CF\u6807\u8BB0\u5DF2\u5F00\u7968" : action === "uninvoice" ? "\u6279\u91CF\u6807\u4E3A\u672A\u5F00\u7968" : "\u6279\u91CF\u5220\u9664\u5E94\u6536";
-    audit(ctx.user.id, action === "delete" ? "ar.batch.delete" : action === "invoice" ? "ar.batch.invoice" : "ar.batch.uninvoice", ids.join(","), `${label} \u6210\u529F ${done}\uFF0C\u8DF3\u8FC7 ${skipped}`, ctx.req.socket.remoteAddress);
+    recycleInvoiceFiles(oldFiles, ctx.user.id);
+    const label = action === "uninvoice" ? "\u6279\u91CF\u6807\u4E3A\u672A\u5F00\u7968" : "\u6279\u91CF\u5220\u9664\u5E94\u6536";
+    audit(ctx.user.id, action === "delete" ? "ar.batch.delete" : "ar.batch.uninvoice", ids.join(","), `${label} \u6210\u529F ${done}\uFF0C\u8DF3\u8FC7 ${skipped}`, ctx.req.socket.remoteAddress);
     return { action, done, skipped, removed };
   }, { roles: ROLES3 });
   router2.post("/api/receivables/from-contracts", (ctx) => {
@@ -28460,6 +28522,7 @@ var init_finance = __esm({
     init_auth();
     init_util();
     init_scope();
+    init_recycle();
     ROLES3 = ["admin", "sales"];
     METHOD_LABEL = {
       bank: "\u94F6\u884C\u8F6C\u8D26",

@@ -273,6 +273,7 @@ CREATE TABLE IF NOT EXISTS receivable_invoices (
   amount REAL NOT NULL DEFAULT 0,
   invoice_date TEXT NOT NULL DEFAULT '',
   note TEXT NOT NULL DEFAULT '',
+  invoice_file_id INTEGER,
   owner_id INTEGER,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
@@ -464,6 +465,8 @@ ensureColumn('receivables', 'invoiced', 'invoiced INTEGER NOT NULL DEFAULT 0');
     db.prepare("INSERT OR REPLACE INTO app_settings (key,value) VALUES ('mig_ar_invoices_v1','1')").run();
   }
 }
+/* v2.20.0 开票明细关联发票文件（PDF / 图片），老库补列 */
+ensureColumn('receivable_invoices', 'invoice_file_id', 'invoice_file_id INTEGER');
 ensureColumn('cost_sheets', 'product_name', "product_name TEXT DEFAULT ''");
 /* v1.44.0 条款模板可设一个「默认」：新建单据时自动套用 */
 ensureColumn('term_templates', 'is_default', 'is_default INTEGER NOT NULL DEFAULT 0');

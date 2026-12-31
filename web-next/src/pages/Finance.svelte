@@ -148,24 +148,77 @@
     a.remove();
   }
 
-  /* ---------------- 应收表单 ---------------- */
+  /* ---------------- 发票文件上传 ---------------- */
+  async function uploadInvoiceFile(file: File): Promise<number> {
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await ctx.api('/files?category=invoice', { method: 'POST', body: fd });
+    const row = Array.isArray(res) ? res[0] : res;
+    if (!row || !row.id) throw new Error('发票文件上传失败');
+    return Number(row.id);
+  }
+  async function attachInvoiceFile(invId: number, file: File) {
+    const fid = await uploadInvoiceFile(file);
+    return ctx.api('/receivable-invoices/' + invId + '/file', { method: 'PUT', body: { invoice_file_id: fid } });
+  }
+  function fileUrl(id: any) {
+    return `/api/files/${id}/raw?token=${encodeURIComponent(ctx.state.token || '')}`;
+  }
+
+  /* ---------------- 应收表单（新增 / 编辑，编辑弹窗里也能直接开票） ---------------- */
   let arOpen = $state(false);
   let arEditing = $state<any>(null);
-  let ar = $state({ customer_id: '', amount: '', due_date: '', invoice_no: '', invoiced: false, title: '', note: '' });
+  let ar = $state({ customer_id: '', amount: '', due_date: '', invoice_no: '', invoiced: false, title: '', note: '', invoice_type: 'general', invoice_date: '' });
+  let arInvFile = $state<File | null>(null);
   let arSaving = $state(false);
 
-  function arForm(row: any) {
+  let arInvRec = $state<any>(null);
+  let arInvLoading = $state(false);
+  let arInvForm = $state({ invoice_no: '', invoice_type: 'general', amount: '', invoice_date: '', note: '' });
+  let arInlineFile = $state<File | null>(null);
+  let arInvSaving = $state(false);
+  let arAttachTarget = $state<number | null>(null);
+  let arAttachInput: HTMLInputElement | undefined = $state();
+
+  async function arForm(row: any) {
     arEditing = row || null;
+    arInvFile = null;
+    arInvRec = null;
+    arInvLoading = false;
+    arInlineFile = null;
     ar = {
       customer_id: row ? String(row.customer_id) : '',
       amount: row ? String(row.amount) : '',
       due_date: row ? String(row.due_date || '') : '',
       invoice_no: row ? String(row.invoice_no || '') : '',
-      invoiced: row ? row.invoice_status === 'full' : false,
+      invoiced: false,
       title: row ? String(row.title || '') : '',
       note: row ? String(row.note || '') : '',
+      invoice_type: 'general',
+      invoice_date: ctx.today(),
     };
+    arInvForm = { invoice_no: '', invoice_type: 'general', amount: '', invoice_date: ctx.today(), note: '' };
     arOpen = true;
+    if (row) {
+      arInvLoading = true;
+      try {
+        const full = await ctx.api('/receivables/' + row.id);
+        if (arOpen && arEditing && arEditing.id === row.id) {
+          arInvRec = full;
+          arInvForm = {
+            invoice_no: '',
+            invoice_type: 'general',
+            amount: full.invoice_remaining > 0.004 ? String(full.invoice_remaining) : '',
+            invoice_date: ctx.today(),
+            note: '',
+          };
+        }
+      } catch (e: any) {
+        ctx.toast(e.message, true);
+      } finally {
+        arInvLoading = false;
+      }
+    }
   }
 
   async function saveAr() {
@@ -175,11 +228,27 @@
       return;
     }
     const body: any = { amount, due_date: ar.due_date, title: ar.title, note: ar.note };
-    if (!arEditing) Object.assign(body, { customer_id: Number(ar.customer_id), invoice_no: ar.invoice_no, invoiced: ar.invoiced });
+    if (!arEditing) {
+      if (ar.invoiced && !arInvFile) {
+        ctx.toast('设置已开发票需要上传发票文件', true);
+        return;
+      }
+      Object.assign(body, { customer_id: Number(ar.customer_id) });
+    }
     arSaving = true;
     try {
-      if (arEditing) await ctx.api('/receivables/' + arEditing.id, { method: 'PUT', body });
-      else await ctx.api('/receivables', { method: 'POST', body });
+      if (arEditing) {
+        await ctx.api('/receivables/' + arEditing.id, { method: 'PUT', body });
+      } else {
+        if (ar.invoiced) {
+          body.invoice_file_id = await uploadInvoiceFile(arInvFile as File);
+          body.invoice_no = ar.invoice_no;
+          body.invoice_type = ar.invoice_type;
+          body.invoice_date = ar.invoice_date || ctx.today();
+          body.invoiced = true;
+        }
+        await ctx.api('/receivables', { method: 'POST', body });
+      }
       arOpen = false;
       ctx.toast('已保存');
       await load();
@@ -187,6 +256,94 @@
       ctx.toast(e.message, true);
     } finally {
       arSaving = false;
+    }
+  }
+
+  async function arAddInvoice() {
+    if (!arInvRec || arInvSaving) return;
+    const amount = Number(arInvForm.amount);
+    if (!(amount > 0)) {
+      ctx.toast('开票金额要大于 0', true);
+      return;
+    }
+    if (amount > arInvRec.invoice_remaining + 0.004) {
+      ctx.toast(`开票金额超过了未开票余额（还可开 ${money(arInvRec.invoice_remaining)}）`, true);
+      return;
+    }
+    if (!arInvForm.invoice_date) {
+      ctx.toast('开票日期不能为空', true);
+      return;
+    }
+    if (!arInlineFile) {
+      ctx.toast('设置已开发票需要上传发票文件', true);
+      return;
+    }
+    arInvSaving = true;
+    try {
+      const fid = await uploadInvoiceFile(arInlineFile);
+      const next = await ctx.api('/receivables/' + arInvRec.id + '/invoices', {
+        method: 'POST',
+        body: {
+          invoice_no: arInvForm.invoice_no,
+          invoice_type: arInvForm.invoice_type,
+          amount,
+          invoice_date: arInvForm.invoice_date,
+          note: arInvForm.note,
+          invoice_file_id: fid,
+        },
+      });
+      arInvRec = next;
+      arInlineFile = null;
+      arInvForm = {
+        invoice_no: '',
+        invoice_type: 'general',
+        amount: next.invoice_remaining > 0.004 ? String(next.invoice_remaining) : '',
+        invoice_date: ctx.today(),
+        note: '',
+      };
+      ctx.toast('已登记开票');
+      await load();
+    } catch (e: any) {
+      ctx.toast(e.message, true);
+    } finally {
+      arInvSaving = false;
+    }
+  }
+
+  async function arDelInvoice(x: any) {
+    if (!arInvRec) return;
+    if (!(await ctx.confirmBox(`删除这张发票${x.invoice_no ? '「' + x.invoice_no + '」' : ''}（${money(x.amount)}）？`, '删除'))) return;
+    try {
+      const next = await ctx.api('/receivable-invoices/' + x.id, { method: 'DELETE' });
+      arInvRec = next;
+      arInvForm = {
+        ...arInvForm,
+        amount: next.invoice_remaining > 0.004 ? String(next.invoice_remaining) : '',
+      };
+      ctx.toast('已删除发票记录');
+      await load();
+    } catch (e: any) {
+      ctx.toast(e.message, true);
+    }
+  }
+
+  function pickArAttach(id: number) {
+    arAttachTarget = id;
+    arAttachInput?.click();
+  }
+  async function onArAttachPick(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const f = input.files && input.files[0];
+    input.value = '';
+    const id = arAttachTarget;
+    arAttachTarget = null;
+    if (!f || !id || !arInvRec) return;
+    try {
+      arInvRec = await attachInvoiceFile(id, f);
+      ctx.toast('已上传发票文件');
+      await load();
+    } catch (err: any) {
+      ctx.toast(err.message, true);
     }
   }
 
@@ -198,12 +355,17 @@
   let invOpen = $state(false);
   let invRec = $state<any>(null);
   let invForm = $state({ invoice_no: '', invoice_type: 'general', amount: '', invoice_date: '', note: '' });
+  let invFile = $state<File | null>(null);
+  let invFileInput: HTMLInputElement | undefined = $state();
+  let invAttachTarget = $state<number | null>(null);
+  let invAttachInput: HTMLInputElement | undefined = $state();
   let invSaving = $state(false);
 
   async function openInvoice(r: any) {
     try {
       const full = await ctx.api('/receivables/' + r.id);
       invRec = full;
+      invFile = null;
       invForm = {
         invoice_no: '',
         invoice_type: 'general',
@@ -215,6 +377,11 @@
     } catch (e: any) {
       ctx.toast(e.message, true);
     }
+  }
+
+  function onInvFilePick(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    invFile = (input.files && input.files[0]) || null;
   }
 
   async function addInvoice() {
@@ -232,8 +399,13 @@
       ctx.toast('开票日期不能为空', true);
       return;
     }
+    if (!invFile) {
+      ctx.toast('设置已开发票需要上传发票文件', true);
+      return;
+    }
     invSaving = true;
     try {
+      const fid = await uploadInvoiceFile(invFile);
       const next = await ctx.api('/receivables/' + invRec.id + '/invoices', {
         method: 'POST',
         body: {
@@ -242,9 +414,12 @@
           amount,
           invoice_date: invForm.invoice_date,
           note: invForm.note,
+          invoice_file_id: fid,
         },
       });
       invRec = next;
+      invFile = null;
+      if (invFileInput) invFileInput.value = '';
       invForm = {
         invoice_no: '',
         invoice_type: 'general',
@@ -278,6 +453,26 @@
     }
   }
 
+  function pickInvAttach(id: number) {
+    invAttachTarget = id;
+    invAttachInput?.click();
+  }
+  async function onInvAttachPick(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const f = input.files && input.files[0];
+    input.value = '';
+    const id = invAttachTarget;
+    invAttachTarget = null;
+    if (!f || !id || !invRec) return;
+    try {
+      invRec = await attachInvoiceFile(id, f);
+      ctx.toast('已上传发票文件');
+      await load();
+    } catch (err: any) {
+      ctx.toast(err.message, true);
+    }
+  }
+
   /* ---------------- 批量操作 ---------------- */
   let selected = $state<Record<string, boolean>>({});
   let batchBusy = $state(false);
@@ -295,10 +490,10 @@
     selected = next;
   }
 
-  async function runBatch(action: 'invoice' | 'uninvoice' | 'delete') {
+  async function runBatch(action: 'uninvoice' | 'delete') {
     if (!selCount || batchBusy) return;
     if (action === 'uninvoice') {
-      if (!(await ctx.confirmBox(`把选中的 ${selCount} 张应收全部标为未开票？对应的开票明细会被清空。`, '标为未开票'))) return;
+      if (!(await ctx.confirmBox(`把选中的 ${selCount} 张应收全部标为未开票？对应的开票明细会清空。`, '标为未开票'))) return;
     }
     if (action === 'delete') {
       if (!(await ctx.confirmBox(`批量删除选中的 ${selCount} 张应收？已有回款核销的会自动跳过。`, '批量删除'))) return;
@@ -306,7 +501,7 @@
     batchBusy = true;
     try {
       const r = await ctx.api('/receivables/batch', { method: 'POST', body: { action, ids: selIds } });
-      const verb = action === 'invoice' ? '已标记已开票' : action === 'uninvoice' ? '已标为未开票' : '已删除';
+      const verb = action === 'uninvoice' ? '已标为未开票' : '已删除';
       ctx.toast(`${verb} ${r.done} 张${r.skipped ? `，跳过 ${r.skipped} 张` : ''}`);
       selected = {};
       await load();
@@ -314,6 +509,68 @@
       ctx.toast(e.message, true);
     } finally {
       batchBusy = false;
+    }
+  }
+
+  /* 批量标为已开票：每张都要带发票文件 */
+  let bInvOpen = $state(false);
+  let bInvFiles = $state<Record<string, File | null>>({});
+  let bInvDate = $state('');
+  let bInvSaving = $state(false);
+  const bInvRows = $derived(
+    list.filter((r: any) => tab0 === 'ar' && selected[String(r.id)] && (Number(r.invoice_remaining) || 0) > 0.004),
+  );
+  function openBatchInvoice() {
+    if (!selCount) return;
+    const rows = list.filter((r: any) => selected[String(r.id)] && (Number(r.invoice_remaining) || 0) > 0.004);
+    if (!rows.length) {
+      ctx.toast('选中的应收都已经全额开票了');
+      return;
+    }
+    bInvFiles = {};
+    bInvDate = ctx.today();
+    bInvOpen = true;
+  }
+  async function submitBatchInvoice() {
+    if (bInvSaving) return;
+    const rows = bInvRows;
+    if (!rows.length) return;
+    for (const r of rows) {
+      if (!bInvFiles[String(r.id)]) {
+        ctx.toast(`请给「${r.customer_name} · ${r.title || money(r.amount)}」选择发票文件`, true);
+        return;
+      }
+    }
+    bInvSaving = true;
+    let done = 0;
+    const errs: string[] = [];
+    try {
+      for (const r of rows) {
+        try {
+          const fid = await uploadInvoiceFile(bInvFiles[String(r.id)] as File);
+          await ctx.api('/receivables/' + r.id + '/invoices', {
+            method: 'POST',
+            body: {
+              invoice_no: '',
+              invoice_type: 'general',
+              amount: Number(r.invoice_remaining),
+              invoice_date: bInvDate || ctx.today(),
+              note: '批量标记已开票',
+              invoice_file_id: fid,
+            },
+          });
+          done += 1;
+        } catch (e: any) {
+          errs.push(`${r.customer_name}: ${e.message}`);
+        }
+      }
+      bInvOpen = false;
+      selected = {};
+      if (errs.length) ctx.toast(`已开票 ${done} 张，${errs.length} 张失败：${errs[0]}`, true);
+      else ctx.toast(`已标为已开票 ${done} 张`);
+      await load();
+    } finally {
+      bInvSaving = false;
     }
   }
 
@@ -643,7 +900,7 @@
       {#if tab0 === 'ar' && selCount > 0}
         <div class="flex flex-wrap items-center gap-2 border-b border-border bg-muted/40 px-4 py-2 text-[12px]">
           <span class="mr-1 font-medium text-foreground">已选 {selCount} 张</span>
-          <Button size="sm" variant="outline" disabled={batchBusy} onclick={() => runBatch('invoice')}>标为已开票</Button>
+          <Button size="sm" variant="outline" disabled={batchBusy} onclick={openBatchInvoice}>标为已开票</Button>
           <Button size="sm" variant="outline" disabled={batchBusy} onclick={() => runBatch('uninvoice')}>标为未开票</Button>
           <Button size="sm" variant="outline" class="text-destructive" disabled={batchBusy} onclick={() => runBatch('delete')}>批量删除</Button>
           <button type="button" class="ml-1 text-[12px] text-muted-foreground hover:underline" onclick={() => (selected = {})}>取消选择</button>
@@ -886,10 +1143,6 @@
           <Input id="ar-due" type="date" bind:value={ar.due_date} />
         </div>
         {#if !arEditing}
-          <div class={fieldCls}>
-            <Label for="ar-inv">发票号（选填，勾选已开票时自动记一张整额普票）</Label>
-            <Input id="ar-inv" placeholder="选填" bind:value={ar.invoice_no} />
-          </div>
           <div class={cn(fieldCls, 'sm:col-span-2')}>
             <Label for="ar-invoiced">是否已开发票</Label>
             <label class="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-input bg-card px-3 text-[13px] text-foreground">
@@ -897,10 +1150,42 @@
               <span>{ar.invoiced ? '已开发票' : '未开发票'}</span>
             </label>
           </div>
+          {#if ar.invoiced}
+            <div class="grid grid-cols-1 gap-3 rounded-lg border border-border bg-muted/30 p-3 sm:col-span-2 sm:grid-cols-3">
+              <div class={fieldCls}>
+                <Label for="ar-inv">发票号</Label>
+                <Input id="ar-inv" placeholder="选填" bind:value={ar.invoice_no} />
+              </div>
+              <div class={fieldCls}>
+                <Label for="ar-inv-type">发票类型</Label>
+                <Select id="ar-inv-type" bind:value={ar.invoice_type}>
+                  {#each INV_TYPES as [k, l] (k)}<option value={k}>{l}</option>{/each}
+                </Select>
+              </div>
+              <div class={fieldCls}>
+                <Label for="ar-inv-date">开票日期</Label>
+                <Input id="ar-inv-date" type="date" bind:value={ar.invoice_date} />
+              </div>
+              <div class={cn(fieldCls, 'sm:col-span-3')}>
+                <Label for="ar-inv-file">发票文件 <span class="text-destructive">*</span></Label>
+                <input
+                  id="ar-inv-file"
+                  type="file"
+                  accept="application/pdf,image/*,.pdf,.jpg,.jpeg,.png,.webp"
+                  class="block w-full cursor-pointer rounded-md border border-input bg-card px-2.5 py-1.5 text-[12px] text-foreground file:mr-2 file:rounded file:border-0 file:bg-muted file:px-2 file:py-1 file:text-[11.5px]"
+                  onchange={(e) => {
+                    arInvFile = (e.currentTarget as HTMLInputElement).files?.[0] || null;
+                  }}
+                />
+                <p class="text-[11.5px] text-muted-foreground">设置成已开发票必须上传发票文件（PDF 或图片），按整张应收金额登记一条开票明细。</p>
+                {#if arInvFile}<p class="text-[11.5px] text-success">已选择：{arInvFile.name}</p>{/if}
+              </div>
+            </div>
+          {/if}
         {:else}
           <div class={cn(fieldCls, 'sm:col-span-2')}>
             <p class="rounded-lg bg-muted/70 px-3 py-2 text-[11.5px] leading-relaxed text-muted-foreground">
-              开票信息（开票日期、普票 / 专票、分次开票与发票号）请在台账里点「开票」登记。
+              开票登记可以直接在下方添加发票；每登记一张发票都需要上传对应的发票文件。
             </p>
           </div>
         {/if}
@@ -913,6 +1198,118 @@
           <Input id="ar-note" bind:value={ar.note} />
         </div>
       </div>
+
+      {#if arEditing}
+        <div class="mt-3.5 rounded-lg border border-border p-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <b class="text-[12.5px] text-foreground">开票登记</b>
+            {#if arInvRec}
+              <div class="flex flex-wrap items-center gap-2 text-[11.5px] text-muted-foreground">
+                <span>已开票 <b class="tabular-nums text-success">{money(arInvRec.invoice_total)}</b></span>
+                <span>未开票余额 <b class="tabular-nums text-warning">{money(arInvRec.invoice_remaining)}</b></span>
+                {#if arInvRec.invoice_status === 'full'}
+                  <Badge variant="success" dot>已开票</Badge>
+                {:else if arInvRec.invoice_status === 'partial'}
+                  <Badge variant="warning" dot>部分开票</Badge>
+                {:else}
+                  <Badge variant="secondary" dot>未开票</Badge>
+                {/if}
+              </div>
+            {/if}
+          </div>
+          <input bind:this={arAttachInput} type="file" accept="application/pdf,image/*,.pdf,.jpg,.jpeg,.png,.webp" hidden onchange={onArAttachPick} />
+          {#if arInvLoading}
+            <p class="mt-2 text-[12px] text-muted-foreground">正在加载开票记录…</p>
+          {:else if arInvRec}
+            {#if arInvRec.invoices && arInvRec.invoices.length}
+              <div class="mt-2.5 overflow-x-auto rounded-lg border border-border">
+                <table class={tableCls}>
+                  <thead>
+                    <tr>
+                      <th class={thCls}>开票日期</th>
+                      <th class={thCls}>发票号</th>
+                      <th class={thCls}>类型</th>
+                      <th class={thRightCls}>金额</th>
+                      <th class={thCls}>发票文件</th>
+                      <th class={thRightCls}>操作</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {#each arInvRec.invoices as x (x.id)}
+                      <tr>
+                        <td class={cn(tdCls, 'whitespace-nowrap text-[12px] tabular-nums')}>{x.invoice_date}</td>
+                        <td class={cn(tdCls, 'font-mono text-[12px]')}>{x.invoice_no || '—'}</td>
+                        <td class={tdCls}>{x.invoice_type_label}</td>
+                        <td class={cn(tdRightCls, 'font-semibold')}>{money(x.amount)}</td>
+                        <td class={tdCls}>
+                          {#if x.file_id}
+                            <a class="text-[12px] text-primary hover:underline" href={fileUrl(x.file_id)} target="_blank" rel="noopener">{x.file_name || '查看'}</a>
+                          {:else}
+                            <button type="button" class="text-[12px] text-warning hover:underline" onclick={() => pickArAttach(x.id)}>上传文件</button>
+                          {/if}
+                        </td>
+                        <td class={cn(tdRightCls, 'whitespace-nowrap')}>
+                          <button type="button" class="text-[12px] text-destructive hover:underline" onclick={() => arDelInvoice(x)}>删除</button>
+                        </td>
+                      </tr>
+                    {/each}
+                  </tbody>
+                </table>
+              </div>
+            {:else}
+              <p class="mt-2 rounded-lg bg-muted/50 px-3 py-2 text-[12px] text-muted-foreground">还没有开票记录，在下面登记第一张发票。</p>
+            {/if}
+            {#if arInvRec.invoice_remaining > 0.004}
+              <div class="mt-3 rounded-lg border border-border p-3">
+                <b class="text-[12px] text-foreground">登记一张发票</b>
+                <div class="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-5">
+                  <div class={fieldCls}>
+                    <Label for="ar-iv-no">发票号</Label>
+                    <Input id="ar-iv-no" placeholder="选填" bind:value={arInvForm.invoice_no} />
+                  </div>
+                  <div class={fieldCls}>
+                    <Label for="ar-iv-type">发票类型</Label>
+                    <Select id="ar-iv-type" bind:value={arInvForm.invoice_type}>
+                      {#each INV_TYPES as [k, l] (k)}<option value={k}>{l}</option>{/each}
+                    </Select>
+                  </div>
+                  <div class={fieldCls}>
+                    <Label for="ar-iv-amount">开票金额</Label>
+                    <Input id="ar-iv-amount" type="number" min="0" step="0.01" bind:value={arInvForm.amount} />
+                  </div>
+                  <div class={fieldCls}>
+                    <Label for="ar-iv-date">开票日期</Label>
+                    <Input id="ar-iv-date" type="date" bind:value={arInvForm.invoice_date} />
+                  </div>
+                  <div class={fieldCls}>
+                    <Label for="ar-iv-note">备注</Label>
+                    <Input id="ar-iv-note" placeholder="选填" bind:value={arInvForm.note} />
+                  </div>
+                </div>
+                <div class="mt-2.5 flex flex-wrap items-end justify-between gap-2.5">
+                  <div class={cn(fieldCls, 'min-w-[220px] flex-1')}>
+                    <Label for="ar-iv-file">发票文件 <span class="text-destructive">*</span></Label>
+                    <input
+                      id="ar-iv-file"
+                      type="file"
+                      accept="application/pdf,image/*,.pdf,.jpg,.jpeg,.png,.webp"
+                      class="block w-full cursor-pointer rounded-md border border-input bg-card px-2.5 py-1.5 text-[12px] text-foreground file:mr-2 file:rounded file:border-0 file:bg-muted file:px-2 file:py-1 file:text-[11.5px]"
+                      onchange={(e) => {
+                        arInlineFile = (e.currentTarget as HTMLInputElement).files?.[0] || null;
+                      }}
+                    />
+                    {#if arInlineFile}<p class="text-[11.5px] text-success">已选择：{arInlineFile.name}</p>{/if}
+                  </div>
+                  <Button size="sm" disabled={arInvSaving} onclick={arAddInvoice}>{arInvSaving ? '登记中…' : '添加发票'}</Button>
+                </div>
+              </div>
+            {:else}
+              <p class="mt-2.5 text-[11.5px] text-success">这张应收已全额开票。</p>
+            {/if}
+          {/if}
+        </div>
+      {/if}
+
       {#if arEditing && arEditing.received}
         <p class="mt-3 rounded-lg bg-muted/70 px-3 py-2 text-[11.5px] text-muted-foreground">
           这张应收已经收到 {money(arEditing.received)}，金额不能改到比已收还少。
@@ -948,8 +1345,9 @@
       {#if invRec.title || invRec.doc_no}
         <p class="mb-3 text-[11.5px] text-muted-foreground">对应应收：{invRec.doc_no ? invRec.doc_no + ' · ' : ''}{invRec.title || '—'}</p>
       {/if}
+      <input bind:this={invAttachInput} type="file" accept="application/pdf,image/*,.pdf,.jpg,.jpeg,.png,.webp" hidden onchange={onInvAttachPick} />
       {#if invRec.invoices && invRec.invoices.length}
-        <div class="overflow-hidden rounded-lg border border-border">
+        <div class="overflow-x-auto rounded-lg border border-border">
           <table class={tableCls}>
             <thead>
               <tr>
@@ -957,6 +1355,7 @@
                 <th class={thCls}>发票号</th>
                 <th class={thCls}>类型</th>
                 <th class={thRightCls}>金额</th>
+                <th class={thCls}>发票文件</th>
                 <th class={thCls}>备注</th>
                 <th class={thRightCls}>操作</th>
               </tr>
@@ -968,6 +1367,14 @@
                   <td class={cn(tdCls, 'font-mono text-[12px]')}>{x.invoice_no || '—'}</td>
                   <td class={tdCls}>{x.invoice_type_label}</td>
                   <td class={cn(tdRightCls, 'font-semibold')}>{money(x.amount)}</td>
+                  <td class={tdCls}>
+                    {#if x.file_id}
+                      <a class="inline-block max-w-[150px] truncate align-middle text-[12px] text-primary hover:underline" href={fileUrl(x.file_id)} target="_blank" rel="noopener" title={x.file_name}>{x.file_name || '查看'}</a>
+                      <a class="ml-2 inline-block align-middle text-[11.5px] text-muted-foreground hover:underline" href={`/api/files/${x.file_id}/download?token=${encodeURIComponent(ctx.state.token || '')}`}>下载</a>
+                    {:else}
+                      <button type="button" class="text-[12px] text-warning hover:underline" onclick={() => pickInvAttach(x.id)}>上传文件</button>
+                    {/if}
+                  </td>
                   <td class={cn(tdCls, 'text-[12px] text-muted-foreground')}>{x.note || '—'}</td>
                   <td class={cn(tdRightCls, 'whitespace-nowrap')}>
                     <button type="button" class="text-[12px] text-destructive hover:underline" onclick={() => delInvoice(x)}>删除</button>
@@ -1007,7 +1414,20 @@
               <Input id="iv-note" placeholder="选填" bind:value={invForm.note} />
             </div>
           </div>
-          <div class="mt-2.5 flex justify-end">
+          <div class="mt-2.5 flex flex-wrap items-end justify-between gap-2.5">
+            <div class={cn(fieldCls, 'min-w-[220px] flex-1')}>
+              <Label for="iv-file">发票文件 <span class="text-destructive">*</span></Label>
+              <input
+                bind:this={invFileInput}
+                id="iv-file"
+                type="file"
+                accept="application/pdf,image/*,.pdf,.jpg,.jpeg,.png,.webp"
+                class="block w-full cursor-pointer rounded-md border border-input bg-card px-2.5 py-1.5 text-[12px] text-foreground file:mr-2 file:rounded file:border-0 file:bg-muted file:px-2 file:py-1 file:text-[11.5px]"
+                onchange={onInvFilePick}
+              />
+              <p class="text-[11.5px] text-muted-foreground">设置已开发票需要上传发票文件（PDF 或图片）</p>
+              {#if invFile}<p class="text-[11.5px] text-success">已选择：{invFile.name}</p>{/if}
+            </div>
             <Button size="sm" disabled={invSaving} onclick={addInvoice}>{invSaving ? '登记中…' : '添加发票'}</Button>
           </div>
         </div>
@@ -1016,6 +1436,60 @@
       {/if}
       {#snippet footer()}
         <Button variant="outline" onclick={() => (invOpen = false)}>关闭</Button>
+      {/snippet}
+    </Dialog>
+  {/if}
+
+  {#if bInvOpen}
+    <Dialog title={`批量标为已开票（${bInvRows.length} 张）`} wide onclose={() => (bInvOpen = false)}>
+      <p class="mb-3 rounded-lg bg-muted/60 px-3 py-2 text-[12px] leading-relaxed text-muted-foreground">
+        设置成已开发票需要为每张应收上传对应的发票文件（PDF 或图片）。发票类型默认普票、发票号可留空，开票日期统一按下方的日期登记。
+      </p>
+      <div class={fieldCls}>
+        <Label for="biv-date">开票日期</Label>
+        <Input id="biv-date" type="date" bind:value={bInvDate} />
+      </div>
+      {#if bInvRows.length}
+        <div class="mt-3 overflow-x-auto rounded-lg border border-border">
+          <table class={tableCls}>
+            <thead>
+              <tr>
+                <th class={thCls}>客户</th>
+                <th class={thCls}>摘要</th>
+                <th class={thRightCls}>本次开票金额</th>
+                <th class={thCls}>发票文件 <span class="text-destructive">*</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each bInvRows as r (r.id)}
+                <tr>
+                  <td class={tdCls}>{r.customer_name || '—'}</td>
+                  <td class={cn(tdCls, 'text-foreground/85')}>{r.title || '—'}</td>
+                  <td class={tdRightCls}>{money(r.invoice_remaining)}</td>
+                  <td class={tdCls}>
+                    <input
+                      id={`biv-file-${r.id}`}
+                      type="file"
+                      accept="application/pdf,image/*,.pdf,.jpg,.jpeg,.png,.webp"
+                      class="block w-full min-w-[200px] cursor-pointer rounded-md border border-input bg-card px-2 py-1.5 text-[11.5px] text-foreground file:mr-2 file:rounded file:border-0 file:bg-muted file:px-2 file:py-0.5 file:text-[11px]"
+                      onchange={(e) => {
+                        const f = (e.currentTarget as HTMLInputElement).files?.[0] || null;
+                        bInvFiles = { ...bInvFiles, [String(r.id)]: f };
+                      }}
+                    />
+                    {#if bInvFiles[String(r.id)]}<span class="text-[11px] text-success">已选择：{bInvFiles[String(r.id)]?.name}</span>{/if}
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+      {:else}
+        <p class="mt-3 text-[12px] text-muted-foreground">选中的应收都已经全额开票了。</p>
+      {/if}
+      {#snippet footer()}
+        <Button variant="outline" onclick={() => (bInvOpen = false)}>取消</Button>
+        <Button disabled={bInvSaving || !bInvRows.length} onclick={submitBatchInvoice}>{bInvSaving ? '登记中…' : '确认开票'}</Button>
       {/snippet}
     </Dialog>
   {/if}
