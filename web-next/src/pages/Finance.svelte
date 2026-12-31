@@ -1150,7 +1150,7 @@
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div class={fieldCls}>
           <Label for="ar-cust">客户 <span class="text-destructive">*</span></Label>
-          <Select id="ar-cust" disabled={!!arEditing} bind:value={ar.customer_id}>
+          <Select id="ar-cust" class="w-full" disabled={!!arEditing} bind:value={ar.customer_id}>
             {#if !arEditing}<option value="">请选择客户</option>{/if}
             {#each custList() as c (c.id)}<option value={String(c.id)}>{custDisp(c)}</option>{/each}
           </Select>
@@ -1179,7 +1179,7 @@
               </div>
               <div class={fieldCls}>
                 <Label for="ar-inv-type">发票类型</Label>
-                <Select id="ar-inv-type" bind:value={ar.invoice_type}>
+                <Select id="ar-inv-type" class="w-full" bind:value={ar.invoice_type}>
                   {#each INV_TYPES as [k, l] (k)}<option value={k}>{l}</option>{/each}
                 </Select>
               </div>
@@ -1295,7 +1295,7 @@
                   </div>
                   <div class={fieldCls}>
                     <Label for="ar-iv-type">发票类型</Label>
-                    <Select id="ar-iv-type" bind:value={arInvForm.invoice_type}>
+                    <Select id="ar-iv-type" class="w-full" bind:value={arInvForm.invoice_type}>
                       {#each INV_TYPES as [k, l] (k)}<option value={k}>{l}</option>{/each}
                     </Select>
                   </div>
@@ -1428,7 +1428,7 @@
             </div>
             <div class={fieldCls}>
               <Label for="iv-type">发票类型</Label>
-              <Select id="iv-type" bind:value={invForm.invoice_type}>
+              <Select id="iv-type" class="w-full" bind:value={invForm.invoice_type}>
                 {#each INV_TYPES as [k, l] (k)}<option value={k}>{l}</option>{/each}
               </Select>
             </div>
@@ -1529,7 +1529,7 @@
     <Dialog title="客户对账单" onclose={() => (stOpen = false)}>
       <div class={fieldCls}>
         <Label for="st-cust">选择客户</Label>
-        <Select id="st-cust" bind:value={stCid}>
+        <Select id="st-cust" class="w-full" bind:value={stCid}>
           {#each custList() as c (c.id)}<option value={String(c.id)}>{custDisp(c)}</option>{/each}
         </Select>
       </div>
@@ -1548,7 +1548,7 @@
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div class={fieldCls}>
           <Label for="pm-cust">客户 <span class="text-destructive">*</span></Label>
-          <Select id="pm-cust" disabled={!!payEditing} value={pm.customer_id} onchange={onPayCustomer}>
+          <Select id="pm-cust" class="w-full" disabled={!!payEditing} value={pm.customer_id} onchange={onPayCustomer}>
             {#if !payEditing}<option value="">请选择客户</option>{/if}
             {#each custList() as c (c.id)}<option value={String(c.id)}>{custDisp(c)}</option>{/each}
           </Select>
@@ -1563,7 +1563,7 @@
         </div>
         <div class={fieldCls}>
           <Label for="pm-method">收款方式</Label>
-          <Select id="pm-method" bind:value={pm.method}>
+          <Select id="pm-method" class="w-full" bind:value={pm.method}>
             {#each METHODS as [k, l] (k)}<option value={k}>{l}</option>{/each}
           </Select>
         </div>

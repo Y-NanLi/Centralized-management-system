@@ -2090,6 +2090,7 @@ function Finance($$anchor, $$props) {
               let $02 = user_derived(() => !!get(arEditing));
               Select(node_54, {
                 id: "ar-cust",
+                class: "w-full",
                 get disabled() {
                   return get($02);
                 },
@@ -2252,6 +2253,7 @@ function Finance($$anchor, $$props) {
                     var node_67 = sibling(node_66, 2);
                     Select(node_67, {
                       id: "ar-inv-type",
+                      class: "w-full",
                       get value() {
                         return get(ar).invoice_type;
                       },
@@ -2646,6 +2648,7 @@ function Finance($$anchor, $$props) {
                         var node_87 = sibling(node_86, 2);
                         Select(node_87, {
                           id: "ar-iv-type",
+                          class: "w-full",
                           get value() {
                             return get(arInvForm).invoice_type;
                           },
@@ -3131,6 +3134,7 @@ function Finance($$anchor, $$props) {
                 var node_109 = sibling(node_108, 2);
                 Select(node_109, {
                   id: "iv-type",
+                  class: "w-full",
                   get value() {
                     return get(invForm).invoice_type;
                   },
@@ -3528,6 +3532,7 @@ function Finance($$anchor, $$props) {
             var node_131 = sibling(node_130, 2);
             Select(node_131, {
               id: "st-cust",
+              class: "w-full",
               get value() {
                 return get(stCid);
               },
@@ -3630,6 +3635,7 @@ function Finance($$anchor, $$props) {
               let $02 = user_derived(() => !!get(payEditing));
               Select(node_137, {
                 id: "pm-cust",
+                class: "w-full",
                 get disabled() {
                   return get($02);
                 },
@@ -3740,6 +3746,7 @@ function Finance($$anchor, $$props) {
             var node_145 = sibling(node_144, 2);
             Select(node_145, {
               id: "pm-method",
+              class: "w-full",
               get value() {
                 return get(pm).method;
               },
