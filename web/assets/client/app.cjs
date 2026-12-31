@@ -27677,6 +27677,7 @@ function shapeReceivable(row) {
   let status = "open";
   if (received > 0) status = outstanding > 0 ? "partial" : "paid";
   const overdue = status !== "paid" && !!row.due_date && row.due_date < today();
+  const hasInvoiceFile = (Number(row.invoice_file_count) || 0) > 0;
   return {
     ...row,
     invoiced: invoice_status === "full",
@@ -27684,12 +27685,19 @@ function shapeReceivable(row) {
     invoice_total: invoiceTotal,
     invoice_remaining: money(Math.max(0, amount - invoiceTotal)),
     invoice_count: Number(row.invoice_count) || 0,
+    has_invoice_file: hasInvoiceFile,
+    /* 已结清且已上传发票：删除（应收 / 发票 / 回款）只允许管理员操作 */
+    locked: status === "paid" && hasInvoiceFile,
     amount,
     received,
     outstanding,
     status,
     overdue
   };
+}
+function receivableLocked(receivableId) {
+  const row = get(`${R_SELECT} WHERE r.id=? AND r.deleted_at IS NULL GROUP BY r.id`, receivableId);
+  return !!row && shapeReceivable(row).locked;
 }
 function receivableInvoices(receivableId) {
   return all(`SELECT ri.*, f.name AS file_name, f.mime AS file_mime, f.size AS file_size
@@ -27986,6 +27994,9 @@ function register17(router2) {
     const row = assertOwner(ctx.user, get("SELECT * FROM receivables WHERE id=? AND deleted_at IS NULL", Number(ctx.params.id)));
     const b = ctx.body || {};
     const current = receivableOne(row.id);
+    if (b.invoiced === false && !isAdmin(ctx.user) && current.locked) {
+      throw bad("\u8FD9\u5F20\u5E94\u6536\u5DF2\u7ED3\u6E05\u4E14\u5DF2\u4E0A\u4F20\u53D1\u7968\uFF0C\u5F00\u7968\u8BB0\u5F55\u53EA\u80FD\u7531\u7BA1\u7406\u5458\u5220\u9664");
+    }
     const amount = b.amount == null ? current.amount : money(b.amount);
     if (!(amount > 0)) throw bad("\u5E94\u6536\u91D1\u989D\u8981\u5927\u4E8E 0");
     if (amount < current.received) throw bad(`\u8FD9\u5F20\u5E94\u6536\u5DF2\u7ECF\u6536\u5230 \uFFE5${current.received.toFixed(2)}\uFF0C\u91D1\u989D\u4E0D\u80FD\u6539\u5230\u6BD4\u5DF2\u6536\u8FD8\u5C11`);
@@ -28032,10 +28043,24 @@ function register17(router2) {
   }, { roles: ROLES3 });
   router2.del("/api/receivables/:id", (ctx) => {
     const row = assertOwner(ctx.user, get("SELECT * FROM receivables WHERE id=? AND deleted_at IS NULL", Number(ctx.params.id)));
+    const current = receivableOne(row.id);
+    const adminOverride = isAdmin(ctx.user) && current.locked;
+    if (!isAdmin(ctx.user) && current.locked) throw bad("\u8FD9\u5F20\u5E94\u6536\u5DF2\u7ED3\u6E05\u4E14\u5DF2\u4E0A\u4F20\u53D1\u7968\uFF0C\u53EA\u6709\u7BA1\u7406\u5458\u53EF\u4EE5\u5220\u9664");
     const used = get("SELECT COUNT(*) AS c FROM payment_allocs WHERE receivable_id=?", row.id).c;
-    if (used) throw bad("\u8FD9\u5F20\u5E94\u6536\u5DF2\u7ECF\u6709\u56DE\u6B3E\u6838\u9500\uFF0C\u5148\u628A\u5BF9\u5E94\u7684\u56DE\u6B3E\u8BB0\u5F55\u5220\u6389\u518D\u5220\u5E94\u6536");
-    run("UPDATE receivables SET deleted_at=?,deleted_by=? WHERE id=?", nowISO(), ctx.user.id, row.id);
-    audit(ctx.user.id, "ar.delete", String(row.id), row.title, ctx.req.socket.remoteAddress);
+    if (used && !adminOverride) throw bad("\u8FD9\u5F20\u5E94\u6536\u5DF2\u7ECF\u6709\u56DE\u6B3E\u6838\u9500\uFF0C\u5148\u628A\u5BF9\u5E94\u7684\u56DE\u6B3E\u8BB0\u5F55\u5220\u6389\u518D\u5220\u5E94\u6536");
+    const oldFiles = [];
+    tx(() => {
+      if (adminOverride) {
+        run("DELETE FROM payment_allocs WHERE receivable_id=?", row.id);
+        for (const x of all("SELECT invoice_file_id FROM receivable_invoices WHERE receivable_id=?", row.id)) {
+          if (x.invoice_file_id) oldFiles.push(x.invoice_file_id);
+        }
+        run("DELETE FROM receivable_invoices WHERE receivable_id=?", row.id);
+      }
+      run("UPDATE receivables SET deleted_at=?,deleted_by=? WHERE id=?", nowISO(), ctx.user.id, row.id);
+    });
+    if (oldFiles.length) recycleInvoiceFiles(oldFiles, ctx.user.id);
+    audit(ctx.user.id, "ar.delete", String(row.id), adminOverride ? `${row.title}\uFF08\u7BA1\u7406\u5458\u5220\u9664\u5DF2\u7ED3\u6E05\u4E14\u5DF2\u5F00\u7968\u5E94\u6536\uFF0C\u89E3\u9664 ${used} \u7B14\u6838\u9500\uFF09` : row.title, ctx.req.socket.remoteAddress);
     return { ok: true };
   }, { roles: ROLES3 });
   router2.post("/api/receivables/:id/invoices", (ctx) => {
@@ -28082,6 +28107,7 @@ function register17(router2) {
     const inv = get("SELECT * FROM receivable_invoices WHERE id=?", Number(ctx.params.id));
     if (!inv) throw notFound("\u5F00\u7968\u8BB0\u5F55\u4E0D\u5B58\u5728");
     const row = assertOwner(ctx.user, get("SELECT * FROM receivables WHERE id=? AND deleted_at IS NULL", inv.receivable_id));
+    if (!isAdmin(ctx.user) && receivableLocked(row.id)) throw bad("\u8FD9\u5F20\u5E94\u6536\u5DF2\u7ED3\u6E05\u4E14\u5DF2\u4E0A\u4F20\u53D1\u7968\uFF0C\u53D1\u7968\u53EA\u80FD\u7531\u7BA1\u7406\u5458\u5220\u9664");
     run("DELETE FROM receivable_invoices WHERE id=?", inv.id);
     recycleInvoiceFiles([inv.invoice_file_id], ctx.user.id);
     syncLegacyInvoiced(row.id);
@@ -28099,6 +28125,7 @@ function register17(router2) {
     let done = 0;
     let skipped = 0;
     let removed = 0;
+    let locked = 0;
     const oldFiles = [];
     tx(() => {
       for (const id of ids) {
@@ -28109,6 +28136,12 @@ function register17(router2) {
         }
         if (!isAdmin(ctx.user) && Number(row.owner_id) !== Number(ctx.user.id)) {
           skipped += 1;
+          continue;
+        }
+        const isLocked = receivableLocked(row.id);
+        if (!isAdmin(ctx.user) && isLocked) {
+          skipped += 1;
+          locked += 1;
           continue;
         }
         if (action === "uninvoice") {
@@ -28124,9 +28157,17 @@ function register17(router2) {
           removed += invs.length;
         } else {
           const used = get("SELECT COUNT(*) AS c FROM payment_allocs WHERE receivable_id=?", row.id).c;
-          if (used) {
+          const adminOverride = isAdmin(ctx.user) && isLocked;
+          if (used && !adminOverride) {
             skipped += 1;
             continue;
+          }
+          if (adminOverride) {
+            run("DELETE FROM payment_allocs WHERE receivable_id=?", row.id);
+            for (const x of all("SELECT invoice_file_id FROM receivable_invoices WHERE receivable_id=?", row.id)) {
+              if (x.invoice_file_id) oldFiles.push(x.invoice_file_id);
+            }
+            run("DELETE FROM receivable_invoices WHERE receivable_id=?", row.id);
           }
           run("UPDATE receivables SET deleted_at=?, deleted_by=? WHERE id=?", now, ctx.user.id, row.id);
           done += 1;
@@ -28135,8 +28176,8 @@ function register17(router2) {
     });
     recycleInvoiceFiles(oldFiles, ctx.user.id);
     const label = action === "uninvoice" ? "\u6279\u91CF\u6807\u4E3A\u672A\u5F00\u7968" : "\u6279\u91CF\u5220\u9664\u5E94\u6536";
-    audit(ctx.user.id, action === "delete" ? "ar.batch.delete" : "ar.batch.uninvoice", ids.join(","), `${label} \u6210\u529F ${done}\uFF0C\u8DF3\u8FC7 ${skipped}`, ctx.req.socket.remoteAddress);
-    return { action, done, skipped, removed };
+    audit(ctx.user.id, action === "delete" ? "ar.batch.delete" : "ar.batch.uninvoice", ids.join(","), `${label} \u6210\u529F ${done}\uFF0C\u8DF3\u8FC7 ${skipped}${locked ? `\uFF08\u5DF2\u7ED3\u6E05\u4E14\u5DF2\u5F00\u7968\u4EC5\u7BA1\u7406\u5458\u53EF\u64CD\u4F5C ${locked}\uFF09` : ""}`, ctx.req.socket.remoteAddress);
+    return { action, done, skipped, removed, locked };
   }, { roles: ROLES3 });
   router2.post("/api/receivables/from-contracts", (ctx) => {
     const b = ctx.body || {};
@@ -28212,10 +28253,15 @@ function register17(router2) {
     }
     const rows = all(`SELECT p.id,p.customer_id,p.pay_date,p.amount,p.method,p.account,p.ref_no,p.note,p.owner_id,p.created_at,
         p.updated_at,COALESCE(c.name,'') AS customer_name,u.name AS owner_name,
-        (SELECT COUNT(*) FROM payment_allocs pa WHERE pa.payment_id=p.id) AS alloc_count
+        (SELECT COUNT(*) FROM payment_allocs pa WHERE pa.payment_id=p.id) AS alloc_count,
+        EXISTS (SELECT 1 FROM payment_allocs pa JOIN receivables r ON r.id=pa.receivable_id AND r.deleted_at IS NULL
+          WHERE pa.payment_id=p.id
+            AND (SELECT COALESCE(SUM(pa2.amount),0) FROM payment_allocs pa2 WHERE pa2.receivable_id=r.id) >= r.amount - 0.004
+            AND EXISTS (SELECT 1 FROM receivable_invoices ri JOIN files f ON f.id=ri.invoice_file_id AND f.deleted_at IS NULL WHERE ri.receivable_id=r.id)
+        ) AS locked
       FROM payments p LEFT JOIN customers c ON c.id=p.customer_id LEFT JOIN users u ON u.id=p.owner_id
       WHERE ${where.join(" AND ")} ORDER BY p.pay_date DESC, p.id DESC LIMIT 1000`, ...params);
-    return rows.map((p) => ({ ...p, amount: money(p.amount), method_label: METHOD_LABEL[p.method] || p.method }));
+    return rows.map((p) => ({ ...p, locked: !!p.locked, amount: money(p.amount), method_label: METHOD_LABEL[p.method] || p.method }));
   }, { roles: ROLES3 });
   router2.get("/api/payments/:id", (ctx) => {
     const p = paymentOne(Number(ctx.params.id));
@@ -28290,6 +28336,15 @@ function register17(router2) {
   }, { roles: ROLES3 });
   router2.del("/api/payments/:id", (ctx) => {
     const old = assertOwner(ctx.user, get("SELECT * FROM payments WHERE id=? AND deleted_at IS NULL", Number(ctx.params.id)));
+    if (!isAdmin(ctx.user)) {
+      const lockedAlloc = get(`SELECT 1 AS x FROM payment_allocs pa
+        JOIN receivables r ON r.id=pa.receivable_id AND r.deleted_at IS NULL
+        WHERE pa.payment_id=?
+          AND (SELECT COALESCE(SUM(pa2.amount),0) FROM payment_allocs pa2 WHERE pa2.receivable_id=r.id) >= r.amount - 0.004
+          AND EXISTS (SELECT 1 FROM receivable_invoices ri JOIN files f ON f.id=ri.invoice_file_id AND f.deleted_at IS NULL WHERE ri.receivable_id=r.id)
+        LIMIT 1`, old.id);
+      if (lockedAlloc) throw bad("\u8FD9\u7B14\u56DE\u6B3E\u51B2\u62B5\u7684\u5E94\u6536\u5DF2\u7ED3\u6E05\u4E14\u5DF2\u4E0A\u4F20\u53D1\u7968\uFF0C\u56DE\u6B3E\u53EA\u80FD\u7531\u7BA1\u7406\u5458\u5220\u9664");
+    }
     tx(() => {
       run("DELETE FROM payment_allocs WHERE payment_id=?", old.id);
       run("UPDATE payments SET deleted_at=?,deleted_by=? WHERE id=?", nowISO(), ctx.user.id, old.id);
@@ -28541,6 +28596,7 @@ var init_finance = __esm({
     COALESCE(SUM(pa.amount),0) AS received,
     COALESCE((SELECT SUM(ri.amount) FROM receivable_invoices ri WHERE ri.receivable_id=r.id),0) AS invoice_total,
     (SELECT COUNT(*) FROM receivable_invoices ri WHERE ri.receivable_id=r.id) AS invoice_count,
+    (SELECT COUNT(*) FROM receivable_invoices ri JOIN files f ON f.id=ri.invoice_file_id AND f.deleted_at IS NULL WHERE ri.receivable_id=r.id) AS invoice_file_count,
     COALESCE((SELECT GROUP_CONCAT(ri.invoice_no,'\u3001') FROM receivable_invoices ri WHERE ri.receivable_id=r.id AND ri.invoice_no<>''),'') AS invoice_nos
   FROM receivables r
   LEFT JOIN customers c ON c.id=r.customer_id

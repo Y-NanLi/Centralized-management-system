@@ -502,7 +502,8 @@
     try {
       const r = await ctx.api('/receivables/batch', { method: 'POST', body: { action, ids: selIds } });
       const verb = action === 'uninvoice' ? '已标为未开票' : '已删除';
-      ctx.toast(`${verb} ${r.done} 张${r.skipped ? `，跳过 ${r.skipped} 张` : ''}`);
+      const lockTip = r.locked ? `（其中 ${r.locked} 张已结清且已开票，仅管理员可操作）` : '';
+      ctx.toast(`${verb} ${r.done} 张${r.skipped ? `，跳过 ${r.skipped} 张${lockTip}` : ''}`);
       selected = {};
       await load();
     } catch (e: any) {
@@ -606,7 +607,10 @@
   }
 
   async function delAr(r: any) {
-    if (!(await confirmDelete(`删除应收「${r.customer_name} ${money(r.amount)}」？已核销过的不能删`))) return;
+    const extra = r.locked
+      ? (isAdmin ? '管理员删除会同时解除回款核销，发票文件移入回收站' : '已结清且已上传发票，仅管理员可删除')
+      : '已核销过的不能删';
+    if (!(await confirmDelete(`删除应收「${r.customer_name} ${money(r.amount)}」？${extra}`))) return;
     try {
       await ctx.api('/receivables/' + r.id, { method: 'DELETE' });
       ctx.toast('已删除');
@@ -761,7 +765,8 @@
   }
 
   async function delPay(p: any) {
-    if (!(await confirmDelete(`删除这笔回款 ${money(p.amount)}？对应应收的已收金额会退回未收`))) return;
+    const extra = p.locked ? '（这笔回款冲抵的应收已结清且已上传发票，仅管理员可删除；删除后对应应收会退回未收）' : '；对应应收的已收金额会退回未收';
+    if (!(await confirmDelete(`删除这笔回款 ${money(p.amount)}？${extra}`))) return;
     try {
       await ctx.api('/payments/' + p.id, { method: 'DELETE' });
       ctx.toast('已删除');
@@ -1012,7 +1017,12 @@
                         {/if}
                         <button type="button" class="text-foreground/75 hover:underline" onclick={() => openInvoice(r)}>开票</button>
                         <button type="button" class="text-foreground/75 hover:underline" onclick={() => arForm(r)}>编辑</button>
-                        <button type="button" class="text-destructive hover:underline" onclick={() => delAr(r)}>删除</button>
+                        <button
+                          type="button"
+                          class={r.locked && !isAdmin ? 'cursor-not-allowed text-muted-foreground/50' : 'text-destructive hover:underline'}
+                          disabled={r.locked && !isAdmin}
+                          title={r.locked && !isAdmin ? '已结清且已上传发票，仅管理员可删除' : undefined}
+                          onclick={() => delAr(r)}>删除</button>
                       </div>
                     </td>
                   </tr>
@@ -1064,7 +1074,12 @@
                     <td class={cn(tdRightCls, 'whitespace-nowrap')}>
                       <div class="flex justify-end gap-2.5 text-[12px]">
                         <button type="button" class="text-foreground/75 hover:underline" onclick={() => editPay(p.id)}>编辑</button>
-                        <button type="button" class="text-destructive hover:underline" onclick={() => delPay(p)}>删除</button>
+                        <button
+                          type="button"
+                          class={p.locked && !isAdmin ? 'cursor-not-allowed text-muted-foreground/50' : 'text-destructive hover:underline'}
+                          disabled={p.locked && !isAdmin}
+                          title={p.locked && !isAdmin ? '这笔回款冲抵的应收已结清且已上传发票，仅管理员可删除' : undefined}
+                          onclick={() => delPay(p)}>删除</button>
                       </div>
                     </td>
                   </tr>
@@ -1255,7 +1270,12 @@
                           {/if}
                         </td>
                         <td class={cn(tdRightCls, 'whitespace-nowrap')}>
-                          <button type="button" class="text-[12px] text-destructive hover:underline" onclick={() => arDelInvoice(x)}>删除</button>
+                          <button
+                            type="button"
+                            class={arInvRec.locked && !isAdmin ? 'cursor-not-allowed text-[12px] text-muted-foreground/50' : 'text-[12px] text-destructive hover:underline'}
+                            disabled={arInvRec.locked && !isAdmin}
+                            title={arInvRec.locked && !isAdmin ? '已结清且已上传发票，仅管理员可删除' : undefined}
+                            onclick={() => arDelInvoice(x)}>删除</button>
                         </td>
                       </tr>
                     {/each}
@@ -1383,7 +1403,12 @@
                   </td>
                   <td class={cn(tdCls, 'text-[12px] text-muted-foreground')}>{x.note || '—'}</td>
                   <td class={cn(tdRightCls, 'whitespace-nowrap')}>
-                    <button type="button" class="text-[12px] text-destructive hover:underline" onclick={() => delInvoice(x)}>删除</button>
+                    <button
+                      type="button"
+                      class={invRec.locked && !isAdmin ? 'cursor-not-allowed text-[12px] text-muted-foreground/50' : 'text-[12px] text-destructive hover:underline'}
+                      disabled={invRec.locked && !isAdmin}
+                      title={invRec.locked && !isAdmin ? '已结清且已上传发票，仅管理员可删除' : undefined}
+                      onclick={() => delInvoice(x)}>删除</button>
                   </td>
                 </tr>
               {/each}

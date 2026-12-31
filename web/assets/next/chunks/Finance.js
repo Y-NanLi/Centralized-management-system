@@ -25,12 +25,12 @@ var root_13 = from_html(`<span class="text-muted-foreground">未约定</span>`);
 var root_14 = from_html(`<span class="whitespace-nowrap text-[11px] text-muted-foreground"> <!><!></span>`);
 var root_15 = from_html(`<span class="max-w-[140px] truncate text-[11px] text-muted-foreground"> </span>`);
 var root_16 = from_html(`<button type="button" class="text-primary hover:underline">记回款</button>`);
-var root_17 = from_html(`<tr><td><input type="checkbox"/></td><td><div class="font-medium text-foreground"> </div> <!></td><td><!> <!></td><td> </td><td><!></td><td> </td><td><!></td><td><div class="flex flex-col items-start gap-1"><button type="button" class="cursor-pointer" title="点击登记 / 查看开票明细"><!></button> <!> <!></div></td><td><!></td><td><div class="flex justify-end gap-2.5 text-[12px]"><!> <button type="button" class="text-foreground/75 hover:underline">开票</button> <button type="button" class="text-foreground/75 hover:underline">编辑</button> <button type="button" class="text-destructive hover:underline">删除</button></div></td></tr>`);
+var root_17 = from_html(`<tr><td><input type="checkbox"/></td><td><div class="font-medium text-foreground"> </div> <!></td><td><!> <!></td><td> </td><td><!></td><td> </td><td><!></td><td><div class="flex flex-col items-start gap-1"><button type="button" class="cursor-pointer" title="点击登记 / 查看开票明细"><!></button> <!> <!></div></td><td><!></td><td><div class="flex justify-end gap-2.5 text-[12px]"><!> <button type="button" class="text-foreground/75 hover:underline">开票</button> <button type="button" class="text-foreground/75 hover:underline">编辑</button> <button type="button">删除</button></div></td></tr>`);
 var root_18 = from_html(`<div class="overflow-x-auto"><table><thead><tr><th><input type="checkbox" title="全选当前列表"/></th><th>客户</th><th>摘要 / 关联单据</th><th>应收</th><th>已回款</th><th>未收</th><th>约定回款日</th><th>是否已开票</th><th>状态</th><th>操作</th></tr></thead><tbody></tbody></table></div>`);
 var root_19 = from_html(`<span class="text-foreground/80"> </span>`);
 var root_20 = from_html(`<span class="text-warning">未冲账 · 预收</span>`);
 var root_21 = from_html(`<div> </div>`);
-var root_22 = from_html(`<tr><td> </td><td><div class="font-medium text-foreground"> </div> <!></td><td> </td><td> </td><td><!></td><td> <!></td><td> </td><td><div class="flex justify-end gap-2.5 text-[12px]"><button type="button" class="text-foreground/75 hover:underline">编辑</button> <button type="button" class="text-destructive hover:underline">删除</button></div></td></tr>`);
+var root_22 = from_html(`<tr><td> </td><td><div class="font-medium text-foreground"> </div> <!></td><td> </td><td> </td><td><!></td><td> <!></td><td> </td><td><div class="flex justify-end gap-2.5 text-[12px]"><button type="button" class="text-foreground/75 hover:underline">编辑</button> <button type="button">删除</button></div></td></tr>`);
 var root_23 = from_html(`<div class="overflow-x-auto"><table><thead><tr><th>回款日期</th><th>客户</th><th>金额</th><th>方式</th><th>冲抵</th><th>凭证号 / 账户</th><th>备注</th><th>操作</th></tr></thead><tbody></tbody></table></div>`);
 var root_24 = from_html(`<tr><td> </td><td> </td><td> </td></tr>`);
 var root_25 = from_html(`<div class="grid grid-cols-2 gap-3 border-b border-border p-4 lg:grid-cols-4"><div class="rounded-lg border border-border bg-muted/30 px-3 py-2.5"><div class="text-[11.5px] text-muted-foreground">已开票总额</div> <div class="mt-1 text-[18px] font-semibold tabular-nums text-success"> </div> <div class="mt-0.5 text-[11.5px] text-muted-foreground"> </div></div> <div class="rounded-lg border border-border bg-muted/30 px-3 py-2.5"><div class="text-[11.5px] text-muted-foreground">未开票余额</div> <div class="mt-1 text-[18px] font-semibold tabular-nums text-warning"> </div> <div class="mt-0.5 text-[11.5px] text-muted-foreground"> </div></div> <div class="rounded-lg border border-border bg-muted/30 px-3 py-2.5"><div class="text-[11.5px] text-muted-foreground">本月开票</div> <div class="mt-1 text-[18px] font-semibold tabular-nums text-primary"> </div> <div class="mt-0.5 text-[11.5px] text-muted-foreground"> </div></div> <div class="rounded-lg border border-border bg-muted/30 px-3 py-2.5"><div class="text-[11.5px] text-muted-foreground">应收总额</div> <div class="mt-1 text-[18px] font-semibold tabular-nums text-foreground"> </div> <div class="mt-0.5 text-[11.5px] text-muted-foreground"> </div></div></div> <div class="overflow-x-auto"><table><thead><tr><th>月份</th><th>开票金额</th><th>开票张数</th></tr></thead><tbody></tbody></table></div> <div class="border-t border-border px-4 py-2.5 text-[11.5px] text-muted-foreground">按开票日期统计近 12 个月；未开票余额 = 应收金额 − 已开票合计</div>`, 1);
@@ -49,7 +49,7 @@ var root_37 = from_html(`<div class="flex flex-wrap items-center gap-2 text-[11.
 var root_38 = from_html(`<p class="mt-2 text-[12px] text-muted-foreground">正在加载开票记录…</p>`);
 var root_39 = from_html(`<a class="text-[12px] text-primary hover:underline" target="_blank" rel="noopener"> </a>`);
 var root_40 = from_html(`<button type="button" class="text-[12px] text-warning hover:underline">上传文件</button>`);
-var root_41 = from_html(`<tr><td> </td><td> </td><td> </td><td> </td><td><!></td><td><button type="button" class="text-[12px] text-destructive hover:underline">删除</button></td></tr>`);
+var root_41 = from_html(`<tr><td> </td><td> </td><td> </td><td> </td><td><!></td><td><button type="button">删除</button></td></tr>`);
 var root_42 = from_html(`<div class="mt-2.5 overflow-x-auto rounded-lg border border-border"><table><thead><tr><th>开票日期</th><th>发票号</th><th>类型</th><th>金额</th><th>发票文件</th><th>操作</th></tr></thead><tbody></tbody></table></div>`);
 var root_43 = from_html(`<p class="mt-2 rounded-lg bg-muted/50 px-3 py-2 text-[12px] text-muted-foreground">还没有开票记录，在下面登记第一张发票。</p>`);
 var root_44 = from_html(`<div class="mt-3 rounded-lg border border-border p-3"><b class="text-[12px] text-foreground">登记一张发票</b> <div class="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-5"><div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div></div> <div class="mt-2.5 flex flex-wrap items-end justify-between gap-2.5"><div><!> <input id="ar-iv-file" type="file" accept="application/pdf,image/*,.pdf,.jpg,.jpeg,.png,.webp" class="block w-full cursor-pointer rounded-md border border-input bg-card px-2.5 py-1.5 text-[12px] text-foreground file:mr-2 file:rounded file:border-0 file:bg-muted file:px-2 file:py-1 file:text-[11.5px]"/> <!></div> <!></div></div>`);
@@ -60,7 +60,7 @@ var root_48 = from_html(`<p class="mt-2 text-[11.5px] text-muted-foreground"> </
 var root_49 = from_html(`<div class="grid grid-cols-1 gap-3 sm:grid-cols-2"><div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <!> <div><!> <!></div> <div><!> <!></div></div> <!> <!> <!>`, 1);
 var root_50 = from_html(`<p class="mb-3 text-[11.5px] text-muted-foreground"> </p>`);
 var root_51 = from_html(`<a class="inline-block max-w-[150px] truncate align-middle text-[12px] text-primary hover:underline" target="_blank" rel="noopener"> </a> <a class="ml-2 inline-block align-middle text-[11.5px] text-muted-foreground hover:underline">下载</a>`, 1);
-var root_52 = from_html(`<tr><td> </td><td> </td><td> </td><td> </td><td><!></td><td> </td><td><button type="button" class="text-[12px] text-destructive hover:underline">删除</button></td></tr>`);
+var root_52 = from_html(`<tr><td> </td><td> </td><td> </td><td> </td><td><!></td><td> </td><td><button type="button">删除</button></td></tr>`);
 var root_53 = from_html(`<div class="overflow-x-auto rounded-lg border border-border"><table><thead><tr><th>开票日期</th><th>发票号</th><th>类型</th><th>金额</th><th>发票文件</th><th>备注</th><th>操作</th></tr></thead><tbody></tbody></table></div>`);
 var root_54 = from_html(`<p class="rounded-lg bg-muted/50 px-3 py-2.5 text-[12px] text-muted-foreground">还没有开票记录，在下面登记第一张发票。</p>`);
 var root_55 = from_html(`<div class="mt-3.5 rounded-lg border border-border p-3"><b class="text-[12.5px] text-foreground">登记一张发票</b> <div class="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-5"><div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div> <div><!> <!></div></div> <div class="mt-2.5 flex flex-wrap items-end justify-between gap-2.5"><div><!> <input id="iv-file" type="file" accept="application/pdf,image/*,.pdf,.jpg,.jpeg,.png,.webp" class="block w-full cursor-pointer rounded-md border border-input bg-card px-2.5 py-1.5 text-[12px] text-foreground file:mr-2 file:rounded file:border-0 file:bg-muted file:px-2 file:py-1 file:text-[11.5px]"/> <p class="text-[11.5px] text-muted-foreground">设置已开发票需要上传发票文件（PDF 或图片）</p> <!></div> <!></div></div>`);
@@ -608,7 +608,8 @@ function Finance($$anchor, $$props) {
     try {
       const r = await $$props.ctx.api("/receivables/batch", { method: "POST", body: { action, ids: get(selIds) } });
       const verb = action === "uninvoice" ? "已标为未开票" : "已删除";
-      $$props.ctx.toast(`${verb} ${r.done} 张${r.skipped ? `，跳过 ${r.skipped} 张` : ""}`);
+      const lockTip = r.locked ? `（其中 ${r.locked} 张已结清且已开票，仅管理员可操作）` : "";
+      $$props.ctx.toast(`${verb} ${r.done} 张${r.skipped ? `，跳过 ${r.skipped} 张${lockTip}` : ""}`);
       set(selected, {}, true);
       await load();
     } catch (e) {
@@ -703,7 +704,8 @@ function Finance($$anchor, $$props) {
     return $$props.ctx.confirmBox(`再次确认：${text2} 删除后不可恢复。`, okText);
   }
   async function delAr(r) {
-    if (!await confirmDelete(`删除应收「${r.customer_name} ${money(r.amount)}」？已核销过的不能删`)) return;
+    const extra = r.locked ? get(isAdmin) ? "管理员删除会同时解除回款核销，发票文件移入回收站" : "已结清且已上传发票，仅管理员可删除" : "已核销过的不能删";
+    if (!await confirmDelete(`删除应收「${r.customer_name} ${money(r.amount)}」？${extra}`)) return;
     try {
       await $$props.ctx.api("/receivables/" + r.id, { method: "DELETE" });
       $$props.ctx.toast("已删除");
@@ -855,7 +857,8 @@ function Finance($$anchor, $$props) {
     }
   }
   async function delPay(p) {
-    if (!await confirmDelete(`删除这笔回款 ${money(p.amount)}？对应应收的已收金额会退回未收`)) return;
+    const extra = p.locked ? "（这笔回款冲抵的应收已结清且已上传发票，仅管理员可删除；删除后对应应收会退回未收）" : "；对应应收的已收金额会退回未收";
+    if (!await confirmDelete(`删除这笔回款 ${money(p.amount)}？${extra}`)) return;
     try {
       await $$props.ctx.api("/payments/" + p.id, { method: "DELETE" });
       $$props.ctx.toast("已删除");
@@ -1671,6 +1674,9 @@ function Finance($$anchor, $$props) {
                         set_class(td_7, 1, clsx(tdCls));
                         set_class(td_8, 1, clsx(tdCls));
                         set_class(td_9, 1, $8);
+                        set_class(button_5, 1, clsx(get(r).locked && !get(isAdmin) ? "cursor-not-allowed text-muted-foreground/50" : "text-destructive hover:underline"));
+                        button_5.disabled = get(r).locked && !get(isAdmin);
+                        set_attribute(button_5, "title", get(r).locked && !get(isAdmin) ? "已结清且已上传发票，仅管理员可删除" : void 0);
                       },
                       [
                         () => clsx(cn(tdCls, "w-8")),
@@ -1837,6 +1843,9 @@ function Finance($$anchor, $$props) {
                         set_attribute(td_16, "title", get(p).note || "");
                         set_text(text_43, get(p).note || "");
                         set_class(td_17, 1, $7);
+                        set_class(button_7, 1, clsx(get(p).locked && !get(isAdmin) ? "cursor-not-allowed text-muted-foreground/50" : "text-destructive hover:underline"));
+                        button_7.disabled = get(p).locked && !get(isAdmin);
+                        set_attribute(button_7, "title", get(p).locked && !get(isAdmin) ? "这笔回款冲抵的应收已结清且已上传发票，仅管理员可删除" : void 0);
                       },
                       [
                         () => clsx(cn(tdCls, "whitespace-nowrap font-mono text-[12px] text-foreground/75")),
@@ -2555,6 +2564,9 @@ function Finance($$anchor, $$props) {
                               set_text(text_77, $3);
                               set_class(td_25, 1, clsx(tdCls));
                               set_class(td_26, 1, $4);
+                              set_class(button_9, 1, clsx(get(arInvRec).locked && !get(isAdmin) ? "cursor-not-allowed text-[12px] text-muted-foreground/50" : "text-[12px] text-destructive hover:underline"));
+                              button_9.disabled = get(arInvRec).locked && !get(isAdmin);
+                              set_attribute(button_9, "title", get(arInvRec).locked && !get(isAdmin) ? "已结清且已上传发票，仅管理员可删除" : void 0);
                             },
                             [
                               () => clsx(cn(tdCls, "whitespace-nowrap text-[12px] tabular-nums")),
@@ -3035,6 +3047,9 @@ function Finance($$anchor, $$props) {
                       set_class(td_32, 1, $4);
                       set_text(text_102, get(x).note || "—");
                       set_class(td_33, 1, $5);
+                      set_class(button_11, 1, clsx(get(invRec).locked && !get(isAdmin) ? "cursor-not-allowed text-[12px] text-muted-foreground/50" : "text-[12px] text-destructive hover:underline"));
+                      button_11.disabled = get(invRec).locked && !get(isAdmin);
+                      set_attribute(button_11, "title", get(invRec).locked && !get(isAdmin) ? "已结清且已上传发票，仅管理员可删除" : void 0);
                     },
                     [
                       () => clsx(cn(tdCls, "whitespace-nowrap text-[12px] tabular-nums")),
