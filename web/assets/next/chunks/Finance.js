@@ -411,7 +411,7 @@ function Finance($$anchor, $$props) {
   }
   async function arDelInvoice(x) {
     if (!get(arInvRec)) return;
-    if (!await $$props.ctx.confirmBox(`删除这张发票${x.invoice_no ? "「" + x.invoice_no + "」" : ""}（${money(x.amount)}）？`, "删除")) return;
+    if (!await confirmDelete(`删除这张发票${x.invoice_no ? "「" + x.invoice_no + "」" : ""}（${money(x.amount)}）？对应的发票文件也会移入回收站`)) return;
     try {
       const next2 = await $$props.ctx.api("/receivable-invoices/" + x.id, { method: "DELETE" });
       set(arInvRec, next2, true);
@@ -545,7 +545,7 @@ function Finance($$anchor, $$props) {
   }
   async function delInvoice(x) {
     if (!get(invRec)) return;
-    if (!await $$props.ctx.confirmBox(`删除这张发票${x.invoice_no ? "「" + x.invoice_no + "」" : ""}（${money(x.amount)}）？`, "删除")) return;
+    if (!await confirmDelete(`删除这张发票${x.invoice_no ? "「" + x.invoice_no + "」" : ""}（${money(x.amount)}）？对应的发票文件也会移入回收站`)) return;
     try {
       const next2 = await $$props.ctx.api("/receivable-invoices/" + x.id, { method: "DELETE" });
       set(invRec, next2, true);
@@ -602,7 +602,7 @@ function Finance($$anchor, $$props) {
       if (!await $$props.ctx.confirmBox(`把选中的 ${get(selCount)} 张应收全部标为未开票？对应的开票明细会清空。`, "标为未开票")) return;
     }
     if (action === "delete") {
-      if (!await $$props.ctx.confirmBox(`批量删除选中的 ${get(selCount)} 张应收？已有回款核销的会自动跳过。`, "批量删除")) return;
+      if (!await confirmDelete(`批量删除选中的 ${get(selCount)} 张应收？已有回款核销的会自动跳过`)) return;
     }
     set(batchBusy, true);
     try {
@@ -698,8 +698,12 @@ function Finance($$anchor, $$props) {
     window.open("/api/finance/statement?" + p.toString(), "_blank");
     set(stOpen, false);
   }
+  async function confirmDelete(text2, okText = "确认删除") {
+    if (!await $$props.ctx.confirmBox(text2, "下一步")) return false;
+    return $$props.ctx.confirmBox(`再次确认：${text2} 删除后不可恢复。`, okText);
+  }
   async function delAr(r) {
-    if (!await $$props.ctx.confirmBox(`删除应收「${r.customer_name} ${money(r.amount)}」？已核销过的不能删。`, "删除")) return;
+    if (!await confirmDelete(`删除应收「${r.customer_name} ${money(r.amount)}」？已核销过的不能删`)) return;
     try {
       await $$props.ctx.api("/receivables/" + r.id, { method: "DELETE" });
       $$props.ctx.toast("已删除");
@@ -851,7 +855,7 @@ function Finance($$anchor, $$props) {
     }
   }
   async function delPay(p) {
-    if (!await $$props.ctx.confirmBox(`删除这笔回款 ${money(p.amount)}？对应应收的已收金额会退回未收。`, "删除")) return;
+    if (!await confirmDelete(`删除这笔回款 ${money(p.amount)}？对应应收的已收金额会退回未收`)) return;
     try {
       await $$props.ctx.api("/payments/" + p.id, { method: "DELETE" });
       $$props.ctx.toast("已删除");
@@ -925,8 +929,8 @@ function Finance($$anchor, $$props) {
           onclick: openStatement,
           children: ($$anchor3, $$slotProps2) => {
             next();
-            var text$1 = text("客户对账单");
-            append($$anchor3, text$1);
+            var text_1 = text("客户对账单");
+            append($$anchor3, text_1);
           },
           $$slots: { default: true }
         });
@@ -936,8 +940,8 @@ function Finance($$anchor, $$props) {
           onclick: importForm,
           children: ($$anchor3, $$slotProps2) => {
             next();
-            var text_1 = text("从合同导入应收");
-            append($$anchor3, text_1);
+            var text_2 = text("从合同导入应收");
+            append($$anchor3, text_2);
           },
           $$slots: { default: true }
         });
@@ -947,9 +951,9 @@ function Finance($$anchor, $$props) {
           onclick: exportCsv,
           children: ($$anchor3, $$slotProps2) => {
             next();
-            var text_2 = text();
-            template_effect(() => set_text(text_2, tab0 === "inv" ? "导出应收 CSV" : "导出 CSV"));
-            append($$anchor3, text_2);
+            var text_3 = text();
+            template_effect(() => set_text(text_3, tab0 === "inv" ? "导出应收 CSV" : "导出 CSV"));
+            append($$anchor3, text_3);
           },
           $$slots: { default: true }
         });
@@ -959,8 +963,8 @@ function Finance($$anchor, $$props) {
           onclick: () => payForm(null),
           children: ($$anchor3, $$slotProps2) => {
             next();
-            var text_3 = text("+ 记一笔回款");
-            append($$anchor3, text_3);
+            var text_4 = text("+ 记一笔回款");
+            append($$anchor3, text_4);
           },
           $$slots: { default: true }
         });
@@ -969,8 +973,8 @@ function Finance($$anchor, $$props) {
           onclick: () => arForm(null),
           children: ($$anchor3, $$slotProps2) => {
             next();
-            var text_4 = text("+ 新增应收");
-            append($$anchor3, text_4);
+            var text_5 = text("+ 新增应收");
+            append($$anchor3, text_5);
           },
           $$slots: { default: true }
         });
@@ -1128,11 +1132,11 @@ function Finance($$anchor, $$props) {
                   var node_16 = sibling(option, 2);
                   each(node_16, 17, custList, (c) => c.id, ($$anchor6, c) => {
                     var option_1 = root_1();
-                    var text_5 = only_child(option_1, true);
+                    var text_6 = only_child(option_1, true);
                     var option_1_value = {};
                     template_effect(
                       ($0, $1) => {
-                        set_text(text_5, $0);
+                        set_text(text_6, $0);
                         if (option_1_value !== (option_1_value = $1)) {
                           option_1.value = (option_1.__value = option_1_value) ?? "";
                         }
@@ -1226,11 +1230,11 @@ function Finance($$anchor, $$props) {
                   var node_21 = sibling(option_10, 2);
                   each(node_21, 17, () => $$props.ctx.state.owners, (o) => o.id, ($$anchor6, o) => {
                     var option_11 = root_1();
-                    var text_6 = only_child(option_11);
+                    var text_7 = only_child(option_11);
                     var option_11_value = {};
                     template_effect(
                       ($0) => {
-                        set_text(text_6, `${get(o).display_name ?? ""}${get(o).role === "guest" ? "（游客）" : ""}`);
+                        set_text(text_7, `${get(o).display_name ?? ""}${get(o).role === "guest" ? "（游客）" : ""}`);
                         if (option_11_value !== (option_11_value = $0)) {
                           option_11.value = (option_11.__value = option_11_value) ?? "";
                         }
@@ -1254,8 +1258,8 @@ function Finance($$anchor, $$props) {
             size: "sm",
             children: ($$anchor4, $$slotProps2) => {
               next();
-              var text_7 = text("筛选");
-              append($$anchor4, text_7);
+              var text_8 = text("筛选");
+              append($$anchor4, text_8);
             },
             $$slots: { default: true }
           });
@@ -1266,7 +1270,7 @@ function Finance($$anchor, $$props) {
             var consequent_5 = ($$anchor4) => {
               var div_4 = root_8();
               var span = child(div_4);
-              var text_8 = only_child(span);
+              var text_9 = only_child(span);
               var node_24 = sibling(span, 2);
               Button(node_24, {
                 size: "sm",
@@ -1277,8 +1281,8 @@ function Finance($$anchor, $$props) {
                 onclick: openBatchInvoice,
                 children: ($$anchor5, $$slotProps2) => {
                   next();
-                  var text_9 = text("标为已开票");
-                  append($$anchor5, text_9);
+                  var text_10 = text("标为已开票");
+                  append($$anchor5, text_10);
                 },
                 $$slots: { default: true }
               });
@@ -1292,8 +1296,8 @@ function Finance($$anchor, $$props) {
                 onclick: () => runBatch("uninvoice"),
                 children: ($$anchor5, $$slotProps2) => {
                   next();
-                  var text_10 = text("标为未开票");
-                  append($$anchor5, text_10);
+                  var text_11 = text("标为未开票");
+                  append($$anchor5, text_11);
                 },
                 $$slots: { default: true }
               });
@@ -1308,14 +1312,14 @@ function Finance($$anchor, $$props) {
                 onclick: () => runBatch("delete"),
                 children: ($$anchor5, $$slotProps2) => {
                   next();
-                  var text_11 = text("批量删除");
-                  append($$anchor5, text_11);
+                  var text_12 = text("批量删除");
+                  append($$anchor5, text_12);
                 },
                 $$slots: { default: true }
               });
               var button = sibling(node_26, 2);
               reset(div_4);
-              template_effect(() => set_text(text_8, `已选 ${get(selCount) ?? ""} 张`));
+              template_effect(() => set_text(text_9, `已选 ${get(selCount) ?? ""} 张`));
               delegated("click", button, () => set(selected, {}, true));
               append($$anchor4, div_4);
             };
@@ -1371,13 +1375,13 @@ function Finance($$anchor, $$props) {
                     reset(td);
                     var td_1 = sibling(td);
                     var div_7 = child(td_1);
-                    var text_12 = only_child(div_7, true);
+                    var text_13 = only_child(div_7, true);
                     var node_30 = sibling(div_7, 2);
                     {
                       var consequent_7 = ($$anchor7) => {
                         var div_8 = root_10();
-                        var text_13 = only_child(div_8, true);
-                        template_effect(() => set_text(text_13, get(r).owner_name));
+                        var text_14 = only_child(div_8, true);
+                        template_effect(() => set_text(text_14, get(r).owner_name));
                         append($$anchor7, div_8);
                       };
                       if_block(node_30, ($$render) => {
@@ -1391,19 +1395,19 @@ function Finance($$anchor, $$props) {
                       var consequent_8 = ($$anchor7) => {
                         var fragment_16 = root_11();
                         var a_1 = first_child(fragment_16);
-                        var text_14 = only_child(a_1, true);
-                        var text_15 = sibling(a_1, 1, true);
+                        var text_15 = only_child(a_1, true);
+                        var text_16 = sibling(a_1, 1, true);
                         template_effect(() => {
                           set_attribute(a_1, "href", `#/doc?id=${get(r).document_id}`);
-                          set_text(text_14, get(r).doc_no);
-                          set_text(text_15, get(r).title && get(r).title !== get(r).doc_no ? " · " + get(r).title : "");
+                          set_text(text_15, get(r).doc_no);
+                          set_text(text_16, get(r).title && get(r).title !== get(r).doc_no ? " · " + get(r).title : "");
                         });
                         append($$anchor7, fragment_16);
                       };
                       var alternate = ($$anchor7) => {
-                        var text_16 = text();
-                        template_effect(() => set_text(text_16, get(r).title || "—"));
-                        append($$anchor7, text_16);
+                        var text_17 = text();
+                        template_effect(() => set_text(text_17, get(r).title || "—"));
+                        append($$anchor7, text_17);
                       };
                       if_block(node_31, ($$render) => {
                         if (get(r).doc_no) $$render(consequent_8);
@@ -1414,8 +1418,8 @@ function Finance($$anchor, $$props) {
                     {
                       var consequent_9 = ($$anchor7) => {
                         var div_9 = root_10();
-                        var text_17 = only_child(div_9, true);
-                        template_effect(() => set_text(text_17, get(r).note));
+                        var text_18 = only_child(div_9, true);
+                        template_effect(() => set_text(text_18, get(r).note));
                         append($$anchor7, div_9);
                       };
                       if_block(node_32, ($$render) => {
@@ -1424,18 +1428,18 @@ function Finance($$anchor, $$props) {
                     }
                     reset(td_2);
                     var td_3 = sibling(td_2);
-                    var text_18 = only_child(td_3, true);
+                    var text_19 = only_child(td_3, true);
                     var td_4 = sibling(td_3);
                     var node_33 = child(td_4);
                     {
                       var consequent_10 = ($$anchor7) => {
-                        var text_19 = text();
-                        template_effect(($0) => set_text(text_19, $0), [() => money(get(r).received)]);
-                        append($$anchor7, text_19);
+                        var text_20 = text();
+                        template_effect(($0) => set_text(text_20, $0), [() => money(get(r).received)]);
+                        append($$anchor7, text_20);
                       };
                       var alternate_1 = ($$anchor7) => {
-                        var text_20 = text("—");
-                        append($$anchor7, text_20);
+                        var text_21 = text("—");
+                        append($$anchor7, text_21);
                       };
                       if_block(node_33, ($$render) => {
                         if (get(r).received) $$render(consequent_10);
@@ -1444,16 +1448,16 @@ function Finance($$anchor, $$props) {
                     }
                     reset(td_4);
                     var td_5 = sibling(td_4);
-                    var text_21 = only_child(td_5, true);
+                    var text_22 = only_child(td_5, true);
                     var td_6 = sibling(td_5);
                     var node_34 = child(td_6);
                     {
                       var consequent_11 = ($$anchor7) => {
                         var span_1 = root_12();
-                        var text_22 = only_child(span_1, true);
+                        var text_23 = only_child(span_1, true);
                         template_effect(() => {
                           set_class(span_1, 1, clsx(get(r).overdue ? "font-semibold text-destructive" : "text-muted-foreground"));
-                          set_text(text_22, get(r).due_date);
+                          set_text(text_23, get(r).due_date);
                         });
                         append($$anchor7, span_1);
                       };
@@ -1478,8 +1482,8 @@ function Finance($$anchor, $$props) {
                           dot: true,
                           children: ($$anchor8, $$slotProps2) => {
                             next();
-                            var text_23 = text("已开票");
-                            append($$anchor8, text_23);
+                            var text_24 = text("已开票");
+                            append($$anchor8, text_24);
                           },
                           $$slots: { default: true }
                         });
@@ -1490,8 +1494,8 @@ function Finance($$anchor, $$props) {
                           dot: true,
                           children: ($$anchor8, $$slotProps2) => {
                             next();
-                            var text_24 = text("部分开票");
-                            append($$anchor8, text_24);
+                            var text_25 = text("部分开票");
+                            append($$anchor8, text_25);
                           },
                           $$slots: { default: true }
                         });
@@ -1502,8 +1506,8 @@ function Finance($$anchor, $$props) {
                           dot: true,
                           children: ($$anchor8, $$slotProps2) => {
                             next();
-                            var text_25 = text("未开票");
-                            append($$anchor8, text_25);
+                            var text_26 = text("未开票");
+                            append($$anchor8, text_26);
                           },
                           $$slots: { default: true }
                         });
@@ -1519,13 +1523,13 @@ function Finance($$anchor, $$props) {
                     {
                       var consequent_16 = ($$anchor7) => {
                         var span_3 = root_14();
-                        var text_26 = child(span_3);
-                        var node_37 = sibling(text_26);
+                        var text_27 = child(span_3);
+                        var node_37 = sibling(text_27);
                         {
                           var consequent_14 = ($$anchor8) => {
-                            var text_27 = text();
-                            template_effect(() => set_text(text_27, `· ${get(r).invoice_count ?? ""} 张`));
-                            append($$anchor8, text_27);
+                            var text_28 = text();
+                            template_effect(() => set_text(text_28, `· ${get(r).invoice_count ?? ""} 张`));
+                            append($$anchor8, text_28);
                           };
                           if_block(node_37, ($$render) => {
                             if (get(r).invoice_count > 1) $$render(consequent_14);
@@ -1534,16 +1538,16 @@ function Finance($$anchor, $$props) {
                         var node_38 = sibling(node_37);
                         {
                           var consequent_15 = ($$anchor8) => {
-                            var text_28 = text();
-                            template_effect(($0) => set_text(text_28, `· 余 ${$0 ?? ""}`), [() => money(get(r).invoice_remaining)]);
-                            append($$anchor8, text_28);
+                            var text_29 = text();
+                            template_effect(($0) => set_text(text_29, `· 余 ${$0 ?? ""}`), [() => money(get(r).invoice_remaining)]);
+                            append($$anchor8, text_29);
                           };
                           if_block(node_38, ($$render) => {
                             if (get(r).invoice_status === "partial") $$render(consequent_15);
                           });
                         }
                         reset(span_3);
-                        template_effect(($0) => set_text(text_26, `已开 ${$0 ?? ""}`), [() => money(get(r).invoice_total)]);
+                        template_effect(($0) => set_text(text_27, `已开 ${$0 ?? ""}`), [() => money(get(r).invoice_total)]);
                         append($$anchor7, span_3);
                       };
                       if_block(node_36, ($$render) => {
@@ -1554,10 +1558,10 @@ function Finance($$anchor, $$props) {
                     {
                       var consequent_17 = ($$anchor7) => {
                         var span_4 = root_15();
-                        var text_29 = only_child(span_4, true);
+                        var text_30 = only_child(span_4, true);
                         template_effect(() => {
                           set_attribute(span_4, "title", get(r).invoice_nos);
-                          set_text(text_29, get(r).invoice_nos);
+                          set_text(text_30, get(r).invoice_nos);
                         });
                         append($$anchor7, span_4);
                       };
@@ -1576,8 +1580,8 @@ function Finance($$anchor, $$props) {
                           dot: true,
                           children: ($$anchor8, $$slotProps2) => {
                             next();
-                            var text_30 = text("已结清");
-                            append($$anchor8, text_30);
+                            var text_31 = text("已结清");
+                            append($$anchor8, text_31);
                           },
                           $$slots: { default: true }
                         });
@@ -1588,9 +1592,9 @@ function Finance($$anchor, $$props) {
                           dot: true,
                           children: ($$anchor8, $$slotProps2) => {
                             next();
-                            var text_31 = text();
-                            template_effect(($0) => set_text(text_31, `逾期 ${$0 ?? ""} 天`), [() => overdueDays(get(r))]);
-                            append($$anchor8, text_31);
+                            var text_32 = text();
+                            template_effect(($0) => set_text(text_32, `逾期 ${$0 ?? ""} 天`), [() => overdueDays(get(r))]);
+                            append($$anchor8, text_32);
                           },
                           $$slots: { default: true }
                         });
@@ -1601,8 +1605,8 @@ function Finance($$anchor, $$props) {
                           dot: true,
                           children: ($$anchor8, $$slotProps2) => {
                             next();
-                            var text_32 = text("部分回款");
-                            append($$anchor8, text_32);
+                            var text_33 = text("部分回款");
+                            append($$anchor8, text_33);
                           },
                           $$slots: { default: true }
                         });
@@ -1613,8 +1617,8 @@ function Finance($$anchor, $$props) {
                           dot: true,
                           children: ($$anchor8, $$slotProps2) => {
                             next();
-                            var text_33 = text("未回款");
-                            append($$anchor8, text_33);
+                            var text_34 = text("未回款");
+                            append($$anchor8, text_34);
                           },
                           $$slots: { default: true }
                         });
@@ -1656,13 +1660,13 @@ function Finance($$anchor, $$props) {
                         set_class(td, 1, $0);
                         set_checked(input_2, $1);
                         set_class(td_1, 1, clsx(tdCls));
-                        set_text(text_12, get(r).customer_name || "—");
+                        set_text(text_13, get(r).customer_name || "—");
                         set_class(td_2, 1, $2);
                         set_class(td_3, 1, clsx(tdRightCls));
-                        set_text(text_18, $3);
+                        set_text(text_19, $3);
                         set_class(td_4, 1, $4);
                         set_class(td_5, 1, $5);
-                        set_text(text_21, $6);
+                        set_text(text_22, $6);
                         set_class(td_6, 1, $7);
                         set_class(td_7, 1, clsx(tdCls));
                         set_class(td_8, 1, clsx(tdCls));
@@ -1751,16 +1755,16 @@ function Finance($$anchor, $$props) {
                   each(tbody_1, 21, () => get(list), (p) => p.id, ($$anchor6, p) => {
                     var tr_3 = root_22();
                     var td_10 = child(tr_3);
-                    var text_34 = only_child(td_10, true);
+                    var text_35 = only_child(td_10, true);
                     var td_11 = sibling(td_10);
                     var div_14 = child(td_11);
-                    var text_35 = only_child(div_14, true);
+                    var text_36 = only_child(div_14, true);
                     var node_44 = sibling(div_14, 2);
                     {
                       var consequent_24 = ($$anchor7) => {
                         var div_15 = root_10();
-                        var text_36 = only_child(div_15, true);
-                        template_effect(() => set_text(text_36, get(p).owner_name));
+                        var text_37 = only_child(div_15, true);
+                        template_effect(() => set_text(text_37, get(p).owner_name));
                         append($$anchor7, div_15);
                       };
                       if_block(node_44, ($$render) => {
@@ -1769,16 +1773,16 @@ function Finance($$anchor, $$props) {
                     }
                     reset(td_11);
                     var td_12 = sibling(td_11);
-                    var text_37 = only_child(td_12, true);
+                    var text_38 = only_child(td_12, true);
                     var td_13 = sibling(td_12);
-                    var text_38 = only_child(td_13, true);
+                    var text_39 = only_child(td_13, true);
                     var td_14 = sibling(td_13);
                     var node_45 = child(td_14);
                     {
                       var consequent_25 = ($$anchor7) => {
                         var span_5 = root_19();
-                        var text_39 = only_child(span_5);
-                        template_effect(() => set_text(text_39, `冲抵 ${get(p).alloc_count ?? ""} 张应收`));
+                        var text_40 = only_child(span_5);
+                        template_effect(() => set_text(text_40, `冲抵 ${get(p).alloc_count ?? ""} 张应收`));
                         append($$anchor7, span_5);
                       };
                       var alternate_6 = ($$anchor7) => {
@@ -1792,13 +1796,13 @@ function Finance($$anchor, $$props) {
                     }
                     reset(td_14);
                     var td_15 = sibling(td_14);
-                    var text_40 = child(td_15);
-                    var node_46 = sibling(text_40);
+                    var text_41 = child(td_15);
+                    var node_46 = sibling(text_41);
                     {
                       var consequent_26 = ($$anchor7) => {
                         var div_16 = root_21();
-                        var text_41 = only_child(div_16, true);
-                        template_effect(() => set_text(text_41, get(p).account));
+                        var text_42 = only_child(div_16, true);
+                        template_effect(() => set_text(text_42, get(p).account));
                         append($$anchor7, div_16);
                       };
                       if_block(node_46, ($$render) => {
@@ -1807,7 +1811,7 @@ function Finance($$anchor, $$props) {
                     }
                     reset(td_15);
                     var td_16 = sibling(td_15);
-                    var text_42 = only_child(td_16, true);
+                    var text_43 = only_child(td_16, true);
                     var td_17 = sibling(td_16);
                     var div_17 = child(td_17);
                     var button_6 = child(div_17);
@@ -1819,19 +1823,19 @@ function Finance($$anchor, $$props) {
                       ($0, $1, $2, $3, $4, $5, $6, $7) => {
                         set_class(tr_3, 1, clsx(rowCls));
                         set_class(td_10, 1, $0);
-                        set_text(text_34, get(p).pay_date);
+                        set_text(text_35, get(p).pay_date);
                         set_class(td_11, 1, clsx(tdCls));
-                        set_text(text_35, get(p).customer_name || "—");
+                        set_text(text_36, get(p).customer_name || "—");
                         set_class(td_12, 1, $1);
-                        set_text(text_37, $2);
+                        set_text(text_38, $2);
                         set_class(td_13, 1, clsx(tdCls));
-                        set_text(text_38, $3);
+                        set_text(text_39, $3);
                         set_class(td_14, 1, $4);
                         set_class(td_15, 1, $5);
-                        set_text(text_40, `${(get(p).ref_no || "—") ?? ""} `);
+                        set_text(text_41, `${(get(p).ref_no || "—") ?? ""} `);
                         set_class(td_16, 1, $6);
                         set_attribute(td_16, "title", get(p).note || "");
-                        set_text(text_42, get(p).note || "");
+                        set_text(text_43, get(p).note || "");
                         set_class(td_17, 1, $7);
                       },
                       [
@@ -1881,27 +1885,27 @@ function Finance($$anchor, $$props) {
                   var div_18 = first_child(fragment_31);
                   var div_19 = child(div_18);
                   var div_20 = sibling(child(div_19), 2);
-                  var text_43 = only_child(div_20, true);
+                  var text_44 = only_child(div_20, true);
                   var div_21 = sibling(div_20, 2);
-                  var text_44 = only_child(div_21);
+                  var text_45 = only_child(div_21);
                   reset(div_19);
                   var div_22 = sibling(div_19, 2);
                   var div_23 = sibling(child(div_22), 2);
-                  var text_45 = only_child(div_23, true);
+                  var text_46 = only_child(div_23, true);
                   var div_24 = sibling(div_23, 2);
-                  var text_46 = only_child(div_24);
+                  var text_47 = only_child(div_24);
                   reset(div_22);
                   var div_25 = sibling(div_22, 2);
                   var div_26 = sibling(child(div_25), 2);
-                  var text_47 = only_child(div_26, true);
+                  var text_48 = only_child(div_26, true);
                   var div_27 = sibling(div_26, 2);
-                  var text_48 = only_child(div_27);
+                  var text_49 = only_child(div_27);
                   reset(div_25);
                   var div_28 = sibling(div_25, 2);
                   var div_29 = sibling(child(div_28), 2);
-                  var text_49 = only_child(div_29, true);
+                  var text_50 = only_child(div_29, true);
                   var div_30 = sibling(div_29, 2);
-                  var text_50 = only_child(div_30);
+                  var text_51 = only_child(div_30);
                   reset(div_28);
                   reset(div_18);
                   var div_31 = sibling(div_18, 2);
@@ -1917,21 +1921,21 @@ function Finance($$anchor, $$props) {
                   each(tbody_2, 21, () => [...get(invStats).months].reverse(), (m) => m.month, ($$anchor6, m) => {
                     var tr_5 = root_24();
                     var td_18 = child(tr_5);
-                    var text_51 = only_child(td_18, true);
+                    var text_52 = only_child(td_18, true);
                     var td_19 = sibling(td_18);
-                    var text_52 = only_child(td_19, true);
+                    var text_53 = only_child(td_19, true);
                     var td_20 = sibling(td_19);
-                    var text_53 = only_child(td_20, true);
+                    var text_54 = only_child(td_20, true);
                     reset(tr_5);
                     template_effect(
                       ($0, $1, $2, $3) => {
                         set_class(tr_5, 1, clsx(rowCls));
                         set_class(td_18, 1, $0);
-                        set_text(text_51, get(m).month);
+                        set_text(text_52, get(m).month);
                         set_class(td_19, 1, $1);
-                        set_text(text_52, $2);
+                        set_text(text_53, $2);
                         set_class(td_20, 1, $3);
-                        set_text(text_53, get(m).invoice_count || "—");
+                        set_text(text_54, get(m).invoice_count || "—");
                       },
                       [
                         () => clsx(cn(tdCls, "font-mono text-[12px]")),
@@ -1948,14 +1952,14 @@ function Finance($$anchor, $$props) {
                   next(2);
                   template_effect(
                     ($0, $1, $2, $3) => {
-                      set_text(text_43, $0);
-                      set_text(text_44, `共 ${get(invStats).invoice_count ?? ""} 张发票`);
-                      set_text(text_45, $1);
-                      set_text(text_46, `未开 ${get(invStats).uninvoiced_count ?? ""} 笔 · 部分开票 ${get(invStats).partial_count ?? ""} 笔`);
-                      set_text(text_47, $2);
-                      set_text(text_48, `本月 ${get(invStats).month_invoice_count ?? ""} 张`);
-                      set_text(text_49, $3);
-                      set_text(text_50, `已全额开票 ${get(invStats).invoiced_count ?? ""} 笔`);
+                      set_text(text_44, $0);
+                      set_text(text_45, `共 ${get(invStats).invoice_count ?? ""} 张发票`);
+                      set_text(text_46, $1);
+                      set_text(text_47, `未开 ${get(invStats).uninvoiced_count ?? ""} 笔 · 部分开票 ${get(invStats).partial_count ?? ""} 笔`);
+                      set_text(text_48, $2);
+                      set_text(text_49, `本月 ${get(invStats).month_invoice_count ?? ""} 张`);
+                      set_text(text_50, $3);
+                      set_text(text_51, `已全额开票 ${get(invStats).invoiced_count ?? ""} 笔`);
                       set_class(table_2, 1, clsx(tableCls));
                       set_class(th_18, 1, clsx(thCls));
                       set_class(th_19, 1, clsx(thRightCls));
@@ -1994,8 +1998,8 @@ function Finance($$anchor, $$props) {
           {
             var consequent_29 = ($$anchor4) => {
               var div_33 = root_26();
-              var text_54 = only_child(div_33);
-              template_effect(() => set_text(text_54, `共 ${get(list).length ?? ""} 条${tab0 === "ar" ? " · 未结清的排在前面，同状态按约定回款日先后" : ""}`));
+              var text_55 = only_child(div_33);
+              template_effect(() => set_text(text_55, `共 ${get(list).length ?? ""} 条${tab0 === "ar" ? " · 未结清的排在前面，同状态按约定回款日先后" : ""}`));
               append($$anchor4, div_33);
             };
             if_block(node_49, ($$render) => {
@@ -2027,8 +2031,8 @@ function Finance($$anchor, $$props) {
             onclick: () => set(arOpen, false),
             children: ($$anchor4, $$slotProps) => {
               next();
-              var text_55 = text("取消");
-              append($$anchor4, text_55);
+              var text_56 = text("取消");
+              append($$anchor4, text_56);
             },
             $$slots: { default: true }
           });
@@ -2040,9 +2044,9 @@ function Finance($$anchor, $$props) {
             onclick: saveAr,
             children: ($$anchor4, $$slotProps) => {
               next();
-              var text_56 = text();
-              template_effect(() => set_text(text_56, get(arSaving) ? "保存中…" : "保存"));
-              append($$anchor4, text_56);
+              var text_57 = text();
+              template_effect(() => set_text(text_57, get(arSaving) ? "保存中…" : "保存"));
+              append($$anchor4, text_57);
             },
             $$slots: { default: true }
           });
@@ -2102,11 +2106,11 @@ function Finance($$anchor, $$props) {
                   var node_56 = sibling(node_55, 2);
                   each(node_56, 17, custList, (c) => c.id, ($$anchor5, c) => {
                     var option_13 = root_1();
-                    var text_57 = only_child(option_13, true);
+                    var text_58 = only_child(option_13, true);
                     var option_13_value = {};
                     template_effect(
                       ($03, $1) => {
-                        set_text(text_57, $03);
+                        set_text(text_58, $03);
                         if (option_13_value !== (option_13_value = $1)) {
                           option_13.value = (option_13.__value = option_13_value) ?? "";
                         }
@@ -2156,8 +2160,8 @@ function Finance($$anchor, $$props) {
               for: "ar-due",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var text_58 = text("约定回款日");
-                append($$anchor4, text_58);
+                var text_59 = text("约定回款日");
+                append($$anchor4, text_59);
               },
               $$slots: { default: true }
             });
@@ -2183,8 +2187,8 @@ function Finance($$anchor, $$props) {
                   for: "ar-invoiced",
                   children: ($$anchor5, $$slotProps2) => {
                     next();
-                    var text_59 = text("是否已开发票");
-                    append($$anchor5, text_59);
+                    var text_60 = text("是否已开发票");
+                    append($$anchor5, text_60);
                   },
                   $$slots: { default: true }
                 });
@@ -2193,7 +2197,7 @@ function Finance($$anchor, $$props) {
                 remove_input_defaults(input_3);
                 set_class(input_3, 1, clsx(cbCls));
                 var span_7 = sibling(input_3, 2);
-                var text_60 = only_child(span_7, true);
+                var text_61 = only_child(span_7, true);
                 reset(label);
                 reset(div_38);
                 var node_63 = sibling(div_38, 2);
@@ -2207,8 +2211,8 @@ function Finance($$anchor, $$props) {
                       for: "ar-inv",
                       children: ($$anchor6, $$slotProps2) => {
                         next();
-                        var text_61 = text("发票号");
-                        append($$anchor6, text_61);
+                        var text_62 = text("发票号");
+                        append($$anchor6, text_62);
                       },
                       $$slots: { default: true }
                     });
@@ -2231,8 +2235,8 @@ function Finance($$anchor, $$props) {
                       for: "ar-inv-type",
                       children: ($$anchor6, $$slotProps2) => {
                         next();
-                        var text_62 = text("发票类型");
-                        append($$anchor6, text_62);
+                        var text_63 = text("发票类型");
+                        append($$anchor6, text_63);
                       },
                       $$slots: { default: true }
                     });
@@ -2253,10 +2257,10 @@ function Finance($$anchor, $$props) {
                           let k = () => get($$array)[0];
                           let l = () => get($$array)[1];
                           var option_14 = root_1();
-                          var text_63 = only_child(option_14, true);
+                          var text_64 = only_child(option_14, true);
                           var option_14_value = {};
                           template_effect(() => {
-                            set_text(text_63, l());
+                            set_text(text_64, l());
                             if (option_14_value !== (option_14_value = k())) {
                               option_14.value = (option_14.__value = option_14_value) ?? "";
                             }
@@ -2275,8 +2279,8 @@ function Finance($$anchor, $$props) {
                       for: "ar-inv-date",
                       children: ($$anchor6, $$slotProps2) => {
                         next();
-                        var text_64 = text("开票日期");
-                        append($$anchor6, text_64);
+                        var text_65 = text("开票日期");
+                        append($$anchor6, text_65);
                       },
                       $$slots: { default: true }
                     });
@@ -2309,8 +2313,8 @@ function Finance($$anchor, $$props) {
                     {
                       var consequent_32 = ($$anchor6) => {
                         var p_1 = root_33();
-                        var text_65 = only_child(p_1);
-                        template_effect(() => set_text(text_65, `已选择：${get(arInvFile).name ?? ""}`));
+                        var text_66 = only_child(p_1);
+                        template_effect(() => set_text(text_66, `已选择：${get(arInvFile).name ?? ""}`));
                         append($$anchor6, p_1);
                       };
                       if_block(node_72, ($$render) => {
@@ -2332,7 +2336,7 @@ function Finance($$anchor, $$props) {
                 template_effect(
                   ($02) => {
                     set_class(div_38, 1, $02);
-                    set_text(text_60, get(ar).invoiced ? "已开发票" : "未开发票");
+                    set_text(text_61, get(ar).invoiced ? "已开发票" : "未开发票");
                   },
                   [() => clsx(cn(fieldCls, "sm:col-span-2"))]
                 );
@@ -2355,8 +2359,8 @@ function Finance($$anchor, $$props) {
               for: "ar-title",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var text_66 = text("摘要");
-                append($$anchor4, text_66);
+                var text_67 = text("摘要");
+                append($$anchor4, text_67);
               },
               $$slots: { default: true }
             });
@@ -2378,8 +2382,8 @@ function Finance($$anchor, $$props) {
               for: "ar-note",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var text_67 = text("备注");
-                append($$anchor4, text_67);
+                var text_68 = text("备注");
+                append($$anchor4, text_68);
               },
               $$slots: { default: true }
             });
@@ -2406,11 +2410,11 @@ function Finance($$anchor, $$props) {
                     var div_49 = root_37();
                     var span_8 = child(div_49);
                     var b_1 = sibling(child(span_8));
-                    var text_68 = only_child(b_1, true);
+                    var text_69 = only_child(b_1, true);
                     reset(span_8);
                     var span_9 = sibling(span_8, 2);
                     var b_2 = sibling(child(span_9));
-                    var text_69 = only_child(b_2, true);
+                    var text_70 = only_child(b_2, true);
                     reset(span_9);
                     var node_79 = sibling(span_9, 2);
                     {
@@ -2420,8 +2424,8 @@ function Finance($$anchor, $$props) {
                           dot: true,
                           children: ($$anchor7, $$slotProps2) => {
                             next();
-                            var text_70 = text("已开票");
-                            append($$anchor7, text_70);
+                            var text_71 = text("已开票");
+                            append($$anchor7, text_71);
                           },
                           $$slots: { default: true }
                         });
@@ -2432,8 +2436,8 @@ function Finance($$anchor, $$props) {
                           dot: true,
                           children: ($$anchor7, $$slotProps2) => {
                             next();
-                            var text_71 = text("部分开票");
-                            append($$anchor7, text_71);
+                            var text_72 = text("部分开票");
+                            append($$anchor7, text_72);
                           },
                           $$slots: { default: true }
                         });
@@ -2444,8 +2448,8 @@ function Finance($$anchor, $$props) {
                           dot: true,
                           children: ($$anchor7, $$slotProps2) => {
                             next();
-                            var text_72 = text("未开票");
-                            append($$anchor7, text_72);
+                            var text_73 = text("未开票");
+                            append($$anchor7, text_73);
                           },
                           $$slots: { default: true }
                         });
@@ -2459,8 +2463,8 @@ function Finance($$anchor, $$props) {
                     reset(div_49);
                     template_effect(
                       ($02, $1) => {
-                        set_text(text_68, $02);
-                        set_text(text_69, $1);
+                        set_text(text_69, $02);
+                        set_text(text_70, $1);
                       },
                       [
                         () => money(get(arInvRec).invoice_total),
@@ -2503,23 +2507,23 @@ function Finance($$anchor, $$props) {
                         each(tbody_3, 21, () => get(arInvRec).invoices, (x) => x.id, ($$anchor7, x) => {
                           var tr_7 = root_41();
                           var td_21 = child(tr_7);
-                          var text_73 = only_child(td_21, true);
+                          var text_74 = only_child(td_21, true);
                           var td_22 = sibling(td_21);
-                          var text_74 = only_child(td_22, true);
+                          var text_75 = only_child(td_22, true);
                           var td_23 = sibling(td_22);
-                          var text_75 = only_child(td_23, true);
+                          var text_76 = only_child(td_23, true);
                           var td_24 = sibling(td_23);
-                          var text_76 = only_child(td_24, true);
+                          var text_77 = only_child(td_24, true);
                           var td_25 = sibling(td_24);
                           var node_82 = child(td_25);
                           {
                             var consequent_39 = ($$anchor8) => {
                               var a_2 = root_39();
-                              var text_77 = only_child(a_2, true);
+                              var text_78 = only_child(a_2, true);
                               template_effect(
                                 ($02) => {
                                   set_attribute(a_2, "href", $02);
-                                  set_text(text_77, get(x).file_name || "查看");
+                                  set_text(text_78, get(x).file_name || "查看");
                                 },
                                 [() => fileUrl(get(x).file_id)]
                               );
@@ -2542,13 +2546,13 @@ function Finance($$anchor, $$props) {
                           template_effect(
                             ($02, $1, $2, $3, $4) => {
                               set_class(td_21, 1, $02);
-                              set_text(text_73, get(x).invoice_date);
+                              set_text(text_74, get(x).invoice_date);
                               set_class(td_22, 1, $1);
-                              set_text(text_74, get(x).invoice_no || "—");
+                              set_text(text_75, get(x).invoice_no || "—");
                               set_class(td_23, 1, clsx(tdCls));
-                              set_text(text_75, get(x).invoice_type_label);
+                              set_text(text_76, get(x).invoice_type_label);
                               set_class(td_24, 1, $2);
-                              set_text(text_76, $3);
+                              set_text(text_77, $3);
                               set_class(td_25, 1, clsx(tdCls));
                               set_class(td_26, 1, $4);
                             },
@@ -2598,8 +2602,8 @@ function Finance($$anchor, $$props) {
                           for: "ar-iv-no",
                           children: ($$anchor7, $$slotProps2) => {
                             next();
-                            var text_78 = text("发票号");
-                            append($$anchor7, text_78);
+                            var text_79 = text("发票号");
+                            append($$anchor7, text_79);
                           },
                           $$slots: { default: true }
                         });
@@ -2622,8 +2626,8 @@ function Finance($$anchor, $$props) {
                           for: "ar-iv-type",
                           children: ($$anchor7, $$slotProps2) => {
                             next();
-                            var text_79 = text("发票类型");
-                            append($$anchor7, text_79);
+                            var text_80 = text("发票类型");
+                            append($$anchor7, text_80);
                           },
                           $$slots: { default: true }
                         });
@@ -2644,10 +2648,10 @@ function Finance($$anchor, $$props) {
                               let k = () => get($$array_1)[0];
                               let l = () => get($$array_1)[1];
                               var option_15 = root_1();
-                              var text_80 = only_child(option_15, true);
+                              var text_81 = only_child(option_15, true);
                               var option_15_value = {};
                               template_effect(() => {
-                                set_text(text_80, l());
+                                set_text(text_81, l());
                                 if (option_15_value !== (option_15_value = k())) {
                                   option_15.value = (option_15.__value = option_15_value) ?? "";
                                 }
@@ -2666,8 +2670,8 @@ function Finance($$anchor, $$props) {
                           for: "ar-iv-amount",
                           children: ($$anchor7, $$slotProps2) => {
                             next();
-                            var text_81 = text("开票金额");
-                            append($$anchor7, text_81);
+                            var text_82 = text("开票金额");
+                            append($$anchor7, text_82);
                           },
                           $$slots: { default: true }
                         });
@@ -2692,8 +2696,8 @@ function Finance($$anchor, $$props) {
                           for: "ar-iv-date",
                           children: ($$anchor7, $$slotProps2) => {
                             next();
-                            var text_82 = text("开票日期");
-                            append($$anchor7, text_82);
+                            var text_83 = text("开票日期");
+                            append($$anchor7, text_83);
                           },
                           $$slots: { default: true }
                         });
@@ -2716,8 +2720,8 @@ function Finance($$anchor, $$props) {
                           for: "ar-iv-note",
                           children: ($$anchor7, $$slotProps2) => {
                             next();
-                            var text_83 = text("备注");
-                            append($$anchor7, text_83);
+                            var text_84 = text("备注");
+                            append($$anchor7, text_84);
                           },
                           $$slots: { default: true }
                         });
@@ -2752,8 +2756,8 @@ function Finance($$anchor, $$props) {
                         {
                           var consequent_41 = ($$anchor7) => {
                             var p_4 = root_33();
-                            var text_84 = only_child(p_4);
-                            template_effect(() => set_text(text_84, `已选择：${get(arInlineFile).name ?? ""}`));
+                            var text_85 = only_child(p_4);
+                            template_effect(() => set_text(text_85, `已选择：${get(arInlineFile).name ?? ""}`));
                             append($$anchor7, p_4);
                           };
                           if_block(node_96, ($$render) => {
@@ -2770,9 +2774,9 @@ function Finance($$anchor, $$props) {
                           onclick: arAddInvoice,
                           children: ($$anchor7, $$slotProps2) => {
                             next();
-                            var text_85 = text();
-                            template_effect(() => set_text(text_85, get(arInvSaving) ? "登记中…" : "添加发票"));
-                            append($$anchor7, text_85);
+                            var text_86 = text();
+                            template_effect(() => set_text(text_86, get(arInvSaving) ? "登记中…" : "添加发票"));
+                            append($$anchor7, text_86);
                           },
                           $$slots: { default: true }
                         });
@@ -2812,8 +2816,8 @@ function Finance($$anchor, $$props) {
             {
               var consequent_45 = ($$anchor4) => {
                 var p_6 = root_47();
-                var text_86 = only_child(p_6);
-                template_effect(($02) => set_text(text_86, `这张应收已经收到 ${$02 ?? ""}，金额不能改到比已收还少。`), [() => money(get(arEditing).received)]);
+                var text_87 = only_child(p_6);
+                template_effect(($02) => set_text(text_87, `这张应收已经收到 ${$02 ?? ""}，金额不能改到比已收还少。`), [() => money(get(arEditing).received)]);
                 append($$anchor4, p_6);
               };
               if_block(node_98, ($$render) => {
@@ -2824,8 +2828,8 @@ function Finance($$anchor, $$props) {
             {
               var consequent_46 = ($$anchor4) => {
                 var p_7 = root_48();
-                var text_87 = only_child(p_7);
-                template_effect(() => set_text(text_87, `关联单据：${get(arEditing).doc_no ?? ""}`));
+                var text_88 = only_child(p_7);
+                template_effect(() => set_text(text_88, `关联单据：${get(arEditing).doc_no ?? ""}`));
                 append($$anchor4, p_7);
               };
               if_block(node_99, ($$render) => {
@@ -2862,8 +2866,8 @@ function Finance($$anchor, $$props) {
             onclick: () => set(invOpen, false),
             children: ($$anchor4, $$slotProps) => {
               next();
-              var text_88 = text("关闭");
-              append($$anchor4, text_88);
+              var text_89 = text("关闭");
+              append($$anchor4, text_89);
             },
             $$slots: { default: true }
           });
@@ -2881,15 +2885,15 @@ function Finance($$anchor, $$props) {
             var div_60 = first_child(fragment_51);
             var div_61 = child(div_60);
             var b_3 = sibling(child(div_61));
-            var text_89 = only_child(b_3, true);
+            var text_90 = only_child(b_3, true);
             reset(div_61);
             var div_62 = sibling(div_61, 2);
             var b_4 = sibling(child(div_62));
-            var text_90 = only_child(b_4, true);
+            var text_91 = only_child(b_4, true);
             reset(div_62);
             var div_63 = sibling(div_62, 2);
             var b_5 = sibling(child(div_63));
-            var text_91 = only_child(b_5, true);
+            var text_92 = only_child(b_5, true);
             reset(div_63);
             var div_64 = sibling(div_63, 2);
             var node_101 = sibling(child(div_64), 2);
@@ -2900,8 +2904,8 @@ function Finance($$anchor, $$props) {
                   dot: true,
                   children: ($$anchor5, $$slotProps2) => {
                     next();
-                    var text_92 = text("已开票");
-                    append($$anchor5, text_92);
+                    var text_93 = text("已开票");
+                    append($$anchor5, text_93);
                   },
                   $$slots: { default: true }
                 });
@@ -2912,8 +2916,8 @@ function Finance($$anchor, $$props) {
                   dot: true,
                   children: ($$anchor5, $$slotProps2) => {
                     next();
-                    var text_93 = text("部分开票");
-                    append($$anchor5, text_93);
+                    var text_94 = text("部分开票");
+                    append($$anchor5, text_94);
                   },
                   $$slots: { default: true }
                 });
@@ -2924,8 +2928,8 @@ function Finance($$anchor, $$props) {
                   dot: true,
                   children: ($$anchor5, $$slotProps2) => {
                     next();
-                    var text_94 = text("未开票");
-                    append($$anchor5, text_94);
+                    var text_95 = text("未开票");
+                    append($$anchor5, text_95);
                   },
                   $$slots: { default: true }
                 });
@@ -2942,8 +2946,8 @@ function Finance($$anchor, $$props) {
             {
               var consequent_50 = ($$anchor4) => {
                 var p_8 = root_50();
-                var text_95 = only_child(p_8);
-                template_effect(() => set_text(text_95, `对应应收：${get(invRec).doc_no ? get(invRec).doc_no + " · " : ""}${(get(invRec).title || "—") ?? ""}`));
+                var text_96 = only_child(p_8);
+                template_effect(() => set_text(text_96, `对应应收：${get(invRec).doc_no ? get(invRec).doc_no + " · " : ""}${(get(invRec).title || "—") ?? ""}`));
                 append($$anchor4, p_8);
               };
               if_block(node_102, ($$render) => {
@@ -2972,26 +2976,26 @@ function Finance($$anchor, $$props) {
                 each(tbody_4, 21, () => get(invRec).invoices, (x) => x.id, ($$anchor5, x) => {
                   var tr_9 = root_52();
                   var td_27 = child(tr_9);
-                  var text_96 = only_child(td_27, true);
+                  var text_97 = only_child(td_27, true);
                   var td_28 = sibling(td_27);
-                  var text_97 = only_child(td_28, true);
+                  var text_98 = only_child(td_28, true);
                   var td_29 = sibling(td_28);
-                  var text_98 = only_child(td_29, true);
+                  var text_99 = only_child(td_29, true);
                   var td_30 = sibling(td_29);
-                  var text_99 = only_child(td_30, true);
+                  var text_100 = only_child(td_30, true);
                   var td_31 = sibling(td_30);
                   var node_104 = child(td_31);
                   {
                     var consequent_51 = ($$anchor6) => {
                       var fragment_55 = root_51();
                       var a_3 = first_child(fragment_55);
-                      var text_100 = only_child(a_3, true);
+                      var text_101 = only_child(a_3, true);
                       var a_4 = sibling(a_3, 2);
                       template_effect(
                         ($02, $1) => {
                           set_attribute(a_3, "href", $02);
                           set_attribute(a_3, "title", get(x).file_name);
-                          set_text(text_100, get(x).file_name || "查看");
+                          set_text(text_101, get(x).file_name || "查看");
                           set_attribute(a_4, "href", $1);
                         },
                         [
@@ -3013,23 +3017,23 @@ function Finance($$anchor, $$props) {
                   }
                   reset(td_31);
                   var td_32 = sibling(td_31);
-                  var text_101 = only_child(td_32, true);
+                  var text_102 = only_child(td_32, true);
                   var td_33 = sibling(td_32);
                   var button_11 = only_child(td_33);
                   reset(tr_9);
                   template_effect(
                     ($02, $1, $2, $3, $4, $5) => {
                       set_class(td_27, 1, $02);
-                      set_text(text_96, get(x).invoice_date);
+                      set_text(text_97, get(x).invoice_date);
                       set_class(td_28, 1, $1);
-                      set_text(text_97, get(x).invoice_no || "—");
+                      set_text(text_98, get(x).invoice_no || "—");
                       set_class(td_29, 1, clsx(tdCls));
-                      set_text(text_98, get(x).invoice_type_label);
+                      set_text(text_99, get(x).invoice_type_label);
                       set_class(td_30, 1, $2);
-                      set_text(text_99, $3);
+                      set_text(text_100, $3);
                       set_class(td_31, 1, clsx(tdCls));
                       set_class(td_32, 1, $4);
-                      set_text(text_101, get(x).note || "—");
+                      set_text(text_102, get(x).note || "—");
                       set_class(td_33, 1, $5);
                     },
                     [
@@ -3080,8 +3084,8 @@ function Finance($$anchor, $$props) {
                   for: "iv-no",
                   children: ($$anchor5, $$slotProps2) => {
                     next();
-                    var text_102 = text("发票号");
-                    append($$anchor5, text_102);
+                    var text_103 = text("发票号");
+                    append($$anchor5, text_103);
                   },
                   $$slots: { default: true }
                 });
@@ -3104,8 +3108,8 @@ function Finance($$anchor, $$props) {
                   for: "iv-type",
                   children: ($$anchor5, $$slotProps2) => {
                     next();
-                    var text_103 = text("发票类型");
-                    append($$anchor5, text_103);
+                    var text_104 = text("发票类型");
+                    append($$anchor5, text_104);
                   },
                   $$slots: { default: true }
                 });
@@ -3126,10 +3130,10 @@ function Finance($$anchor, $$props) {
                       let k = () => get($$array_2)[0];
                       let l = () => get($$array_2)[1];
                       var option_16 = root_1();
-                      var text_104 = only_child(option_16, true);
+                      var text_105 = only_child(option_16, true);
                       var option_16_value = {};
                       template_effect(() => {
-                        set_text(text_104, l());
+                        set_text(text_105, l());
                         if (option_16_value !== (option_16_value = k())) {
                           option_16.value = (option_16.__value = option_16_value) ?? "";
                         }
@@ -3148,8 +3152,8 @@ function Finance($$anchor, $$props) {
                   for: "iv-amount",
                   children: ($$anchor5, $$slotProps2) => {
                     next();
-                    var text_105 = text("开票金额");
-                    append($$anchor5, text_105);
+                    var text_106 = text("开票金额");
+                    append($$anchor5, text_106);
                   },
                   $$slots: { default: true }
                 });
@@ -3174,8 +3178,8 @@ function Finance($$anchor, $$props) {
                   for: "iv-date",
                   children: ($$anchor5, $$slotProps2) => {
                     next();
-                    var text_106 = text("开票日期");
-                    append($$anchor5, text_106);
+                    var text_107 = text("开票日期");
+                    append($$anchor5, text_107);
                   },
                   $$slots: { default: true }
                 });
@@ -3198,8 +3202,8 @@ function Finance($$anchor, $$props) {
                   for: "iv-note",
                   children: ($$anchor5, $$slotProps2) => {
                     next();
-                    var text_107 = text("备注");
-                    append($$anchor5, text_107);
+                    var text_108 = text("备注");
+                    append($$anchor5, text_108);
                   },
                   $$slots: { default: true }
                 });
@@ -3235,8 +3239,8 @@ function Finance($$anchor, $$props) {
                 {
                   var consequent_53 = ($$anchor5) => {
                     var p_10 = root_33();
-                    var text_108 = only_child(p_10);
-                    template_effect(() => set_text(text_108, `已选择：${get(invFile).name ?? ""}`));
+                    var text_109 = only_child(p_10);
+                    template_effect(() => set_text(text_109, `已选择：${get(invFile).name ?? ""}`));
                     append($$anchor5, p_10);
                   };
                   if_block(node_118, ($$render) => {
@@ -3253,9 +3257,9 @@ function Finance($$anchor, $$props) {
                   onclick: addInvoice,
                   children: ($$anchor5, $$slotProps2) => {
                     next();
-                    var text_109 = text();
-                    template_effect(() => set_text(text_109, get(invSaving) ? "登记中…" : "添加发票"));
-                    append($$anchor5, text_109);
+                    var text_110 = text();
+                    template_effect(() => set_text(text_110, get(invSaving) ? "登记中…" : "添加发票"));
+                    append($$anchor5, text_110);
                   },
                   $$slots: { default: true }
                 });
@@ -3276,9 +3280,9 @@ function Finance($$anchor, $$props) {
             }
             template_effect(
               ($02, $1, $2) => {
-                set_text(text_89, $02);
-                set_text(text_90, $1);
-                set_text(text_91, $2);
+                set_text(text_90, $02);
+                set_text(text_91, $1);
+                set_text(text_92, $2);
               },
               [
                 () => money(get(invRec).amount),
@@ -3309,8 +3313,8 @@ function Finance($$anchor, $$props) {
             onclick: () => set(bInvOpen, false),
             children: ($$anchor4, $$slotProps) => {
               next();
-              var text_110 = text("取消");
-              append($$anchor4, text_110);
+              var text_111 = text("取消");
+              append($$anchor4, text_111);
             },
             $$slots: { default: true }
           });
@@ -3324,9 +3328,9 @@ function Finance($$anchor, $$props) {
               onclick: submitBatchInvoice,
               children: ($$anchor4, $$slotProps) => {
                 next();
-                var text_111 = text();
-                template_effect(() => set_text(text_111, get(bInvSaving) ? "登记中…" : "确认开票"));
-                append($$anchor4, text_111);
+                var text_112 = text();
+                template_effect(() => set_text(text_112, get(bInvSaving) ? "登记中…" : "确认开票"));
+                append($$anchor4, text_112);
               },
               $$slots: { default: true }
             });
@@ -3350,8 +3354,8 @@ function Finance($$anchor, $$props) {
               for: "biv-date",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var text_112 = text("开票日期");
-                append($$anchor4, text_112);
+                var text_113 = text("开票日期");
+                append($$anchor4, text_113);
               },
               $$slots: { default: true }
             });
@@ -3384,19 +3388,19 @@ function Finance($$anchor, $$props) {
                 each(tbody_5, 21, () => get(bInvRows), (r) => r.id, ($$anchor5, r) => {
                   var tr_11 = root_59();
                   var td_34 = child(tr_11);
-                  var text_113 = only_child(td_34, true);
+                  var text_114 = only_child(td_34, true);
                   var td_35 = sibling(td_34);
-                  var text_114 = only_child(td_35, true);
+                  var text_115 = only_child(td_35, true);
                   var td_36 = sibling(td_35);
-                  var text_115 = only_child(td_36, true);
+                  var text_116 = only_child(td_36, true);
                   var td_37 = sibling(td_36);
                   var input_9 = child(td_37);
                   var node_126 = sibling(input_9, 2);
                   {
                     var consequent_56 = ($$anchor6) => {
                       var span_10 = root_58();
-                      var text_116 = only_child(span_10);
-                      template_effect(($02) => set_text(text_116, `已选择：${$02 ?? ""}`), [() => get(bInvFiles)[String(get(r).id)]?.name]);
+                      var text_117 = only_child(span_10);
+                      template_effect(($02) => set_text(text_117, `已选择：${$02 ?? ""}`), [() => get(bInvFiles)[String(get(r).id)]?.name]);
                       append($$anchor6, span_10);
                     };
                     var d_1 = user_derived(() => get(bInvFiles)[String(get(r).id)]);
@@ -3409,11 +3413,11 @@ function Finance($$anchor, $$props) {
                   template_effect(
                     ($02, $1) => {
                       set_class(td_34, 1, clsx(tdCls));
-                      set_text(text_113, get(r).customer_name || "—");
+                      set_text(text_114, get(r).customer_name || "—");
                       set_class(td_35, 1, $02);
-                      set_text(text_114, get(r).title || "—");
+                      set_text(text_115, get(r).title || "—");
                       set_class(td_36, 1, clsx(tdRightCls));
-                      set_text(text_115, $1);
+                      set_text(text_116, $1);
                       set_class(td_37, 1, clsx(tdCls));
                       set_attribute(input_9, "id", `biv-file-${get(r).id}`);
                     },
@@ -3471,8 +3475,8 @@ function Finance($$anchor, $$props) {
             onclick: () => set(stOpen, false),
             children: ($$anchor4, $$slotProps) => {
               next();
-              var text_117 = text("取消");
-              append($$anchor4, text_117);
+              var text_118 = text("取消");
+              append($$anchor4, text_118);
             },
             $$slots: { default: true }
           });
@@ -3481,8 +3485,8 @@ function Finance($$anchor, $$props) {
             onclick: printStatement,
             children: ($$anchor4, $$slotProps) => {
               next();
-              var text_118 = text("生成并打开");
-              append($$anchor4, text_118);
+              var text_119 = text("生成并打开");
+              append($$anchor4, text_119);
             },
             $$slots: { default: true }
           });
@@ -3501,8 +3505,8 @@ function Finance($$anchor, $$props) {
               for: "st-cust",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var text_119 = text("选择客户");
-                append($$anchor4, text_119);
+                var text_120 = text("选择客户");
+                append($$anchor4, text_120);
               },
               $$slots: { default: true }
             });
@@ -3520,11 +3524,11 @@ function Finance($$anchor, $$props) {
                 var node_132 = first_child(fragment_66);
                 each(node_132, 17, custList, (c) => c.id, ($$anchor5, c) => {
                   var option_17 = root_1();
-                  var text_120 = only_child(option_17, true);
+                  var text_121 = only_child(option_17, true);
                   var option_17_value = {};
                   template_effect(
                     ($0, $1) => {
-                      set_text(text_120, $0);
+                      set_text(text_121, $0);
                       if (option_17_value !== (option_17_value = $1)) {
                         option_17.value = (option_17.__value = option_17_value) ?? "";
                       }
@@ -3561,8 +3565,8 @@ function Finance($$anchor, $$props) {
             onclick: () => set(payOpen, false),
             children: ($$anchor4, $$slotProps) => {
               next();
-              var text_121 = text("取消");
-              append($$anchor4, text_121);
+              var text_122 = text("取消");
+              append($$anchor4, text_122);
             },
             $$slots: { default: true }
           });
@@ -3574,9 +3578,9 @@ function Finance($$anchor, $$props) {
             onclick: savePay,
             children: ($$anchor4, $$slotProps) => {
               next();
-              var text_122 = text();
-              template_effect(() => set_text(text_122, get(pmSaving) ? "保存中…" : "保存回款"));
-              append($$anchor4, text_122);
+              var text_123 = text();
+              template_effect(() => set_text(text_123, get(pmSaving) ? "保存中…" : "保存回款"));
+              append($$anchor4, text_123);
             },
             $$slots: { default: true }
           });
@@ -3634,11 +3638,11 @@ function Finance($$anchor, $$props) {
                   var node_139 = sibling(node_138, 2);
                   each(node_139, 17, custList, (c) => c.id, ($$anchor5, c) => {
                     var option_19 = root_1();
-                    var text_123 = only_child(option_19, true);
+                    var text_124 = only_child(option_19, true);
                     var option_19_value = {};
                     template_effect(
                       ($03, $1) => {
-                        set_text(text_123, $03);
+                        set_text(text_124, $03);
                         if (option_19_value !== (option_19_value = $1)) {
                           option_19.value = (option_19.__value = option_19_value) ?? "";
                         }
@@ -3713,8 +3717,8 @@ function Finance($$anchor, $$props) {
               for: "pm-method",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var text_124 = text("收款方式");
-                append($$anchor4, text_124);
+                var text_125 = text("收款方式");
+                append($$anchor4, text_125);
               },
               $$slots: { default: true }
             });
@@ -3735,10 +3739,10 @@ function Finance($$anchor, $$props) {
                   let k = () => get($$array_3)[0];
                   let l = () => get($$array_3)[1];
                   var option_20 = root_1();
-                  var text_125 = only_child(option_20, true);
+                  var text_126 = only_child(option_20, true);
                   var option_20_value = {};
                   template_effect(() => {
-                    set_text(text_125, l());
+                    set_text(text_126, l());
                     if (option_20_value !== (option_20_value = k())) {
                       option_20.value = (option_20.__value = option_20_value) ?? "";
                     }
@@ -3757,8 +3761,8 @@ function Finance($$anchor, $$props) {
               for: "pm-account",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var text_126 = text("收款账户");
-                append($$anchor4, text_126);
+                var text_127 = text("收款账户");
+                append($$anchor4, text_127);
               },
               $$slots: { default: true }
             });
@@ -3781,8 +3785,8 @@ function Finance($$anchor, $$props) {
               for: "pm-ref",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var text_127 = text("凭证号 / 流水号");
-                append($$anchor4, text_127);
+                var text_128 = text("凭证号 / 流水号");
+                append($$anchor4, text_128);
               },
               $$slots: { default: true }
             });
@@ -3804,8 +3808,8 @@ function Finance($$anchor, $$props) {
               for: "pm-note",
               children: ($$anchor4, $$slotProps2) => {
                 next();
-                var text_128 = text("备注");
-                append($$anchor4, text_128);
+                var text_129 = text("备注");
+                append($$anchor4, text_129);
               },
               $$slots: { default: true }
             });
@@ -3850,8 +3854,8 @@ function Finance($$anchor, $$props) {
                 {
                   var consequent_62 = ($$anchor5) => {
                     var p_14 = root_67();
-                    var text_129 = only_child(p_14);
-                    template_effect(($02) => set_text(text_129, `本次 ${$02 ?? ""} 将从最早到期的应收开始依次冲抵。`), [() => money(Number(get(pm).amount) || 0)]);
+                    var text_130 = only_child(p_14);
+                    template_effect(($02) => set_text(text_130, `本次 ${$02 ?? ""} 将从最早到期的应收开始依次冲抵。`), [() => money(Number(get(pm).amount) || 0)]);
                     append($$anchor5, p_14);
                   };
                   var d_2 = user_derived(() => (Number(get(pm).amount) || 0) > 0);
@@ -3887,18 +3891,18 @@ function Finance($$anchor, $$props) {
                   set_class(input_10, 1, clsx(cbCls));
                   reset(td_38);
                   var td_39 = sibling(td_38);
-                  var text_130 = child(td_39);
-                  var div_90 = sibling(text_130);
-                  var text_131 = only_child(div_90, true);
+                  var text_131 = child(td_39);
+                  var div_90 = sibling(text_131);
+                  var text_132 = only_child(div_90, true);
                   reset(td_39);
                   var td_40 = sibling(td_39);
-                  var text_132 = child(td_40);
-                  var node_156 = sibling(text_132);
+                  var text_133 = child(td_40);
+                  var node_156 = sibling(text_133);
                   {
                     var consequent_65 = ($$anchor6) => {
                       var div_91 = root_70();
-                      var text_133 = only_child(div_91);
-                      template_effect(($02) => set_text(text_133, `已收 ${$02 ?? ""}`), [() => money(get(r).received)]);
+                      var text_134 = only_child(div_91);
+                      template_effect(($02) => set_text(text_134, `已收 ${$02 ?? ""}`), [() => money(get(r).received)]);
                       append($$anchor6, div_91);
                     };
                     if_block(node_156, ($$render) => {
@@ -3907,7 +3911,7 @@ function Finance($$anchor, $$props) {
                   }
                   reset(td_40);
                   var td_41 = sibling(td_40);
-                  var text_134 = only_child(td_41, true);
+                  var text_135 = only_child(td_41, true);
                   var td_42 = sibling(td_41);
                   var node_157 = child(td_42);
                   {
@@ -3931,12 +3935,12 @@ function Finance($$anchor, $$props) {
                       set_class(td_38, 1, $02);
                       set_checked(input_10, $1);
                       set_class(td_39, 1, $2);
-                      set_text(text_130, `${get(r).doc_no ? get(r).doc_no + " · " : ""}${(get(r).title || "应收") ?? ""} `);
-                      set_text(text_131, get(r).due_date || "未约定回款日");
+                      set_text(text_131, `${get(r).doc_no ? get(r).doc_no + " · " : ""}${(get(r).title || "应收") ?? ""} `);
+                      set_text(text_132, get(r).due_date || "未约定回款日");
                       set_class(td_40, 1, clsx(tdRightCls));
-                      set_text(text_132, `${$3 ?? ""} `);
+                      set_text(text_133, `${$3 ?? ""} `);
                       set_class(td_41, 1, $4);
-                      set_text(text_134, $5);
+                      set_text(text_135, $5);
                       set_class(td_42, 1, clsx(tdRightCls));
                     },
                     [
@@ -3956,9 +3960,9 @@ function Finance($$anchor, $$props) {
                 reset(div_89);
                 var p_16 = sibling(div_89, 2);
                 var b_6 = sibling(child(p_16));
-                var text_135 = only_child(b_6, true);
-                var text_136 = sibling(b_6);
-                var node_158 = sibling(text_136);
+                var text_136 = only_child(b_6, true);
+                var text_137 = sibling(b_6);
+                var node_158 = sibling(text_137);
                 {
                   var consequent_66 = ($$anchor5) => {
                     var fragment_78 = root_72();
@@ -3979,8 +3983,8 @@ function Finance($$anchor, $$props) {
                     set_class(th_40, 1, clsx(thRightCls));
                     set_class(th_41, 1, clsx(thRightCls));
                     set_class(th_42, 1, $1);
-                    set_text(text_135, $2);
-                    set_text(text_136, ` ·
+                    set_text(text_136, $2);
+                    set_text(text_137, ` ·
               ${$3 ?? ""} `);
                   },
                   [
@@ -4024,9 +4028,9 @@ function Finance($$anchor, $$props) {
             onclick: () => set(impOpen, false),
             children: ($$anchor4, $$slotProps) => {
               next();
-              var text_137 = text();
-              template_effect(() => set_text(text_137, get(cands).length ? "取消" : "知道了"));
-              append($$anchor4, text_137);
+              var text_138 = text();
+              template_effect(() => set_text(text_138, get(cands).length ? "取消" : "知道了"));
+              append($$anchor4, text_138);
             },
             $$slots: { default: true }
           });
@@ -4040,9 +4044,9 @@ function Finance($$anchor, $$props) {
                 onclick: doImport,
                 children: ($$anchor5, $$slotProps) => {
                   next();
-                  var text_138 = text();
-                  template_effect(() => set_text(text_138, get(impSaving) ? "生成中…" : "生成应收"));
-                  append($$anchor5, text_138);
+                  var text_139 = text();
+                  template_effect(() => set_text(text_139, get(impSaving) ? "生成中…" : "生成应收"));
+                  append($$anchor5, text_139);
                 },
                 $$slots: { default: true }
               });
@@ -4088,30 +4092,30 @@ function Finance($$anchor, $$props) {
                   set_class(input_12, 1, clsx(cbCls));
                   reset(td_43);
                   var td_44 = sibling(td_43);
-                  var text_139 = child(td_44);
-                  var div_93 = sibling(text_139);
-                  var text_140 = only_child(div_93, true);
+                  var text_140 = child(td_44);
+                  var div_93 = sibling(text_140);
+                  var text_141 = only_child(div_93, true);
                   reset(td_44);
                   var td_45 = sibling(td_44);
-                  var text_141 = only_child(td_45, true);
+                  var text_142 = only_child(td_45, true);
                   var td_46 = sibling(td_45);
-                  var text_142 = only_child(td_46, true);
+                  var text_143 = only_child(td_46, true);
                   var td_47 = sibling(td_46);
-                  var text_143 = only_child(td_47, true);
+                  var text_144 = only_child(td_47, true);
                   reset(tr_15);
                   template_effect(
                     ($0, $1, $2, $3, $4) => {
                       set_class(td_43, 1, $0);
                       set_checked(input_12, $1);
                       set_class(td_44, 1, $2);
-                      set_text(text_139, `${get(d).doc_no ?? ""} `);
-                      set_text(text_140, get(d).title || "");
+                      set_text(text_140, `${get(d).doc_no ?? ""} `);
+                      set_text(text_141, get(d).title || "");
                       set_class(td_45, 1, clsx(tdCls));
-                      set_text(text_141, get(d).customer_name || "—");
+                      set_text(text_142, get(d).customer_name || "—");
                       set_class(td_46, 1, clsx(tdRightCls));
-                      set_text(text_142, $3);
+                      set_text(text_143, $3);
                       set_class(td_47, 1, $4);
-                      set_text(text_143, get(d).doc_date);
+                      set_text(text_144, get(d).doc_date);
                     },
                     [
                       () => clsx(cn(tdCls, "text-center")),

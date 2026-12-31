@@ -1,9 +1,9 @@
 {
   "name": "jizhong-guanli-system",
-  "version": "2.20.0",
+  "version": "2.20.1",
   "private": true,
   "type": "module",
-  "description": "报价单 / 销售合同 / 送货单 + 合同盖章一体化管理系统（Node.js + SQLite，仅 pdf-lib 一个依赖）",
+  "description": "鎶ヤ环鍗?/ 閿€鍞悎鍚?/ 閫佽揣鍗?+ 鍚堝悓鐩栫珷涓€浣撳寲绠＄悊绯荤粺锛圢ode.js + SQLite锛屼粎 pdf-lib 涓€涓緷璧栵級",
   "main": "server.js",
   "engines": {
     "node": ">=22.13"

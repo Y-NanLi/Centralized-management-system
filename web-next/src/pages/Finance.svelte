@@ -312,7 +312,7 @@
 
   async function arDelInvoice(x: any) {
     if (!arInvRec) return;
-    if (!(await ctx.confirmBox(`删除这张发票${x.invoice_no ? '「' + x.invoice_no + '」' : ''}（${money(x.amount)}）？`, '删除'))) return;
+    if (!(await confirmDelete(`删除这张发票${x.invoice_no ? '「' + x.invoice_no + '」' : ''}（${money(x.amount)}）？对应的发票文件也会移入回收站`))) return;
     try {
       const next = await ctx.api('/receivable-invoices/' + x.id, { method: 'DELETE' });
       arInvRec = next;
@@ -438,7 +438,7 @@
 
   async function delInvoice(x: any) {
     if (!invRec) return;
-    if (!(await ctx.confirmBox(`删除这张发票${x.invoice_no ? '「' + x.invoice_no + '」' : ''}（${money(x.amount)}）？`, '删除'))) return;
+    if (!(await confirmDelete(`删除这张发票${x.invoice_no ? '「' + x.invoice_no + '」' : ''}（${money(x.amount)}）？对应的发票文件也会移入回收站`))) return;
     try {
       const next = await ctx.api('/receivable-invoices/' + x.id, { method: 'DELETE' });
       invRec = next;
@@ -496,7 +496,7 @@
       if (!(await ctx.confirmBox(`把选中的 ${selCount} 张应收全部标为未开票？对应的开票明细会清空。`, '标为未开票'))) return;
     }
     if (action === 'delete') {
-      if (!(await ctx.confirmBox(`批量删除选中的 ${selCount} 张应收？已有回款核销的会自动跳过。`, '批量删除'))) return;
+      if (!(await confirmDelete(`批量删除选中的 ${selCount} 张应收？已有回款核销的会自动跳过`))) return;
     }
     batchBusy = true;
     try {
@@ -599,8 +599,14 @@
     stOpen = false;
   }
 
+  /* 应收回款里的删除统一二次确认：第一次点「下一步」，第二次点「确认删除」才真正执行 */
+  async function confirmDelete(text: string, okText = '确认删除') {
+    if (!(await ctx.confirmBox(text, '下一步'))) return false;
+    return ctx.confirmBox(`再次确认：${text} 删除后不可恢复。`, okText);
+  }
+
   async function delAr(r: any) {
-    if (!(await ctx.confirmBox(`删除应收「${r.customer_name} ${money(r.amount)}」？已核销过的不能删。`, '删除'))) return;
+    if (!(await confirmDelete(`删除应收「${r.customer_name} ${money(r.amount)}」？已核销过的不能删`))) return;
     try {
       await ctx.api('/receivables/' + r.id, { method: 'DELETE' });
       ctx.toast('已删除');
@@ -755,7 +761,7 @@
   }
 
   async function delPay(p: any) {
-    if (!(await ctx.confirmBox(`删除这笔回款 ${money(p.amount)}？对应应收的已收金额会退回未收。`, '删除'))) return;
+    if (!(await confirmDelete(`删除这笔回款 ${money(p.amount)}？对应应收的已收金额会退回未收`))) return;
     try {
       await ctx.api('/payments/' + p.id, { method: 'DELETE' });
       ctx.toast('已删除');
